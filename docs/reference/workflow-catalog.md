@@ -22,9 +22,10 @@ This catalog names common multi-agent workflows by area and lists, for each role
 
 The catalog is a four-level taxonomy: **Area → Workflow → Stage → Role**. Each area groups related workflows, each workflow lists its stages in order, and each role belongs to one stage, with a short domain description and up to five ranked candidate models.
 
-- **Candidates are dated research.** Prices (USD per million input and output tokens) and context windows were re-verified against the OpenRouter models list (`https://openrouter.ai/api/v1/models`) on 2026-11-04. The 2026-11-18 note below adds GPT-6.2, Fable 5.2, and Gemini 4 Hydrogen and Carbon. Capability notes stay research claims, not guarantees. Verify them again before you dispatch work.
-- **2026-11-18 catalog additions.** Live OpenRouter rates that day, input/output per 1M tokens. `openai/gpt-6.2-sol` and `openai/gpt-6.2-sol-pro` are $2.00 / $10.00 through 272,000 prompt tokens, then $4.00 / $15.00. Context is 1.05M. Batch is $1.00 / $5.00. `openai/gpt-6.2-astra` and `openai/gpt-6.2-astra-pro` are $8.00 / $40.00, then $16.00 / $60.00 above 272,000 prompt tokens. Batch is $4.00 / $20.00. GPT-6.2-Astra-Pro is the current Tier 3 list option. Role lines below still name `openai/gpt-6-astra-pro` at $10.00 / $50.00. That candidate was not swapped, and neither 6.2 id is admitted. `anthropic/claude-fable-5.2` and `~anthropic/claude-fable-latest` are $8.00 / $40.00 (batch $4.00 / $20.00, 1M context). `claude-fable-5` and `claude-fable-5.1` stay resolvable at $10.00 / $50.00. The planner and the architecture critic still name `claude-fable`. `google/gemini-4-hydrogen` is $1.50 / $7.50 (batch $0.75 / $3.75, 1,048,576 context). Its default effort setting can inflate cost above that list rate. `google/gemini-4-carbon` is an introductory $2.00 / $10.00 through 2026-11-30, then $4.00 / $20.00 (batch $1.00 / $5.00). Carbon uses more thinking tokens than the sticker rate suggests. Hydrogen and Carbon are not on the writer roster. Argon stays the agy default.
-- **2026-11-04 reprice.** `deepseek/deepseek-v4-pro-0813` is $0.115 input and $4.60 output per 1M tokens. That output rate is no longer a Tier 1 workhorse, so those role picks move to `qwen/qwen3.7-plus` ($0.32 / $1.28) or, when Plus is already listed, `google/gemini-3.8-flash` ($0.825 / $4.125). The adversarial security auditor names `moonshotai/kimi-k3.1-pro` instead, because that slot is long security analysis rather than a cheap workhorse. The undated `deepseek/deepseek-v4-pro` id is unchanged at $1.60 / $3.20 and stays a Tier 2 candidate. `deepseek/deepseek-v4-flash-0731` is $0.059 / $0.30. `z-ai/glm-5.3` is $0.08 / $3.60. `z-ai/glm-5.3-flash` is $0.0269 / $0.0996, and that list price is volatile. `moonshotai/kimi-k2.7-code` is $0.60 / $3.50. `mistralai/mistral-large-2512` is still $0.50 / $1.50; the base `mistralai/mistral-large` id ($2.00 / $6.00, 128k context) is not a candidate here. `poolside/laguna-s-2.1` and the xs/free ids are gone from OpenRouter; the TUI slot names `qwen/qwen3.8-flash`. `openai/gpt-6.1-terra` ($1.00 / $5.00 through 272,000 prompt tokens, then $2.00 / $7.50) is the Tier 1/2 cost-sensitive workhorse and the third CLI-critic fallback. `moonshotai/kimi-k3.1-pro` ($2.00 / $10.00) replaces `moonshotai/kimi-k3` on long agentic work, including security and incident follow-through; it is slow and not an interactive model. Live `kimi-k3` is $0.192 / $16.00. `openai/gpt-6-luna` ($0.10 / $0.50) replaces GPT-5.6 Luna in Tier 0. `anthropic/claude-haiku-5.5` ($0.10 / $0.50, 1M context; $0.50 / $2.50 from 100,000 prompt tokens) replaces Haiku 4.5 as the Tier 0 Anthropic backup. `qwen/qwen3-coder-plus` stays absent. The writer roster, the planner (Fable, then Sonnet 5.5), and the CLI critic primary and backup (GPT-6.1 Sol, then GPT-5.6 Sol) are unchanged.
+- **Candidates are dated research.** Prices (USD per million input and output tokens) and context windows were re-verified against the OpenRouter models list (`https://openrouter.ai/api/v1/models`) on 2026-11-04. The 2026-11-18 note below adds GPT-6.2, Fable 5.2, and Gemini 4 Hydrogen and Carbon. The 2026-12-03 note reprices Gemini 4 Carbon and Argon, GPT-5.6 Sol, and GLM 5.3 Flash. Capability notes stay research claims, not guarantees. Verify them again before you dispatch work.
+- **2026-12-03 reprice.** Live OpenRouter rates, input/output per 1M tokens, checked 2026-12-01 through 2026-12-03. `google/gemini-4-carbon` and `google/gemini-4-argon` (high, medium, and low share the Argon rate) are $4.00 / $20.00. Batch is $2.00 / $10.00. `openai/gpt-5.6-sol` and `openai/gpt-5.6-sol-pro` are $5.00 / $30.00. Batch is $2.50 / $15.00. `z-ai/glm-5.3-flash` is $0.15 / $0.50, and that list price is volatile. Role lines below use these rates. Writer, planner, and critic rosters are unchanged.
+- **2026-11-18 catalog additions.** Live OpenRouter rates that day, input/output per 1M tokens. `openai/gpt-6.2-sol` and `openai/gpt-6.2-sol-pro` are $2.00 / $10.00 through 272,000 prompt tokens, then $4.00 / $15.00. Context is 1.05M. Batch is $1.00 / $5.00. `openai/gpt-6.2-astra` and `openai/gpt-6.2-astra-pro` are $8.00 / $40.00, then $16.00 / $60.00 above 272,000 prompt tokens. Batch is $4.00 / $20.00. GPT-6.2-Astra-Pro is the current Tier 3 list option. Role lines below still name `openai/gpt-6-astra-pro` at $10.00 / $50.00. That candidate was not swapped, and neither 6.2 id is admitted. `anthropic/claude-fable-5.2` and `~anthropic/claude-fable-latest` are $8.00 / $40.00 (batch $4.00 / $20.00, 1M context). `claude-fable-5` and `claude-fable-5.1` stay resolvable at $10.00 / $50.00. The planner and the architecture critic still name `claude-fable`. `google/gemini-4-hydrogen` is $1.50 / $7.50 (batch $0.75 / $3.75, 1,048,576 context). Its default effort setting can inflate cost above that list rate. Carbon uses more thinking tokens than the sticker rate suggests. Its current list price is in the 2026-12-03 note. Hydrogen and Carbon are not on the writer roster. Argon stays the agy default.
+- **2026-11-04 reprice.** `deepseek/deepseek-v4-pro-0813` is $0.115 input and $4.60 output per 1M tokens. That output rate is no longer a Tier 1 workhorse, so those role picks move to `qwen/qwen3.7-plus` ($0.32 / $1.28) or, when Plus is already listed, `google/gemini-3.8-flash` ($0.825 / $4.125). The adversarial security auditor names `moonshotai/kimi-k3.1-pro` instead, because that slot is long security analysis rather than a cheap workhorse. The undated `deepseek/deepseek-v4-pro` id is unchanged at $1.60 / $3.20 and stays a Tier 2 candidate. `deepseek/deepseek-v4-flash-0731` is $0.059 / $0.30. `z-ai/glm-5.3` is $0.08 / $3.60. `z-ai/glm-5.3-flash` was $0.0269 / $0.0996 that day, and that list price is volatile. The 2026-12-03 note is the current OpenRouter list. `moonshotai/kimi-k2.7-code` is $0.60 / $3.50. `mistralai/mistral-large-2512` is still $0.50 / $1.50; the base `mistralai/mistral-large` id ($2.00 / $6.00, 128k context) is not a candidate here. `poolside/laguna-s-2.1` and the xs/free ids are gone from OpenRouter; the TUI slot names `qwen/qwen3.8-flash`. `openai/gpt-6.1-terra` ($1.00 / $5.00 through 272,000 prompt tokens, then $2.00 / $7.50) is the Tier 1/2 cost-sensitive workhorse and the third CLI-critic fallback. `moonshotai/kimi-k3.1-pro` ($2.00 / $10.00) replaces `moonshotai/kimi-k3` on long agentic work, including security and incident follow-through; it is slow and not an interactive model. Live `kimi-k3` is $0.192 / $16.00. `openai/gpt-6-luna` ($0.10 / $0.50) replaces GPT-5.6 Luna in Tier 0. `anthropic/claude-haiku-5.5` ($0.10 / $0.50, 1M context; $0.50 / $2.50 from 100,000 prompt tokens) replaces Haiku 4.5 as the Tier 0 Anthropic backup. `qwen/qwen3-coder-plus` stays absent. The writer roster, the planner (Fable, then Sonnet 5.5), and the CLI critic primary and backup (GPT-6.1 Sol, then GPT-5.6 Sol) are unchanged.
 - **Writer #2 is Qwen3.7 Plus.** `qwen/qwen3-coder-plus` left the OpenRouter catalog and is not a roster route. Candidate lines that named it name `qwen/qwen3.7-plus`. Re-verified 2026-10-29: $0.32 input and $1.28 output per 1M tokens, 1M context. This repository's writer #2 is the route `pi-qwen3-7-plus-openrouter` (model `openrouter/qwen/qwen3.7-plus`). The writer roster, in order, is `grok-grok-4-7`, `pi-qwen3-7-plus-openrouter`, `agy-gemini-4-argon-high`, `agy-gemini-4-argon-medium`, `agy-gemini-3-8-flash-medium`, `agy-gemini-3-8-flash-high`. [Harness routing](harness-routing.md) is the admission record.
 - **Removed OpenRouter ids were replaced on 2026-10-29.** `openai/o3-mini-high` is gone. The semantic equivalence verifier now ranks `openai/gpt-6.1-sol` first, the CLI critic in [harness routing](harness-routing.md), and keeps `openai/gpt-5.6-sol` next. `kwaipilot/kat-coder-pro-v2.5` is gone; those slots name `qwen/qwen3-coder`. Catalog roles that named Grok 4.6 now name `x-ai/grok-4.7`. The writer roster is unchanged.
 - **Candidates are not admission.** A model ID here is a research identifier, not a route selector. Your project admits routes in `.kxm/routes.yaml`, and `kxm harness list` shows which harnesses are installed and signed in. [Harness routing](harness-routing.md) explains when to use a native harness and when an aggregator.
@@ -39,7 +40,7 @@ An interactive `kxm init` offers to install the Software Engineering workflows w
 |---|---|---|---|---|
 | **Tier 0: Filter and ingestion** | $0.02 - $0.20 / M | 1.0M - 1.05M | DeepSeek-V4-Flash, Qwen-3.7-Flash, GLM-5.3-Flash, GPT-6-Luna, Claude Haiku 5.5 | High-throughput telemetry, raw log ingestion, triage, video pre-filtering, and initial inbox classification. |
 | **Tier 1: Workhorse** | $0.30 - $1.00 / M | 262k - 1.05M | Gemini-3.8-Flash, Qwen-3.7-Plus, GPT-6.1-Terra, Devstral-2512 | Routine code generation, multimodal visual QA, Text-to-SQL, AST diff patching, and fast tool dispatching. |
-| **Tier 2: Precision and critic** | $1.25 - $5.00 / M | 200k - 1.05M | GPT-6.1-Terra, GPT-5.6-Sol, Grok-4.7, Claude Sonnet 5, DeepSeek-V4-Pro, OpenAI o3, Gemini-4-Hydrogen, Gemini-4-Carbon (introductory $2 / $10 through 2026-11-30) | Primary code writing, formal contract generation, concurrency race diagnosis, and causal inference. Terra is the cost-sensitive pick. Sol stays the CLI critic. Hydrogen and Carbon are catalog examples, not writer routes. |
+| **Tier 2: Precision and critic** | $1.25 - $5.00 / M | 200k - 1.05M | GPT-6.1-Terra, GPT-5.6-Sol, Grok-4.7, Claude Sonnet 5, DeepSeek-V4-Pro, OpenAI o3, Gemini-4-Hydrogen, Gemini-4-Carbon ($4 / $20) | Primary code writing, formal contract generation, concurrency race diagnosis, and causal inference. Terra is the cost-sensitive pick. Sol stays the CLI critic. Hydrogen and Carbon are catalog examples, not writer routes. |
 | **Tier 3: Architecture** | $5.00 - $15.00 / M | 1.0M - 1.05M | Claude Fable 5.1, Claude Fable 5.2 ($8 / $40), Claude Opus 5, GPT-6-Astra-Pro (escalation only; current option is GPT-6.2-Astra-Pro at $8 / $40) | Architecture review, executive briefs, high-stakes legal redlining, and RFC review. Role lines below still name GPT-6-Astra-Pro and Fable 5.1. |
 
 ---
@@ -236,7 +237,7 @@ This cross-reference points each software and security workflow at the KXM pages
 *Domain:* Critic-with-gate: reviews public contract compliance and behavioral equivalence; deterministic checks (type checks, tests, build output) remain the fixed gate and are never delegated to a model.
 
 1. **`openai/gpt-6.1-sol`** (1.05M ctx | $2.00 / $10.00) — Deep symbolic verification that AST refactors maintain behavioral equivalence. This is the CLI critic tier in harness routing.
-2. **`openai/gpt-5.6-sol`** (1.05M ctx | $4.00 / $20.00) — Reviews compiler and type-checker cascades against API contracts.
+2. **`openai/gpt-5.6-sol`** (1.05M ctx | $5.00 / $30.00) — Reviews compiler and type-checker cascades against API contracts.
 3. **`openai/gpt-6.1-terra`** (1.05M ctx | $1.00 / $5.00) — Third CLI-critic fallback. Cost-sensitive type-cascade and semantic regression review. Primary and backup stay GPT-6.1 Sol and GPT-5.6 Sol.
 4. **`anthropic/claude-opus-5`** (1M ctx | $5.00 / $25.00) — Verifies backwards compatibility and deprecation notices across public APIs.
 5. **`mistralai/devstral-2512`** (262k ctx | $0.40 / $2.00) — Fast lint rule and syntax compliance review.
@@ -300,7 +301,7 @@ This cross-reference points each software and security workflow at the KXM pages
 *Domain:* Conducts STRIDE threat assessments, reviews IAM least-privilege policies, mTLS boundaries, and zero-trust architectures.
 
 1. **`anthropic/claude-fable-5.1`** (1M ctx | $10.00 / $50.00) — Architecture and permissions review; zero-trust network modeling.
-2. **`openai/gpt-5.6-sol`** (1.05M ctx | $4.00 / $20.00) — Auth token and protocol threat analysis.
+2. **`openai/gpt-5.6-sol`** (1.05M ctx | $5.00 / $30.00) — Auth token and protocol threat analysis.
 3. **`openai/gpt-6-astra-pro`** (1.05M ctx | $10.00 / $50.00) — Enterprise IAM and cloud privilege escalation modeling.
 4. **`anthropic/claude-opus-5`** (1M ctx | $5.00 / $25.00) — STRIDE threat matrix synthesis and compliance verification.
 5. **`qwen/qwen3.7-plus`** (1M ctx | $0.32 / $1.28) — Full-infrastructure vulnerability surface analysis.
@@ -336,7 +337,7 @@ This cross-reference points each software and security workflow at the KXM pages
 *Domain:* Independent peer-review; challenges unvalidated assumptions, prevents architectural drift, and verifies contracts.
 
 1. **`anthropic/claude-fable-5.1`** (1M ctx | $10.00 / $50.00) — Architecture and permissions criticism.
-2. **`openai/gpt-5.6-sol`** (1.05M ctx | $4.00 / $20.00) — CLI, protocol and contract criticism.
+2. **`openai/gpt-5.6-sol`** (1.05M ctx | $5.00 / $30.00) — CLI, protocol and contract criticism.
 3. **`z-ai/glm-5.3`** (1.05M ctx | $0.08 / $3.60) — 1.05M context full-stack protocol audit.
 4. **`openai/gpt-6-astra-pro`** (1.05M ctx | $10.00 / $50.00) — Enterprise RFC compliance verification.
 5. **`qwen/qwen3.8-max-0902`** (1M ctx | $2.00 / $6.00) — Independent open-weights architectural validation.
@@ -357,7 +358,7 @@ This cross-reference points each software and security workflow at the KXM pages
 
 1. **`anthropic/claude-fable-5.1`** (1M ctx | $10.00 / $50.00) — Audits authority, permissions, and lifecycle models against actual behavior.
 2. **`qwen/qwen3.7-plus`** (1M ctx | $0.32 / $1.28) — High-throughput cross-referencing between source code symbols and markdown documentation.
-3. **`openai/gpt-5.6-sol`** (1.05M ctx | $4.00 / $20.00) — Precision auditing of CLI commands, flags, schema definitions, and environment variables.
+3. **`openai/gpt-5.6-sol`** (1.05M ctx | $5.00 / $30.00) — Precision auditing of CLI commands, flags, schema definitions, and environment variables.
 4. **`qwen/qwen3.8-max-0902`** (1M ctx | $2.00 / $6.00) — Broad codebase auditing against guides, tutorials, and operational manuals.
 5. **`z-ai/glm-5.3`** (1.05M ctx | $0.08 / $3.60) — Long-context consistency verification across multi-document doc trees.
 
@@ -380,7 +381,7 @@ This cross-reference points each software and security workflow at the KXM pages
 *Domain:* Critic-with-gate: the architecture critic verifies authority and permission wording; the CLI critic verifies command and flag accuracy; a deterministic docs lint remains the fixed gate.
 
 1. **`anthropic/claude-fable-5.1`** (1M ctx | $10.00 / $50.00) — Verifies security, governance, and authority wording.
-2. **`openai/gpt-5.6-sol`** (1.05M ctx | $4.00 / $20.00) — Verifies CLI command accuracy, flag syntax, and documentation formatting.
+2. **`openai/gpt-5.6-sol`** (1.05M ctx | $5.00 / $30.00) — Verifies CLI command accuracy, flag syntax, and documentation formatting.
 3. **`anthropic/claude-opus-5`** (1M ctx | $5.00 / $25.00) — Rigorous editorial review for clarity, technical completeness, and tone consistency.
 4. **`qwen/qwen3.7-plus`** (1M ctx | $0.32 / $1.28) — Systematic verification of cross-document links and anchor consistency.
 5. **`mistralai/devstral-2512`** (262k ctx | $0.40 / $2.00) — Rapid lint rule compliance and syntax verification.
@@ -489,7 +490,7 @@ This cross-reference points each software and security workflow at the KXM pages
 *Domain:* The Elm Architecture (TEA) in Bubbletea, Tokio event loops in Rust, raw mode stdin demuxing, Vim modal keymaps, and signal trapping.
 
 1. **`openai/gpt-5.3-codex`** (400k ctx | $1.75 / $14.00) — Flawless asynchronous event loop (Tokio/TEA) and POSIX termios handling.
-2. **`openai/gpt-5.6-sol`** (1.05M ctx | $4.00 / $20.00) — Flagship CLI and sub-process navigation specialist; signal cleanup.
+2. **`openai/gpt-5.6-sol`** (1.05M ctx | $5.00 / $30.00) — Flagship CLI and sub-process navigation specialist; signal cleanup.
 3. **`qwen/qwen3.7-plus`** (1M ctx | $0.32 / $1.28) — High-precision Rust/Go async event handling and state dispatch.
 4. **`anthropic/claude-opus-5`** (1M ctx | $5.00 / $25.00) — Complex modal keybinding architectures (Vim/Emacs emulation).
 5. **`anthropic/claude-sonnet-5`** (1M ctx | $2.00 / $10.00) — Clean command routing and keyboard navigation schemas.
@@ -568,7 +569,7 @@ This cross-reference points each software and security workflow at the KXM pages
 2. **`bytedance-seed/seed-2-1-turbo`** (262k ctx | $0.50 / $2.50) — Native diffusion tuning; outputs compact, weighted prompts with motion velocity vectors.
 3. **`anthropic/claude-sonnet-5`** (1M ctx | $2.00 / $10.00) — Complex camera motion prompting (e.g., *dolly zoom with 45° pan*) without semantic drift.
 4. **`qwen/qwen3.8-max-0902`** (1M ctx | $2.00 / $6.00) — 2.4T multimodal MoE tuned across global generative video backends (Wan, Kling, Sora, Runway).
-5. **`openai/gpt-5.6-sol-pro`** (1.05M ctx | $4.00 / $20.00) — Strict schema compliance for programmatic video generation APIs.
+5. **`openai/gpt-5.6-sol-pro`** (1.05M ctx | $5.00 / $30.00) — Strict schema compliance for programmatic video generation APIs.
 
 #### Role: Visual Continuity Engine
 
@@ -579,7 +580,7 @@ This cross-reference points each software and security workflow at the KXM pages
 1. **`google/gemini-3.1-pro-preview`** (1.05M ctx | $2.00 / $12.00) — Native multi-image/video reasoning; cross-references character turnarounds across a 1M token context.
 2. **`google/gemini-3.8-flash`** (1.05M ctx | $0.825 / $4.125) — Real-time frame-by-frame similarity scoring and spatial discrepancy detection.
 3. **`qwen/qwen3.8-max-0902`** (1M ctx | $2.00 / $6.00) — Fine-grained texture, logo, and wardrobe consistency tracking.
-4. **`z-ai/glm-5.3-flash`** (1.05M ctx | $0.0269 / $0.0996) — Ultra-low-cost screening gate across high-volume rendering batches.
+4. **`z-ai/glm-5.3-flash`** (1.05M ctx | $0.15 / $0.50) — Ultra-low-cost screening gate across high-volume rendering batches.
 5. **`openai/gpt-5.4-image-2`** (272k ctx | $8.00 / $15.00) — *Image Output Engine*; generates in-painted corrective reference keyframes.
 
 #### Role: Video QA Defect Inspector
@@ -588,7 +589,7 @@ This cross-reference points each software and security workflow at the KXM pages
 
 *Domain:* Scans raw video renders for frame flicker, non-physical deformations, temporal morphing, and anatomical glitches.
 
-1. **`z-ai/glm-5.3-flash`** (1.05M ctx | $0.0269 / $0.0996) — **Tier-0 Primary Ingestion Gate**; 1.05M native video context at $0.0269/M prompt. The OpenRouter list price for this id is volatile.
+1. **`z-ai/glm-5.3-flash`** (1.05M ctx | $0.15 / $0.50) — **Tier-0 Primary Ingestion Gate**; 1.05M native video context at $0.15/M prompt. The OpenRouter list price for this id is volatile.
 2. **`google/gemini-3.8-flash`** (1.05M ctx | $0.825 / $4.125) — Fast, reliable defect classification and timestamp annotation.
 3. **`google/gemini-3.1-pro-preview`** (1.05M ctx | $2.00 / $12.00) — Escalation arbiter for subtle temporal and physical artifact validation.
 4. **`qwen/qwen3.8-max-0902`** (1M ctx | $2.00 / $6.00) — Evaluates physics continuity (fluid dynamics, shadows, reflections).
@@ -604,7 +605,7 @@ This cross-reference points each software and security workflow at the KXM pages
 2. **`google/lyria-3-pro-preview`** (1.05M ctx | $0.08 / song) — Generates high-fidelity 48kHz audio and scoring directly from visual prompts.
 3. **`openai/gpt-audio`** (128k ctx | $2.50 / $10.00) — Native speech and audio synthesis; cadence and vocal inflection alignment.
 4. **`anthropic/claude-sonnet-5`** (1M ctx | $2.00 / $10.00) — Authors time-indexed EDL/FCPXML sound design cue sheets.
-5. **`openai/gpt-5.6-sol-pro`** (1.05M ctx | $4.00 / $20.00) — Orchestrates multi-channel frequency and ducking parameter hierarchies.
+5. **`openai/gpt-5.6-sol-pro`** (1.05M ctx | $5.00 / $30.00) — Orchestrates multi-channel frequency and ducking parameter hierarchies.
 
 ---
 
@@ -621,7 +622,7 @@ This cross-reference points each software and security workflow at the KXM pages
 *Domain:* Ingests 1–4 hour recordings, identifying viral hooks, high-retention segments, and standalone topics.
 
 1. **`google/gemini-3.8-flash`** (1.05M ctx | $0.825 / $4.125) — Scans multi-hour video/audio streams; extracts timestamped clips at sub-$0.50 cost per hour.
-2. **`z-ai/glm-5.3-flash`** (1.05M ctx | $0.0269 / $0.0996) — 1.05M context for bulk background indexing of livestreams.
+2. **`z-ai/glm-5.3-flash`** (1.05M ctx | $0.15 / $0.50) — 1.05M context for bulk background indexing of livestreams.
 3. **`google/gemini-3.1-pro-preview`** (1.05M ctx | $2.00 / $12.00) — Deep semantic extraction for complex lectures and technical panels.
 4. **`qwen/qwen3.8-max-0902`** (1M ctx | $2.00 / $6.00) — Correlates audience physical cues (laughter, applause) with audio punchlines.
 5. **`moonshotai/kimi-k3.1-pro`** (1.05M ctx | $2.00 / $10.00) — Long-horizon needle-in-a-haystack topic retrieval across long discussions. Slow; not an interactive model.
@@ -648,7 +649,7 @@ This cross-reference points each software and security workflow at the KXM pages
 2. **`mistralai/mistral-large-2512`** (262k ctx | $0.50 / $1.50) — Cost-effective structured JSON/ASS subtitle styling and localization.
 3. **`anthropic/claude-sonnet-5`** (1M ctx | $2.00 / $10.00) — Polished typography formatting, emphasis palettes, and social pacing.
 4. **`qwen/qwen3.8-flash`** (1M ctx | $0.15 / $0.47) — Real-time formatting of raw Whisper transcripts into styled subtitle chunks.
-5. **`openai/gpt-5.6-sol-pro`** (1.05M ctx | $4.00 / $20.00) — Precise timing verification and deterministic subtitle schema alignment.
+5. **`openai/gpt-5.6-sol-pro`** (1.05M ctx | $5.00 / $30.00) — Precise timing verification and deterministic subtitle schema alignment.
 
 ---
 
@@ -680,7 +681,7 @@ This cross-reference points each software and security workflow at the KXM pages
 2. **`google/gemini-3.8-flash`** (1.05M ctx | $0.825 / $4.125) — Fast automated gatekeeper in rendering CI/CD; catches black frames and desync.
 3. **`meta/muse-spark-1.3`** (1.05M ctx | $1.25 / $4.25) — Native audio/video inspection of loudness dynamics and visual pacing.
 4. **`qwen/qwen3.8-max-0902`** (1M ctx | $2.00 / $6.00) — High spatial resolution checks for color clipping and compression banding.
-5. **`z-ai/glm-5.3-flash`** (1.05M ctx | $0.0269 / $0.0996) — High-throughput preliminary broadcast screening.
+5. **`z-ai/glm-5.3-flash`** (1.05M ctx | $0.15 / $0.50) — High-throughput preliminary broadcast screening.
 
 ---
 
@@ -734,9 +735,9 @@ This cross-reference points each software and security workflow at the KXM pages
 
 1. **`google/gemini-3.8-flash`** (1.05M ctx | $0.825 / $4.125) — Visual chart layout and structured Vega-Lite/ECharts JSON.
 2. **`qwen/qwen3.8-flash`** (1M ctx | $0.15 / $0.47) — Ultra-fast, low-cost dashboard widget JSON generation.
-3. **`z-ai/glm-5.3-flash`** (1.05M ctx | $0.0269 / $0.0996) — High-throughput dashboard data series formatting.
+3. **`z-ai/glm-5.3-flash`** (1.05M ctx | $0.15 / $0.50) — High-throughput dashboard data series formatting.
 4. **`anthropic/claude-sonnet-5`** (1M ctx | $2.00 / $10.00) — Executive visual narrative and metric layout design.
-5. **`openai/gpt-5.6-sol-pro`** (1.05M ctx | $4.00 / $20.00) — Strict schema compliance for BI embedded frameworks.
+5. **`openai/gpt-5.6-sol-pro`** (1.05M ctx | $5.00 / $30.00) — Strict schema compliance for BI embedded frameworks.
 
 ---
 
@@ -799,7 +800,7 @@ This cross-reference points each software and security workflow at the KXM pages
 1. **`openai/o3`** (200k ctx | $2.00 / $8.00) — Zero-hallucination arithmetic audit and ledger balance reconciliation.
 2. **`deepseek/deepseek-r1-0528`** (164k ctx | $0.50 / $2.15) — High-speed variance detection and formula recalculation.
 3. **`anthropic/claude-opus-5`** (1M ctx | $5.00 / $25.00) — Full financial audit report synthesis and regulatory commentary.
-4. **`openai/gpt-5.6-sol-pro`** (1.05M ctx | $4.00 / $20.00) — Audit compliance verification against accounting standards.
+4. **`openai/gpt-5.6-sol-pro`** (1.05M ctx | $5.00 / $30.00) — Audit compliance verification against accounting standards.
 5. **`openai/gpt-6-astra-pro`** (1.05M ctx | $10.00 / $50.00) — Complex tax and holding company consolidation.
 
 ---
@@ -1000,7 +1001,7 @@ This cross-reference points each software and security workflow at the KXM pages
 
 1. **`qwen/qwen3.7-flash`** (1M ctx | $0.03 / $0.13) — **Tier-0 Primary Streaming Gate**; 1M context at $0.03/M prompt.
 2. **`deepseek/deepseek-v4-flash-0731`** (1.05M ctx | $0.059 / $0.30) — High-throughput anomaly classification in 1.05M context.
-3. **`z-ai/glm-5.3-flash`** (1.05M ctx | $0.0269 / $0.0996) — High-speed log aggregation and pattern recognition.
+3. **`z-ai/glm-5.3-flash`** (1.05M ctx | $0.15 / $0.50) — High-speed log aggregation and pattern recognition.
 4. **`google/gemini-3.1-flash-lite`** (1.05M ctx | $0.25 / $1.50) — Multimodal metric graph and trace ingestion.
 5. **`amazon/nova-2-lite-v1`** (1M ctx | $0.30 / $2.50) — Resilient secondary cloud telemetry classifier.
 
@@ -1078,7 +1079,7 @@ This cross-reference points each software and security workflow at the KXM pages
 
 *Domain:* Authors exploit PoCs, executes mutation testing, and ensures patches introduce zero bypass vectors.
 
-1. **`openai/gpt-5.6-sol-pro`** (1.05M ctx | $4.00 / $20.00) — Pro reasoning mode; probes candidate fixes with adversarial bypass payloads.
+1. **`openai/gpt-5.6-sol-pro`** (1.05M ctx | $5.00 / $30.00) — Pro reasoning mode; probes candidate fixes with adversarial bypass payloads.
 2. **`openai/o3`** (200k ctx | $2.00 / $8.00) — Fuzzing parameter generation and mathematical boundary mutation testing.
 3. **`anthropic/claude-opus-5`** (1M ctx | $5.00 / $25.00) — Unforgiving security critic; catches incomplete sanitization and secondary injections.
 4. **`nvidia/nemotron-3-ultra-550b-a55b`** (262k ctx | $0.60 / $2.40) — 550B MoE frontier open reasoning model for vulnerability search.

@@ -225,6 +225,17 @@ All notable user-facing changes are documented here. The project follows [Semant
 
 ### Changed
 
+- **OpenRouter list prices for Gemini 4 Carbon and Argon, GPT-5.6 Sol, and GLM 5.3 Flash.**
+  Verified against `https://openrouter.ai/api/v1/models` on 2026-12-03.
+  `.kxm/prices.yaml` is dated 2026-12-03. `google/gemini-4-carbon` and
+  `google/gemini-4-argon` (high, medium, and low share the Argon anchor) are
+  $4 / $20 per 1M tokens (batch $2 / $10, cache read $0.20, cache write $0.375).
+  `openai/gpt-5.6-sol` and `openai/gpt-5.6-sol-pro` are $5 / $30 (batch
+  $2.50 / $15, cache read $0.50, cache write $6.25).
+  `openrouter/z-ai/glm-5.3-flash` is $0.15 / $0.50 (cache read $0.03). That
+  list price is volatile. The `zai-coding-cn` coding-plan row is unchanged.
+  Writer, planner, and critic rosters are unchanged.
+
 - **Model catalog prices for GPT-6.2, Fable 5.2, and Gemini 4 Hydrogen and Carbon.**
   Verified against `https://openrouter.ai/api/v1/models` on 2026-11-18.
   `.kxm/prices.yaml` is dated 2026-11-18. `openai/gpt-6.2-sol` and

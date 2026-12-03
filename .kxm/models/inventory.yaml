@@ -3238,15 +3238,15 @@ models:
       - openrouter
       - nous
     standard:
-      inputPerMillion: 2
-      outputPerMillion: 10
-      cacheReadPerMillion: 0.09999999999999999
-      cacheWritePerMillion: 0.1875
+      inputPerMillion: 4
+      outputPerMillion: 20
+      cacheReadPerMillion: 0.2
+      cacheWritePerMillion: 0.375
     discount:
-      inputPerMillion: 2
-      outputPerMillion: 10
-      cacheReadPerMillion: 0.09999999999999999
-      cacheWritePerMillion: 0.1875
+      inputPerMillion: 4
+      outputPerMillion: 20
+      cacheReadPerMillion: 0.2
+      cacheWritePerMillion: 0.375
   - id: google/gemini-4-argon:batch
     name: "Google: Gemini 4 Argon (batch)"
     contextLength: 1048576
@@ -3261,15 +3261,15 @@ models:
       - openrouter
       - nous
     standard:
-      inputPerMillion: 1
-      outputPerMillion: 5
-      cacheReadPerMillion: 0.049999999999999996
-      cacheWritePerMillion: 0.1875
+      inputPerMillion: 2
+      outputPerMillion: 10
+      cacheReadPerMillion: 0.1
+      cacheWritePerMillion: 0.375
     discount:
-      inputPerMillion: 1
-      outputPerMillion: 5
-      cacheReadPerMillion: 0.049999999999999996
-      cacheWritePerMillion: 0.1875
+      inputPerMillion: 2
+      outputPerMillion: 10
+      cacheReadPerMillion: 0.1
+      cacheWritePerMillion: 0.375
   - id: google/gemini-4-carbon
     name: "Google: Gemini 4 Carbon"
     contextLength: 1048576
@@ -3283,10 +3283,10 @@ models:
     sources:
       - openrouter
     standard:
-      inputPerMillion: 2
-      outputPerMillion: 10
-      cacheReadPerMillion: 0.09999999999999999
-      cacheWritePerMillion: 0.1875
+      inputPerMillion: 4
+      outputPerMillion: 20
+      cacheReadPerMillion: 0.2
+      cacheWritePerMillion: 0.375
   - id: google/gemini-4-carbon:batch
     name: "Google: Gemini 4 Carbon (batch)"
     contextLength: 1048576
@@ -3300,10 +3300,10 @@ models:
     sources:
       - openrouter
     standard:
-      inputPerMillion: 1
-      outputPerMillion: 5
-      cacheReadPerMillion: 0.049999999999999996
-      cacheWritePerMillion: 0.1875
+      inputPerMillion: 2
+      outputPerMillion: 10
+      cacheReadPerMillion: 0.1
+      cacheWritePerMillion: 0.375
   - id: google/gemini-4-hydrogen
     name: "Google: Gemini 4 Hydrogen"
     contextLength: 1048576
@@ -7247,10 +7247,10 @@ models:
       - openrouter
       - nous
     standard:
-      inputPerMillion: 4
-      outputPerMillion: 20
-      cacheReadPerMillion: 0.39999999999999997
-      cacheWritePerMillion: 5
+      inputPerMillion: 5
+      outputPerMillion: 30
+      cacheReadPerMillion: 0.5
+      cacheWritePerMillion: 6.25
     discount:
       inputPerMillion: 4
       outputPerMillion: 20
@@ -7270,10 +7270,10 @@ models:
       - openrouter
       - nous
     standard:
-      inputPerMillion: 4
-      outputPerMillion: 20
-      cacheReadPerMillion: 0.39999999999999997
-      cacheWritePerMillion: 5
+      inputPerMillion: 5
+      outputPerMillion: 30
+      cacheReadPerMillion: 0.5
+      cacheWritePerMillion: 6.25
     discount:
       inputPerMillion: 4
       outputPerMillion: 20
@@ -7293,10 +7293,10 @@ models:
       - openrouter
       - nous
     standard:
-      inputPerMillion: 2
-      outputPerMillion: 10
-      cacheReadPerMillion: 0.19999999999999998
-      cacheWritePerMillion: 2.5
+      inputPerMillion: 2.5
+      outputPerMillion: 15
+      cacheReadPerMillion: 0.25
+      cacheWritePerMillion: 3.125
     discount:
       inputPerMillion: 2
       outputPerMillion: 10
@@ -7316,10 +7316,10 @@ models:
       - openrouter
       - nous
     standard:
-      inputPerMillion: 2
-      outputPerMillion: 10
-      cacheReadPerMillion: 0.19999999999999998
-      cacheWritePerMillion: 2.5
+      inputPerMillion: 2.5
+      outputPerMillion: 15
+      cacheReadPerMillion: 0.25
+      cacheWritePerMillion: 3.125
     discount:
       inputPerMillion: 2
       outputPerMillion: 10
