@@ -32,9 +32,9 @@ function fakePi() {
   return { api, tools, commands };
 }
 
-test("AGENT_COMMANDS is the single source of truth for all 19 agent tools and commands", () => {
-  assert.equal(AGENT_COMMANDS.length, 19);
-  assert.equal(AGENT_COMMANDS_MAP.size, 19);
+test("AGENT_COMMANDS is the single source of truth for all 29 agent tools and commands", () => {
+  assert.equal(AGENT_COMMANDS.length, 29);
+  assert.equal(AGENT_COMMANDS_MAP.size, 29);
 
   const expectedNames = [
     "kxm_list",
@@ -56,6 +56,16 @@ test("AGENT_COMMANDS is the single source of truth for all 19 agent tools and co
     "kxm_state",
     "kxm_episode",
     "kxm_promote",
+    "kxm_browser_status",
+    "kxm_browser_tabs",
+    "kxm_browser_navigate",
+    "kxm_browser_snapshot",
+    "kxm_browser_interact",
+    "kxm_browser_eval",
+    "kxm_browser_screenshot",
+    "kxm_browser_console",
+    "kxm_browser_network",
+    "kxm_browser_cdp",
   ];
 
   assert.deepEqual(
@@ -113,8 +123,12 @@ test("Every command declares a valid group and verb mapping to CLI subcommands",
   const peerCommands = AGENT_COMMANDS.filter((c) => c.group === "peer");
   const workflowCommands = AGENT_COMMANDS.filter((c) => c.group === "workflow");
   const contextCommands = AGENT_COMMANDS.filter((c) => c.group === "context");
+  const browserCommands = AGENT_COMMANDS.filter((c) => c.group === "browser");
 
-  assert.equal(peerCommands.length + workflowCommands.length + contextCommands.length, 19);
+  assert.equal(
+    peerCommands.length + workflowCommands.length + contextCommands.length + browserCommands.length,
+    29,
+  );
 
   assert.deepEqual(
     peerCommands.map((c) => c.verb),
@@ -129,6 +143,11 @@ test("Every command declares a valid group and verb mapping to CLI subcommands",
   assert.deepEqual(
     contextCommands.map((c) => c.verb),
     ["get", "recall", "state", "episode", "promote"],
+  );
+
+  assert.deepEqual(
+    browserCommands.map((c) => c.verb),
+    ["status", "tabs", "navigate", "snapshot", "interact", "eval", "screenshot", "console", "network", "cdp"],
   );
 });
 

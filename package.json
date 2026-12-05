@@ -121,6 +121,7 @@
     ".claude-plugin",
     "plugins/kxm/.claude-plugin",
     "plugins/kxm/.mcp.json",
+    "plugins/kxm/browser-extension",
     "plugins/kxm/package.json",
     "plugins/kxm/README.md",
     "plugins/kxm/dist",

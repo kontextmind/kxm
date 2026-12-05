@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSy
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { HubClient, HubHttpError } from "./client.ts";
+import { executeBrowserTool } from "./browser-bridge.ts";
 import { IMPROVEMENT_AREAS } from "./protocol.ts";
 import { JOURNAL_CATEGORIES } from "./workflow.ts";
 import type {
@@ -103,8 +104,8 @@ export function forwardedHops(
 export interface AgentCommand {
   /** Tool name exposed in MCP and Pi, e.g. "kxm_send" */
   name: string;
-  /** Primary CLI group, e.g. "peer" or "workflow" or "context" */
-  group: "peer" | "workflow" | "context";
+  /** Primary CLI group, e.g. "peer", "workflow", "context", or "browser" */
+  group: "peer" | "workflow" | "context" | "browser";
   /** Subcommand verb in CLI, e.g. "send" or "checkpoint" */
   verb: string;
   /** Label for UI displays */
@@ -894,6 +895,240 @@ export const AGENT_COMMANDS: readonly AgentCommand[] = [
       });
     },
   },
+  {
+    name: "kxm_browser_status",
+    group: "browser",
+    verb: "status",
+    label: "Browser bridge status",
+    description: "Check KXM Browser Bridge relay status, whether the Brave/Chromium extension is connected, and list attached tabs with console/network counts.",
+    parameters: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_status", args);
+    },
+  },
+  {
+    name: "kxm_browser_tabs",
+    group: "browser",
+    verb: "tabs",
+    label: "Manage browser tabs",
+    description: "List, open, close, attach, or detach Brave/Chromium tabs via the KXM Browser Bridge extension.",
+    parameters: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["list", "open", "close", "attach", "detach"],
+          description: "Tab action to perform (default: list)",
+          default: "list",
+        },
+        tabId: { type: "integer", description: "Target tab ID (required for close/detach; defaults to active tab for attach)" },
+        url: { type: "string", description: "URL to open when action is 'open'" },
+        active: { type: "boolean", description: "Whether to focus the newly opened tab (default: true)" },
+        attach: { type: "boolean", description: "Whether to immediately attach the debugger to a newly opened tab (default: true)" },
+      },
+      additionalProperties: false,
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_tabs", args);
+    },
+  },
+  {
+    name: "kxm_browser_navigate",
+    group: "browser",
+    verb: "navigate",
+    label: "Navigate browser tab",
+    description: "Navigate an attached browser tab to a URL or go back, forward, or reload.",
+    parameters: {
+      type: "object",
+      properties: {
+        url: { type: "string", description: "Destination URL when action is 'goto'" },
+        action: {
+          type: "string",
+          enum: ["goto", "back", "forward", "reload"],
+          description: "Navigation action (default: goto)",
+          default: "goto",
+        },
+        tabId: { type: "integer", description: "Optional attached tab ID (defaults to active attached tab)" },
+        waitUntilLoad: { type: "boolean", description: "Wait for document load to complete before returning (default: true)" },
+      },
+      additionalProperties: false,
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_navigate", args);
+    },
+  },
+  {
+    name: "kxm_browser_snapshot",
+    group: "browser",
+    verb: "snapshot",
+    label: "Snapshot browser DOM",
+    description: "Inspect an attached page's URL, title, viewport, visible text, and interactive elements with CSS selectors and bounding boxes.",
+    parameters: {
+      type: "object",
+      properties: {
+        tabId: { type: "integer", description: "Optional attached tab ID" },
+        maxTextChars: { type: "integer", minimum: 100, maximum: 50000, description: "Max visible page text characters to return (default: 8000)" },
+        maxElements: { type: "integer", minimum: 1, maximum: 500, description: "Max interactive elements to return (default: 120)" },
+      },
+      additionalProperties: false,
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_snapshot", args);
+    },
+  },
+  {
+    name: "kxm_browser_interact",
+    group: "browser",
+    verb: "interact",
+    label: "Interact with browser page",
+    description: "Click an element or coordinate, type into an input, press a key, or wait for a selector/text/URL condition in an attached tab.",
+    parameters: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["click", "type", "press_key", "wait_for"],
+          description: "Interaction to perform",
+        },
+        selector: { type: "string", description: "CSS selector for click, type, or wait_for" },
+        x: { type: "number", description: "Viewport X coordinate for click" },
+        y: { type: "number", description: "Viewport Y coordinate for click" },
+        button: { type: "string", enum: ["left", "right", "middle"], description: "Mouse button for click (default: left)" },
+        clickCount: { type: "integer", minimum: 1, maximum: 3, description: "Click count (1=single, 2=double)" },
+        text: { type: "string", description: "Text to type (for type) or visible text to match (for wait_for)" },
+        clear: { type: "boolean", description: "Clear existing input value before typing (default: true)" },
+        submit: { type: "boolean", description: "Press Enter after typing (default: false)" },
+        key: { type: "string", description: "Key name for press_key (e.g. Enter, Escape, Tab, ArrowDown)" },
+        modifiers: {
+          type: "array",
+          items: { type: "string", enum: ["Alt", "Control", "Meta", "Shift"] },
+          description: "Optional modifier keys for press_key",
+        },
+        state: { type: "string", enum: ["visible", "hidden", "attached"], description: "Selector state for wait_for (default: visible)" },
+        urlIncludes: { type: "string", description: "Substring that window.location.href must contain for wait_for" },
+        timeoutMs: { type: "integer", minimum: 100, maximum: 60000, description: "Timeout in ms for wait_for (default: 10000)" },
+        tabId: { type: "integer", description: "Optional attached tab ID" },
+      },
+      required: ["action"],
+      additionalProperties: false,
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_interact", args);
+    },
+  },
+  {
+    name: "kxm_browser_eval",
+    group: "browser",
+    verb: "eval",
+    label: "Evaluate browser JS",
+    description: "Evaluate a JavaScript expression in the attached tab via CDP Runtime.evaluate and return its JSON-serialized value.",
+    parameters: {
+      type: "object",
+      properties: {
+        expression: { type: "string", description: "JavaScript expression or IIFE to evaluate in the page context" },
+        tabId: { type: "integer", description: "Optional attached tab ID" },
+        awaitPromise: { type: "boolean", description: "Await if the expression evaluates to a Promise (default: true)" },
+      },
+      required: ["expression"],
+      additionalProperties: false,
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_eval", args);
+    },
+  },
+  {
+    name: "kxm_browser_screenshot",
+    group: "browser",
+    verb: "screenshot",
+    label: "Capture browser screenshot",
+    description: "Capture a PNG or JPEG screenshot of an attached browser tab via CDP Page.captureScreenshot, optionally saving to disk.",
+    parameters: {
+      type: "object",
+      properties: {
+        tabId: { type: "integer", description: "Optional attached tab ID" },
+        fullPage: { type: "boolean", description: "Capture full scrollable page instead of viewport only (default: false)" },
+        format: { type: "string", enum: ["png", "jpeg"], description: "Image format (default: png)" },
+        quality: { type: "integer", minimum: 1, maximum: 100, description: "JPEG quality (1-100)" },
+        savePath: { type: "string", description: "Optional local file path to save the screenshot" },
+      },
+      additionalProperties: false,
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_screenshot", args);
+    },
+  },
+  {
+    name: "kxm_browser_console",
+    group: "browser",
+    verb: "console",
+    label: "Read browser console logs",
+    description: "Read captured console logs and uncaught exceptions from an attached browser tab.",
+    parameters: {
+      type: "object",
+      properties: {
+        tabId: { type: "integer", description: "Optional attached tab ID" },
+        level: {
+          type: "string",
+          enum: ["all", "error", "warning", "log", "info", "debug"],
+          description: "Filter logs by severity level (default: all)",
+          default: "all",
+        },
+        limit: { type: "integer", minimum: 1, maximum: 500, description: "Max log entries to return (default: 100)" },
+        clear: { type: "boolean", description: "Clear the console buffer after reading (default: false)" },
+      },
+      additionalProperties: false,
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_console", args);
+    },
+  },
+  {
+    name: "kxm_browser_network",
+    group: "browser",
+    verb: "network",
+    label: "Inspect browser network traffic",
+    description: "List captured network requests/responses for an attached tab, or fetch a response body by requestId.",
+    parameters: {
+      type: "object",
+      properties: {
+        tabId: { type: "integer", description: "Optional attached tab ID" },
+        urlIncludes: { type: "string", description: "Filter requests whose URL contains this substring" },
+        onlyFailed: { type: "boolean", description: "Return only failed or >= 400 status requests (default: false)" },
+        limit: { type: "integer", minimum: 1, maximum: 500, description: "Max requests to return (default: 100)" },
+        clear: { type: "boolean", description: "Clear captured network entries after reading (default: false)" },
+        requestId: { type: "string", description: "If provided, fetch the response body for this CDP requestId via Network.getResponseBody" },
+        maxBytes: { type: "integer", minimum: 1, maximum: 1048576, description: "Max response body bytes when requestId is set (default: 100000)" },
+      },
+      additionalProperties: false,
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_network", args);
+    },
+  },
+  {
+    name: "kxm_browser_cdp",
+    group: "browser",
+    verb: "cdp",
+    label: "Send raw CDP command",
+    description: "Send any Chrome DevTools Protocol command directly to an attached browser tab (e.g. DOM.getDocument, Performance.getMetrics).",
+    parameters: {
+      type: "object",
+      properties: {
+        method: { type: "string", description: "CDP method name (e.g. Page.reload, Network.getCookies)" },
+        params: { type: "object", description: "Optional CDP parameters object", additionalProperties: true },
+        tabId: { type: "integer", description: "Optional attached tab ID" },
+      },
+      required: ["method"],
+      additionalProperties: false,
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_cdp", args);
+    },
+  },
 ];
 
 export const AGENT_COMMANDS_MAP: ReadonlyMap<string, AgentCommand> = new Map(
@@ -1168,6 +1403,11 @@ export function isToolAllowed(commandName: string, policy?: ToolPolicy): boolean
       "kxm_workflow_record",
       "kxm_workflow_wait",
       "kxm_promote",
+      "kxm_browser_tabs",
+      "kxm_browser_navigate",
+      "kxm_browser_interact",
+      "kxm_browser_eval",
+      "kxm_browser_cdp",
     ];
     if (mutating.includes(canonical)) return false;
   }

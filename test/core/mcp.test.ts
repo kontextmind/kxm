@@ -162,6 +162,16 @@ test("bundled MCP server initializes and publishes the mesh tool catalog", async
       "kxm_state",
       "kxm_episode",
       "kxm_promote",
+      "kxm_browser_status",
+      "kxm_browser_tabs",
+      "kxm_browser_navigate",
+      "kxm_browser_snapshot",
+      "kxm_browser_interact",
+      "kxm_browser_eval",
+      "kxm_browser_screenshot",
+      "kxm_browser_console",
+      "kxm_browser_network",
+      "kxm_browser_cdp",
     ],
   );
   const sendTool = tools.find((tool) => tool.name === "kxm_send")!;
