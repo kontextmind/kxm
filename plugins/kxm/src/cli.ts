@@ -30,11 +30,18 @@ import { discoverKxmProjectRoot } from "./project-config.ts";
 import { JOURNAL_CATEGORIES } from "./workflow.ts";
 import { ensureKxmSupervisor, kxmRuntimeRequest } from "./runtime-supervisor.ts";
 import { projectRuntimeOwnsRun } from "./runtime-store.ts";
+import {
+  getOrCreateBrowserBridgeToken,
+  resolveBrowserBridgePort,
+  resolveBrowserBridgeTokenPath,
+  resolveBrowserExtensionDir,
+} from "./browser-bridge.ts";
 
 // Submodule imports
 import {
   CLI_RESULT_SCHEMA,
   print,
+  printUnredacted,
   refuseDryRun,
   runtimeFrom,
   redactConfiguredValues,
@@ -1523,6 +1530,48 @@ function createProgram(ctx: CliContext, result: { code: number }, argv: readonly
     .option("--token <token>", "Session token for mutation authentication")
     .action(async function studioServeAction(this: Command, options: { port?: string; host?: string; token?: string }) {
       result.code = await cmdStudioServe(runtimeFrom(ctx, this), options);
+    });
+
+  const browserBridgeCmd = addGlobalOptions(
+    program.command("browser-bridge").description("Brave/Chromium Browser Bridge extension and MCP relay utilities"),
+  );
+  browserBridgeCmd.helpCommand("help", "Show browser-bridge help");
+  addGlobalOptions(browserBridgeCmd.command("path").description("Print the unpacked browser extension directory path"))
+    .action(async function browserBridgePathAction(this: Command) {
+      const runtime = runtimeFrom(ctx, this);
+      const extensionDir = resolveBrowserExtensionDir();
+      print(runtime.io, runtime.json, { ok: true, command: "browser-bridge.path", extensionDir }, extensionDir);
+    });
+  addGlobalOptions(browserBridgeCmd.command("token").description("Print or locate the browser-bridge authentication token"))
+    .option("--path", "Print only the token file path instead of the token value")
+    .action(async function browserBridgeTokenAction(this: Command, options: { path?: boolean }) {
+      const runtime = runtimeFrom(ctx, this);
+      const tokenPath = resolveBrowserBridgeTokenPath(runtime.env);
+      if (options.path) {
+        print(runtime.io, runtime.json, { ok: true, command: "browser-bridge.token", tokenPath }, tokenPath);
+        return;
+      }
+      const token = getOrCreateBrowserBridgeToken(runtime.env);
+      printUnredacted(
+        runtime.io,
+        runtime.json,
+        { ok: true, command: "browser-bridge.token", tokenPath, token },
+        `${token}\n`,
+      );
+    });
+  addGlobalOptions(browserBridgeCmd.command("status").description("Show browser-bridge configuration paths and relay port"))
+    .action(async function browserBridgeStatusAction(this: Command) {
+      const runtime = runtimeFrom(ctx, this);
+      const extensionDir = resolveBrowserExtensionDir();
+      const tokenPath = resolveBrowserBridgeTokenPath(runtime.env);
+      const port = resolveBrowserBridgePort(runtime.env);
+      const payload = { ok: true, command: "browser-bridge.status", port, extensionDir, tokenPath };
+      print(
+        runtime.io,
+        runtime.json,
+        payload,
+        `port=${port}\nextension=${extensionDir}\ntokenPath=${tokenPath}`,
+      );
     });
 
   return program;

@@ -2987,7 +2987,7 @@ var require_compile = __commonJS({
       const schOrFunc = root.refs[ref];
       if (schOrFunc)
         return schOrFunc;
-      let _sch = resolve9.call(this, root, ref);
+      let _sch = resolve10.call(this, root, ref);
       if (_sch === void 0) {
         const schema = (_a = root.localRefs) === null || _a === void 0 ? void 0 : _a[ref];
         const { schemaId } = this.opts;
@@ -3014,7 +3014,7 @@ var require_compile = __commonJS({
     function sameSchemaEnv(s1, s2) {
       return s1.schema === s2.schema && s1.root === s2.root && s1.baseId === s2.baseId;
     }
-    function resolve9(root, ref) {
+    function resolve10(root, ref) {
       let sch;
       while (typeof (sch = this.refs[ref]) == "string")
         ref = sch;
@@ -3839,7 +3839,7 @@ var require_fast_uri = __commonJS({
       }
       return uri;
     }
-    function resolve9(baseURI, relativeURI, options) {
+    function resolve10(baseURI, relativeURI, options) {
       const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
       const {
         parsed: baseParsed,
@@ -4201,7 +4201,7 @@ var require_fast_uri = __commonJS({
     var fastUri = {
       SCHEMES,
       normalize,
-      resolve: resolve9,
+      resolve: resolve10,
       resolveComponent,
       equal,
       serialize,
@@ -14779,11 +14779,11 @@ var require_dist = __commonJS({
 });
 
 // plugins/kxm/src/hub.ts
-import { createHash as createHash5, createHmac as createHmac2 } from "node:crypto";
-import { existsSync as existsSync6 } from "node:fs";
-import { createServer } from "node:http";
+import { createHash as createHash6, createHmac as createHmac2 } from "node:crypto";
+import { existsSync as existsSync7 } from "node:fs";
+import { createServer as createServer2 } from "node:http";
 import { isIP } from "node:net";
-import { dirname as dirname6, join as join6, resolve as resolve6 } from "node:path";
+import { dirname as dirname7, join as join7, resolve as resolve7 } from "node:path";
 
 // plugins/kxm/src/protocol.ts
 import { randomUUID } from "node:crypto";
@@ -15778,7 +15778,7 @@ function workflowScopeExtras(operation, assignedCoordinatorName) {
 }
 
 // plugins/kxm/src/commands.ts
-import { createHash as createHash3, randomUUID as randomUUID2, timingSafeEqual } from "node:crypto";
+import { createHash as createHash4, randomUUID as randomUUID3, timingSafeEqual as timingSafeEqual2 } from "node:crypto";
 
 // plugins/kxm/src/workflow.ts
 import { createHash as createHash2, createHmac } from "node:crypto";
@@ -17049,6 +17049,693 @@ var HubHttpError = class extends Error {
   }
 };
 
+// plugins/kxm/src/browser-bridge.ts
+import { createHash as createHash3, randomBytes, randomUUID as randomUUID2, timingSafeEqual } from "node:crypto";
+import { chmodSync, existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { homedir } from "node:os";
+import { dirname as dirname3, join as join3, resolve as resolve2 } from "node:path";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
+var DEFAULT_BROWSER_BRIDGE_HOST = "127.0.0.1";
+var DEFAULT_BROWSER_BRIDGE_PORT = 17339;
+var WS_MAGIC_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+function resolveBrowserBridgeTokenPath(env = process.env) {
+  const override = env.KXM_BROWSER_BRIDGE_TOKEN_PATH?.trim();
+  if (override) return resolve2(override);
+  const configDir2 = env.KXM_USER_CONFIG_DIR?.trim() || join3(homedir(), ".config", "kxm");
+  return join3(resolve2(configDir2), "browser-bridge.token");
+}
+function getOrCreateBrowserBridgeToken(env = process.env) {
+  const envToken = env.KXM_BROWSER_BRIDGE_TOKEN?.trim();
+  if (envToken) return envToken;
+  const tokenPath = resolveBrowserBridgeTokenPath(env);
+  if (existsSync3(tokenPath)) {
+    const existing = readFileSync2(tokenPath, "utf8").trim();
+    if (existing) return existing;
+  }
+  mkdirSync(dirname3(tokenPath), { recursive: true, mode: 448 });
+  const token = randomBytes(32).toString("hex");
+  writeFileSync(tokenPath, `${token}
+`, { encoding: "utf8", mode: 384 });
+  try {
+    chmodSync(tokenPath, 384);
+  } catch {
+  }
+  return token;
+}
+function resolveBrowserBridgePort(env = process.env) {
+  const raw = env.KXM_BROWSER_BRIDGE_PORT?.trim();
+  if (!raw) return DEFAULT_BROWSER_BRIDGE_PORT;
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed <= 0 || parsed > 65535) {
+    throw new Error(`Invalid KXM_BROWSER_BRIDGE_PORT: ${raw}`);
+  }
+  return parsed;
+}
+function resolveBrowserExtensionDir() {
+  const here = dirname3(fileURLToPath2(import.meta.url));
+  const candidates = [
+    resolve2(here, "..", "browser-extension"),
+    resolve2(here, "browser-extension"),
+    resolve2(here, "..", "..", "plugins", "kxm", "browser-extension")
+  ];
+  for (const candidate of candidates) {
+    if (existsSync3(join3(candidate, "manifest.json"))) return candidate;
+  }
+  return candidates[0];
+}
+function safeTokenEqual(provided, expected) {
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length === 0 || a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+function encodeWsFrame(opcode, payload) {
+  const length = payload.length;
+  let header;
+  if (length < 126) {
+    header = Buffer.alloc(2);
+    header[0] = 128 | opcode;
+    header[1] = length;
+  } else if (length < 65536) {
+    header = Buffer.alloc(4);
+    header[0] = 128 | opcode;
+    header[1] = 126;
+    header.writeUInt16BE(length, 2);
+  } else {
+    header = Buffer.alloc(10);
+    header[0] = 128 | opcode;
+    header[1] = 127;
+    header.writeBigUInt64BE(BigInt(length), 2);
+  }
+  return Buffer.concat([header, payload]);
+}
+var WsConnection = class {
+  socket;
+  buffer = Buffer.alloc(0);
+  fragments = [];
+  fragmentOpcode = 0;
+  closed = false;
+  onMessage;
+  onClose;
+  constructor(socket) {
+    this.socket = socket;
+    this.socket.setNoDelay(true);
+    this.socket.on("data", (chunk) => this.handleData(chunk));
+    this.socket.on("error", () => this.finish());
+    this.socket.on("close", () => this.finish());
+    this.socket.on("end", () => this.finish());
+  }
+  get isOpen() {
+    return !this.closed && !this.socket.destroyed;
+  }
+  sendText(text2) {
+    if (!this.isOpen) return;
+    this.socket.write(encodeWsFrame(1, Buffer.from(text2, "utf8")));
+  }
+  sendJson(value) {
+    this.sendText(JSON.stringify(value));
+  }
+  close(code = 1e3, reason = "") {
+    if (this.closed) return;
+    this.closed = true;
+    try {
+      const reasonBuf = Buffer.from(reason, "utf8");
+      const payload = Buffer.alloc(2 + reasonBuf.length);
+      payload.writeUInt16BE(code, 0);
+      reasonBuf.copy(payload, 2);
+      this.socket.end(encodeWsFrame(8, payload));
+    } catch {
+      this.socket.destroy();
+    }
+    this.onClose?.();
+  }
+  finish() {
+    if (this.closed) return;
+    this.closed = true;
+    this.onClose?.();
+  }
+  handleData(chunk) {
+    this.buffer = this.buffer.length === 0 ? chunk : Buffer.concat([this.buffer, chunk]);
+    while (this.buffer.length >= 2) {
+      const b0 = this.buffer[0];
+      const b1 = this.buffer[1];
+      const fin = (b0 & 128) !== 0;
+      const opcode = b0 & 15;
+      const masked = (b1 & 128) !== 0;
+      let length = b1 & 127;
+      let offset = 2;
+      if (length === 126) {
+        if (this.buffer.length < 4) return;
+        length = this.buffer.readUInt16BE(2);
+        offset = 4;
+      } else if (length === 127) {
+        if (this.buffer.length < 10) return;
+        const bigLen = this.buffer.readBigUInt64BE(2);
+        if (bigLen > BigInt(64 * 1024 * 1024)) {
+          this.close(1009, "Message too large");
+          return;
+        }
+        length = Number(bigLen);
+        offset = 10;
+      }
+      const maskLen = masked ? 4 : 0;
+      if (this.buffer.length < offset + maskLen + length) return;
+      const maskKey = masked ? this.buffer.subarray(offset, offset + 4) : null;
+      offset += maskLen;
+      const payload = Buffer.from(this.buffer.subarray(offset, offset + length));
+      this.buffer = this.buffer.subarray(offset + length);
+      if (maskKey) {
+        for (let i = 0; i < payload.length; i += 1) {
+          payload[i] = payload[i] ^ maskKey[i % 4];
+        }
+      }
+      if (opcode === 8) {
+        this.close(1e3, "Client closed");
+        return;
+      }
+      if (opcode === 9) {
+        if (this.isOpen) this.socket.write(encodeWsFrame(10, payload));
+        continue;
+      }
+      if (opcode === 10) {
+        continue;
+      }
+      if (opcode === 1 || opcode === 2) {
+        if (fin) {
+          if (opcode === 1) this.onMessage?.(payload.toString("utf8"));
+        } else {
+          this.fragmentOpcode = opcode;
+          this.fragments = [payload];
+        }
+      } else if (opcode === 0) {
+        this.fragments.push(payload);
+        if (fin) {
+          const full = Buffer.concat(this.fragments);
+          const op = this.fragmentOpcode;
+          this.fragments = [];
+          this.fragmentOpcode = 0;
+          if (op === 1) this.onMessage?.(full.toString("utf8"));
+        }
+      }
+    }
+  }
+};
+function rejectUpgrade(socket, status = 403, message = "Forbidden") {
+  try {
+    socket.write(
+      `HTTP/1.1 ${status} ${message}\r
+Connection: close\r
+Content-Type: text/plain\r
+\r
+${message}`
+    );
+  } finally {
+    socket.destroy();
+  }
+}
+async function createRelayServer(options) {
+  const host2 = options.host ?? DEFAULT_BROWSER_BRIDGE_HOST;
+  const requestedPort = options.port ?? DEFAULT_BROWSER_BRIDGE_PORT;
+  const token = options.token;
+  const extensionDir = options.extensionDir ?? resolveBrowserExtensionDir();
+  const tokenPath = options.tokenPath ?? resolveBrowserBridgeTokenPath();
+  const extensionIdPath = options.extensionIdPath ?? join3(dirname3(tokenPath), "browser-bridge.extension-id");
+  let extensionConn;
+  const followers = /* @__PURE__ */ new Set();
+  const pending = /* @__PURE__ */ new Map();
+  function failAllPending(reason) {
+    for (const [id, entry] of pending.entries()) {
+      clearTimeout(entry.timer);
+      entry.reject(new Error(reason));
+      pending.delete(id);
+    }
+  }
+  function callExtension(action, params = {}, timeoutMs = 3e4) {
+    if (!extensionConn?.isOpen) {
+      return Promise.reject(
+        new Error(
+          `Brave browser extension is not connected on ws://${host2}:${actualPort}. Load unpacked extension at "${extensionDir}", run "kxm browser-bridge token", and paste the token into the extension popup.`
+        )
+      );
+    }
+    const id = randomUUID2();
+    return new Promise((resolveCall, rejectCall) => {
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        rejectCall(new Error(`Browser extension timed out after ${timeoutMs}ms on action "${action}"`));
+      }, timeoutMs);
+      pending.set(id, { resolve: resolveCall, reject: rejectCall, timer });
+      extensionConn.sendJson({ type: "call", id, action, params });
+    });
+  }
+  function parseExtensionOrigin(origin) {
+    if (!origin) return void 0;
+    const match = /^chrome-extension:\/\/([a-z]{32})$/.exec(origin);
+    return match ? match[1] : void 0;
+  }
+  function readPinnedExtensionId() {
+    if (!existsSync3(extensionIdPath)) return void 0;
+    const id = readFileSync2(extensionIdPath, "utf8").trim();
+    return /^[a-z]{32}$/.test(id) ? id : void 0;
+  }
+  function pinExtensionId(extensionId) {
+    mkdirSync(dirname3(extensionIdPath), { recursive: true, mode: 448 });
+    writeFileSync(extensionIdPath, `${extensionId}
+`, { encoding: "utf8", mode: 384 });
+    try {
+      chmodSync(extensionIdPath, 384);
+    } catch {
+    }
+  }
+  const server = createServer((req, res) => {
+    const reqUrl = new URL(req.url ?? "/", `http://${host2}:${requestedPort}`);
+    if (reqUrl.pathname === "/pair") {
+      const origin = typeof req.headers.origin === "string" ? req.headers.origin : void 0;
+      const originId = parseExtensionOrigin(origin);
+      if (!originId || !origin) {
+        res.writeHead(403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: "Chrome/Brave extension origin required" }));
+        return;
+      }
+      const corsHeaders = {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Allow-Headers": "content-type, x-kxm-extension-id",
+        Vary: "Origin"
+      };
+      if (req.method === "OPTIONS") {
+        res.writeHead(204, corsHeaders);
+        res.end();
+        return;
+      }
+      if (req.method !== "POST") {
+        res.writeHead(405, { ...corsHeaders, "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: "Method not allowed" }));
+        return;
+      }
+      const headerId = typeof req.headers["x-kxm-extension-id"] === "string" ? req.headers["x-kxm-extension-id"].trim() : "";
+      if (headerId !== originId) {
+        res.writeHead(403, { ...corsHeaders, "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: "Mismatched extension ID header" }));
+        return;
+      }
+      const pinnedId = readPinnedExtensionId();
+      if (pinnedId && pinnedId !== originId) {
+        res.writeHead(403, { ...corsHeaders, "Content-Type": "application/json" });
+        res.end(
+          JSON.stringify({
+            ok: false,
+            error: "Another extension ID is already paired; delete browser-bridge.extension-id to reset"
+          })
+        );
+        return;
+      }
+      if (!pinnedId) {
+        pinExtensionId(originId);
+      }
+      res.writeHead(200, { ...corsHeaders, "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true, token, port: actualPort, extensionId: originId }));
+      return;
+    }
+    res.writeHead(404, { "Content-Type": "text/plain" });
+    res.end("kxm-browser-bridge WebSocket endpoint only");
+  });
+  server.on("upgrade", (req, socket) => {
+    const reqUrl = new URL(req.url ?? "/", `http://${host2}:${requestedPort}`);
+    const role = reqUrl.searchParams.get("role");
+    const providedToken = reqUrl.searchParams.get("token") ?? "";
+    const origin = req.headers.origin;
+    if (!safeTokenEqual(providedToken, token)) {
+      rejectUpgrade(socket, 403, "Invalid token");
+      return;
+    }
+    if (role === "extension") {
+      if (!origin || !origin.startsWith("chrome-extension://")) {
+        rejectUpgrade(socket, 403, "Extension origin required");
+        return;
+      }
+      const pinnedId = readPinnedExtensionId();
+      if (pinnedId && origin !== `chrome-extension://${pinnedId}`) {
+        rejectUpgrade(socket, 403, "Extension ID mismatch with pinned pairing");
+        return;
+      }
+    } else if (role === "mcp") {
+      if (origin) {
+        rejectUpgrade(socket, 403, "Browser origin rejected for mcp role");
+        return;
+      }
+    } else {
+      rejectUpgrade(socket, 403, "Invalid role");
+      return;
+    }
+    const wsKey = req.headers["sec-websocket-key"];
+    if (typeof wsKey !== "string" || !wsKey) {
+      rejectUpgrade(socket, 400, "Missing Sec-WebSocket-Key");
+      return;
+    }
+    const accept = createHash3("sha1").update(`${wsKey}${WS_MAGIC_GUID}`).digest("base64");
+    socket.write(
+      `HTTP/1.1 101 Switching Protocols\r
+Upgrade: websocket\r
+Connection: Upgrade\r
+Sec-WebSocket-Accept: ${accept}\r
+\r
+`
+    );
+    const conn = new WsConnection(socket);
+    if (role === "extension") {
+      if (extensionConn && extensionConn !== conn) {
+        const previous = extensionConn;
+        extensionConn = void 0;
+        failAllPending("Browser extension reconnected");
+        previous.close(1e3, "Replaced by newer extension connection");
+      }
+      extensionConn = conn;
+      conn.onMessage = (raw) => {
+        let msg;
+        try {
+          msg = JSON.parse(raw);
+        } catch {
+          return;
+        }
+        if (msg.type === "ping") {
+          conn.sendJson({ type: "pong", ts: Date.now() });
+          return;
+        }
+        if (msg.type === "response" && typeof msg.id === "string") {
+          const waiter = pending.get(msg.id);
+          if (!waiter) return;
+          pending.delete(msg.id);
+          clearTimeout(waiter.timer);
+          if (msg.ok) {
+            waiter.resolve(msg.result);
+          } else {
+            waiter.reject(new Error(typeof msg.error === "string" ? msg.error : "Browser extension error"));
+          }
+        }
+      };
+      conn.onClose = () => {
+        if (extensionConn === conn) {
+          extensionConn = void 0;
+          failAllPending("Browser extension disconnected");
+        }
+      };
+      conn.sendJson({ type: "welcome", role: "extension", version: "0.1.0" });
+      return;
+    }
+    followers.add(conn);
+    conn.onMessage = (raw) => {
+      let msg;
+      try {
+        msg = JSON.parse(raw);
+      } catch {
+        return;
+      }
+      if (msg.type === "ping") {
+        conn.sendJson({ type: "pong", ts: Date.now() });
+        return;
+      }
+      if (msg.type === "status" && typeof msg.id === "string") {
+        conn.sendJson({ type: "response", id: msg.id, ok: true, result: getStatus() });
+        return;
+      }
+      if (msg.type === "call" && typeof msg.id === "string" && typeof msg.action === "string") {
+        const timeoutMs = typeof msg.timeoutMs === "number" ? msg.timeoutMs : 3e4;
+        const params = msg.params && typeof msg.params === "object" && !Array.isArray(msg.params) ? msg.params : {};
+        callExtension(msg.action, params, timeoutMs).then((result) => {
+          conn.sendJson({ type: "response", id: msg.id, ok: true, result });
+        }).catch((error) => {
+          conn.sendJson({
+            type: "response",
+            id: msg.id,
+            ok: false,
+            error: error instanceof Error ? error.message : String(error)
+          });
+        });
+      }
+    };
+    conn.onClose = () => {
+      followers.delete(conn);
+    };
+    conn.sendJson({ type: "welcome", role: "mcp", version: "0.1.0" });
+  });
+  await new Promise((resolveListen, rejectListen) => {
+    const onError = (err) => {
+      server.off("listening", onListening);
+      rejectListen(err);
+    };
+    const onListening = () => {
+      server.off("error", onError);
+      resolveListen();
+    };
+    server.once("error", onError);
+    server.once("listening", onListening);
+    server.listen(requestedPort, host2);
+  });
+  const addr = server.address();
+  const actualPort = typeof addr === "object" && addr ? addr.port : requestedPort;
+  function getStatus() {
+    return {
+      mode: "leader",
+      host: host2,
+      port: actualPort,
+      listening: server.listening,
+      extensionConnected: Boolean(extensionConn?.isOpen),
+      followerCount: followers.size,
+      extensionDir,
+      tokenPath
+    };
+  }
+  return {
+    mode: "leader",
+    port: actualPort,
+    server,
+    call: callExtension,
+    getStatus,
+    async close() {
+      failAllPending("Relay server closed");
+      extensionConn?.close(1e3, "Server shutting down");
+      for (const follower of followers) follower.close(1e3, "Server shutting down");
+      followers.clear();
+      await new Promise((resolveClose) => server.close(() => resolveClose()));
+    }
+  };
+}
+async function createBrowserBridgeClient(env = process.env) {
+  const host2 = DEFAULT_BROWSER_BRIDGE_HOST;
+  const port2 = resolveBrowserBridgePort(env);
+  const token = getOrCreateBrowserBridgeToken(env);
+  const extensionDir = resolveBrowserExtensionDir();
+  const tokenPath = resolveBrowserBridgeTokenPath(env);
+  try {
+    return await createRelayServer({ host: host2, port: port2, token, extensionDir, tokenPath });
+  } catch (error) {
+    if (error.code !== "EADDRINUSE") {
+      throw error;
+    }
+  }
+  const wsUrl = `ws://${host2}:${port2}/?role=mcp&token=${encodeURIComponent(token)}`;
+  let ws;
+  let connecting;
+  let closed = false;
+  const pending = /* @__PURE__ */ new Map();
+  function failAll(reason) {
+    for (const [id, waiter] of pending.entries()) {
+      clearTimeout(waiter.timer);
+      waiter.reject(new Error(reason));
+      pending.delete(id);
+    }
+  }
+  async function ensureSocket() {
+    if (closed) throw new Error("Browser bridge follower is closed");
+    if (ws && ws.readyState === WebSocket.OPEN) return ws;
+    if (connecting) return connecting;
+    connecting = new Promise((resolveWs, rejectWs) => {
+      const socket = new WebSocket(wsUrl);
+      const timer = setTimeout(() => {
+        socket.close();
+        rejectWs(new Error(`Timed out connecting to KXM browser bridge follower at ws://${host2}:${port2}`));
+      }, 5e3);
+      socket.addEventListener("open", () => {
+        clearTimeout(timer);
+        ws = socket;
+        resolveWs(socket);
+      });
+      socket.addEventListener("error", () => {
+        clearTimeout(timer);
+        rejectWs(new Error(`Failed to connect to KXM browser bridge relay at ws://${host2}:${port2}`));
+      });
+      socket.addEventListener("close", () => {
+        if (ws === socket) ws = void 0;
+        failAll("Disconnected from browser bridge relay");
+      });
+      socket.addEventListener("message", (event) => {
+        let msg;
+        try {
+          msg = JSON.parse(String(event.data));
+        } catch {
+          return;
+        }
+        if (msg.type === "response" && typeof msg.id === "string") {
+          const waiter = pending.get(msg.id);
+          if (!waiter) return;
+          pending.delete(msg.id);
+          clearTimeout(waiter.timer);
+          if (msg.ok) waiter.resolve(msg.result);
+          else waiter.reject(new Error(typeof msg.error === "string" ? msg.error : "Browser bridge error"));
+        }
+      });
+    });
+    try {
+      return await connecting;
+    } finally {
+      connecting = void 0;
+    }
+  }
+  await ensureSocket();
+  async function callFollower(action, params = {}, timeoutMs = 3e4) {
+    const socket = await ensureSocket();
+    const id = randomUUID2();
+    return new Promise((resolveCall, rejectCall) => {
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        rejectCall(new Error(`Browser bridge call "${action}" timed out after ${timeoutMs}ms`));
+      }, timeoutMs);
+      pending.set(id, { resolve: resolveCall, reject: rejectCall, timer });
+      socket.send(JSON.stringify({ type: "call", id, action, params, timeoutMs }));
+    });
+  }
+  return {
+    mode: "follower",
+    port: port2,
+    call: callFollower,
+    getStatus() {
+      return {
+        mode: "follower",
+        host: host2,
+        port: port2,
+        listening: false,
+        extensionConnected: false,
+        followerCount: 1,
+        extensionDir,
+        tokenPath
+      };
+    },
+    async close() {
+      closed = true;
+      failAll("Follower closed");
+      ws?.close();
+      ws = void 0;
+    }
+  };
+}
+var sharedBridge;
+var sharedBridgeStarting;
+async function getSharedBrowserBridge(env = process.env) {
+  if (sharedBridge) return sharedBridge;
+  if (sharedBridgeStarting) return sharedBridgeStarting;
+  sharedBridgeStarting = createBrowserBridgeClient(env).then((client) => {
+    sharedBridge = client;
+    return client;
+  });
+  try {
+    return await sharedBridgeStarting;
+  } finally {
+    sharedBridgeStarting = void 0;
+  }
+}
+function asOptionalRecord(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+}
+async function executeBrowserTool(toolName, args, env = process.env) {
+  const bridge = await getSharedBrowserBridge(env);
+  if (toolName === "kxm_browser_status") {
+    const relayStatus = bridge.getStatus();
+    if (bridge.mode === "leader" && !relayStatus.extensionConnected) {
+      return {
+        ...relayStatus,
+        attachedTabs: [],
+        hint: "Load the Brave extension from extensionDir, run `kxm browser-bridge token`, and paste the token into the extension popup to connect."
+      };
+    }
+    try {
+      const extStatus = asOptionalRecord(await bridge.call("status", {}, 5e3)) ?? {};
+      return {
+        ...relayStatus,
+        extensionConnected: true,
+        ...extStatus
+      };
+    } catch (error) {
+      return {
+        ...relayStatus,
+        extensionConnected: false,
+        attachedTabs: [],
+        error: error instanceof Error ? error.message : String(error)
+      };
+    }
+  }
+  switch (toolName) {
+    case "kxm_browser_tabs": {
+      const action = typeof args.action === "string" ? args.action : "list";
+      if (action === "list") return await bridge.call("list_tabs", {});
+      if (action === "open") return await bridge.call("open_tab", args);
+      if (action === "close") return await bridge.call("close_tab", args);
+      if (action === "attach") return await bridge.call("attach_tab", args);
+      if (action === "detach") return await bridge.call("detach_tab", args);
+      throw new Error(`Unsupported kxm_browser_tabs action: ${action}`);
+    }
+    case "kxm_browser_navigate":
+      return await bridge.call("navigate", args, 45e3);
+    case "kxm_browser_snapshot":
+      return await bridge.call("snapshot", args);
+    case "kxm_browser_interact": {
+      const action = typeof args.action === "string" ? args.action : "";
+      const timeoutMs = typeof args.timeoutMs === "number" ? args.timeoutMs + 5e3 : 3e4;
+      if (action === "click") return await bridge.call("click", args);
+      if (action === "type") return await bridge.call("type", args);
+      if (action === "press_key") return await bridge.call("press_key", args);
+      if (action === "wait_for") return await bridge.call("wait_for", args, timeoutMs);
+      throw new Error(`Unsupported kxm_browser_interact action: ${action}`);
+    }
+    case "kxm_browser_eval":
+      return await bridge.call("eval", args);
+    case "kxm_browser_screenshot": {
+      const res = asOptionalRecord(await bridge.call("screenshot", args, 45e3));
+      if (!res || typeof res.data !== "string") {
+        throw new Error("Browser extension returned an invalid screenshot payload");
+      }
+      const format = res.format === "jpeg" ? "jpeg" : "png";
+      const mimeType = typeof res.mimeType === "string" ? res.mimeType : `image/${format}`;
+      const buf = Buffer.from(res.data, "base64");
+      let savedPath;
+      if (typeof args.savePath === "string" && args.savePath.trim()) {
+        savedPath = resolve2(args.savePath.trim());
+        mkdirSync(dirname3(savedPath), { recursive: true });
+        writeFileSync(savedPath, buf);
+      }
+      return {
+        _mcpImage: { data: res.data, mimeType },
+        tabId: res.tabId,
+        format,
+        bytes: buf.length,
+        ...savedPath ? { savedPath } : {}
+      };
+    }
+    case "kxm_browser_console":
+      return await bridge.call("console_logs", args);
+    case "kxm_browser_network":
+      if (typeof args.requestId === "string" && args.requestId.trim()) {
+        return await bridge.call("network_body", args);
+      }
+      return await bridge.call("network_requests", args);
+    case "kxm_browser_cdp":
+      return await bridge.call("cdp", args);
+    default:
+      throw new Error(`Unknown browser tool: ${toolName}`);
+  }
+}
+
 // plugins/kxm/src/commands.ts
 function forwardedHops(handling) {
   if (!handling?.length) return void 0;
@@ -17769,6 +18456,240 @@ var AGENT_COMMANDS = [
         evidenceRefs: Array.isArray(args.evidenceRefs) ? args.evidenceRefs : []
       });
     }
+  },
+  {
+    name: "kxm_browser_status",
+    group: "browser",
+    verb: "status",
+    label: "Browser bridge status",
+    description: "Check KXM Browser Bridge relay status, whether the Brave/Chromium extension is connected, and list attached tabs with console/network counts.",
+    parameters: {
+      type: "object",
+      properties: {},
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_status", args);
+    }
+  },
+  {
+    name: "kxm_browser_tabs",
+    group: "browser",
+    verb: "tabs",
+    label: "Manage browser tabs",
+    description: "List, open, close, attach, or detach Brave/Chromium tabs via the KXM Browser Bridge extension.",
+    parameters: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["list", "open", "close", "attach", "detach"],
+          description: "Tab action to perform (default: list)",
+          default: "list"
+        },
+        tabId: { type: "integer", description: "Target tab ID (required for close/detach; defaults to active tab for attach)" },
+        url: { type: "string", description: "URL to open when action is 'open'" },
+        active: { type: "boolean", description: "Whether to focus the newly opened tab (default: true)" },
+        attach: { type: "boolean", description: "Whether to immediately attach the debugger to a newly opened tab (default: true)" }
+      },
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_tabs", args);
+    }
+  },
+  {
+    name: "kxm_browser_navigate",
+    group: "browser",
+    verb: "navigate",
+    label: "Navigate browser tab",
+    description: "Navigate an attached browser tab to a URL or go back, forward, or reload.",
+    parameters: {
+      type: "object",
+      properties: {
+        url: { type: "string", description: "Destination URL when action is 'goto'" },
+        action: {
+          type: "string",
+          enum: ["goto", "back", "forward", "reload"],
+          description: "Navigation action (default: goto)",
+          default: "goto"
+        },
+        tabId: { type: "integer", description: "Optional attached tab ID (defaults to active attached tab)" },
+        waitUntilLoad: { type: "boolean", description: "Wait for document load to complete before returning (default: true)" }
+      },
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_navigate", args);
+    }
+  },
+  {
+    name: "kxm_browser_snapshot",
+    group: "browser",
+    verb: "snapshot",
+    label: "Snapshot browser DOM",
+    description: "Inspect an attached page's URL, title, viewport, visible text, and interactive elements with CSS selectors and bounding boxes.",
+    parameters: {
+      type: "object",
+      properties: {
+        tabId: { type: "integer", description: "Optional attached tab ID" },
+        maxTextChars: { type: "integer", minimum: 100, maximum: 5e4, description: "Max visible page text characters to return (default: 8000)" },
+        maxElements: { type: "integer", minimum: 1, maximum: 500, description: "Max interactive elements to return (default: 120)" }
+      },
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_snapshot", args);
+    }
+  },
+  {
+    name: "kxm_browser_interact",
+    group: "browser",
+    verb: "interact",
+    label: "Interact with browser page",
+    description: "Click an element or coordinate, type into an input, press a key, or wait for a selector/text/URL condition in an attached tab.",
+    parameters: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["click", "type", "press_key", "wait_for"],
+          description: "Interaction to perform"
+        },
+        selector: { type: "string", description: "CSS selector for click, type, or wait_for" },
+        x: { type: "number", description: "Viewport X coordinate for click" },
+        y: { type: "number", description: "Viewport Y coordinate for click" },
+        button: { type: "string", enum: ["left", "right", "middle"], description: "Mouse button for click (default: left)" },
+        clickCount: { type: "integer", minimum: 1, maximum: 3, description: "Click count (1=single, 2=double)" },
+        text: { type: "string", description: "Text to type (for type) or visible text to match (for wait_for)" },
+        clear: { type: "boolean", description: "Clear existing input value before typing (default: true)" },
+        submit: { type: "boolean", description: "Press Enter after typing (default: false)" },
+        key: { type: "string", description: "Key name for press_key (e.g. Enter, Escape, Tab, ArrowDown)" },
+        modifiers: {
+          type: "array",
+          items: { type: "string", enum: ["Alt", "Control", "Meta", "Shift"] },
+          description: "Optional modifier keys for press_key"
+        },
+        state: { type: "string", enum: ["visible", "hidden", "attached"], description: "Selector state for wait_for (default: visible)" },
+        urlIncludes: { type: "string", description: "Substring that window.location.href must contain for wait_for" },
+        timeoutMs: { type: "integer", minimum: 100, maximum: 6e4, description: "Timeout in ms for wait_for (default: 10000)" },
+        tabId: { type: "integer", description: "Optional attached tab ID" }
+      },
+      required: ["action"],
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_interact", args);
+    }
+  },
+  {
+    name: "kxm_browser_eval",
+    group: "browser",
+    verb: "eval",
+    label: "Evaluate browser JS",
+    description: "Evaluate a JavaScript expression in the attached tab via CDP Runtime.evaluate and return its JSON-serialized value.",
+    parameters: {
+      type: "object",
+      properties: {
+        expression: { type: "string", description: "JavaScript expression or IIFE to evaluate in the page context" },
+        tabId: { type: "integer", description: "Optional attached tab ID" },
+        awaitPromise: { type: "boolean", description: "Await if the expression evaluates to a Promise (default: true)" }
+      },
+      required: ["expression"],
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_eval", args);
+    }
+  },
+  {
+    name: "kxm_browser_screenshot",
+    group: "browser",
+    verb: "screenshot",
+    label: "Capture browser screenshot",
+    description: "Capture a PNG or JPEG screenshot of an attached browser tab via CDP Page.captureScreenshot, optionally saving to disk.",
+    parameters: {
+      type: "object",
+      properties: {
+        tabId: { type: "integer", description: "Optional attached tab ID" },
+        fullPage: { type: "boolean", description: "Capture full scrollable page instead of viewport only (default: false)" },
+        format: { type: "string", enum: ["png", "jpeg"], description: "Image format (default: png)" },
+        quality: { type: "integer", minimum: 1, maximum: 100, description: "JPEG quality (1-100)" },
+        savePath: { type: "string", description: "Optional local file path to save the screenshot" }
+      },
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_screenshot", args);
+    }
+  },
+  {
+    name: "kxm_browser_console",
+    group: "browser",
+    verb: "console",
+    label: "Read browser console logs",
+    description: "Read captured console logs and uncaught exceptions from an attached browser tab.",
+    parameters: {
+      type: "object",
+      properties: {
+        tabId: { type: "integer", description: "Optional attached tab ID" },
+        level: {
+          type: "string",
+          enum: ["all", "error", "warning", "log", "info", "debug"],
+          description: "Filter logs by severity level (default: all)",
+          default: "all"
+        },
+        limit: { type: "integer", minimum: 1, maximum: 500, description: "Max log entries to return (default: 100)" },
+        clear: { type: "boolean", description: "Clear the console buffer after reading (default: false)" }
+      },
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_console", args);
+    }
+  },
+  {
+    name: "kxm_browser_network",
+    group: "browser",
+    verb: "network",
+    label: "Inspect browser network traffic",
+    description: "List captured network requests/responses for an attached tab, or fetch a response body by requestId.",
+    parameters: {
+      type: "object",
+      properties: {
+        tabId: { type: "integer", description: "Optional attached tab ID" },
+        urlIncludes: { type: "string", description: "Filter requests whose URL contains this substring" },
+        onlyFailed: { type: "boolean", description: "Return only failed or >= 400 status requests (default: false)" },
+        limit: { type: "integer", minimum: 1, maximum: 500, description: "Max requests to return (default: 100)" },
+        clear: { type: "boolean", description: "Clear captured network entries after reading (default: false)" },
+        requestId: { type: "string", description: "If provided, fetch the response body for this CDP requestId via Network.getResponseBody" },
+        maxBytes: { type: "integer", minimum: 1, maximum: 1048576, description: "Max response body bytes when requestId is set (default: 100000)" }
+      },
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_network", args);
+    }
+  },
+  {
+    name: "kxm_browser_cdp",
+    group: "browser",
+    verb: "cdp",
+    label: "Send raw CDP command",
+    description: "Send any Chrome DevTools Protocol command directly to an attached browser tab (e.g. DOM.getDocument, Performance.getMetrics).",
+    parameters: {
+      type: "object",
+      properties: {
+        method: { type: "string", description: "CDP method name (e.g. Page.reload, Network.getCookies)" },
+        params: { type: "object", description: "Optional CDP parameters object", additionalProperties: true },
+        tabId: { type: "integer", description: "Optional attached tab ID" }
+      },
+      required: ["method"],
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_cdp", args);
+    }
   }
 ];
 var AGENT_COMMANDS_MAP = new Map(
@@ -17776,9 +18697,9 @@ var AGENT_COMMANDS_MAP = new Map(
 );
 function timingSafeStringCompare(a, b) {
   if (typeof a !== "string" || typeof b !== "string") return false;
-  const hashA = createHash3("sha256").update(a).digest();
-  const hashB = createHash3("sha256").update(b).digest();
-  return timingSafeEqual(hashA, hashB);
+  const hashA = createHash4("sha256").update(a).digest();
+  const hashB = createHash4("sha256").update(b).digest();
+  return timingSafeEqual2(hashA, hashB);
 }
 
 // plugins/kxm/src/context.ts
@@ -18305,8 +19226,8 @@ function explainContextItem(id, pool) {
 
 // plugins/kxm/src/memory.ts
 var import_yaml4 = __toESM(require_dist(), 1);
-import { existsSync as existsSync3, mkdirSync, readdirSync as readdirSync2, readFileSync as readFileSync2, writeFileSync } from "node:fs";
-import { extname as extname2, join as join3, resolve as resolve2 } from "node:path";
+import { existsSync as existsSync4, mkdirSync as mkdirSync2, readdirSync as readdirSync2, readFileSync as readFileSync3, writeFileSync as writeFileSync2 } from "node:fs";
+import { extname as extname2, join as join4, resolve as resolve3 } from "node:path";
 var MEMORY_SCHEMA = "kxm.memory.v1";
 var VALID_SCOPES = /* @__PURE__ */ new Set(["agent", "project", "run", "operator"]);
 var VALID_AUTHORITIES = /* @__PURE__ */ new Set(["instruction", "evidence", "promoted"]);
@@ -18404,21 +19325,21 @@ function parseMemoryRecord(raw, filename = "memory.md") {
   };
 }
 function memoryDirectories(repoRoot) {
-  const root = resolve2(repoRoot);
-  const memoryDir = join3(root, ".kxm", "memory");
-  const candidatesDir = join3(memoryDir, "candidates");
+  const root = resolve3(repoRoot);
+  const memoryDir = join4(root, ".kxm", "memory");
+  const candidatesDir = join4(memoryDir, "candidates");
   return { memoryDir, candidatesDir };
 }
 function loadAuthoredMemory(repoRoot) {
   const { memoryDir } = memoryDirectories(repoRoot);
-  if (!existsSync3(memoryDir)) return [];
+  if (!existsSync4(memoryDir)) return [];
   const records = [];
   const entries = readdirSync2(memoryDir, { withFileTypes: true });
   for (const entry of entries) {
     if (entry.isFile() && extname2(entry.name) === ".md") {
-      const fullPath = join3(memoryDir, entry.name);
+      const fullPath = join4(memoryDir, entry.name);
       try {
-        const text2 = readFileSync2(fullPath, "utf8");
+        const text2 = readFileSync3(fullPath, "utf8");
         const record = parseMemoryRecord(text2, entry.name);
         if (record.lifecycle === "active") {
           records.push(record);
@@ -18674,9 +19595,9 @@ function boundedRefs(value, field) {
 
 // plugins/kxm/src/skills.ts
 var import_yaml5 = __toESM(require_dist(), 1);
-import { createHash as createHash4 } from "node:crypto";
-import { existsSync as existsSync4, mkdirSync as mkdirSync2, readdirSync as readdirSync3, readFileSync as readFileSync3, renameSync, rmSync, statSync, writeFileSync as writeFileSync2 } from "node:fs";
-import { dirname as dirname4, join as join4 } from "node:path";
+import { createHash as createHash5 } from "node:crypto";
+import { existsSync as existsSync5, mkdirSync as mkdirSync3, readdirSync as readdirSync3, readFileSync as readFileSync4, renameSync, rmSync, statSync, writeFileSync as writeFileSync3 } from "node:fs";
+import { dirname as dirname5, join as join5 } from "node:path";
 var SKILL_CANDIDATE_SCHEMA = "kxm.skill-candidate.v1";
 var SKILL_EVALUATION_SCHEMA = "kxm.skill-evaluation.v1";
 var SKILL_DECISION_SCHEMA = "kxm.skill-decision.v1";
@@ -18699,7 +19620,7 @@ var SkillLifecycleError = class extends Error {
   }
 };
 function skillContentSha256(content) {
-  return createHash4("sha256").update(content, "utf8").digest("hex");
+  return createHash5("sha256").update(content, "utf8").digest("hex");
 }
 function skillIdFor(name, contentSha256) {
   const slug = name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
@@ -18778,24 +19699,24 @@ var SkillLifecycle = class {
       this.planned.push({ action: "write", target: file });
       return;
     }
-    mkdirSync2(dirname4(file), { recursive: true });
-    writeFileSync2(file, content);
+    mkdirSync3(dirname5(file), { recursive: true });
+    writeFileSync3(file, content);
   }
   dir(state) {
-    return join4(this.root, state === "candidate" ? "candidates" : `${state}s`.replace("rejecteds", "rejected").replace("promoteds", "promoted"));
+    return join5(this.root, state === "candidate" ? "candidates" : `${state}s`.replace("rejecteds", "rejected").replace("promoteds", "promoted"));
   }
   historyFile(id) {
-    return join4(this.root, "history", `${id}.jsonl`);
+    return join5(this.root, "history", `${id}.jsonl`);
   }
   paths(state, id) {
-    const dir = join4(this.dir(state), id);
-    return { dir, metadata: join4(dir, "metadata.json"), skill: join4(dir, "SKILL.md") };
+    const dir = join5(this.dir(state), id);
+    return { dir, metadata: join5(dir, "metadata.json"), skill: join5(dir, "SKILL.md") };
   }
   appendHistory(id, record) {
     const line = `${JSON.stringify(record)}
 `;
-    if (existsSync4(this.historyFile(id))) {
-      const existing = readFileSync3(this.historyFile(id), "utf8");
+    if (existsSync5(this.historyFile(id))) {
+      const existing = readFileSync4(this.historyFile(id), "utf8");
       const lines = existing.split("\n").filter((entry) => entry.trim());
       this.write(this.historyFile(id), [...lines.slice(-499), line.trim()].join("\n") + "\n");
     } else {
@@ -18804,28 +19725,28 @@ var SkillLifecycle = class {
   }
   history(id) {
     const file = this.historyFile(id);
-    if (!existsSync4(file)) return [];
-    return readFileSync3(file, "utf8").split("\n").filter((line) => line.trim()).map((line) => JSON.parse(line));
+    if (!existsSync5(file)) return [];
+    return readFileSync4(file, "utf8").split("\n").filter((line) => line.trim()).map((line) => JSON.parse(line));
   }
   readMetadata(state, id) {
     const { metadata } = this.paths(state, id);
-    if (!existsSync4(metadata)) {
+    if (!existsSync5(metadata)) {
       throw new SkillLifecycleError("skill_not_found", `skill ${id} not found in ${state}`);
     }
-    return JSON.parse(readFileSync3(metadata, "utf8"));
+    return JSON.parse(readFileSync4(metadata, "utf8"));
   }
   move(from, to, id) {
-    const fromDir = join4(this.dir(from), id);
-    const toDir = join4(this.dir(to), id);
-    if (!existsSync4(fromDir)) {
+    const fromDir = join5(this.dir(from), id);
+    const toDir = join5(this.dir(to), id);
+    if (!existsSync5(fromDir)) {
       throw new SkillLifecycleError("skill_not_found", `skill ${id} not found in ${from}`);
     }
     if (this.dryRun) {
       this.planned.push({ action: "move", target: `${fromDir} -> ${toDir}` });
       return;
     }
-    mkdirSync2(this.dir(to), { recursive: true });
-    if (existsSync4(toDir)) rmSync(toDir, { recursive: true, force: true });
+    mkdirSync3(this.dir(to), { recursive: true });
+    if (existsSync5(toDir)) rmSync(toDir, { recursive: true, force: true });
     renameSync(fromDir, toDir);
   }
   /** Submit a new skill candidate. Content is redacted of secret material at
@@ -18868,7 +19789,7 @@ var SkillLifecycle = class {
     const contentSha256 = skillContentSha256(content);
     const id = skillIdFor(name, contentSha256);
     const { metadata, skill } = this.paths("candidate", id);
-    if (existsSync4(metadata)) {
+    if (existsSync5(metadata)) {
       throw new SkillLifecycleError(
         "skill_candidate_exists",
         `identical candidate ${id} already exists; changed behavior requires changed content`
@@ -18977,11 +19898,11 @@ var SkillLifecycle = class {
     };
     const candidatePaths = this.paths("candidate", candidateId);
     const promotedPaths = this.paths("promoted", candidateId);
-    const skillContent = readFileSync3(candidatePaths.skill, "utf8");
-    const metadataContent = readFileSync3(candidatePaths.metadata, "utf8");
+    const skillContent = readFileSync4(candidatePaths.skill, "utf8");
+    const metadataContent = readFileSync4(candidatePaths.metadata, "utf8");
     this.write(promotedPaths.skill, skillContent);
     this.write(promotedPaths.metadata, metadataContent);
-    const patchPath = join4(this.root, "patches", `${candidateId}.patch`);
+    const patchPath = join5(this.root, "patches", `${candidateId}.patch`);
     const relSkillPath = `.kxm/skills/promoted/${candidateId}/SKILL.md`;
     const relMetaPath = `.kxm/skills/promoted/${candidateId}/metadata.json`;
     const patch = `${createUnifiedPatch(relSkillPath, skillContent)}${createUnifiedPatch(relMetaPath, metadataContent)}`;
@@ -19009,7 +19930,7 @@ var SkillLifecycle = class {
   verify(state, id) {
     const metadata = this.readMetadata(state, id);
     const { skill } = this.paths(state, id);
-    const content = readFileSync3(skill, "utf8");
+    const content = readFileSync4(skill, "utf8");
     if (skillContentSha256(content) !== metadata.contentSha256) {
       throw new SkillLifecycleError(
         "skill_integrity_violation",
@@ -19027,7 +19948,7 @@ var SkillLifecycle = class {
   }
   list(state) {
     const dir = this.dir(state);
-    if (!existsSync4(dir)) return [];
+    if (!existsSync5(dir)) return [];
     const ids = readdirSorted(dir);
     return ids.map((id) => {
       try {
@@ -19040,7 +19961,7 @@ var SkillLifecycle = class {
   read(state, id) {
     const metadata = this.readMetadata(state, id);
     const { skill } = this.paths(state, id);
-    return { metadata, content: readFileSync3(skill, "utf8") };
+    return { metadata, content: readFileSync4(skill, "utf8") };
   }
 };
 function boundedList(value, field) {
@@ -19055,7 +19976,7 @@ function boundedList(value, field) {
   return [...new Set(refs)];
 }
 function readdirSorted(dir) {
-  return readdirSync3(dir).filter((entry) => statSync(join4(dir, entry)).isDirectory()).sort();
+  return readdirSync3(dir).filter((entry) => statSync(join5(dir, entry)).isDirectory()).sort();
 }
 
 // plugins/kxm/src/wiki.ts
@@ -19261,8 +20182,8 @@ function lintKnowledgeWiki(pages, pool) {
 }
 
 // plugins/kxm/src/retrospective.ts
-import { mkdirSync as mkdirSync3, renameSync as renameSync2, writeFileSync as writeFileSync3 } from "node:fs";
-import { resolve as resolve3 } from "node:path";
+import { mkdirSync as mkdirSync4, renameSync as renameSync2, writeFileSync as writeFileSync4 } from "node:fs";
+import { resolve as resolve4 } from "node:path";
 var MAX_RETROSPECTIVE_ENTRIES = 500;
 var SAFE_RUN_ID = /^run_[A-Za-z0-9_-]{1,120}$/;
 function durationMs(startedAt, completedAt) {
@@ -19480,38 +20401,38 @@ function renderRetrospectiveMarkdown(doc) {
 }
 function writeRetrospective(outDir, doc) {
   if (!SAFE_RUN_ID.test(doc.runId)) throw new Error("invalid retrospective run id");
-  mkdirSync3(outDir, { recursive: true });
-  const root = resolve3(outDir);
-  const jsonPath = resolve3(root, `${doc.runId}.json`);
-  const mdPath = resolve3(root, `${doc.runId}.md`);
+  mkdirSync4(outDir, { recursive: true });
+  const root = resolve4(outDir);
+  const jsonPath = resolve4(root, `${doc.runId}.json`);
+  const mdPath = resolve4(root, `${doc.runId}.md`);
   const prefix = `${root}${process.platform === "win32" ? "\\" : "/"}`;
   if (!jsonPath.startsWith(prefix) || !mdPath.startsWith(prefix)) throw new Error("retrospective path escaped output directory");
   const jsonTmp = `${jsonPath}.tmp`;
   const mdTmp = `${mdPath}.tmp`;
-  writeFileSync3(jsonTmp, `${JSON.stringify(doc, null, 2)}
+  writeFileSync4(jsonTmp, `${JSON.stringify(doc, null, 2)}
 `, { encoding: "utf8", mode: 384 });
-  writeFileSync3(mdTmp, renderRetrospectiveMarkdown(doc), { encoding: "utf8", mode: 384 });
+  writeFileSync4(mdTmp, renderRetrospectiveMarkdown(doc), { encoding: "utf8", mode: 384 });
   renameSync2(jsonTmp, jsonPath);
   renameSync2(mdTmp, mdPath);
   return { jsonPath, mdPath };
 }
 
 // plugins/kxm/src/store.ts
-import { resolve as resolve5 } from "node:path";
+import { resolve as resolve6 } from "node:path";
 
 // plugins/kxm/src/database.ts
 import {
-  chmodSync,
+  chmodSync as chmodSync2,
   copyFileSync,
-  existsSync as existsSync5,
+  existsSync as existsSync6,
   lstatSync as lstatSync2,
-  mkdirSync as mkdirSync4,
+  mkdirSync as mkdirSync5,
   readdirSync as readdirSync4,
-  readFileSync as readFileSync4,
+  readFileSync as readFileSync5,
   unlinkSync,
-  writeFileSync as writeFileSync4
+  writeFileSync as writeFileSync5
 } from "node:fs";
-import { basename as basename3, dirname as dirname5, isAbsolute as isAbsolute2, join as join5, relative as relative2, resolve as resolve4, sep as sep2 } from "node:path";
+import { basename as basename3, dirname as dirname6, isAbsolute as isAbsolute2, join as join6, relative as relative2, resolve as resolve5, sep as sep2 } from "node:path";
 
 // plugins/kxm/src/sqlite.ts
 import { createRequire } from "node:module";
@@ -19561,8 +20482,8 @@ function databaseError(code, file, message) {
   return new KxmConfigError([issue2]);
 }
 function checkedParent(path, description) {
-  const parent = dirname5(path);
-  if (!existsSync5(parent)) mkdirSync4(parent, { recursive: true, mode: 448 });
+  const parent = dirname6(path);
+  if (!existsSync6(parent)) mkdirSync5(parent, { recursive: true, mode: 448 });
   const stat = lstatSync2(parent, { throwIfNoEntry: false });
   if (!stat || stat.isSymbolicLink() || !stat.isDirectory()) {
     throw databaseError("runtime_path_invalid", description, `${description} parent must be a regular directory, not a link`);
@@ -19948,7 +20869,7 @@ var MeshStore = class {
   constructor(path) {
     this.messages = new MessageMap(this);
     if (!path) return;
-    this.path = path === ":memory:" ? path : resolve5(path);
+    this.path = path === ":memory:" ? path : resolve6(path);
     this.database = openDatabase(this.path, "hub database", HUB_STORE_SCHEMA_SPEC);
     this.load();
   }
@@ -20591,7 +21512,7 @@ function runtimePresenceView(record, staleAfterMs, nowMs) {
     presence: leaseExpiresMs > nowMs ? "online" : "expired"
   };
 }
-function safeTokenEqual(actual, expected) {
+function safeTokenEqual2(actual, expected) {
   return timingSafeStringCompare(actual, expected);
 }
 function leaseRefusal(reason, name, lease) {
@@ -20845,7 +21766,7 @@ function createMeshHub(options = {}) {
   const logger = options.logger ?? (() => void 0);
   const hubNow = options.now ?? (() => Date.now());
   const assetsDir2 = options.assetsDir;
-  const hubRepoRoot = options.repoRoot ?? (options.dataPath && options.dataPath !== ":memory:" ? resolve6(dirname6(dirname6(options.dataPath))) : process.cwd());
+  const hubRepoRoot = options.repoRoot ?? (options.dataPath && options.dataPath !== ":memory:" ? resolve7(dirname7(dirname7(options.dataPath))) : process.cwd());
   const store = new MeshStore(options.dataPath);
   const agents = store.agents;
   const messages = store.messages;
@@ -20870,7 +21791,7 @@ function createMeshHub(options = {}) {
   const workflowRuns = store.workflowRuns;
   const journal = store.journal;
   const stateProvider = new NativeStateProvider(store);
-  const skillLifecycle = options.skillLifecycle ?? (options.skillsDir || existsSync6(join6(process.cwd(), ".kxm", "skills")) ? new SkillLifecycle(options.skillsDir ?? join6(process.cwd(), ".kxm", "skills")) : void 0);
+  const skillLifecycle = options.skillLifecycle ?? (options.skillsDir || existsSync7(join7(process.cwd(), ".kxm", "skills")) ? new SkillLifecycle(options.skillsDir ?? join7(process.cwd(), ".kxm", "skills")) : void 0);
   const streams = /* @__PURE__ */ new Map();
   const opsStreams = /* @__PURE__ */ new Set();
   const rateBuckets = /* @__PURE__ */ new Map();
@@ -20940,7 +21861,7 @@ function createMeshHub(options = {}) {
   function requireProjectAuth(request, project) {
     const expected = expectedProjectToken(project);
     if (!expected) return;
-    if (!safeTokenEqual(bearerToken(request), expected)) {
+    if (!safeTokenEqual2(bearerToken(request), expected)) {
       throw new ProtocolError(401, "invalid project authentication token", "invalid_auth", {
         operation: "other",
         nextAction: "check_project_token"
@@ -20965,7 +21886,7 @@ function createMeshHub(options = {}) {
   }
   function requireAdminAuth(request) {
     if (!authToken2 && isLoopback(host2)) return;
-    if (!authToken2 || !safeTokenEqual(bearerToken(request), authToken2)) {
+    if (!authToken2 || !safeTokenEqual2(bearerToken(request), authToken2)) {
       throw new ProtocolError(401, "invalid administrative authentication token", "invalid_auth", {
         operation: "other",
         nextAction: "check_project_token"
@@ -20986,7 +21907,7 @@ function createMeshHub(options = {}) {
     const agentId = expectedId ?? String(request.headers["x-kxm-agent-id"] ?? "");
     const agentKey = String(request.headers["x-kxm-agent-key"] ?? "");
     const agent = agents.get(agentId);
-    if (!agent || !agentKey || !safeTokenEqual(agentKey, agent.key)) {
+    if (!agent || !agentKey || !safeTokenEqual2(agentKey, agent.key)) {
       throw new ProtocolError(401, "invalid agent identity", "invalid_agent_identity", {
         operation: "other",
         nextAction: "reconnect_with_current_agent_key"
@@ -21283,7 +22204,7 @@ data: ${JSON.stringify({ type: "ops", project, topic, at: nowIso() })}
     }
     requireSha256Signature(signature);
     const expected = `sha256=${createHmac2("sha256", definition.secret).update(body).digest("hex")}`;
-    if (!safeTokenEqual(signature, expected)) {
+    if (!safeTokenEqual2(signature, expected)) {
       throw new ProtocolError(401, "webhook signature is invalid", "webhook_signature_invalid");
     }
     const deliveryHeader = definition.source === "jira" ? request.headers["x-atlassian-webhook-identifier"] : request.headers["x-github-delivery"];
@@ -21304,7 +22225,7 @@ data: ${JSON.stringify({ type: "ops", project, topic, at: nowIso() })}
       throw new ProtocolError(401, "x-kxm-timestamp must be Unix seconds", "webhook_timestamp_invalid");
     }
     const deliveryId = requireString(request.headers["x-kxm-delivery-id"], "webhook delivery identifier", { max: 128 });
-    if (!safeTokenEqual(signature, workflowWebhookSignature(secret, scope, timestamp, deliveryId, body))) {
+    if (!safeTokenEqual2(signature, workflowWebhookSignature(secret, scope, timestamp, deliveryId, body))) {
       throw new ProtocolError(401, "webhook signature is invalid", "webhook_signature_invalid");
     }
     if (Math.abs(Date.now() / 1e3 - Number(timestamp)) > WORKFLOW_WEBHOOK_MAX_SKEW_SECONDS) {
@@ -21609,7 +22530,7 @@ data: ${JSON.stringify({ type: "ops", project, topic, at: nowIso() })}
       ""
     ].join("\n");
   }
-  const server = createServer(async (request, response) => {
+  const server = createServer2(async (request, response) => {
     const requestIdHeader = request.headers["x-request-id"];
     const requestId = typeof requestIdHeader === "string" && /^[A-Za-z0-9._-]{1,80}$/.test(requestIdHeader) ? requestIdHeader : newId("req");
     response.setHeader("x-request-id", requestId);
@@ -21686,7 +22607,7 @@ data: ${JSON.stringify({ type: "ops", project, topic, at: nowIso() })}
         if (!run || run.definitionId !== definition.id) {
           throw new ProtocolError(404, "workflow run not found", "workflow_not_found");
         }
-        const payloadHash = createHash5("sha256").update(rawBody).digest("hex");
+        const payloadHash = createHash6("sha256").update(rawBody).digest("hex");
         const existingReceipt = run.signalReceipts?.find((receipt2) => receipt2.deliveryId === deliveryId);
         if (existingReceipt) {
           if (existingReceipt.signalKey !== signalKey || existingReceipt.payloadHash !== payloadHash) {
@@ -21843,7 +22764,7 @@ data: ${JSON.stringify({ type: "ops", project, topic, at: nowIso() })}
           response.writeHead(204, { "cache-control": "no-store" }).end();
           return;
         }
-        const payloadHash = createHash5("sha256").update(rawBody).digest("hex");
+        const payloadHash = createHash6("sha256").update(rawBody).digest("hex");
         const existing = [...workflowRuns.values()].find(
           (run2) => run2.definitionId === definition.id && run2.deliveryId === deliveryId
         );
@@ -23112,11 +24033,11 @@ data: ${JSON.stringify({ agent: publicAgent(current, staleAfterMs) })}
     state: { agents, messages, workflowRuns, journal, persistent: store.persistent },
     async start() {
       if (closed) throw new Error("hub is closed");
-      await new Promise((resolve9, reject) => {
+      await new Promise((resolve10, reject) => {
         server.once("error", reject);
         server.listen(port2, host2, () => {
           server.off("error", reject);
-          resolve9();
+          resolve10();
         });
       });
       cleanupTimer = setInterval(() => {
@@ -23146,7 +24067,7 @@ data: ${JSON.stringify({ agent: publicAgent(current, staleAfterMs) })}
       if (closed) return;
       closed = true;
       if (cleanupTimer) clearInterval(cleanupTimer);
-      const serverClosed = server.listening ? new Promise((resolve9, reject) => server.close((error) => error ? reject(error) : resolve9())) : Promise.resolve();
+      const serverClosed = server.listening ? new Promise((resolve10, reject) => server.close((error) => error ? reject(error) : resolve10())) : Promise.resolve();
       const forceClose = setTimeout(() => server.closeAllConnections(), shutdownGraceMs);
       forceClose.unref();
       for (const clients of streams.values()) {
@@ -23173,8 +24094,8 @@ data: ${JSON.stringify({ agent: publicAgent(current, staleAfterMs) })}
 }
 
 // plugins/kxm/src/server.ts
-import { mkdirSync as mkdirSync7, readFileSync as readFileSync6 } from "node:fs";
-import { dirname as dirname9, join as join8, resolve as resolve8 } from "node:path";
+import { mkdirSync as mkdirSync8, readFileSync as readFileSync7 } from "node:fs";
+import { dirname as dirname10, join as join9, resolve as resolve9 } from "node:path";
 
 // plugins/kxm/src/hub-identity.ts
 import { spawnSync } from "node:child_process";
@@ -23182,9 +24103,9 @@ var import_yaml7 = __toESM(require_dist(), 1);
 
 // plugins/kxm/src/config.ts
 var import_yaml6 = __toESM(require_dist(), 1);
-import { existsSync as existsSync7, mkdirSync as mkdirSync5, readFileSync as readFileSync5, writeFileSync as writeFileSync5 } from "node:fs";
-import { tmpdir, homedir } from "node:os";
-import { dirname as dirname7, join as join7, resolve as resolve7 } from "node:path";
+import { existsSync as existsSync8, mkdirSync as mkdirSync6, readFileSync as readFileSync6, writeFileSync as writeFileSync6 } from "node:fs";
+import { tmpdir, homedir as homedir2 } from "node:os";
+import { dirname as dirname8, join as join8, resolve as resolve8 } from "node:path";
 var KXM_CONFIG_SCHEMA = "kxm.config.v1";
 var KxmHubConfigError = class extends Error {
   code = "hub_config_invalid";
@@ -23254,11 +24175,11 @@ var DEFAULT_KXM_CONFIG = {
   }
 };
 function userConfigDirectory(overrideDir) {
-  if (overrideDir) return resolve7(overrideDir);
-  return resolve7(process.env.KXM_USER_CONFIG_DIR?.trim() || join7(homedir(), ".config", "kxm"));
+  if (overrideDir) return resolve8(overrideDir);
+  return resolve8(process.env.KXM_USER_CONFIG_DIR?.trim() || join8(homedir2(), ".config", "kxm"));
 }
 function repoConfigDirectory(repoRoot) {
-  return resolve7(repoRoot, ".kxm");
+  return resolve8(repoRoot, ".kxm");
 }
 function deepMerge(target, source) {
   const result = { ...target };
@@ -23400,11 +24321,11 @@ function normalizeHubConfig(raw) {
   return hub2;
 }
 function findConfigRoot(start) {
-  let dir = resolve7(start);
+  let dir = resolve8(start);
   for (; ; ) {
-    if (existsSync7(join7(dir, ".kxm", "project.yaml")) || existsSync7(join7(dir, ".kxm", "config.yaml"))) return dir;
-    const parent = dirname7(dir);
-    if (parent === dir) return resolve7(start);
+    if (existsSync8(join8(dir, ".kxm", "project.yaml")) || existsSync8(join8(dir, ".kxm", "config.yaml"))) return dir;
+    const parent = dirname8(dir);
+    if (parent === dir) return resolve8(start);
     dir = parent;
   }
 }
@@ -23412,7 +24333,7 @@ function userConfigDirForEnv(env) {
   const explicit = env.KXM_USER_CONFIG_DIR?.trim();
   if (explicit) return explicit;
   if (env === process.env) return void 0;
-  return join7(tmpdir(), "kxm-no-user-config");
+  return join8(tmpdir(), "kxm-no-user-config");
 }
 function loadHubSettings(start, env = process.env) {
   const userConfigDir = userConfigDirForEnv(env);
@@ -23444,15 +24365,15 @@ function normalizeImprovementConfig(raw) {
 }
 function loadKxmConfig(repoRoot = process.cwd(), options = {}) {
   const userDir = userConfigDirectory(options.userConfigDir);
-  const userConfigFile = join7(userDir, "config.yaml");
+  const userConfigFile = join8(userDir, "config.yaml");
   const repoDir = repoConfigDirectory(repoRoot);
-  const repoConfigFile = join7(repoDir, "config.yaml");
+  const repoConfigFile = join8(repoDir, "config.yaml");
   const includeProject = options.layers !== "user";
   let userRaw = {};
   let userLoadedPath;
-  if (existsSync7(userConfigFile)) {
+  if (existsSync8(userConfigFile)) {
     try {
-      const text2 = readFileSync5(userConfigFile, "utf8");
+      const text2 = readFileSync6(userConfigFile, "utf8");
       userRaw = (0, import_yaml6.parse)(text2) ?? {};
       userLoadedPath = userConfigFile;
     } catch (error) {
@@ -23461,9 +24382,9 @@ function loadKxmConfig(repoRoot = process.cwd(), options = {}) {
   }
   let repoRaw = {};
   let repoLoadedPath;
-  if (includeProject && existsSync7(repoConfigFile)) {
+  if (includeProject && existsSync8(repoConfigFile)) {
     try {
-      const text2 = readFileSync5(repoConfigFile, "utf8");
+      const text2 = readFileSync6(repoConfigFile, "utf8");
       repoRaw = (0, import_yaml6.parse)(text2) ?? {};
       repoLoadedPath = repoConfigFile;
     } catch (error) {
@@ -23571,8 +24492,8 @@ function resolveConfiguredHubProjectTokens(cwd, env = process.env, opRead = defa
 }
 
 // plugins/kxm/src/logger.ts
-import { appendFileSync, existsSync as existsSync8, mkdirSync as mkdirSync6, renameSync as renameSync3, statSync as statSync2, unlinkSync as unlinkSync2 } from "node:fs";
-import { dirname as dirname8 } from "node:path";
+import { appendFileSync, existsSync as existsSync9, mkdirSync as mkdirSync7, renameSync as renameSync3, statSync as statSync2, unlinkSync as unlinkSync2 } from "node:fs";
+import { dirname as dirname9 } from "node:path";
 var LOG_LEVEL_PRIORITY = {
   debug: 10,
   info: 20,
@@ -23609,7 +24530,7 @@ function redactLogValue(val, key) {
 function rotateLogFiles(filePath, maxFiles) {
   for (let i = maxFiles; i >= 1; i--) {
     const current = `${filePath}.${i}`;
-    if (existsSync8(current)) {
+    if (existsSync9(current)) {
       if (i >= maxFiles) {
         try {
           unlinkSync2(current);
@@ -23623,7 +24544,7 @@ function rotateLogFiles(filePath, maxFiles) {
       }
     }
   }
-  if (existsSync8(filePath)) {
+  if (existsSync9(filePath)) {
     try {
       renameSync3(filePath, `${filePath}.1`);
     } catch {
@@ -23640,7 +24561,7 @@ function createLogger(options) {
   const shouldStdout = options.stdout ?? !isDaemon;
   const correlationDefaults = options.correlation ?? {};
   let currentSize = 0;
-  if (filePath && existsSync8(filePath)) {
+  if (filePath && existsSync9(filePath)) {
     try {
       currentSize = statSync2(filePath).size;
     } catch {
@@ -23678,7 +24599,7 @@ function createLogger(options) {
         currentSize = 0;
       }
       try {
-        mkdirSync6(dirname8(filePath), { recursive: true });
+        mkdirSync7(dirname9(filePath), { recursive: true });
         appendFileSync(filePath, line, { encoding: "utf8", mode: 384 });
         currentSize += lineBytes;
       } catch {
@@ -23723,14 +24644,14 @@ function createLogger(options) {
 var host = process.env.KXM_HOST ?? "127.0.0.1";
 var port = Number.parseInt(process.env.KXM_PORT ?? String(DEFAULT_PORT), 10);
 var authToken = process.env.KXM_AUTH_TOKEN;
-var workspaceDir = resolve8(process.env.KXM_WORKSPACE_DIR?.trim() || ".kxm");
-var configDir = resolve8(process.env.KXM_CONFIG_DIR?.trim() || join8(workspaceDir, "config"));
-var logsDir = resolve8(process.env.KXM_LOGS_DIR?.trim() || join8(workspaceDir, "logs"));
-var assetsDir = resolve8(process.env.KXM_ASSETS_DIR?.trim() || join8(workspaceDir, "assets"));
-var stateDir = resolve8(process.env.KXM_STATE_DIR?.trim() || join8(workspaceDir, "state"));
+var workspaceDir = resolve9(process.env.KXM_WORKSPACE_DIR?.trim() || ".kxm");
+var configDir = resolve9(process.env.KXM_CONFIG_DIR?.trim() || join9(workspaceDir, "config"));
+var logsDir = resolve9(process.env.KXM_LOGS_DIR?.trim() || join9(workspaceDir, "logs"));
+var assetsDir = resolve9(process.env.KXM_ASSETS_DIR?.trim() || join9(workspaceDir, "assets"));
+var stateDir = resolve9(process.env.KXM_STATE_DIR?.trim() || join9(workspaceDir, "state"));
 var dataPathValue = process.env.KXM_DATA_PATH?.trim();
-var dataPath = dataPathValue === ":memory:" ? dataPathValue : resolve8(dataPathValue || join8(stateDir, "kxm.db"));
-var logPath = resolve8(process.env.KXM_LOG_PATH?.trim() || join8(logsDir, "kxm-hub.jsonl"));
+var dataPath = dataPathValue === ":memory:" ? dataPathValue : resolve9(dataPathValue || join9(stateDir, "kxm.db"));
+var logPath = resolve9(process.env.KXM_LOG_PATH?.trim() || join9(logsDir, "kxm-hub.jsonl"));
 var messageTtlMs = Number.parseInt(process.env.KXM_MESSAGE_TTL_MS ?? String(DEFAULT_MESSAGE_TTL_MS), 10);
 var messageRetentionMs = Number.parseInt(
   process.env.KXM_MESSAGE_RETENTION_MS ?? String(DEFAULT_MESSAGE_RETENTION_MS),
@@ -23741,8 +24662,8 @@ var rateLimitWindowMs = Number.parseInt(
   process.env.KXM_RATE_LIMIT_WINDOW_MS ?? String(DEFAULT_RATE_LIMIT_WINDOW_MS),
   10
 );
-for (const directory of [configDir, logsDir, assetsDir, stateDir, dirname9(logPath)]) {
-  mkdirSync7(directory, { recursive: true });
+for (const directory of [configDir, logsDir, assetsDir, stateDir, dirname10(logPath)]) {
+  mkdirSync8(directory, { recursive: true });
 }
 var structuredLog = createLogger({
   component: "hub",
@@ -23764,7 +24685,7 @@ function parseProjectTokenEnv(raw) {
 function projectTokens() {
   const explicit = process.env.KXM_PROJECT_TOKENS_EXPLICIT === "1";
   const fromEnv = parseProjectTokenEnv(process.env.KXM_PROJECT_TOKENS);
-  const workdir = resolve8(process.env.KXM_WORKDIR?.trim() || process.cwd());
+  const workdir = resolve9(process.env.KXM_WORKDIR?.trim() || process.cwd());
   const configured = explicit ? void 0 : resolveConfiguredHubProjectTokens(workdir, process.env);
   const selected = selectHubProjectTokenMap({
     explicit: explicit ? fromEnv : void 0,
@@ -23791,7 +24712,7 @@ if (inlineWorkflows && workflowFile) {
   throw new Error("configure only one of KXM_WEBHOOK_WORKFLOWS or KXM_WEBHOOK_WORKFLOWS_FILE");
 }
 var webhookWorkflows = parseWorkflowDefinitions(
-  workflowFile ? readFileSync6(resolve8(workflowFile), "utf8") : inlineWorkflows
+  workflowFile ? readFileSync7(resolve9(workflowFile), "utf8") : inlineWorkflows
 );
 var hub = createMeshHub({
   host,

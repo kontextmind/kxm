@@ -156,6 +156,31 @@ Workflow authors can require replies from a snapshotted set of eligible peers. T
 
 `kxm_context` leaves out superseded and rejected records. Its `workflowRunId` and `stageId` arguments are recorded in the packet's audit only: they do not filter the packet, which can hold items from any run in the project.
 
+### Browser
+
+These tools control, inspect, and debug your local Brave or Chromium browser through the unpacked MV3 extension (`kxm browser-bridge path`) over a token-authenticated loopback relay (`127.0.0.1:17339`). The MCP server and the Pi extension both register them. They do not need a running KXM hub.
+
+| Tool | What it does |
+|---|---|
+| `kxm_browser_status` | Reports relay state, whether the Brave/Chromium extension is connected, and attached tabs with console/network buffer counts. |
+| `kxm_browser_tabs` | Lists, opens, closes, attaches, or detaches browser tabs. |
+| `kxm_browser_navigate` | Navigates an attached tab (`goto`, `back`, `forward`, or `reload`) and optionally waits for load completion. |
+| `kxm_browser_snapshot` | Returns page URL, title, viewport dimensions, visible text, and interactive DOM elements with CSS selectors and bounding boxes. |
+| `kxm_browser_interact` | Performs `click`, `type`, `press_key`, or `wait_for` on an attached tab via CDP input events. |
+| `kxm_browser_eval` | Evaluates JavaScript in the attached tab via CDP `Runtime.evaluate` and returns the serialized result. |
+| `kxm_browser_screenshot` | Captures a PNG or JPEG screenshot via CDP `Page.captureScreenshot`, returning a native MCP image block and optionally saving to disk. |
+| `kxm_browser_console` | Reads or clears captured console logs and uncaught JS exceptions from an attached tab. |
+| `kxm_browser_network` | Lists captured network requests/responses or fetches a response body by `requestId`. |
+| `kxm_browser_cdp` | Sends any Chrome DevTools Protocol command directly to an attached tab. |
+
+To load the Brave extension:
+
+```bash
+kxm browser-bridge path   # load this unpacked directory in brave://extensions (Developer mode)
+```
+
+On first connect, the extension automatically pairs with the relay and pins its extension ID in `~/.config/kxm/browser-bridge.extension-id` (no manual token copy-paste needed; `kxm browser-bridge token` remains available for manual override).
+
 ## Pushed channel mode and pull mode
 
 Peer requests reach Claude in one of two ways. Everything else, including `kxm_send`, `kxm_fanout`, the workflow tools and the context tools, works the same in both.

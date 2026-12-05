@@ -903,10 +903,10 @@ function redactStringList(values, maxItems = 32) {
 }
 
 // plugins/kxm/src/commands.ts
-import { createHash as createHash2, randomUUID as randomUUID2, timingSafeEqual } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { createHash as createHash3, randomUUID as randomUUID3, timingSafeEqual as timingSafeEqual2 } from "node:crypto";
+import { chmodSync as chmodSync2, existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync as readFileSync2, unlinkSync, writeFileSync as writeFileSync2 } from "node:fs";
+import { homedir as homedir2 } from "node:os";
+import { dirname as dirname2, join as join2, resolve as resolve2 } from "node:path";
 
 // plugins/kxm/src/relevance.ts
 var RELEVANCE_STOPWORDS = Object.freeze(/* @__PURE__ */ new Set([
@@ -1001,6 +1001,693 @@ var HubHttpError = class extends Error {
     if (extras) this.extras = extras;
   }
 };
+
+// plugins/kxm/src/browser-bridge.ts
+import { createHash as createHash2, randomBytes, randomUUID as randomUUID2, timingSafeEqual } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+var DEFAULT_BROWSER_BRIDGE_HOST = "127.0.0.1";
+var DEFAULT_BROWSER_BRIDGE_PORT = 17339;
+var WS_MAGIC_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+function resolveBrowserBridgeTokenPath(env = process.env) {
+  const override = env.KXM_BROWSER_BRIDGE_TOKEN_PATH?.trim();
+  if (override) return resolve(override);
+  const configDir = env.KXM_USER_CONFIG_DIR?.trim() || join(homedir(), ".config", "kxm");
+  return join(resolve(configDir), "browser-bridge.token");
+}
+function getOrCreateBrowserBridgeToken(env = process.env) {
+  const envToken = env.KXM_BROWSER_BRIDGE_TOKEN?.trim();
+  if (envToken) return envToken;
+  const tokenPath = resolveBrowserBridgeTokenPath(env);
+  if (existsSync(tokenPath)) {
+    const existing = readFileSync(tokenPath, "utf8").trim();
+    if (existing) return existing;
+  }
+  mkdirSync(dirname(tokenPath), { recursive: true, mode: 448 });
+  const token = randomBytes(32).toString("hex");
+  writeFileSync(tokenPath, `${token}
+`, { encoding: "utf8", mode: 384 });
+  try {
+    chmodSync(tokenPath, 384);
+  } catch {
+  }
+  return token;
+}
+function resolveBrowserBridgePort(env = process.env) {
+  const raw = env.KXM_BROWSER_BRIDGE_PORT?.trim();
+  if (!raw) return DEFAULT_BROWSER_BRIDGE_PORT;
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed <= 0 || parsed > 65535) {
+    throw new Error(`Invalid KXM_BROWSER_BRIDGE_PORT: ${raw}`);
+  }
+  return parsed;
+}
+function resolveBrowserExtensionDir() {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    resolve(here, "..", "browser-extension"),
+    resolve(here, "browser-extension"),
+    resolve(here, "..", "..", "plugins", "kxm", "browser-extension")
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(join(candidate, "manifest.json"))) return candidate;
+  }
+  return candidates[0];
+}
+function safeTokenEqual(provided, expected) {
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length === 0 || a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+function encodeWsFrame(opcode, payload) {
+  const length = payload.length;
+  let header;
+  if (length < 126) {
+    header = Buffer.alloc(2);
+    header[0] = 128 | opcode;
+    header[1] = length;
+  } else if (length < 65536) {
+    header = Buffer.alloc(4);
+    header[0] = 128 | opcode;
+    header[1] = 126;
+    header.writeUInt16BE(length, 2);
+  } else {
+    header = Buffer.alloc(10);
+    header[0] = 128 | opcode;
+    header[1] = 127;
+    header.writeBigUInt64BE(BigInt(length), 2);
+  }
+  return Buffer.concat([header, payload]);
+}
+var WsConnection = class {
+  socket;
+  buffer = Buffer.alloc(0);
+  fragments = [];
+  fragmentOpcode = 0;
+  closed = false;
+  onMessage;
+  onClose;
+  constructor(socket) {
+    this.socket = socket;
+    this.socket.setNoDelay(true);
+    this.socket.on("data", (chunk) => this.handleData(chunk));
+    this.socket.on("error", () => this.finish());
+    this.socket.on("close", () => this.finish());
+    this.socket.on("end", () => this.finish());
+  }
+  get isOpen() {
+    return !this.closed && !this.socket.destroyed;
+  }
+  sendText(text) {
+    if (!this.isOpen) return;
+    this.socket.write(encodeWsFrame(1, Buffer.from(text, "utf8")));
+  }
+  sendJson(value) {
+    this.sendText(JSON.stringify(value));
+  }
+  close(code = 1e3, reason = "") {
+    if (this.closed) return;
+    this.closed = true;
+    try {
+      const reasonBuf = Buffer.from(reason, "utf8");
+      const payload = Buffer.alloc(2 + reasonBuf.length);
+      payload.writeUInt16BE(code, 0);
+      reasonBuf.copy(payload, 2);
+      this.socket.end(encodeWsFrame(8, payload));
+    } catch {
+      this.socket.destroy();
+    }
+    this.onClose?.();
+  }
+  finish() {
+    if (this.closed) return;
+    this.closed = true;
+    this.onClose?.();
+  }
+  handleData(chunk) {
+    this.buffer = this.buffer.length === 0 ? chunk : Buffer.concat([this.buffer, chunk]);
+    while (this.buffer.length >= 2) {
+      const b0 = this.buffer[0];
+      const b1 = this.buffer[1];
+      const fin = (b0 & 128) !== 0;
+      const opcode = b0 & 15;
+      const masked = (b1 & 128) !== 0;
+      let length = b1 & 127;
+      let offset = 2;
+      if (length === 126) {
+        if (this.buffer.length < 4) return;
+        length = this.buffer.readUInt16BE(2);
+        offset = 4;
+      } else if (length === 127) {
+        if (this.buffer.length < 10) return;
+        const bigLen = this.buffer.readBigUInt64BE(2);
+        if (bigLen > BigInt(64 * 1024 * 1024)) {
+          this.close(1009, "Message too large");
+          return;
+        }
+        length = Number(bigLen);
+        offset = 10;
+      }
+      const maskLen = masked ? 4 : 0;
+      if (this.buffer.length < offset + maskLen + length) return;
+      const maskKey = masked ? this.buffer.subarray(offset, offset + 4) : null;
+      offset += maskLen;
+      const payload = Buffer.from(this.buffer.subarray(offset, offset + length));
+      this.buffer = this.buffer.subarray(offset + length);
+      if (maskKey) {
+        for (let i = 0; i < payload.length; i += 1) {
+          payload[i] = payload[i] ^ maskKey[i % 4];
+        }
+      }
+      if (opcode === 8) {
+        this.close(1e3, "Client closed");
+        return;
+      }
+      if (opcode === 9) {
+        if (this.isOpen) this.socket.write(encodeWsFrame(10, payload));
+        continue;
+      }
+      if (opcode === 10) {
+        continue;
+      }
+      if (opcode === 1 || opcode === 2) {
+        if (fin) {
+          if (opcode === 1) this.onMessage?.(payload.toString("utf8"));
+        } else {
+          this.fragmentOpcode = opcode;
+          this.fragments = [payload];
+        }
+      } else if (opcode === 0) {
+        this.fragments.push(payload);
+        if (fin) {
+          const full = Buffer.concat(this.fragments);
+          const op = this.fragmentOpcode;
+          this.fragments = [];
+          this.fragmentOpcode = 0;
+          if (op === 1) this.onMessage?.(full.toString("utf8"));
+        }
+      }
+    }
+  }
+};
+function rejectUpgrade(socket, status = 403, message = "Forbidden") {
+  try {
+    socket.write(
+      `HTTP/1.1 ${status} ${message}\r
+Connection: close\r
+Content-Type: text/plain\r
+\r
+${message}`
+    );
+  } finally {
+    socket.destroy();
+  }
+}
+async function createRelayServer(options) {
+  const host = options.host ?? DEFAULT_BROWSER_BRIDGE_HOST;
+  const requestedPort = options.port ?? DEFAULT_BROWSER_BRIDGE_PORT;
+  const token = options.token;
+  const extensionDir = options.extensionDir ?? resolveBrowserExtensionDir();
+  const tokenPath = options.tokenPath ?? resolveBrowserBridgeTokenPath();
+  const extensionIdPath = options.extensionIdPath ?? join(dirname(tokenPath), "browser-bridge.extension-id");
+  let extensionConn;
+  const followers = /* @__PURE__ */ new Set();
+  const pending = /* @__PURE__ */ new Map();
+  function failAllPending(reason) {
+    for (const [id, entry] of pending.entries()) {
+      clearTimeout(entry.timer);
+      entry.reject(new Error(reason));
+      pending.delete(id);
+    }
+  }
+  function callExtension(action, params = {}, timeoutMs = 3e4) {
+    if (!extensionConn?.isOpen) {
+      return Promise.reject(
+        new Error(
+          `Brave browser extension is not connected on ws://${host}:${actualPort}. Load unpacked extension at "${extensionDir}", run "kxm browser-bridge token", and paste the token into the extension popup.`
+        )
+      );
+    }
+    const id = randomUUID2();
+    return new Promise((resolveCall, rejectCall) => {
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        rejectCall(new Error(`Browser extension timed out after ${timeoutMs}ms on action "${action}"`));
+      }, timeoutMs);
+      pending.set(id, { resolve: resolveCall, reject: rejectCall, timer });
+      extensionConn.sendJson({ type: "call", id, action, params });
+    });
+  }
+  function parseExtensionOrigin(origin) {
+    if (!origin) return void 0;
+    const match = /^chrome-extension:\/\/([a-z]{32})$/.exec(origin);
+    return match ? match[1] : void 0;
+  }
+  function readPinnedExtensionId() {
+    if (!existsSync(extensionIdPath)) return void 0;
+    const id = readFileSync(extensionIdPath, "utf8").trim();
+    return /^[a-z]{32}$/.test(id) ? id : void 0;
+  }
+  function pinExtensionId(extensionId) {
+    mkdirSync(dirname(extensionIdPath), { recursive: true, mode: 448 });
+    writeFileSync(extensionIdPath, `${extensionId}
+`, { encoding: "utf8", mode: 384 });
+    try {
+      chmodSync(extensionIdPath, 384);
+    } catch {
+    }
+  }
+  const server = createServer((req, res) => {
+    const reqUrl = new URL(req.url ?? "/", `http://${host}:${requestedPort}`);
+    if (reqUrl.pathname === "/pair") {
+      const origin = typeof req.headers.origin === "string" ? req.headers.origin : void 0;
+      const originId = parseExtensionOrigin(origin);
+      if (!originId || !origin) {
+        res.writeHead(403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: "Chrome/Brave extension origin required" }));
+        return;
+      }
+      const corsHeaders = {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Allow-Headers": "content-type, x-kxm-extension-id",
+        Vary: "Origin"
+      };
+      if (req.method === "OPTIONS") {
+        res.writeHead(204, corsHeaders);
+        res.end();
+        return;
+      }
+      if (req.method !== "POST") {
+        res.writeHead(405, { ...corsHeaders, "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: "Method not allowed" }));
+        return;
+      }
+      const headerId = typeof req.headers["x-kxm-extension-id"] === "string" ? req.headers["x-kxm-extension-id"].trim() : "";
+      if (headerId !== originId) {
+        res.writeHead(403, { ...corsHeaders, "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: "Mismatched extension ID header" }));
+        return;
+      }
+      const pinnedId = readPinnedExtensionId();
+      if (pinnedId && pinnedId !== originId) {
+        res.writeHead(403, { ...corsHeaders, "Content-Type": "application/json" });
+        res.end(
+          JSON.stringify({
+            ok: false,
+            error: "Another extension ID is already paired; delete browser-bridge.extension-id to reset"
+          })
+        );
+        return;
+      }
+      if (!pinnedId) {
+        pinExtensionId(originId);
+      }
+      res.writeHead(200, { ...corsHeaders, "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true, token, port: actualPort, extensionId: originId }));
+      return;
+    }
+    res.writeHead(404, { "Content-Type": "text/plain" });
+    res.end("kxm-browser-bridge WebSocket endpoint only");
+  });
+  server.on("upgrade", (req, socket) => {
+    const reqUrl = new URL(req.url ?? "/", `http://${host}:${requestedPort}`);
+    const role = reqUrl.searchParams.get("role");
+    const providedToken = reqUrl.searchParams.get("token") ?? "";
+    const origin = req.headers.origin;
+    if (!safeTokenEqual(providedToken, token)) {
+      rejectUpgrade(socket, 403, "Invalid token");
+      return;
+    }
+    if (role === "extension") {
+      if (!origin || !origin.startsWith("chrome-extension://")) {
+        rejectUpgrade(socket, 403, "Extension origin required");
+        return;
+      }
+      const pinnedId = readPinnedExtensionId();
+      if (pinnedId && origin !== `chrome-extension://${pinnedId}`) {
+        rejectUpgrade(socket, 403, "Extension ID mismatch with pinned pairing");
+        return;
+      }
+    } else if (role === "mcp") {
+      if (origin) {
+        rejectUpgrade(socket, 403, "Browser origin rejected for mcp role");
+        return;
+      }
+    } else {
+      rejectUpgrade(socket, 403, "Invalid role");
+      return;
+    }
+    const wsKey = req.headers["sec-websocket-key"];
+    if (typeof wsKey !== "string" || !wsKey) {
+      rejectUpgrade(socket, 400, "Missing Sec-WebSocket-Key");
+      return;
+    }
+    const accept = createHash2("sha1").update(`${wsKey}${WS_MAGIC_GUID}`).digest("base64");
+    socket.write(
+      `HTTP/1.1 101 Switching Protocols\r
+Upgrade: websocket\r
+Connection: Upgrade\r
+Sec-WebSocket-Accept: ${accept}\r
+\r
+`
+    );
+    const conn = new WsConnection(socket);
+    if (role === "extension") {
+      if (extensionConn && extensionConn !== conn) {
+        const previous = extensionConn;
+        extensionConn = void 0;
+        failAllPending("Browser extension reconnected");
+        previous.close(1e3, "Replaced by newer extension connection");
+      }
+      extensionConn = conn;
+      conn.onMessage = (raw) => {
+        let msg;
+        try {
+          msg = JSON.parse(raw);
+        } catch {
+          return;
+        }
+        if (msg.type === "ping") {
+          conn.sendJson({ type: "pong", ts: Date.now() });
+          return;
+        }
+        if (msg.type === "response" && typeof msg.id === "string") {
+          const waiter = pending.get(msg.id);
+          if (!waiter) return;
+          pending.delete(msg.id);
+          clearTimeout(waiter.timer);
+          if (msg.ok) {
+            waiter.resolve(msg.result);
+          } else {
+            waiter.reject(new Error(typeof msg.error === "string" ? msg.error : "Browser extension error"));
+          }
+        }
+      };
+      conn.onClose = () => {
+        if (extensionConn === conn) {
+          extensionConn = void 0;
+          failAllPending("Browser extension disconnected");
+        }
+      };
+      conn.sendJson({ type: "welcome", role: "extension", version: "0.1.0" });
+      return;
+    }
+    followers.add(conn);
+    conn.onMessage = (raw) => {
+      let msg;
+      try {
+        msg = JSON.parse(raw);
+      } catch {
+        return;
+      }
+      if (msg.type === "ping") {
+        conn.sendJson({ type: "pong", ts: Date.now() });
+        return;
+      }
+      if (msg.type === "status" && typeof msg.id === "string") {
+        conn.sendJson({ type: "response", id: msg.id, ok: true, result: getStatus() });
+        return;
+      }
+      if (msg.type === "call" && typeof msg.id === "string" && typeof msg.action === "string") {
+        const timeoutMs = typeof msg.timeoutMs === "number" ? msg.timeoutMs : 3e4;
+        const params = msg.params && typeof msg.params === "object" && !Array.isArray(msg.params) ? msg.params : {};
+        callExtension(msg.action, params, timeoutMs).then((result) => {
+          conn.sendJson({ type: "response", id: msg.id, ok: true, result });
+        }).catch((error) => {
+          conn.sendJson({
+            type: "response",
+            id: msg.id,
+            ok: false,
+            error: error instanceof Error ? error.message : String(error)
+          });
+        });
+      }
+    };
+    conn.onClose = () => {
+      followers.delete(conn);
+    };
+    conn.sendJson({ type: "welcome", role: "mcp", version: "0.1.0" });
+  });
+  await new Promise((resolveListen, rejectListen) => {
+    const onError = (err) => {
+      server.off("listening", onListening);
+      rejectListen(err);
+    };
+    const onListening = () => {
+      server.off("error", onError);
+      resolveListen();
+    };
+    server.once("error", onError);
+    server.once("listening", onListening);
+    server.listen(requestedPort, host);
+  });
+  const addr = server.address();
+  const actualPort = typeof addr === "object" && addr ? addr.port : requestedPort;
+  function getStatus() {
+    return {
+      mode: "leader",
+      host,
+      port: actualPort,
+      listening: server.listening,
+      extensionConnected: Boolean(extensionConn?.isOpen),
+      followerCount: followers.size,
+      extensionDir,
+      tokenPath
+    };
+  }
+  return {
+    mode: "leader",
+    port: actualPort,
+    server,
+    call: callExtension,
+    getStatus,
+    async close() {
+      failAllPending("Relay server closed");
+      extensionConn?.close(1e3, "Server shutting down");
+      for (const follower of followers) follower.close(1e3, "Server shutting down");
+      followers.clear();
+      await new Promise((resolveClose) => server.close(() => resolveClose()));
+    }
+  };
+}
+async function createBrowserBridgeClient(env = process.env) {
+  const host = DEFAULT_BROWSER_BRIDGE_HOST;
+  const port = resolveBrowserBridgePort(env);
+  const token = getOrCreateBrowserBridgeToken(env);
+  const extensionDir = resolveBrowserExtensionDir();
+  const tokenPath = resolveBrowserBridgeTokenPath(env);
+  try {
+    return await createRelayServer({ host, port, token, extensionDir, tokenPath });
+  } catch (error) {
+    if (error.code !== "EADDRINUSE") {
+      throw error;
+    }
+  }
+  const wsUrl = `ws://${host}:${port}/?role=mcp&token=${encodeURIComponent(token)}`;
+  let ws;
+  let connecting;
+  let closed = false;
+  const pending = /* @__PURE__ */ new Map();
+  function failAll(reason) {
+    for (const [id, waiter] of pending.entries()) {
+      clearTimeout(waiter.timer);
+      waiter.reject(new Error(reason));
+      pending.delete(id);
+    }
+  }
+  async function ensureSocket() {
+    if (closed) throw new Error("Browser bridge follower is closed");
+    if (ws && ws.readyState === WebSocket.OPEN) return ws;
+    if (connecting) return connecting;
+    connecting = new Promise((resolveWs, rejectWs) => {
+      const socket = new WebSocket(wsUrl);
+      const timer = setTimeout(() => {
+        socket.close();
+        rejectWs(new Error(`Timed out connecting to KXM browser bridge follower at ws://${host}:${port}`));
+      }, 5e3);
+      socket.addEventListener("open", () => {
+        clearTimeout(timer);
+        ws = socket;
+        resolveWs(socket);
+      });
+      socket.addEventListener("error", () => {
+        clearTimeout(timer);
+        rejectWs(new Error(`Failed to connect to KXM browser bridge relay at ws://${host}:${port}`));
+      });
+      socket.addEventListener("close", () => {
+        if (ws === socket) ws = void 0;
+        failAll("Disconnected from browser bridge relay");
+      });
+      socket.addEventListener("message", (event) => {
+        let msg;
+        try {
+          msg = JSON.parse(String(event.data));
+        } catch {
+          return;
+        }
+        if (msg.type === "response" && typeof msg.id === "string") {
+          const waiter = pending.get(msg.id);
+          if (!waiter) return;
+          pending.delete(msg.id);
+          clearTimeout(waiter.timer);
+          if (msg.ok) waiter.resolve(msg.result);
+          else waiter.reject(new Error(typeof msg.error === "string" ? msg.error : "Browser bridge error"));
+        }
+      });
+    });
+    try {
+      return await connecting;
+    } finally {
+      connecting = void 0;
+    }
+  }
+  await ensureSocket();
+  async function callFollower(action, params = {}, timeoutMs = 3e4) {
+    const socket = await ensureSocket();
+    const id = randomUUID2();
+    return new Promise((resolveCall, rejectCall) => {
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        rejectCall(new Error(`Browser bridge call "${action}" timed out after ${timeoutMs}ms`));
+      }, timeoutMs);
+      pending.set(id, { resolve: resolveCall, reject: rejectCall, timer });
+      socket.send(JSON.stringify({ type: "call", id, action, params, timeoutMs }));
+    });
+  }
+  return {
+    mode: "follower",
+    port,
+    call: callFollower,
+    getStatus() {
+      return {
+        mode: "follower",
+        host,
+        port,
+        listening: false,
+        extensionConnected: false,
+        followerCount: 1,
+        extensionDir,
+        tokenPath
+      };
+    },
+    async close() {
+      closed = true;
+      failAll("Follower closed");
+      ws?.close();
+      ws = void 0;
+    }
+  };
+}
+var sharedBridge;
+var sharedBridgeStarting;
+async function getSharedBrowserBridge(env = process.env) {
+  if (sharedBridge) return sharedBridge;
+  if (sharedBridgeStarting) return sharedBridgeStarting;
+  sharedBridgeStarting = createBrowserBridgeClient(env).then((client) => {
+    sharedBridge = client;
+    return client;
+  });
+  try {
+    return await sharedBridgeStarting;
+  } finally {
+    sharedBridgeStarting = void 0;
+  }
+}
+function asOptionalRecord(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+}
+async function executeBrowserTool(toolName, args, env = process.env) {
+  const bridge = await getSharedBrowserBridge(env);
+  if (toolName === "kxm_browser_status") {
+    const relayStatus = bridge.getStatus();
+    if (bridge.mode === "leader" && !relayStatus.extensionConnected) {
+      return {
+        ...relayStatus,
+        attachedTabs: [],
+        hint: "Load the Brave extension from extensionDir, run `kxm browser-bridge token`, and paste the token into the extension popup to connect."
+      };
+    }
+    try {
+      const extStatus = asOptionalRecord(await bridge.call("status", {}, 5e3)) ?? {};
+      return {
+        ...relayStatus,
+        extensionConnected: true,
+        ...extStatus
+      };
+    } catch (error) {
+      return {
+        ...relayStatus,
+        extensionConnected: false,
+        attachedTabs: [],
+        error: error instanceof Error ? error.message : String(error)
+      };
+    }
+  }
+  switch (toolName) {
+    case "kxm_browser_tabs": {
+      const action = typeof args.action === "string" ? args.action : "list";
+      if (action === "list") return await bridge.call("list_tabs", {});
+      if (action === "open") return await bridge.call("open_tab", args);
+      if (action === "close") return await bridge.call("close_tab", args);
+      if (action === "attach") return await bridge.call("attach_tab", args);
+      if (action === "detach") return await bridge.call("detach_tab", args);
+      throw new Error(`Unsupported kxm_browser_tabs action: ${action}`);
+    }
+    case "kxm_browser_navigate":
+      return await bridge.call("navigate", args, 45e3);
+    case "kxm_browser_snapshot":
+      return await bridge.call("snapshot", args);
+    case "kxm_browser_interact": {
+      const action = typeof args.action === "string" ? args.action : "";
+      const timeoutMs = typeof args.timeoutMs === "number" ? args.timeoutMs + 5e3 : 3e4;
+      if (action === "click") return await bridge.call("click", args);
+      if (action === "type") return await bridge.call("type", args);
+      if (action === "press_key") return await bridge.call("press_key", args);
+      if (action === "wait_for") return await bridge.call("wait_for", args, timeoutMs);
+      throw new Error(`Unsupported kxm_browser_interact action: ${action}`);
+    }
+    case "kxm_browser_eval":
+      return await bridge.call("eval", args);
+    case "kxm_browser_screenshot": {
+      const res = asOptionalRecord(await bridge.call("screenshot", args, 45e3));
+      if (!res || typeof res.data !== "string") {
+        throw new Error("Browser extension returned an invalid screenshot payload");
+      }
+      const format = res.format === "jpeg" ? "jpeg" : "png";
+      const mimeType = typeof res.mimeType === "string" ? res.mimeType : `image/${format}`;
+      const buf = Buffer.from(res.data, "base64");
+      let savedPath;
+      if (typeof args.savePath === "string" && args.savePath.trim()) {
+        savedPath = resolve(args.savePath.trim());
+        mkdirSync(dirname(savedPath), { recursive: true });
+        writeFileSync(savedPath, buf);
+      }
+      return {
+        _mcpImage: { data: res.data, mimeType },
+        tabId: res.tabId,
+        format,
+        bytes: buf.length,
+        ...savedPath ? { savedPath } : {}
+      };
+    }
+    case "kxm_browser_console":
+      return await bridge.call("console_logs", args);
+    case "kxm_browser_network":
+      if (typeof args.requestId === "string" && args.requestId.trim()) {
+        return await bridge.call("network_body", args);
+      }
+      return await bridge.call("network_requests", args);
+    case "kxm_browser_cdp":
+      return await bridge.call("cdp", args);
+    default:
+      throw new Error(`Unknown browser tool: ${toolName}`);
+  }
+}
 
 // plugins/kxm/src/commands.ts
 function forwardedHops(handling) {
@@ -1722,6 +2409,240 @@ var AGENT_COMMANDS = [
         evidenceRefs: Array.isArray(args.evidenceRefs) ? args.evidenceRefs : []
       });
     }
+  },
+  {
+    name: "kxm_browser_status",
+    group: "browser",
+    verb: "status",
+    label: "Browser bridge status",
+    description: "Check KXM Browser Bridge relay status, whether the Brave/Chromium extension is connected, and list attached tabs with console/network counts.",
+    parameters: {
+      type: "object",
+      properties: {},
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_status", args);
+    }
+  },
+  {
+    name: "kxm_browser_tabs",
+    group: "browser",
+    verb: "tabs",
+    label: "Manage browser tabs",
+    description: "List, open, close, attach, or detach Brave/Chromium tabs via the KXM Browser Bridge extension.",
+    parameters: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["list", "open", "close", "attach", "detach"],
+          description: "Tab action to perform (default: list)",
+          default: "list"
+        },
+        tabId: { type: "integer", description: "Target tab ID (required for close/detach; defaults to active tab for attach)" },
+        url: { type: "string", description: "URL to open when action is 'open'" },
+        active: { type: "boolean", description: "Whether to focus the newly opened tab (default: true)" },
+        attach: { type: "boolean", description: "Whether to immediately attach the debugger to a newly opened tab (default: true)" }
+      },
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_tabs", args);
+    }
+  },
+  {
+    name: "kxm_browser_navigate",
+    group: "browser",
+    verb: "navigate",
+    label: "Navigate browser tab",
+    description: "Navigate an attached browser tab to a URL or go back, forward, or reload.",
+    parameters: {
+      type: "object",
+      properties: {
+        url: { type: "string", description: "Destination URL when action is 'goto'" },
+        action: {
+          type: "string",
+          enum: ["goto", "back", "forward", "reload"],
+          description: "Navigation action (default: goto)",
+          default: "goto"
+        },
+        tabId: { type: "integer", description: "Optional attached tab ID (defaults to active attached tab)" },
+        waitUntilLoad: { type: "boolean", description: "Wait for document load to complete before returning (default: true)" }
+      },
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_navigate", args);
+    }
+  },
+  {
+    name: "kxm_browser_snapshot",
+    group: "browser",
+    verb: "snapshot",
+    label: "Snapshot browser DOM",
+    description: "Inspect an attached page's URL, title, viewport, visible text, and interactive elements with CSS selectors and bounding boxes.",
+    parameters: {
+      type: "object",
+      properties: {
+        tabId: { type: "integer", description: "Optional attached tab ID" },
+        maxTextChars: { type: "integer", minimum: 100, maximum: 5e4, description: "Max visible page text characters to return (default: 8000)" },
+        maxElements: { type: "integer", minimum: 1, maximum: 500, description: "Max interactive elements to return (default: 120)" }
+      },
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_snapshot", args);
+    }
+  },
+  {
+    name: "kxm_browser_interact",
+    group: "browser",
+    verb: "interact",
+    label: "Interact with browser page",
+    description: "Click an element or coordinate, type into an input, press a key, or wait for a selector/text/URL condition in an attached tab.",
+    parameters: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["click", "type", "press_key", "wait_for"],
+          description: "Interaction to perform"
+        },
+        selector: { type: "string", description: "CSS selector for click, type, or wait_for" },
+        x: { type: "number", description: "Viewport X coordinate for click" },
+        y: { type: "number", description: "Viewport Y coordinate for click" },
+        button: { type: "string", enum: ["left", "right", "middle"], description: "Mouse button for click (default: left)" },
+        clickCount: { type: "integer", minimum: 1, maximum: 3, description: "Click count (1=single, 2=double)" },
+        text: { type: "string", description: "Text to type (for type) or visible text to match (for wait_for)" },
+        clear: { type: "boolean", description: "Clear existing input value before typing (default: true)" },
+        submit: { type: "boolean", description: "Press Enter after typing (default: false)" },
+        key: { type: "string", description: "Key name for press_key (e.g. Enter, Escape, Tab, ArrowDown)" },
+        modifiers: {
+          type: "array",
+          items: { type: "string", enum: ["Alt", "Control", "Meta", "Shift"] },
+          description: "Optional modifier keys for press_key"
+        },
+        state: { type: "string", enum: ["visible", "hidden", "attached"], description: "Selector state for wait_for (default: visible)" },
+        urlIncludes: { type: "string", description: "Substring that window.location.href must contain for wait_for" },
+        timeoutMs: { type: "integer", minimum: 100, maximum: 6e4, description: "Timeout in ms for wait_for (default: 10000)" },
+        tabId: { type: "integer", description: "Optional attached tab ID" }
+      },
+      required: ["action"],
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_interact", args);
+    }
+  },
+  {
+    name: "kxm_browser_eval",
+    group: "browser",
+    verb: "eval",
+    label: "Evaluate browser JS",
+    description: "Evaluate a JavaScript expression in the attached tab via CDP Runtime.evaluate and return its JSON-serialized value.",
+    parameters: {
+      type: "object",
+      properties: {
+        expression: { type: "string", description: "JavaScript expression or IIFE to evaluate in the page context" },
+        tabId: { type: "integer", description: "Optional attached tab ID" },
+        awaitPromise: { type: "boolean", description: "Await if the expression evaluates to a Promise (default: true)" }
+      },
+      required: ["expression"],
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_eval", args);
+    }
+  },
+  {
+    name: "kxm_browser_screenshot",
+    group: "browser",
+    verb: "screenshot",
+    label: "Capture browser screenshot",
+    description: "Capture a PNG or JPEG screenshot of an attached browser tab via CDP Page.captureScreenshot, optionally saving to disk.",
+    parameters: {
+      type: "object",
+      properties: {
+        tabId: { type: "integer", description: "Optional attached tab ID" },
+        fullPage: { type: "boolean", description: "Capture full scrollable page instead of viewport only (default: false)" },
+        format: { type: "string", enum: ["png", "jpeg"], description: "Image format (default: png)" },
+        quality: { type: "integer", minimum: 1, maximum: 100, description: "JPEG quality (1-100)" },
+        savePath: { type: "string", description: "Optional local file path to save the screenshot" }
+      },
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_screenshot", args);
+    }
+  },
+  {
+    name: "kxm_browser_console",
+    group: "browser",
+    verb: "console",
+    label: "Read browser console logs",
+    description: "Read captured console logs and uncaught exceptions from an attached browser tab.",
+    parameters: {
+      type: "object",
+      properties: {
+        tabId: { type: "integer", description: "Optional attached tab ID" },
+        level: {
+          type: "string",
+          enum: ["all", "error", "warning", "log", "info", "debug"],
+          description: "Filter logs by severity level (default: all)",
+          default: "all"
+        },
+        limit: { type: "integer", minimum: 1, maximum: 500, description: "Max log entries to return (default: 100)" },
+        clear: { type: "boolean", description: "Clear the console buffer after reading (default: false)" }
+      },
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_console", args);
+    }
+  },
+  {
+    name: "kxm_browser_network",
+    group: "browser",
+    verb: "network",
+    label: "Inspect browser network traffic",
+    description: "List captured network requests/responses for an attached tab, or fetch a response body by requestId.",
+    parameters: {
+      type: "object",
+      properties: {
+        tabId: { type: "integer", description: "Optional attached tab ID" },
+        urlIncludes: { type: "string", description: "Filter requests whose URL contains this substring" },
+        onlyFailed: { type: "boolean", description: "Return only failed or >= 400 status requests (default: false)" },
+        limit: { type: "integer", minimum: 1, maximum: 500, description: "Max requests to return (default: 100)" },
+        clear: { type: "boolean", description: "Clear captured network entries after reading (default: false)" },
+        requestId: { type: "string", description: "If provided, fetch the response body for this CDP requestId via Network.getResponseBody" },
+        maxBytes: { type: "integer", minimum: 1, maximum: 1048576, description: "Max response body bytes when requestId is set (default: 100000)" }
+      },
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_network", args);
+    }
+  },
+  {
+    name: "kxm_browser_cdp",
+    group: "browser",
+    verb: "cdp",
+    label: "Send raw CDP command",
+    description: "Send any Chrome DevTools Protocol command directly to an attached browser tab (e.g. DOM.getDocument, Performance.getMetrics).",
+    parameters: {
+      type: "object",
+      properties: {
+        method: { type: "string", description: "CDP method name (e.g. Page.reload, Network.getCookies)" },
+        params: { type: "object", description: "Optional CDP parameters object", additionalProperties: true },
+        tabId: { type: "integer", description: "Optional attached tab ID" }
+      },
+      required: ["method"],
+      additionalProperties: false
+    },
+    async execute(_client, args) {
+      return await executeBrowserTool("kxm_browser_cdp", args);
+    }
   }
 ];
 var AGENT_COMMANDS_MAP = new Map(
@@ -1758,8 +2679,8 @@ function mintAttemptToken(input) {
     stepAttempt: input.stepAttempt ?? input.attempt ?? 1,
     stageId: input.stageId ?? input.stepId ?? "step-1",
     attempt: input.attempt ?? input.stepAttempt ?? 1,
-    assignmentId: input.assignmentId ?? `assign-${randomUUID2()}`,
-    attemptId: input.attemptId ?? `attempt-${randomUUID2()}`,
+    assignmentId: input.assignmentId ?? `assign-${randomUUID3()}`,
+    attemptId: input.attemptId ?? `attempt-${randomUUID3()}`,
     agentId: input.agentId ?? "agent-worker",
     issuedAt: (/* @__PURE__ */ new Date()).toISOString(),
     ...toolPolicy ? { toolPolicy } : {}
@@ -1780,9 +2701,9 @@ function parseAttemptToken(token) {
 }
 function timingSafeStringCompare(a, b) {
   if (typeof a !== "string" || typeof b !== "string") return false;
-  const hashA = createHash2("sha256").update(a).digest();
-  const hashB = createHash2("sha256").update(b).digest();
-  return timingSafeEqual(hashA, hashB);
+  const hashA = createHash3("sha256").update(a).digest();
+  const hashB = createHash3("sha256").update(b).digest();
+  return timingSafeEqual2(hashA, hashB);
 }
 function mintSessionToken(input) {
   const toolPolicy = input?.toolPolicy ?? (input?.allowedTools || input?.deniedTools || input?.preset ? {
@@ -1796,7 +2717,7 @@ function mintSessionToken(input) {
   const expiresAt = input?.expiresAt ?? new Date(Date.now() + ttlMs).toISOString();
   const payload = {
     schema: "kxm.session-token.v1",
-    sessionId: input?.sessionId ?? `session-${randomUUID2()}`,
+    sessionId: input?.sessionId ?? `session-${randomUUID3()}`,
     issuedAt,
     expiresAt,
     ...input?.agentName ? { agentName: input.agentName } : {},
@@ -1840,30 +2761,30 @@ function parseSessionToken(token) {
   return void 0;
 }
 function resolveUserConfigDirectory(overrideDir) {
-  if (overrideDir) return resolve(overrideDir);
-  return resolve(process.env.KXM_USER_CONFIG_DIR?.trim() || join(homedir(), ".config", "kxm"));
+  if (overrideDir) return resolve2(overrideDir);
+  return resolve2(process.env.KXM_USER_CONFIG_DIR?.trim() || join2(homedir2(), ".config", "kxm"));
 }
 function sessionTokenPath(userConfigDir) {
-  return join(resolveUserConfigDirectory(userConfigDir), "session.token");
+  return join2(resolveUserConfigDirectory(userConfigDir), "session.token");
 }
 function persistSessionTokenToDisk(token, options) {
   const filePath = sessionTokenPath(options?.userConfigDir);
-  const dir = dirname(filePath);
-  mkdirSync(dir, { recursive: true, mode: 448 });
+  const dir = dirname2(filePath);
+  mkdirSync2(dir, { recursive: true, mode: 448 });
   const mode = options?.mode ?? 384;
-  writeFileSync(filePath, `${token.trim()}
+  writeFileSync2(filePath, `${token.trim()}
 `, { encoding: "utf8", mode });
   try {
-    chmodSync(filePath, mode);
+    chmodSync2(filePath, mode);
   } catch {
   }
   return filePath;
 }
 function readSessionTokenFromDisk(options) {
   const filePath = sessionTokenPath(options?.userConfigDir);
-  if (!existsSync(filePath)) return void 0;
+  if (!existsSync2(filePath)) return void 0;
   try {
-    const token = readFileSync(filePath, "utf8").trim();
+    const token = readFileSync2(filePath, "utf8").trim();
     if (!token) return void 0;
     const payload = parseSessionToken(token);
     if (!payload) return void 0;
@@ -1874,7 +2795,7 @@ function readSessionTokenFromDisk(options) {
 }
 function clearSessionTokenFromDisk(options) {
   const filePath = sessionTokenPath(options?.userConfigDir);
-  if (!existsSync(filePath)) return false;
+  if (!existsSync2(filePath)) return false;
   try {
     unlinkSync(filePath);
     return true;
@@ -1918,7 +2839,12 @@ function isToolAllowed(commandName, policy) {
       "kxm_workflow_checkpoint",
       "kxm_workflow_record",
       "kxm_workflow_wait",
-      "kxm_promote"
+      "kxm_promote",
+      "kxm_browser_tabs",
+      "kxm_browser_navigate",
+      "kxm_browser_interact",
+      "kxm_browser_eval",
+      "kxm_browser_cdp"
     ];
     if (mutating.includes(canonical)) return false;
   }
@@ -1973,10 +2899,10 @@ function enforceToolPolicy(commandName, env = process.env, options) {
     return { allowed: true };
   }
   const tokenFile = sessionTokenPath(env.KXM_USER_CONFIG_DIR);
-  if (existsSync(tokenFile)) {
+  if (existsSync2(tokenFile)) {
     let tokenRaw;
     try {
-      tokenRaw = readFileSync(tokenFile, "utf8").trim();
+      tokenRaw = readFileSync2(tokenFile, "utf8").trim();
     } catch {
       return { allowed: false, error: "session_token_invalid", detail: "Session token file on disk could not be read" };
     }
@@ -1997,8 +2923,8 @@ function enforceToolPolicy(commandName, env = process.env, options) {
 }
 
 // plugins/kxm/src/logger.ts
-import { appendFileSync, existsSync as existsSync2, mkdirSync as mkdirSync2, renameSync, statSync, unlinkSync as unlinkSync2 } from "node:fs";
-import { dirname as dirname2 } from "node:path";
+import { appendFileSync, existsSync as existsSync3, mkdirSync as mkdirSync3, renameSync, statSync, unlinkSync as unlinkSync2 } from "node:fs";
+import { dirname as dirname3 } from "node:path";
 var LOG_LEVEL_PRIORITY = {
   debug: 10,
   info: 20,
@@ -2035,7 +2961,7 @@ function redactLogValue(val, key) {
 function rotateLogFiles(filePath, maxFiles) {
   for (let i = maxFiles; i >= 1; i--) {
     const current = `${filePath}.${i}`;
-    if (existsSync2(current)) {
+    if (existsSync3(current)) {
       if (i >= maxFiles) {
         try {
           unlinkSync2(current);
@@ -2049,7 +2975,7 @@ function rotateLogFiles(filePath, maxFiles) {
       }
     }
   }
-  if (existsSync2(filePath)) {
+  if (existsSync3(filePath)) {
     try {
       renameSync(filePath, `${filePath}.1`);
     } catch {
@@ -2066,7 +2992,7 @@ function createLogger(options) {
   const shouldStdout = options.stdout ?? !isDaemon;
   const correlationDefaults = options.correlation ?? {};
   let currentSize = 0;
-  if (filePath && existsSync2(filePath)) {
+  if (filePath && existsSync3(filePath)) {
     try {
       currentSize = statSync(filePath).size;
     } catch {
@@ -2104,7 +3030,7 @@ function createLogger(options) {
         currentSize = 0;
       }
       try {
-        mkdirSync2(dirname2(filePath), { recursive: true });
+        mkdirSync3(dirname3(filePath), { recursive: true });
         appendFileSync(filePath, line, { encoding: "utf8", mode: 384 });
         currentSize += lineBytes;
       } catch {

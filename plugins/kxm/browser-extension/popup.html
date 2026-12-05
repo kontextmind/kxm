@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>KXM Browser Bridge</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="brand">
+        <span class="brand-k">kx</span><span class="brand-m">md</span>
+        <span class="subtitle">Browser Bridge</span>
+      </div>
+      <span id="status-pill" class="pill pill-warn">Checking...</span>
+    </header>
+
+    <main class="main">
+      <section class="card">
+        <div class="row-between">
+          <div class="label">Active Tab</div>
+          <button id="active-attach-btn" class="btn btn-primary" disabled>Attach</button>
+        </div>
+        <div id="active-title" class="tab-title">No active tab</div>
+        <div id="active-url" class="tab-url"></div>
+      </section>
+
+      <section class="card">
+        <label class="checkbox-row">
+          <input id="allow-remote" type="checkbox" />
+          <span>Allow on-demand attach from KXM MCP tools</span>
+        </label>
+      </section>
+
+      <section class="card">
+        <div class="row-between">
+          <div class="label">Attached Tabs (<span id="attached-count">0</span>)</div>
+          <button id="reconnect-btn" class="btn btn-ghost">Reconnect</button>
+        </div>
+        <div id="attached-list" class="attached-list"></div>
+      </section>
+
+      <details id="config-details" class="card">
+        <summary class="label summary">Bridge Config</summary>
+        <div class="form">
+          <label class="field">
+            <span>Loopback Port</span>
+            <input id="ws-port" type="number" min="1" max="65535" value="17339" />
+          </label>
+          <label class="field">
+            <span>Token (auto-paired; optional manual override)</span>
+            <input id="token-input" type="password" placeholder="Auto-paired on connect" autocomplete="off" />
+          </label>
+          <button id="save-config-btn" class="btn btn-primary">Save &amp; Connect</button>
+        </div>
+      </details>
+
+      <div id="feedback" class="feedback" hidden></div>
+    </main>
+
+    <script src="popup.js" type="module"></script>
+  </body>
+</html>

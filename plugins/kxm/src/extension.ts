@@ -906,6 +906,13 @@ export default function piMeshExtension(pi: ExtensionAPI): void | Promise<void> 
         // A request sent while handling the active inbound request continues its hop chain.
         // No inbox and no hubInbox: `pending` owns activation, so kxm_inbox refuses here.
         const handling = activeInbound ? [activeInbound] : [];
+        if (cmd.group === "browser") {
+          return result(
+            await workflowCall(() =>
+              cmd.execute(undefined as never, (params ?? {}) as Record<string, unknown>, { signal }),
+            ),
+          );
+        }
         return result(
           await workflowCall(() =>
             cmd.execute(requireClient(), (params ?? {}) as Record<string, unknown>, { signal, handling }),

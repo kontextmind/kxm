@@ -459,7 +459,7 @@ test("kxm workflow wait, gate signal, and role resume bind to the Runtime only f
 });
 
 test("token parsing and pattern matching error branches fail safely", () => {
-  assert.equal(getCliAgentCommands().length, 19);
+  assert.equal(getCliAgentCommands().length, 29);
   assert.equal(parseAttemptToken("not-base64"), undefined);
   assert.equal(parseAttemptToken(Buffer.from("not json").toString("base64url")), undefined);
   assert.equal(parseAttemptToken(Buffer.from(JSON.stringify({ notSchema: 1 })).toString("base64url")), undefined);

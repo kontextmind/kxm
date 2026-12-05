@@ -13,6 +13,7 @@ Output shown under examples was captured from a source checkout, inside a throwa
 - [Task to command](#task-to-command)
 - Setup: [`init`](#kxm-init), [`config`](#kxm-config), [`completion`](#kxm-completion), [`trust`](#kxm-trust)
 - Hub and sessions: [`hub`](#kxm-hub-view), [`session`](#kxm-session), [`dash`](#kxm-dash), [`studio`](#kxm-studio)
+- Browser bridge: [`browser-bridge`](#kxm-browser-bridge)
 - Harnesses, models, and roles: [`harness`](#kxm-harness), [`plugin`](#kxm-plugin), [`auth`](#kxm-auth), [`update`](#kxm-update), [`models`](#kxm-models), [`routes`](#kxm-routes), [`vision`](#kxm-vision), [`role`](#kxm-role)
 - Running work: [`lane`](#kxm-lane), [`land`](#kxm-land), [`assign`](#kxm-assign), [`run`](#kxm-run), [`runs`](#kxm-runs), [`docs`](#kxm-docs), [`runtime`](#kxm-runtime), [`agent`](#kxm-agent), [`workflow`](#kxm-workflow), [`gate`](#kxm-gate), [`peer`](#kxm-peer), [`task`](#kxm-task), [`goal`](#kxm-goal), [`suggest`](#kxm-suggest), [`explain`](#kxm-explain)
 - Context and learning: [`context`](#kxm-context), [`memory`](#kxm-memory), [`skills`](#kxm-skills), [`improve`](#kxm-improve), [`routing`](#kxm-routing), [`prices`](#kxm-prices)
@@ -94,7 +95,7 @@ kxm -V
 - `peer` subcommands and `workflow checkpoint|record|wait` print the hub's result object as returned, tagged with `schema` but without `ok` or `command`. Their failures print `{"ok":false,"error":"command_failed","detail":"..."}`. Text mode prints the same JSON.
 - Several error paths ignore `--json` and print one plain line on stderr: argument checks in `agent worker`, `session start`, `workflow start`, `gate degrade`, `gate signal`, and `gate github watch`; errors from `config`, `role`, `workflow definitions|remove|modify`, `goal`, `task` outside run admission, `memory`, `skills` (other than `skills create --dry-run`), `studio`, and `completion`. `suggest` and `workflow add` failures honor `--json`. Check the exit code before parsing stdout.
 - Every `context` subcommand exits 1 with a Node.js stack trace and no JSON when the hub cannot be reached.
-- Output is redacted. Values of environment variables whose names contain `TOKEN`, `SECRET`, `KEY`, or `PASSWORD` are replaced with `[redacted]`, and 64-character hex strings are replaced unless they appear in a known digest field such as `configRevision` or `sha256`. `session brief` and `auth token` print the session token itself; treat their output as a credential.
+- Output is redacted. Values of environment variables whose names contain `TOKEN`, `SECRET`, `KEY`, or `PASSWORD` are replaced with `[redacted]`, and 64-character hex strings are replaced unless they appear in a known digest field such as `configRevision` or `sha256`. `session brief` and `auth token` print the session token itself, and `browser-bridge token` prints the relay token itself; treat those outputs as credentials.
 
 ### Dry runs
 
@@ -907,6 +908,38 @@ kxm studio serve --port 5000
 ```
 
 Not run: starts a long-lived server.
+
+## `kxm browser-bridge`
+
+Utilities for the local Brave or Chromium Browser Bridge. The unpacked MV3 extension talks to a token-authenticated loopback relay at `127.0.0.1:17339`. The `kxm_browser_*` tools use that relay from the MCP server and the Pi extension, and they do not need a hub. Playwright tests stay on Obscura. This command does not start a Steel session.
+
+`--dry-run` is refused (exit 2, `dry_run_unsupported`).
+
+### `kxm browser-bridge path`
+
+```text
+kxm browser-bridge path
+```
+
+Prints the unpacked extension directory. Load that directory in `brave://extensions` or `chrome://extensions` with Developer mode. Text mode prints the path. JSON keys: `command` (`browser-bridge.path`), `extensionDir`.
+
+### `kxm browser-bridge token`
+
+```text
+kxm browser-bridge token [--path]
+```
+
+Prints the relay token. The first call without `--path` creates `browser-bridge.token` at mode `0600` on POSIX under `KXM_BROWSER_BRIDGE_TOKEN_PATH`, or under `KXM_USER_CONFIG_DIR` (default `~/.config/kxm`) when that override is unset. Windows does not honor that mode. `KXM_BROWSER_BRIDGE_TOKEN`, when set, is printed and no file is written. `--path` prints only the token file path and does not create the file. Text mode prints the token alone. JSON keys: `command` (`browser-bridge.token`), `tokenPath`, and `token` unless `--path` was set. Treat the token as a credential.
+
+On first connect the extension pairs itself and pins its id in `browser-bridge.extension-id` next to the token file. This command remains the manual override.
+
+### `kxm browser-bridge status`
+
+```text
+kxm browser-bridge status
+```
+
+Prints the relay port, extension directory, and token path. It does not open the relay. The port is `KXM_BROWSER_BRIDGE_PORT` or `17339`. Text mode prints `port=`, `extension=`, and `tokenPath=`. JSON keys: `command` (`browser-bridge.status`), `port`, `extensionDir`, `tokenPath`.
 
 ## `kxm vision`
 

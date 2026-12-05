@@ -10,6 +10,7 @@ import { AGENT_COMMANDS_MAP, enforceToolPolicy, getMcpTools, reconcileInbox } fr
 import { deliverInboxNotification } from "./inbox.ts";
 import type { HubEvent, MessageRecord } from "./protocol.ts";
 import { sessionTokenFixHint } from "./session-token-hint.ts";
+import { shutdownSharedBrowserBridge } from "./browser-bridge.ts";
 
 const VERSION = "0.7.1";
 const CONFIGURE_PLUGIN = "/plugin configure kxm@kxm";
@@ -37,6 +38,33 @@ const mcp = new Server(
 
 function textResult(value: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] };
+}
+
+function formatToolResult(value: unknown) {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const record = value as Record<string, unknown>;
+    const img = record._mcpImage;
+    if (
+      img
+      && typeof img === "object"
+      && !Array.isArray(img)
+      && typeof (img as Record<string, unknown>).data === "string"
+      && typeof (img as Record<string, unknown>).mimeType === "string"
+    ) {
+      const { _mcpImage: _, ...meta } = record;
+      return {
+        content: [
+          {
+            type: "image" as const,
+            data: (img as Record<string, unknown>).data as string,
+            mimeType: (img as Record<string, unknown>).mimeType as string,
+          },
+          { type: "text" as const, text: JSON.stringify(meta, null, 2) },
+        ],
+      };
+    }
+  }
+  return textResult(value);
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -212,10 +240,14 @@ mcp.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
       const hint = sessionTokenFixHint(policy);
       throw new Error(hint ? `tool_policy_denied: ${policy.detail}. ${hint}` : `tool_policy_denied: ${policy.detail ?? policy.error}`);
     }
-    const client = await connectedClient();
     const cmd = AGENT_COMMANDS_MAP.get(request.params.name);
     if (!cmd) throw new Error(`unknown tool: ${request.params.name}`);
     const args = asRecord(request.params.arguments);
+    if (cmd.group === "browser") {
+      const result = await cmd.execute(undefined as unknown as HubClient, args, { signal: extra.signal });
+      return formatToolResult(result);
+    }
+    const client = await connectedClient();
     // Every open inbound request is work this session is handling; a request it sends
     // meanwhile continues their hop chain.
     const result = await cmd.execute(client, args, {
@@ -224,7 +256,7 @@ mcp.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
       notifiedInbox,
       handling: [...inbox.values()],
     });
-    return textResult(result);
+    return formatToolResult(result);
   } catch (error) {
     return {
       content: [{ type: "text" as const, text: toolErrorText(error) }],
@@ -261,6 +293,7 @@ function shutdown(): Promise<void> {
   shuttingDown ??= (async () => {
     const client = meshClient ?? await starting?.catch(() => undefined);
     await client?.stop();
+    await shutdownSharedBrowserBridge();
     await mcp.close();
   })();
   return shuttingDown;
