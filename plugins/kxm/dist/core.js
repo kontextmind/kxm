@@ -1228,7 +1228,7 @@ async function createRelayServer(options) {
     if (!extensionConn?.isOpen) {
       return Promise.reject(
         new Error(
-          `Brave browser extension is not connected on ws://${host}:${actualPort}. Load unpacked extension from "${extensionDir}", run "kxm browser-bridge token", and paste the token into the extension popup.`
+          `Brave browser extension is not connected on ws://${host}:${actualPort}. Load unpacked extension at "${extensionDir}", run "kxm browser-bridge token", and paste the token into the extension popup.`
         )
       );
     }
