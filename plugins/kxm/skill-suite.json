@@ -125,6 +125,12 @@
       "intent": "Capture page sections, attach structured annotations, and hand the changes to an agent"
     },
     {
+      "name": "kxm-browser-bridge",
+      "path": "./skills/kxm-browser-bridge",
+      "ownedCommands": ["browser-bridge"],
+      "intent": "Locate the unpacked Browser Bridge extension, its relay token, and relay status for the local Brave or Chromium tools"
+    },
+    {
       "name": "kxm-mind",
       "path": "./skills/kxm-mind",
       "ownedCommands": [],

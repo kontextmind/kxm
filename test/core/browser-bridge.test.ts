@@ -14,6 +14,7 @@ import {
   resolveBrowserExtensionDir,
 } from "../../plugins/kxm/src/browser-bridge.ts";
 import { isToolAllowed } from "../../plugins/kxm/src/commands.ts";
+import { runCli, type CliIo } from "../../plugins/kxm/src/cli.ts";
 import { isolatedMcpEnv } from "../helpers/mcp-spawn.ts";
 
 function getFreePort(): Promise<number> {
@@ -443,4 +444,76 @@ test("/pair auto-pairs first extension ID (TOFU), rejects web origins, and rejec
     Origin: `chrome-extension://${secondId}`,
   });
   assert.equal(otherWs.statusCode, 403);
+});
+
+function captureCli(): CliIo & { read: () => { stdout: string; stderr: string } } {
+  let stdout = "";
+  let stderr = "";
+  return {
+    stdout: (text) => { stdout += text; },
+    stderr: (text) => { stderr += text; },
+    read: () => ({ stdout, stderr }),
+  };
+}
+
+test("kxm browser-bridge token prints the 64-hex secret and does not redact it", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kxm-bb-cli-"));
+  try {
+    const secret = "ab".repeat(32);
+    const env = {
+      KXM_USER_CONFIG_DIR: dir,
+      KXM_STATE_HOME: dir,
+      KXM_LOGS_DIR: dir,
+      KXM_BROWSER_BRIDGE_TOKEN: secret,
+    };
+    const io = captureCli();
+    const exit = await runCli(["browser-bridge", "token"], env, io);
+    assert.equal(exit, 0);
+    assert.equal(io.read().stdout, `${secret}\n`);
+    assert.equal(existsSync(join(dir, "browser-bridge.token")), false);
+
+    const jsonIo = captureCli();
+    const jsonExit = await runCli(["browser-bridge", "token", "--json"], env, jsonIo);
+    assert.equal(jsonExit, 0);
+    const parsed = JSON.parse(jsonIo.read().stdout) as { schema: string; ok: boolean; command: string; token: string; tokenPath: string };
+    assert.equal(parsed.schema, "kxm.cli-result.v1");
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.command, "browser-bridge.token");
+    assert.equal(parsed.token, secret);
+    assert.match(parsed.tokenPath, /browser-bridge\.token$/);
+
+    const pathDir = mkdtempSync(join(tmpdir(), "kxm-bb-cli-path-"));
+    try {
+      const pathIo = captureCli();
+      const pathExit = await runCli(["browser-bridge", "token", "--path"], {
+        KXM_USER_CONFIG_DIR: pathDir,
+        KXM_STATE_HOME: pathDir,
+        KXM_LOGS_DIR: pathDir,
+      }, pathIo);
+      assert.equal(pathExit, 0);
+      assert.equal(existsSync(join(pathDir, "browser-bridge.token")), false);
+      assert.match(pathIo.read().stdout, /browser-bridge\.token/);
+    } finally {
+      rmSync(pathDir, { recursive: true, force: true });
+    }
+
+    const dryDir = mkdtempSync(join(tmpdir(), "kxm-bb-cli-dry-"));
+    try {
+      const dryIo = captureCli();
+      const dryExit = await runCli(["browser-bridge", "token", "--dry-run", "--json"], {
+        KXM_USER_CONFIG_DIR: dryDir,
+        KXM_STATE_HOME: dryDir,
+        KXM_LOGS_DIR: dryDir,
+      }, dryIo);
+      assert.equal(dryExit, 2);
+      const dry = JSON.parse(dryIo.read().stderr) as { ok: boolean; error: string };
+      assert.equal(dry.ok, false);
+      assert.equal(dry.error, "dry_run_unsupported");
+      assert.equal(existsSync(join(dryDir, "browser-bridge.token")), false);
+    } finally {
+      rmSync(dryDir, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

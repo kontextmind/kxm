@@ -103,6 +103,22 @@ export function print(io: CliIo, jsonMode: boolean, payload: object, text: strin
   else io.stdout(line);
 }
 
+let unredactedChunk: string | undefined;
+
+/** Like {@link print}, without redacting the payload. Use only when the
+ * command's contract is to reveal a secret the operator asked to see. */
+export function printUnredacted(io: CliIo, jsonMode: boolean, payload: object, text: string): void {
+  const tagged = { schema: CLI_RESULT_SCHEMA, ...payload } as Record<string, unknown>;
+  const line = jsonMode ? `${JSON.stringify(tagged)}\n` : (text.endsWith("\n") ? text : `${text}\n`);
+  const sink = tagged.ok === false ? io.stderr.bind(io) : io.stdout.bind(io);
+  unredactedChunk = line;
+  try {
+    sink(line);
+  } finally {
+    unredactedChunk = undefined;
+  }
+}
+
 /** One change a command would have made had `--dry-run` not been given. */
 export interface PlannedChange {
   action: "write" | "delete" | "move" | "request" | "ssh";
@@ -255,6 +271,7 @@ export function maskEnvName(name: string): boolean {
 }
 
 export function redactConfiguredValues(text: string, env: NodeJS.ProcessEnv): string {
+  if (unredactedChunk !== undefined && text === unredactedChunk) return text;
   let safe = text;
   for (const [name, value] of Object.entries(env)) {
     if (!maskEnvName(name) || !value || value.length < 4) continue;

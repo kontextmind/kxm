@@ -28569,6 +28569,19 @@ function print(io, jsonMode, payload, text) {
   if (tagged.ok === false) io.stderr(line);
   else io.stdout(line);
 }
+function printUnredacted(io, jsonMode, payload, text) {
+  const tagged = { schema: CLI_RESULT_SCHEMA, ...payload };
+  const line = jsonMode ? `${JSON.stringify(tagged)}
+` : text.endsWith("\n") ? text : `${text}
+`;
+  const sink = tagged.ok === false ? io.stderr.bind(io) : io.stdout.bind(io);
+  unredactedChunk = line;
+  try {
+    sink(line);
+  } finally {
+    unredactedChunk = void 0;
+  }
+}
 function printPlan(runtime, payload, planned, text) {
   print(runtime.io, runtime.json, { ok: true, ...payload, dryRun: true, planned }, [
     `dry run: ${text}`,
@@ -28654,6 +28667,7 @@ function maskEnvName(name) {
   return /TOKEN|SECRET|KEY|PASSWORD/i.test(name);
 }
 function redactConfiguredValues(text, env) {
+  if (unredactedChunk !== void 0 && text === unredactedChunk) return text;
   let safe = text;
   for (const [name, value] of Object.entries(env)) {
     if (!maskEnvName(name) || !value || value.length < 4) continue;
@@ -28715,7 +28729,7 @@ function workspaceEnv(runtime) {
     KXM_SERVER_URL: runtime.serverUrl
   };
 }
-var CLI_RESULT_SCHEMA, DRY_RUN_UNSUPPORTED;
+var CLI_RESULT_SCHEMA, unredactedChunk, DRY_RUN_UNSUPPORTED;
 var init_types = __esm({
   "plugins/kxm/src/cli/types.ts"() {
     "use strict";
@@ -60631,13 +60645,13 @@ function createProgram(ctx, result, argv) {
       return;
     }
     const token = getOrCreateBrowserBridgeToken(runtime.env);
-    if (runtime.json) {
-      runtime.io.stdout(`${JSON.stringify({ ok: true, command: "browser-bridge.token", tokenPath, token })}
-`);
-    } else {
-      runtime.io.stdout(`${token}
-`);
-    }
+    printUnredacted(
+      runtime.io,
+      runtime.json,
+      { ok: true, command: "browser-bridge.token", tokenPath, token },
+      `${token}
+`
+    );
   });
   addGlobalOptions(browserBridgeCmd.command("status").description("Show browser-bridge configuration paths and relay port")).action(async function browserBridgeStatusAction() {
     const runtime = runtimeFrom(ctx, this);

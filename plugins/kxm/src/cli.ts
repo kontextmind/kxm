@@ -41,6 +41,7 @@ import {
 import {
   CLI_RESULT_SCHEMA,
   print,
+  printUnredacted,
   refuseDryRun,
   runtimeFrom,
   redactConfiguredValues,
@@ -1551,11 +1552,12 @@ function createProgram(ctx: CliContext, result: { code: number }, argv: readonly
         return;
       }
       const token = getOrCreateBrowserBridgeToken(runtime.env);
-      if (runtime.json) {
-        runtime.io.stdout(`${JSON.stringify({ ok: true, command: "browser-bridge.token", tokenPath, token })}\n`);
-      } else {
-        runtime.io.stdout(`${token}\n`);
-      }
+      printUnredacted(
+        runtime.io,
+        runtime.json,
+        { ok: true, command: "browser-bridge.token", tokenPath, token },
+        `${token}\n`,
+      );
     });
   addGlobalOptions(browserBridgeCmd.command("status").description("Show browser-bridge configuration paths and relay port"))
     .action(async function browserBridgeStatusAction(this: Command) {

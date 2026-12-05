@@ -11,11 +11,11 @@ Governed skills that your own runs produce are a separate lifecycle; see [Govern
 
 ## How harnesses load the suite
 
-All 29 skills live in `plugins/kxm/skills/` and are declared in `plugins/kxm/skill-suite.json`. The flowchart shows how each harness finds them.
+All 30 skills live in `plugins/kxm/skills/` and are declared in `plugins/kxm/skill-suite.json`. The flowchart shows how each harness finds them.
 
 ```mermaid
 flowchart LR
-  SRC[plugins/kxm/skills<br/>29 skills + skill-suite.json]
+  SRC[plugins/kxm/skills<br/>30 skills + skill-suite.json]
   SRC -- plugin install --> CC[Claude Code<br/>/kxm:skill-name]
   SRC -- package.json pi.skills --> PI[Pi]
   SRC -- emit-codex-artifacts --> MIRROR[.agents/skills mirror<br/>+ AGENTS.md command block]
@@ -68,7 +68,7 @@ Tools map the same way: peer tools to `kxm-peer`, workflow tools to `kxm-workflo
 
 ## Browser automation skills
 
-Playwright testing and verification use Obscura ([ADR-0005](../adr/ADR-0005-obscura-default-playwright.md)). The Steel skills cover remote and hosted browsing, human takeover, MFA, and the live session viewer. Steel is `https://steel.kontextmind.com`, reached only through Caddy and Authentik ([ADR-0007](../adr/ADR-0007-steel-caddy-authentik.md)). Send `Authorization: Basic` (`STEEL_AUTH_HEADER`, then `STEEL_AUTH_BASIC`, then `STEEL_AUTH_USER` and `STEEL_AUTH_TOKEN`) and keep the credential out of URLs. `STEEL_API_KEY` is deprecated and is not enforced. `kxm` 0.7.135 or newer is required for Steel. `kxm-browser-verify` owns `vision`. The other browser skills own no `kxm` command. See [Browser automation](browser-automation.md).
+Playwright testing and verification use Obscura ([ADR-0005](../adr/ADR-0005-obscura-default-playwright.md)). The Steel skills cover remote and hosted browsing, human takeover, MFA, and the live session viewer. Steel is `https://steel.kontextmind.com`, reached only through Caddy and Authentik ([ADR-0007](../adr/ADR-0007-steel-caddy-authentik.md)). Send `Authorization: Basic` (`STEEL_AUTH_HEADER`, then `STEEL_AUTH_BASIC`, then `STEEL_AUTH_USER` and `STEEL_AUTH_TOKEN`) and keep the credential out of URLs. `STEEL_API_KEY` is deprecated and is not enforced. `kxm` 0.7.135 or newer is required for Steel. `kxm-browser-verify` owns `vision`. `kxm-browser-bridge` owns `browser-bridge`, the local Brave or Chromium extension relay. The other browser skills own no `kxm` command. See [Browser automation](browser-automation.md).
 
 | Skill | Use it to |
 |---|---|
@@ -79,6 +79,7 @@ Playwright testing and verification use Obscura ([ADR-0005](../adr/ADR-0005-obsc
 | `kxm-browser-verify` | Reproduce a UI bug on Obscura, gather evidence, assert a screenshot with `kxm vision`, and write a durable Playwright test |
 | `kxm-browser-diagnostics` | Diagnose Steel connectivity, CDP errors and timeouts, and clean up orphaned sessions |
 | `kxm-browser-annotate` | Capture page sections, attach structured annotations and hand the changes to an agent |
+| `kxm-browser-bridge` | Locate the unpacked Browser Bridge extension, print its relay token, and show relay status for the local Brave or Chromium tools |
 
 ## KontextMind knowledge-plane skills
 

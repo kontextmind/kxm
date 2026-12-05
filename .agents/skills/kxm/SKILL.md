@@ -26,6 +26,7 @@ writers, or replace the trusted role and model policy.
 | What KXM learned, repeated asks, recorded route spend | `kxm-routing-improve` | `routing`, `improve` |
 | Which workflow fits, goals and tasks | `kxm-tasks` | `suggest`, `goal`, `task` |
 | Remote browser sessions, human takeover, exploration | `kxm-browser-session`, `kxm-browser-takeover`, `kxm-browser-auth`, `kxm-browser-explore`, `kxm-browser-diagnostics`, `kxm-browser-annotate` | none |
+| Local Brave or Chromium Browser Bridge extension, relay token, and relay status | `kxm-browser-bridge` | `browser-bridge` |
 | Reproduce a UI bug and assert a captured screenshot | `kxm-browser-verify` | `vision` |
 | KontextMind, the separate knowledge plane with its own kontext CLI | `kxm-mind` | none |
 
@@ -37,6 +38,7 @@ writers, or replace the trusted role and model policy.
 | `kxm_workflow_list`, `kxm_workflow_get`, `kxm_workflow_record`, `kxm_workflow_checkpoint`, `kxm_workflow_wait` | `kxm-workflow` |
 | `kxm_context`, `kxm_recall`, `kxm_state`, `kxm_episode`, `kxm_promote` | `kxm-context-memory` |
 | `kxm_improvement_report` | `kxm-routing-improve` |
+| `kxm_browser_status`, `kxm_browser_tabs`, `kxm_browser_navigate`, `kxm_browser_snapshot`, `kxm_browser_interact`, `kxm_browser_eval`, `kxm_browser_screenshot`, `kxm_browser_console`, `kxm_browser_network`, `kxm_browser_cdp` | `kxm-browser-bridge` |
 
 ## Status
 

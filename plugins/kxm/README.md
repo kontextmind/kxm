@@ -158,7 +158,7 @@ Workflow authors can require replies from a snapshotted set of eligible peers. T
 
 ### Browser
 
-These tools control, inspect, and debug your local Brave or Chromium browser through the unpacked MV3 extension (`kxm browser-bridge path`) over a token-authenticated loopback relay (`127.0.0.1:17339`). They work directly in the MCP server without requiring a running KXM hub.
+These tools control, inspect, and debug your local Brave or Chromium browser through the unpacked MV3 extension (`kxm browser-bridge path`) over a token-authenticated loopback relay (`127.0.0.1:17339`). The MCP server and the Pi extension both register them. They do not need a running KXM hub.
 
 | Tool | What it does |
 |---|---|
