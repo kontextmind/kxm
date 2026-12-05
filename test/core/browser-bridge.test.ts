@@ -151,8 +151,10 @@ test("getOrCreateBrowserBridgeToken writes 0600 secret and reuses it", () => {
     const second = getOrCreateBrowserBridgeToken(env);
     assert.equal(first, second);
     assert.match(first, /^[0-9a-f]{64}$/);
-    const mode = statSync(tokenPath).mode & 0o777;
-    assert.equal(mode, 0o600);
+    if (process.platform !== "win32") {
+      const mode = statSync(tokenPath).mode & 0o777;
+      assert.equal(mode, 0o600);
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -415,7 +417,7 @@ test("/pair auto-pairs first extension ID (TOFU), rejects web origins, and rejec
   assert.equal(okBody.token, token);
   assert.equal(okBody.extensionId, firstId);
   assert.equal(readFileSync(extIdPath, "utf8").trim(), firstId);
-  assert.equal(statSync(extIdPath).mode & 0o777, 0o600);
+  if (process.platform !== "win32") assert.equal(statSync(extIdPath).mode & 0o777, 0o600);
 
   // Same pinned extension ID can re-pair cleanly.
   const rePairRes = await fetch(`http://127.0.0.1:${port}/pair`, {

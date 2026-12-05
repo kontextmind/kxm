@@ -183,6 +183,16 @@ test("Pi extension registers tools, exchanges work, queues inbound turns, and re
     "kxm_state",
     "kxm_episode",
     "kxm_promote",
+    "kxm_browser_status",
+    "kxm_browser_tabs",
+    "kxm_browser_navigate",
+    "kxm_browser_snapshot",
+    "kxm_browser_interact",
+    "kxm_browser_eval",
+    "kxm_browser_screenshot",
+    "kxm_browser_console",
+    "kxm_browser_network",
+    "kxm_browser_cdp",
   ]);
   const sendTool = fake.tools.get("kxm_send")!;
   const sendProperties = (sendTool.parameters as {
