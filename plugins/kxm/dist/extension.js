@@ -39922,14 +39922,63 @@ function finalizeTruncatedResult(prefix, prefixWidth, ellipsis, ellipsisWidth, m
   }
   return pad ? result2 + " ".repeat(Math.max(0, maxWidth - visibleWidth2)) : result2;
 }
-function graphemeWidth(segment) {
-  if (segment.length === 1) {
-    const code = segment.charCodeAt(0);
-    if (code >= 32 && code <= 126)
-      return 1;
-    if (code === 9)
-      return 3;
+function isStandaloneGraphemeUnit(code) {
+  if (code >= 32 && code <= 126)
+    return true;
+  if (code >= 160 && code <= 767)
+    return code !== 173;
+  if (code >= 8208 && code <= 11263) {
+    return !(code >= 8232 && code <= 8238) && !(code >= 8288 && code <= 8303) && !(code >= 8400 && code <= 8447);
   }
+  return code >= 12352 && code <= 12438 || code >= 12448 && code <= 12543 || code >= 19968 && code <= 40959 || code >= 65281 && code <= 65376;
+}
+function isStandaloneGraphemeRun(text) {
+  for (let i = 0; i < text.length; i++) {
+    if (!isStandaloneGraphemeUnit(text.charCodeAt(i)))
+      return false;
+  }
+  return true;
+}
+function* segmentGraphemes(text) {
+  const standalone = (index) => index < 0 || index >= text.length || isStandaloneGraphemeUnit(text.charCodeAt(index));
+  let complexStart = -1;
+  for (let i = 0; i < text.length; i++) {
+    if (standalone(i) && standalone(i - 1) && standalone(i + 1)) {
+      if (complexStart >= 0) {
+        for (const { segment } of graphemeSegmenter.segment(text.slice(complexStart, i)))
+          yield segment;
+        complexStart = -1;
+      }
+      yield text[i];
+    } else if (complexStart < 0) {
+      complexStart = i;
+    }
+  }
+  if (complexStart >= 0) {
+    for (const { segment } of graphemeSegmenter.segment(text.slice(complexStart)))
+      yield segment;
+  }
+}
+function graphemesOf(text) {
+  return isStandaloneGraphemeRun(text) ? text : segmentGraphemes(text);
+}
+var singleUnitWidths = /* @__PURE__ */ new Map();
+function graphemeWidth(segment) {
+  if (segment.length !== 1)
+    return clusterWidth(segment);
+  const code = segment.charCodeAt(0);
+  if (code >= 32 && code <= 126)
+    return 1;
+  if (code === 9)
+    return 3;
+  let width = singleUnitWidths.get(code);
+  if (width === void 0) {
+    width = clusterWidth(segment);
+    singleUnitWidths.set(code, width);
+  }
+  return width;
+}
+function clusterWidth(segment) {
   if (terminalSpacingMarkRegex.test(segment)) {
     return [...segment].length;
   }
@@ -40077,7 +40126,15 @@ function getGraphemeCellRange(line, column) {
     let textEnd = i;
     while (textEnd < line.length && !extractAnsiCode(line, textEnd))
       textEnd++;
-    for (const { segment } of graphemeSegmenter.segment(line.slice(i, textEnd))) {
+    const text = line.slice(i, textEnd);
+    if (isPrintableAscii(text)) {
+      if (column >= currentCol && column < currentCol + text.length)
+        return { start: column, end: column + 1 };
+      currentCol += text.length;
+      i = textEnd;
+      continue;
+    }
+    for (const segment of graphemesOf(text)) {
       const width = graphemeWidth(segment);
       if (width > 0 && column >= currentCol && column < currentCol + width) {
         return { start: currentCol, end: currentCol + width };
@@ -40812,7 +40869,22 @@ function sliceWithWidth(line, startCol, length, strict = false) {
     let textEnd = i;
     while (textEnd < line.length && !extractAnsiCode(line, textEnd))
       textEnd++;
-    for (const { segment } of graphemeSegmenter.segment(line.slice(i, textEnd))) {
+    const text = line.slice(i, textEnd);
+    if (isPrintableAscii(text)) {
+      const from = Math.max(0, startCol - currentCol);
+      const to = Math.min(text.length, endCol - currentCol);
+      if (to > from) {
+        result2 += pendingAnsi + text.slice(from, to);
+        pendingAnsi = "";
+        resultWidth += to - from;
+      }
+      currentCol += text.length;
+      i = textEnd;
+      if (currentCol >= endCol)
+        break;
+      continue;
+    }
+    for (const segment of graphemesOf(text)) {
       const w = graphemeWidth(segment);
       const inRange = currentCol >= startCol && currentCol < endCol;
       const fits = !strict || currentCol + w <= endCol;
@@ -42053,6 +42125,33 @@ function isImageLine(line) {
   }
   return line.includes(KITTY_PREFIX) || line.includes(ITERM2_PREFIX);
 }
+function getImageLineExtent(line) {
+  const kittyStart = line.indexOf(KITTY_PREFIX);
+  if (kittyStart !== -1) {
+    const controls = /\x1b_G([^;]*);/.exec(line)?.[1] ?? "";
+    const columnValue2 = /(?:^|,)c=(\d+)(?:,|$)/.exec(controls)?.[1];
+    const columns = columnValue2 === void 0 ? getRegisteredKittyImageMetadataFromControls(controls)?.columns : Number.parseInt(columnValue2, 10);
+    const startCol2 = visibleWidth(line.slice(0, kittyStart));
+    const rows = getKittyImagePlacementRows(line) ?? 1;
+    return { firstRow: 0, lastRow: rows - 1, startCol: startCol2, endCol: startCol2 + (columns ?? Infinity) };
+  }
+  const iterm2Start = line.indexOf(ITERM2_PREFIX);
+  if (iterm2Start === -1)
+    return void 0;
+  const before = line.slice(0, iterm2Start);
+  const moveUp = /\x1b\[(\d+)A$/.exec(before);
+  const columnValue = /[;=]width=(\d+)[;:]/.exec(line.slice(iterm2Start))?.[1];
+  const startCol = visibleWidth(moveUp ? before.slice(0, moveUp.index) : before);
+  return {
+    firstRow: moveUp ? -Number.parseInt(moveUp[1], 10) : 0,
+    lastRow: 0,
+    startCol,
+    endCol: startCol + (columnValue === void 0 ? Infinity : Number.parseInt(columnValue, 10))
+  };
+}
+function stripImageSequences(line) {
+  return line.replace(/\x1b_G[^\x1b]*\x1b\\/g, "").replace(/(?:\x1b\[\d+A)?\x1b\]1337;File=[^\x07]*\x07/g, "");
+}
 function deleteKittyImage(imageId) {
   return `\x1B_Ga=d,d=I,i=${imageId},q=2\x1B\\`;
 }
@@ -42236,9 +42335,43 @@ function parseSizeValue(value, referenceSize) {
   }
   return void 0;
 }
+function sameLines(a, b2) {
+  if (a === b2)
+    return true;
+  if (a.length !== b2.length)
+    return false;
+  for (let index = 0; index < a.length; index++) {
+    if (a[index] !== b2[index])
+      return false;
+  }
+  return true;
+}
+function renderChildLines(children, width, previous) {
+  const parts = children.map((child) => child.render(width));
+  if (previous?.width === width && previous.children.length === children.length && children.every((child, index) => child === previous.children[index] && sameLines(parts[index], previous.parts[index]))) {
+    return previous;
+  }
+  const lines = [];
+  for (const part of parts) {
+    for (const line of part)
+      lines.push(line);
+  }
+  return { width, children: [...children], parts, lines };
+}
+function dispatchMouseToChildLines(layout, event) {
+  let childY = 0;
+  for (let index = 0; index < layout.children.length; index++) {
+    const childHeight = layout.parts[index].length;
+    if (event.y >= childY && event.y < childY + childHeight) {
+      return dispatchMouseEvent(layout.children[index], { ...event, y: event.y - childY, height: childHeight });
+    }
+    childY += childHeight;
+  }
+  return void 0;
+}
 var Container = class {
   children = [];
-  mouseLayout;
+  childLines;
   addChild(component) {
     this.children.push(component);
   }
@@ -42259,35 +42392,15 @@ var Container = class {
   handleMouse(event) {
     if (event.y < 0 || event.y >= event.height)
       return void 0;
-    const mouseChildren = this.mouseLayout?.width === event.width ? this.mouseLayout.children : this.children.map((component) => ({ component, height: component.render(event.width).length }));
-    let childY = 0;
-    for (const { component: child, height: childHeight } of mouseChildren) {
-      if (event.y >= childY && event.y < childY + childHeight) {
-        const result2 = dispatchMouseEvent(child, {
-          ...event,
-          y: event.y - childY,
-          height: childHeight
-        });
-        if (result2?.focus && this.handleInput)
-          return { ...result2, focusTarget: this };
-        return result2;
-      }
-      childY += childHeight;
-    }
-    return void 0;
+    const layout = this.childLines?.width === event.width ? this.childLines : renderChildLines(this.children, event.width, void 0);
+    const result2 = dispatchMouseToChildLines(layout, event);
+    if (result2?.focus && this.handleInput)
+      return { ...result2, focusTarget: this };
+    return result2;
   }
   render(width) {
-    const lines = [];
-    const mouseChildren = [];
-    for (const child of this.children) {
-      const childLines = child.render(width);
-      mouseChildren.push({ component: child, height: childLines.length });
-      for (const line of childLines) {
-        lines.push(line);
-      }
-    }
-    this.mouseLayout = { width, children: mouseChildren };
-    return lines;
+    this.childLines = renderChildLines(this.children, width, this.childLines);
+    return this.childLines.lines;
   }
 };
 var SEGMENT_RESET = "\x1B[0m\x1B]8;;\x07";
@@ -42306,6 +42419,21 @@ function compositeTuiLine(baseLine, overlayLine, startCol, overlayWidth, totalWi
   const result2 = base.before + " ".repeat(beforePad) + SEGMENT_RESET + overlay.text + " ".repeat(overlayPad) + SEGMENT_RESET + base.after + " ".repeat(afterPad);
   return visibleWidth(result2) <= totalWidth ? result2 : sliceByColumn(result2, 0, totalWidth, true);
 }
+function hideImagesUnderOverlay(lines, overlay, viewportStart) {
+  if (overlay.height === 0)
+    return;
+  for (let index = Math.max(0, viewportStart - getMaxKittyImageRows()); index < lines.length; index++) {
+    const line = lines[index];
+    const extent = getImageLineExtent(line);
+    if (!extent)
+      continue;
+    const firstRow = index + extent.firstRow - viewportStart;
+    const lastRow = index + extent.lastRow - viewportStart;
+    if (firstRow < overlay.row + overlay.height && lastRow >= overlay.row && extent.startCol < overlay.col + overlay.width && extent.endCol > overlay.col) {
+      lines[index] = stripImageSequences(line);
+    }
+  }
+}
 var VIEWPORT_TUI = /* @__PURE__ */ Symbol.for("@earendil-works/pi-tui/viewport");
 var TuiBase = class _TuiBase extends Container {
   terminal;
@@ -42313,7 +42441,17 @@ var TuiBase = class _TuiBase extends Container {
   inputListeners = /* @__PURE__ */ new Set();
   /** Global callback for debug key (Shift+Ctrl+D). Called before input is forwarded to focused component. */
   onDebug;
+  suspendSignalHandler;
+  suspendSignalListener = () => this.suspendSignalHandler?.();
+  // From start() until stop(). Unlike `stopped`, false before the first start().
+  ownsTerminal = false;
+  suspendSignalListening = false;
   renderRequested = false;
+  /**
+   * Whether a render request since the last frame may have changed component output. Only
+   * `requestViewRender()` leaves it false, so a renderer may reuse the previous frame's output.
+   */
+  contentChanged = true;
   immediateRenderScheduled = false;
   renderTimer;
   lastRenderAt = 0;
@@ -42410,6 +42548,7 @@ var TuiBase = class _TuiBase extends Container {
     this.setFocusInternal({ component, overlayFocusRestore: "clear" });
   }
   setFocusInternal({ component, overlayFocusRestore }) {
+    this.contentChanged = true;
     const previousFocus = this.focusedComponent;
     let nextFocus = component;
     const previousFocusedOverlay = previousFocus ? this.overlayStack.find((entry) => entry.component === previousFocus && this.isOverlayVisible(entry)) : void 0;
@@ -42695,6 +42834,8 @@ var TuiBase = class _TuiBase extends Container {
     this.stopped = false;
     process.off("exit", this.exitRestoreHandler);
     process.on("exit", this.exitRestoreHandler);
+    this.ownsTerminal = true;
+    this.updateSuspendSignalListener();
     this.beforeTerminalStart();
     this.terminal.start((data) => this.handleTerminalInput(data), () => this.requestRender());
     this.afterTerminalStart();
@@ -42729,6 +42870,24 @@ var TuiBase = class _TuiBase extends Container {
       this.terminal.write(enabled ? "\x1B[?2031h" : "\x1B[?2031l");
     }
   }
+  setSuspendSignalHandler(handler) {
+    this.suspendSignalHandler = handler;
+    this.updateSuspendSignalListener();
+  }
+  // Listen only while the TUI owns the terminal. After stop(), a child (external editor,
+  // interactive command) owns it, and a listener would keep SIGTSTP from stopping the process.
+  // Only real changes touch the listener: removing the last one restores the default action,
+  // so an off/on pair would let a SIGTSTP in between stop the process with the TUI running.
+  updateSuspendSignalListener() {
+    const listen = this.ownsTerminal && this.suspendSignalHandler !== void 0;
+    if (listen === this.suspendSignalListening)
+      return;
+    this.suspendSignalListening = listen;
+    if (listen)
+      process.on("SIGTSTP", this.suspendSignalListener);
+    else
+      process.off("SIGTSTP", this.suspendSignalListener);
+  }
   queryCellSize() {
     if (!getCapabilities().images) {
       return;
@@ -42746,10 +42905,13 @@ var TuiBase = class _TuiBase extends Container {
     this.terminal.showCursor();
     this.terminal.stop();
     this.afterTerminalStop(options);
+    this.ownsTerminal = false;
+    this.updateSuspendSignalListener();
   }
   renderNow(force = false) {
     if (force)
       this.resetRenderState();
+    this.contentChanged = true;
     this.renderRequested = false;
     this.cancelRenderTimer();
     this.lastRenderAt = performance2.now();
@@ -42761,12 +42923,18 @@ var TuiBase = class _TuiBase extends Container {
       this.requestImmediateRender();
       return;
     }
+    this.contentChanged = true;
+    this.requestViewRender();
+  }
+  /** Request a frame for a change that leaves component output unchanged, such as a scroll position. */
+  requestViewRender() {
     if (this.renderRequested)
       return;
     this.renderRequested = true;
     process.nextTick(() => this.scheduleRender());
   }
   requestImmediateRender() {
+    this.contentChanged = true;
     this.cancelRenderTimer();
     this.renderRequested = true;
     if (this.immediateRenderScheduled)
@@ -43072,6 +43240,7 @@ var TuiBase = class _TuiBase extends Container {
     }
     const viewportStart = Math.max(0, workingHeight - termHeight);
     for (const { overlayLines, row, col, w } of rendered) {
+      hideImagesUnderOverlay(result2, { row, col, width: w, height: overlayLines.length }, viewportStart);
       for (let i = 0; i < overlayLines.length; i++) {
         const idx = viewportStart + row + i;
         if (idx >= 0 && idx < result2.length) {
@@ -43164,7 +43333,7 @@ var Box = class {
   bgFn;
   // Cache for rendered output
   cache;
-  mouseLayout;
+  childLines;
   constructor(paddingX = 1, paddingY = 1, bgFn) {
     this.paddingX = paddingX;
     this.paddingY = paddingY;
@@ -43194,10 +43363,7 @@ var Box = class {
   }
   invalidateCache() {
     this.cache = void 0;
-  }
-  matchCache(width, childLines, bgSample) {
-    const cache = this.cache;
-    return !!cache && cache.width === width && cache.bgSample === bgSample && cache.childLines.length === childLines.length && cache.childLines.every((line, i) => line === childLines[i]);
+    this.childLines = void 0;
   }
   invalidate() {
     this.invalidateCache();
@@ -43211,21 +43377,8 @@ var Box = class {
     const contentX = event.x - this.paddingX;
     if (contentY < 0 || contentX < 0 || contentX >= contentWidth)
       return void 0;
-    const mouseChildren = this.mouseLayout?.width === contentWidth ? this.mouseLayout.children : this.children.map((component) => ({ component, height: component.render(contentWidth).length }));
-    let childY = 0;
-    for (const { component: child, height: childHeight } of mouseChildren) {
-      if (contentY >= childY && contentY < childY + childHeight) {
-        return dispatchMouseEvent(child, {
-          ...event,
-          x: contentX,
-          y: contentY - childY,
-          width: contentWidth,
-          height: childHeight
-        });
-      }
-      childY += childHeight;
-    }
-    return void 0;
+    const layout = this.childLines?.width === contentWidth ? this.childLines : renderChildLines(this.children, contentWidth, void 0);
+    return dispatchMouseToChildLines(layout, { ...event, x: contentX, y: contentY, width: contentWidth });
   }
   render(width) {
     if (this.children.length === 0) {
@@ -43233,22 +43386,15 @@ var Box = class {
     }
     const contentWidth = Math.max(1, width - this.paddingX * 2);
     const leftPad = " ".repeat(this.paddingX);
-    const childLines = [];
-    const mouseChildren = [];
-    for (const child of this.children) {
-      const lines = child.render(contentWidth);
-      mouseChildren.push({ component: child, height: lines.length });
-      for (const line of lines) {
-        childLines.push(line);
-      }
-    }
-    this.mouseLayout = { width: contentWidth, children: mouseChildren };
+    this.childLines = renderChildLines(this.children, contentWidth, this.childLines);
+    const childLines = this.childLines.lines;
     if (childLines.length === 0) {
       return [];
     }
     const bgSample = this.bgFn ? this.bgFn("test") : void 0;
-    if (this.matchCache(width, childLines, bgSample)) {
-      return this.cache.lines;
+    const cache = this.cache;
+    if (cache?.childLines === childLines && cache.width === width && cache.bgSample === bgSample) {
+      return cache.lines;
     }
     const result2 = [];
     for (let i = 0; i < this.paddingY; i++) {
@@ -44471,7 +44617,7 @@ function tokenizeInlineLatex(source) {
   }
   if (closingIndex < 0) {
     const pendingSource = source.slice(opening.length);
-    if (opening.startsWith("\\") || looksLikePendingDollarMath(pendingSource)) {
+    if (opening.startsWith("\\") || !/^\d/.test(pendingSource) && !pendingSource.includes("\n") && looksLikePendingDollarMath(pendingSource)) {
       return { type: "latex", raw: source, text: pendingSource, pending: true };
     }
     return void 0;
@@ -45123,7 +45269,7 @@ function renderCached(context, component, width) {
   }
   let lines = widths.get(safeWidth);
   if (!lines) {
-    lines = component.render(safeWidth);
+    lines = context.reusableOutput?.get(component)?.get(safeWidth) ?? component.render(safeWidth);
     widths.set(safeWidth, lines);
   }
   return lines;
@@ -45366,12 +45512,14 @@ function paintBox(box, screen, totalWidth) {
   }
   paintScrollbar(box, screen, totalWidth);
 }
-function renderLayoutFrame(root, width, height, requestRender) {
+function renderLayoutFrame(root, width, height, requestRender, reusableOutput) {
   const safeWidth = Math.max(1, Math.floor(width));
   const safeHeight = Math.max(1, Math.floor(height));
+  const renderCache = /* @__PURE__ */ new Map();
   const context = {
     viewport: { width: safeWidth, height: safeHeight },
-    renderCache: /* @__PURE__ */ new Map(),
+    renderCache,
+    reusableOutput,
     requestRender,
     primaryScrollView: void 0
   };
@@ -45388,7 +45536,8 @@ function renderLayoutFrame(root, width, height, requestRender) {
     width: safeWidth,
     height: safeHeight,
     lines,
-    ...context.primaryScrollView === void 0 ? {} : { primaryScrollView: context.primaryScrollView }
+    ...context.primaryScrollView === void 0 ? {} : { primaryScrollView: context.primaryScrollView },
+    renderCache
   };
 }
 function containsPoint(rect, x2, y2) {
@@ -45513,6 +45662,11 @@ var DOUBLE_CLICK_INTERVAL_MS = 500;
 var COPY_ERROR_FLASH_DURATION_MS = 5e3;
 var TERMINAL_WORD_SELECTION_JOINERS = /* @__PURE__ */ new Set(["/", "-", "+", "\\", "~", "_", "."]);
 var wordSegmenter4 = getWordSegmenter();
+var RIGHT_CLICK_PASTING_TERMINALS = /* @__PURE__ */ new Set(["vscode", "tabby"]);
+function terminalPastesOnRightClick() {
+  const termProgram = process.env.TERM_PROGRAM?.toLowerCase();
+  return termProgram !== void 0 && RIGHT_CLICK_PASTING_TERMINALS.has(termProgram);
+}
 var TuiAltScreen = class extends TuiBase {
   mode = "fullscreen";
   [VIEWPORT_TUI] = true;
@@ -45765,15 +45919,15 @@ var TuiAltScreen = class extends TuiBase {
   }
   scrollBy(lines) {
     this.getPrimaryScrollView().scrollBy(lines);
-    this.requestRender();
+    this.requestViewRender();
   }
   scrollToTop() {
     this.getPrimaryScrollView().scrollToStart();
-    this.requestRender();
+    this.requestViewRender();
   }
   scrollToBottom() {
     this.getPrimaryScrollView().scrollToEnd();
-    this.requestRender();
+    this.requestViewRender();
   }
   scrollToPrompt(direction) {
     if (!this.currentLayout)
@@ -45786,7 +45940,7 @@ var TuiAltScreen = class extends TuiBase {
       if (!OSC133_PROMPT_START.test(lines[row] ?? ""))
         continue;
       scrollView.scrollTo(row);
-      this.requestRender();
+      this.requestViewRender();
       return;
     }
   }
@@ -46258,7 +46412,7 @@ var TuiAltScreen = class extends TuiBase {
     if (remaining !== 0 && !seen.has(primary))
       primary.scrollBy(remaining);
     this.updateScrollbarHover(event.x, event.y);
-    this.requestRender();
+    this.requestViewRender();
   }
   parseSgrMouseEvent(data) {
     const match = /^\x1b\[<(\d+);(\d+);(\d+)([Mm])$/.exec(data);
@@ -46272,7 +46426,7 @@ var TuiAltScreen = class extends TuiBase {
     };
   }
   handleRightClickPaste(event) {
-    if (!this.onRightClickPaste || process.platform !== "win32" || process.env.TERM_PROGRAM?.toLowerCase() === "vscode" || event.release || event.button !== 2) {
+    if (!this.onRightClickPaste || process.platform !== "win32" || terminalPastesOnRightClick() || event.release || event.button !== 2) {
       return false;
     }
     try {
@@ -46504,7 +46658,7 @@ var TuiAltScreen = class extends TuiBase {
     const point = this.getScrollSelectionPoint(scrollView, pointer.x, pointer.y);
     if (point)
       this.updateSelectionFocus(point);
-    this.requestRender();
+    this.requestViewRender();
   }
   stopSelectionAutoScroll() {
     if (this.selectionAutoScrollTimer) {
@@ -46848,9 +47002,12 @@ var TuiAltScreen = class extends TuiBase {
     const width = Math.max(1, this.terminal.columns);
     const height = Math.max(1, this.terminal.rows);
     const root = this.layoutRoot ?? this.implicitScrollView;
-    let nextLayout = renderLayoutFrame(root, width, height, () => this.requestRender());
+    const requestViewRender = () => this.requestViewRender();
+    const reusableOutput = this.contentChanged ? void 0 : this.currentLayout?.renderCache;
+    this.contentChanged = false;
+    let nextLayout = renderLayoutFrame(root, width, height, requestViewRender, reusableOutput);
     if (this.refreshSearch(nextLayout)) {
-      nextLayout = renderLayoutFrame(root, width, height, () => this.requestRender());
+      nextLayout = renderLayoutFrame(root, width, height, requestViewRender, nextLayout.renderCache);
     }
     let screen = this.resolveFakeCursors(nextLayout.lines.map((line) => line.replace(OSC133_ZONE_PREFIX2, "")));
     screen = this.applySearchHighlights(screen, nextLayout);
@@ -46886,8 +47043,11 @@ var TuiAltScreen = class extends TuiBase {
     let buffer = BEGIN_SYNCHRONIZED_OUTPUT;
     if (fullRedraw) {
       this.fullRedrawCount += 1;
-      const clearImages = this.imageProtocol === "kitty" && hadUploadedKittyImages ? deleteAllKittyPlacements() : this.deleteKittyImages();
-      buffer += `${clearImages}\x1B[2J`;
+      if (this.imageProtocol === "kitty" && hadUploadedKittyImages) {
+        buffer += deleteAllKittyPlacements();
+      } else {
+        buffer += `${this.deleteKittyImages()}\x1B[2J`;
+      }
     } else if (imagesNeedRedraw) {
       if (this.imageProtocol === "iterm2")
         buffer += "\x1B[2J";
