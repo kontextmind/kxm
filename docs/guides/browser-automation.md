@@ -212,7 +212,8 @@ The KXM browser library tracks these states in the process that owns the session
 
 ## Next steps
 
-- The seven browser skills: [Agent skills](agent-skills.md#browser-automation-skills)
+- The eight browser skills: [Agent skills](agent-skills.md#browser-automation-skills)
+- Browser Bridge commands: [`kxm browser-bridge`](../reference/cli-reference.md#kxm-browser-bridge)
 - Why Obscura is the Playwright default: [ADR-0005](../adr/ADR-0005-obscura-default-playwright.md)
 - Where Steel runs now: [ADR-0007](../adr/ADR-0007-steel-caddy-authentik.md)
 - The superseded Kubernetes deployment: [ADR-0002](../adr/ADR-0002-browser-automation-steel-doks.md)

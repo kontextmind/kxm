@@ -1,19 +1,25 @@
 # Agent tools reference
 
-KXM gives every [agent](../glossary.md#agent) the same 19 `kxm_*` tools for peer messaging, durable workflows and project context. The Claude Code plugin publishes them over MCP, the Pi extension registers the same set, and the operator CLI offers many of the same operations. This page lists each tool's parameters, limits, results and errors, then the Pi slash commands and the Claude Code session hook.
+KXM gives every [agent](../glossary.md#agent) the same 29 `kxm_*` tools: 19 for peer messaging, durable workflows, and project context, and 10 Browser Bridge tools for a local Brave or Chromium tab. The Claude Code plugin publishes all 29 over MCP, and the Pi extension registers the same set. This page lists each tool's parameters, limits, results, and errors, then the Pi slash commands and the Claude Code session hook.
 
 ## One catalog, three surfaces
 
-One catalog in the plugin source defines every tool once: its name, JSON Schema parameters and implementation. The MCP server, the Pi extension and the CLI read that catalog, and KXM's tests fail if any of them drifts from it.
+One catalog in the plugin source defines every tool once: its name, JSON Schema parameters, and implementation. The MCP server and the Pi extension register all 29. The CLI exposes the peer, workflow, and context operations. The browser tools have no CLI command that performs them.
+
+The 19 hub-backed tools reach the hub over HTTP. The 10 browser tools reach the unpacked extension over the loopback relay and do not call the hub.
 
 ```mermaid
 flowchart LR
-  CAT["Tool catalog<br/>19 kxm_* tools"] --> MCP["Claude Code plugin<br/>MCP server, stdio"]
-  CAT --> PI["Pi extension<br/>registered tools"]
-  CAT --> CLI["kxm peer and<br/>kxm workflow commands"]
+  CAT["Tool catalog<br/>29 kxm_* tools"] -- "19 hub-backed" --> HUBTOOLS["Peer, workflow<br/>and context"]
+  CAT -- "10 browser" --> BROWSER["Browser tools"]
+  HUBTOOLS -- "registered on" --> MCP["Claude Code plugin<br/>MCP server, stdio"]
+  HUBTOOLS -- "registered on" --> PI["Pi extension<br/>registered tools"]
+  HUBTOOLS -- "exposed as" --> CLI["kxm peer, workflow<br/>and context commands"]
+  BROWSER -- "registered on" --> LOCAL["MCP server and<br/>Pi extension"]
   MCP -- "HTTP as a registered agent" --> HUB[("KXM hub")]
   PI -- "HTTP as a registered agent" --> HUB
   CLI -- "HTTP as a short-lived agent" --> HUB
+  LOCAL -- "loopback, no hub" --> RELAY["127.0.0.1:17339<br/>unpacked MV3 extension"]
 ```
 
 | Tool | Group | Changes state | CLI command |
@@ -37,6 +43,18 @@ flowchart LR
 | `kxm_state` | Context | No | `kxm context state` (admin token) |
 | `kxm_episode` | Context | No | `kxm context episode` (admin token) |
 | `kxm_promote` | Context | Yes (proposal only) | None; `kxm context promote` applies a proposal |
+| `kxm_browser_status` | Browser | No | None |
+| `kxm_browser_tabs` | Browser | Yes | None |
+| `kxm_browser_navigate` | Browser | Yes | None |
+| `kxm_browser_snapshot` | Browser | No | None |
+| `kxm_browser_interact` | Browser | Yes | None |
+| `kxm_browser_eval` | Browser | Yes | None |
+| `kxm_browser_screenshot` | Browser | No | None |
+| `kxm_browser_console` | Browser | No | None |
+| `kxm_browser_network` | Browser | No | None |
+| `kxm_browser_cdp` | Browser | Yes | None |
+
+None of the browser tools has a CLI command that performs it. [`kxm browser-bridge`](cli-reference.md#kxm-browser-bridge) prints the extension directory, the relay token, and the configured port, and it does not open the relay.
 
 The workflow tools act on hub [webhook workflow runs](workflow-definitions.md#webhook-workflow-definitions). Runs created by `kxm run` belong to the Runtime; inspect those with `kxm runs status`.
 
@@ -44,7 +62,11 @@ The workflow tools act on hub [webhook workflow runs](workflow-definitions.md#we
 
 ### Identity and credentials
 
-Each tool call acts as the calling session's registered agent in one hub project. The Claude Code MCP server authenticates with a project token only: `auth_token` from the plugin settings, else this project's token saved in `hub-env.json`, and never the admin token. The Pi extension uses `KXM_AUTH_TOKEN`, else this project's saved project token, and never the admin token, including one that hub auto-start generated. `kxm_send` and `kxm_fanout` send one hop past the inbound request the session is handling, so the hub's hop limit stops a chain of forwarding agents. See [Agent settings](configuration.md#agent-settings).
+Each peer, workflow, and context call acts as the calling session's registered agent in one hub project. Browser tools do not call the hub.
+
+The Claude Code MCP server authenticates with a project token only: `auth_token` from the plugin settings, else this project's token saved in `hub-env.json`, and never the admin token. The Pi extension uses `KXM_AUTH_TOKEN`, else this project's saved project token, and never the admin token, including one that hub auto-start generated.
+
+`kxm_send` and `kxm_fanout` send one hop past the inbound request the session is handling, so the hub's hop limit stops a chain of forwarding agents. See [Agent settings](configuration.md#agent-settings).
 
 ### Tool policy
 
@@ -54,7 +76,7 @@ A session token or Runtime attempt token can restrict which tools run. KXM check
 |---|---|
 | `deny` | Names that never run. Wins over `allow` |
 | `allow` | When non-empty, only these names run |
-| `preset: read-only` | Blocks `kxm_send`, `kxm_fanout`, `kxm_cancel`, `kxm_reply`, `kxm_workflow_checkpoint`, `kxm_workflow_record`, `kxm_workflow_wait` and `kxm_promote` |
+| `preset: read-only` | Blocks `kxm_send`, `kxm_fanout`, `kxm_cancel`, `kxm_reply`, `kxm_workflow_checkpoint`, `kxm_workflow_record`, `kxm_workflow_wait`, `kxm_promote`, `kxm_browser_tabs`, `kxm_browser_navigate`, `kxm_browser_interact`, `kxm_browser_eval`, and `kxm_browser_cdp` |
 
 A name matches as the full tool name, the name without `kxm_`, `*`, or a trailing-`*` prefix such as `kxm_workflow_*`. Under an attempt token, `kxm_promote` also needs an explicit `allow` entry (`attempt_token_admin_denied`).
 
@@ -71,7 +93,7 @@ Every tool returns its result as JSON text; Pi also attaches the same value as s
 | `tool_policy_denied: …` | Both | Lift the policy; see [Troubleshooting](../operations/troubleshooting.md) |
 | Hub refusal, for example `stage review is not currently active` | Both | Pi appends `[code=<code> …]`; Claude Code shows the message only |
 
-The hub's error codes are listed with each tool below and in the [HTTP API reference](http-api.md).
+The hub's error codes are listed with each hub-backed tool below and in the [HTTP API reference](http-api.md). Browser tool errors are listed under [Browser tools](#browser-tools).
 
 ## Peer tools
 
@@ -323,9 +345,178 @@ Proposes a change to one authoritative state key. Despite its name, it only prop
 
 Returns `{ "proposalId" }`. Blocked by the `read-only` preset; under an attempt token it needs an explicit grant.
 
+## Browser tools
+
+Browser tools control, inspect, and debug a local Brave or Chromium window through the unpacked MV3 extension. The MCP server and the Pi extension both register them. Each call uses a token-authenticated loopback relay at `127.0.0.1:17339` (`KXM_BROWSER_BRIDGE_PORT`) and does not need a running hub. Playwright testing stays on Obscura. Do not point Playwright at this relay.
+
+Load the directory from [`kxm browser-bridge path`](cli-reference.md#kxm-browser-bridge) as an unpacked extension in `brave://extensions` or `chrome://extensions` with Developer mode. On first connect the extension pairs itself and pins its id in `browser-bridge.extension-id` beside the token file. `kxm browser-bridge token` is the manual override. `kxm browser-bridge status` prints the port, the extension directory, and the token path, and it does not open the relay.
+
+A `read-only` tool policy allows `kxm_browser_status`, `kxm_browser_snapshot`, `kxm_browser_screenshot`, `kxm_browser_console`, and `kxm_browser_network`. It blocks `kxm_browser_tabs`, `kxm_browser_navigate`, `kxm_browser_interact`, `kxm_browser_eval`, and `kxm_browser_cdp`.
+
+A call other than `kxm_browser_status` fails when the extension is not connected. The error names the relay URL and tells you to load the extension and paste the token. Calls that need a tab use the `tabId` you pass when that tab is already attached. With no `tabId`, they use the active attached tab, then the first attached tab.
+
+If no tab is attached and the extension popup has remote attach disabled, the call fails with `No attached tab available. Open the KXM Browser Bridge popup and attach a tab.` Most relay calls time out after 30 seconds. `kxm_browser_status` waits 5 seconds for the extension. `kxm_browser_navigate` and `kxm_browser_screenshot` wait 45 seconds.
+
+### `kxm_browser_status`
+
+Reports relay state, whether the extension is connected, and the attached tabs with console and network buffer counts. It takes no parameters.
+
+Returns the relay record: `mode`, `host`, `port`, `listening`, `extensionConnected`, `followerCount`, `extensionDir`, and `tokenPath`. `mode` is `leader` when this session owns the relay, and `follower` when another process already owns it.
+
+When the extension answers, the result also includes `wsPort`, `hasToken`, `allowRemoteAttach`, `wsConnected`, `lastError`, and `attachedTabs`. Each attached tab has `tabId`, `title`, `url`, `active`, `consoleCount`, and `networkCount`.
+
+When the extension is not connected, `attachedTabs` is empty. A leader that has not yet seen the extension also returns a `hint` that names `kxm browser-bridge token`. If the status call to the extension fails, the tool still returns, with `extensionConnected` set to false and an `error` string.
+
+### `kxm_browser_tabs`
+
+Lists, opens, closes, attaches, or detaches browser tabs.
+
+| Parameter | Type | Default | Notes |
+|---|---|---|---|
+| `action` | `list`, `open`, `close`, `attach`, `detach` | `list` | Which tab operation to run |
+| `tabId` | Integer | None | Required for `close` and `detach`. `attach` uses the active tab when omitted |
+| `url` | String | None | Required when `action` is `open` |
+| `active` | Boolean | `true` | Focus a newly opened tab |
+| `attach` | Boolean | `true` | Attach the debugger to a newly opened tab |
+
+Returns one shape per `action`:
+
+- `list`: `{ "tabs": [...] }` with `tabId`, `windowId`, `active`, `title`, `url`, and `attached`.
+- `open`: `{ "tabId", "url", "title", "attached" }`.
+- `close`: `{ "tabId", "closed": true }`.
+- `attach`: `{ "tabId", "attached": true, "url", "title" }`.
+- `detach`: `{ "tabId", "attached": false }`.
+
+Errors include `url is required`, `tabId is required`, `No active tab found to attach`, and `Unsupported kxm_browser_tabs action`.
+
+### `kxm_browser_navigate`
+
+Navigates an attached tab with `goto`, `back`, `forward`, or `reload`.
+
+| Parameter | Type | Default | Notes |
+|---|---|---|---|
+| `url` | String | None | Required when `action` is `goto` |
+| `action` | `goto`, `back`, `forward`, `reload` | `goto` | Navigation to perform |
+| `tabId` | Integer | Active attached tab | |
+| `waitUntilLoad` | Boolean | `true` | Wait until the document finishes loading |
+
+Returns `{ "tabId", "url", "title" }`. The relay wait is 45 seconds. Errors include `url is required for goto` and `Unsupported navigate action`.
+
+### `kxm_browser_snapshot`
+
+Returns the page URL, title, viewport, visible text, and interactive elements with CSS selectors and bounding boxes.
+
+| Parameter | Type | Default or limit | Notes |
+|---|---|---|---|
+| `tabId` | Integer | Active attached tab | |
+| `maxTextChars` | Integer | 8,000 | 100 to 50,000 visible-text characters |
+| `maxElements` | Integer | 120 | 1 to 500 interactive elements |
+
+Returns `{ "tabId", "url", "title", "viewport", "elementCount", "elements", "text", "textTruncated" }`. `viewport` holds `width`, `height`, `scrollX`, and `scrollY`. Each element includes `selector`, `tag`, `text`, and `rect`, plus any of `type`, `role`, `ariaLabel`, `placeholder`, `value`, `disabled`, `checked`, and `href` that the page set. Password field values are omitted. `text` is visible page text, cut at `maxTextChars`.
+
+### `kxm_browser_interact`
+
+Performs `click`, `type`, `press_key`, or `wait_for` on an attached tab through Chrome DevTools Protocol input events.
+
+| Parameter | Type | Default or limit | Notes |
+|---|---|---|---|
+| `action` | `click`, `type`, `press_key`, `wait_for`, required | None | Interaction to perform |
+| `selector` | String | None | CSS selector for click, type, or `wait_for` |
+| `x` | Number | None | Viewport X for click when `selector` is omitted |
+| `y` | Number | None | Viewport Y for click when `selector` is omitted |
+| `button` | `left`, `right`, `middle` | `left` | Mouse button for click |
+| `clickCount` | Integer | 1 | 1 to 3 |
+| `text` | String | None | Text to type, or visible text for `wait_for` |
+| `clear` | Boolean | `true` | Clear the control before typing |
+| `submit` | Boolean | `false` | Press Enter after typing |
+| `key` | String | None | Required for `press_key` |
+| `modifiers` | Array of `Alt`, `Control`, `Meta`, `Shift` | None | Keys held with `press_key` |
+| `state` | `visible`, `hidden`, `attached` | `visible` | Selector state for `wait_for` |
+| `urlIncludes` | String | None | Substring the page URL must contain |
+| `timeoutMs` | Integer | 10,000 | 100 to 60,000 for `wait_for` |
+| `tabId` | Integer | Active attached tab | |
+
+The extension treats a missing `timeoutMs` as 10,000. The relay allows 30 seconds in that case, and `timeoutMs` plus 5 seconds when you pass a number.
+
+Returns one shape per `action`:
+
+- `click`: `{ "tabId", "clicked": true, "x", "y", "button", "clickCount" }`.
+- `type`: `{ "tabId", "typed": true, "length", "submitted" }`.
+- `press_key`: `{ "tabId", "key" }`.
+- `wait_for`: `{ "tabId", "matched": true, "url" }`.
+
+Errors include a missing selector or coordinates, `Element not found for selector`, `selector is required for type`, `text is required for type`, `key is required`, and `wait_for timed out after <milliseconds>ms`.
+
+### `kxm_browser_eval`
+
+Evaluates JavaScript in the attached tab through Chrome DevTools Protocol `Runtime.evaluate` and returns the serialized value.
+
+| Parameter | Type | Default | Notes |
+|---|---|---|---|
+| `expression` | String, required | None | Expression or function to evaluate in the page |
+| `tabId` | Integer | Active attached tab | |
+| `awaitPromise` | Boolean | `true` | Wait when the expression returns a Promise |
+
+Returns `{ "tabId", "value" }`. `value` is the JSON-serialized result. Errors include `expression is required`.
+
+### `kxm_browser_screenshot`
+
+Captures a PNG or JPEG screenshot of an attached tab through Chrome DevTools Protocol `Page.captureScreenshot`. You can also save the image to a local file.
+
+| Parameter | Type | Default | Notes |
+|---|---|---|---|
+| `tabId` | Integer | Active attached tab | |
+| `fullPage` | Boolean | `false` | Capture the scrollable page, not only the viewport |
+| `format` | `png`, `jpeg` | `png` | Image format |
+| `quality` | Integer | None | JPEG quality from 1 to 100 |
+| `savePath` | String | None | Local path. When set, the tool writes the image |
+
+Claude Code returns a native MCP image block plus JSON text with `tabId`, `format`, `bytes`, and `savedPath` when you set a path. Pi returns the same record as JSON, including the image bytes. The relay wait is 45 seconds. An invalid image fails with `Browser extension returned an invalid screenshot payload`.
+
+### `kxm_browser_console`
+
+Reads captured console logs and uncaught JavaScript exceptions from an attached tab.
+
+| Parameter | Type | Default or limit | Notes |
+|---|---|---|---|
+| `tabId` | Integer | Active attached tab | |
+| `level` | `all`, `error`, `warning`, `log`, `info`, `debug` | `all` | Severity filter |
+| `limit` | Integer | 100 | 1 to 500 entries |
+| `clear` | Boolean | `false` | Empty the buffer after selecting entries |
+
+Returns `{ "tabId", "count", "totalBuffered", "entries" }`. `clear` empties the whole buffer after `entries` is chosen, and `totalBuffered` is the size left. The `read-only` preset allows this tool.
+
+### `kxm_browser_network`
+
+Lists captured network requests and responses, or fetches one response body by `requestId`.
+
+| Parameter | Type | Default or limit | Notes |
+|---|---|---|---|
+| `tabId` | Integer | Active attached tab | |
+| `urlIncludes` | String | None | Keep requests whose URL contains this text |
+| `onlyFailed` | Boolean | `false` | Failed requests, or HTTP status 400 and above |
+| `limit` | Integer | 100 | 1 to 500 requests |
+| `clear` | Boolean | `false` | Empty the buffer after selecting entries |
+| `requestId` | String | None | When set, return that response body instead |
+| `maxBytes` | Integer | 100,000 | 1 to 1,048,576, and only with `requestId` |
+
+Without `requestId`, returns `{ "tabId", "count", "totalBuffered", "entries" }`. `clear` empties the buffer after `entries` is chosen. With `requestId`, returns `{ "tabId", "requestId", "base64Encoded", "truncated", "body" }`. A body longer than `maxBytes` is cut and `truncated` is true.
+
+### `kxm_browser_cdp`
+
+Sends any Chrome DevTools Protocol command to an attached tab.
+
+| Parameter | Type | Default | Notes |
+|---|---|---|---|
+| `method` | String, required | None | Protocol method, such as `DOM.getDocument` |
+| `params` | Object | None | Method parameters. Extra fields are allowed |
+| `tabId` | Integer | Active attached tab | |
+
+Returns `{ "tabId", "method", "result" }`. `result` is the protocol response, or `null` when the command returns nothing. The `read-only` preset blocks this tool. Errors include `method is required`.
+
 ## Pi and OMP extension commands
 
-The shared Pi-compatible extension connects the session to the hub at start, registers the 19 tools, and adds two slash commands. It also keeps a concise `kxm` status line and `kxm-work` and `kxm-progress` widgets, refreshed after every turn.
+The shared Pi-compatible extension connects the session to the hub at start, registers the 29 tools, and adds two slash commands. It also keeps a concise `kxm` status line and `kxm-work` and `kxm-progress` widgets, refreshed after every turn.
 
 In Pi or OMP:
 
@@ -352,7 +543,9 @@ Inbound requests arrive as a displayed message that starts a model turn: `steer`
 
 ## Claude Code plugin
 
-The plugin's MCP server serves exactly the 19 tools above over stdio. When the project directory has `.kxm/`, a project token resolves and the tool policy allows `kxm_inbox` and `kxm_reply`, it registers with the hub at startup so peers can reach the session before its first tool call; otherwise it registers on the first call. Its instructions tell Claude to call `kxm_context` before planning and to answer peer requests with `kxm_reply`.
+The plugin's MCP server serves exactly the 29 tools above over stdio. The 10 browser tools use the loopback relay and do not call the hub.
+
+When the project directory has `.kxm/`, a project token resolves and the tool policy allows `kxm_inbox` and `kxm_reply`, it registers with the hub at startup so peers can reach the session before its first tool call; otherwise it registers on the first call. Its instructions tell Claude to call `kxm_context` before planning and to answer peer requests with `kxm_reply`.
 
 The plugin also adds:
 
@@ -368,5 +561,6 @@ The [plugin README](../../plugins/kxm/README.md) covers installation, the hook's
 - [Webhook workflows](../guides/webhook-workflows.md): the coordinator procedure the workflow tools serve
 - [Peer provenance and quorum gates](../guides/provenance-gates.md): `workflowContext` and `evidenceRefs`
 - [Context and memory](../guides/context-and-memory.md): packets, recall, state and promotion
+- [Browser Bridge](cli-reference.md#kxm-browser-bridge): extension directory, relay token, and loopback port
 - [Hub HTTP API](http-api.md): the routes these tools call
 - [Environment variables and limits](configuration.md): credentials, delivery modes and protocol limits
