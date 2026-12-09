@@ -183,13 +183,13 @@ The CLI is the operator's tool. It starts and binds the hub (`kxm hub`), creates
 
 ### The Pi extension
 
-The extension loads into Pi from the KXM package. It registers the 19 KXM tools, the `/kxm` and `/workflow` commands, and status widgets, and it turns inbound requests into Pi turns. It can start a hub in the background (`hub.autoStart: background`). `kxm agent worker` runs Pi as a long-lived supervised worker, optionally with one Pi session per workflow run. See [Pi workers](../guides/pi-workers.md).
+The extension loads into Pi from the KXM package. It registers the 29 KXM tools, the `/kxm` and `/workflow` commands, and status widgets, and it turns inbound requests into Pi turns. It can start a hub in the background (`hub.autoStart: background`). `kxm agent worker` runs Pi as a long-lived supervised worker, optionally with one Pi session per workflow run. See [Pi workers](../guides/pi-workers.md).
 
 ### The Claude Code plugin
 
 The plugin has four parts:
 
-- an **MCP stdio server** that exposes the same 19 tools;
+- an **MCP stdio server** that exposes the same 29 tools (19 hub-backed peer, workflow, and context tools, plus 10 Browser Bridge tools);
 - an optional **channel** that pushes peer requests into the session, with `kxm_inbox` and `kxm_reply` as the pull alternative;
 - a **SessionStart hook**, a bundled read-only Node script that prints a short KXM status and the project memory brief, and needs no `kxm` on `PATH`;
 - the bundled **skills**.
