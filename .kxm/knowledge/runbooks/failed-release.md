@@ -2,7 +2,7 @@
 title: Cut and diagnose a failed release
 summary: Where a merged pull request stops between Auto-Release, the GitHub release, and npm.
 tags: [runbook, release]
-updated: "2026-10-17"
+updated: "2026-12-09"
 sources:
   - .github/workflows/auto-release.yml
   - .github/workflows/release.yml
@@ -46,11 +46,13 @@ The version stamp is not committed back.
 
 ## 4. npm did not show the version
 
-`publish-npm` needs the `release` job and the `npm-publish` environment (`NPM_TOKEN`). It looks up `https://registry.npmjs.org/@kontextmind/kxm/<version>`.
+`publish-npm` needs the `release` job and the `npm-publish` environment. It authenticates with GitHub Actions trusted publishing (`id-token: write` on `release.yml`), not an `NPM_TOKEN` secret, and it has to run on a GitHub-hosted runner. It looks up `https://registry.npmjs.org/@kontextmind/kxm/<version>`.
 
 - HTTP 200 skips publish and prints that the version is already published.
 - HTTP 404 continues to `scripts/kxm-publish-npm.mjs`, which requires a published GitHub release, downloads the asset, checks sha256, and publishes that file.
 - Any other HTTP status fails the lookup.
+
+`ENEEDAUTH`, or an error that the trusted publisher does not match, means the npmjs.com publisher for `@kontextmind/kxm` is missing or differs. It has to be GitHub Actions, organization `kontextmind`, repository `kxm`, workflow filename `release.yml`, environment `npm-publish`, with direct `npm publish` allowed. An `E422` that names a self-hosted runner means Publish npm is not on a GitHub-hosted runner. Provenance also requires `package.json` `repository.url` to be `https://github.com/kontextmind/kxm`. The job installs `npm@latest` on Node 24 and stops when that CLI is older than 11.5.1.
 
 The job then polls `npm view @kontextmind/kxm@<version> version` for up to 20 minutes. The registry can lag the GitHub release by many minutes. A green GitHub release with a still-running or failed `publish-npm` job means npm has not confirmed the version.
 

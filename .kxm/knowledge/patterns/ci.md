@@ -2,7 +2,7 @@
 title: CI conventions
 summary: What runs on a pull request, what runs after merge, and when Windows lanes run.
 tags: [ci, tests, windows]
-updated: "2026-10-21"
+updated: "2026-12-09"
 sources:
   - .github/workflows/ci.yml
   - .github/workflows/e2e.yml
@@ -15,9 +15,9 @@ sources:
 
 # CI conventions
 
-Workflows live in `.github/workflows/`. On a pull request, Classify changes, Docs lint, the Linux unit lanes (`serial`, `light-1`, `light-2`), Plugin validation, and `required` use GitHub-hosted `ubuntu-latest`. The Linux engine shards and Python MG1 stay on the ARC scale set `kontextmind-doks` for every trigger. A push to `main`, `workflow_dispatch`, release, nightly, and smoke keep their Linux jobs on that scale set. Windows jobs use GitHub-hosted `windows-latest`.
+Workflows live in `.github/workflows/`. On a pull request, Classify changes, Docs lint, the Linux unit lanes (`serial`, `light-1`, `light-2`), Plugin validation, and `required` use GitHub-hosted `ubuntu-latest`. The Linux engine shards and Python MG1 stay on the ARC scale set `kontextmind-doks` for every trigger. A push to `main`, `workflow_dispatch`, the Release job that publishes the GitHub release, nightly, and smoke keep their Linux jobs on that scale set. Publish npm in `release.yml` runs on `ubuntu-latest` because npm trusted publishing rejects self-hosted runners. Windows jobs use GitHub-hosted `windows-latest`.
 
-`test/core/ci-contract.test.ts` allows `ubuntu-latest` only on those pull-request jobs and refuses it in `release.yml`, `smoke.yml`, and `nightly.yml`. The aggregate status check to require is `CI / required`.
+`test/core/ci-contract.test.ts` allows `ubuntu-latest` on those pull-request jobs and on Publish npm. It refuses `ubuntu-latest` on the other Release job and in `smoke.yml` and `nightly.yml`. The aggregate status check to require is `CI / required`.
 
 Python stays on the scale set because `scripts/ci-postgres-17.sh` installs a pinned PostgreSQL 17.11.0 archive that needs `libicu74`. The engine shards stay there because they are the CPU-bound split of `engine.test.ts`, and each scale-set runner requests three CPUs. Linux Validate on `main` stays on `kontextmind-doks` with a three-minute timeout. Do not add the `kontextmind-doks` label to `km-gh-rn01`.
 

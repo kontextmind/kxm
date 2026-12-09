@@ -30,8 +30,10 @@ flowchart LR
 All workflows live in `.github/workflows/`. On a pull request, Classify
 changes, Docs lint, the Linux unit lanes, Plugin validation, and `required`
 use GitHub-hosted `ubuntu-latest`. Engine shards, Python MG1, a push to
-`main`, `workflow_dispatch`, release, nightly, and smoke stay on the ARC
-scale set `kontextmind-doks`. Validate also runs two Windows legs on
+`main`, `workflow_dispatch`, the Release job that publishes the GitHub
+release, nightly, and smoke stay on the ARC scale set `kontextmind-doks`.
+Publish npm runs on `ubuntu-latest` because npm trusted publishing accepts
+GitHub-hosted runners only. Validate also runs two Windows legs on
 `windows-latest`. `test/core/ci-contract.test.ts` pins the runner selectors,
 job names, coverage floors, and release triggers. Change a workflow and that
 test together.
@@ -151,8 +153,10 @@ trigger. Python stays there because `scripts/ci-postgres-17.sh` installs a
 pinned PostgreSQL 17.11.0 archive that needs `libicu74`, and a newer
 `ubuntu-latest` image can drop that package. The engine shards stay there
 because they are the CPU-bound split of `engine.test.ts`. The scale set
-requests three CPUs so those jobs are not packed onto busy nodes. Release,
-nightly, and smoke also stay on `kontextmind-doks`.
+requests three CPUs so those jobs are not packed onto busy nodes. The
+Release job that publishes the GitHub release, nightly, and smoke also stay
+on `kontextmind-doks`. Publish npm is the exception: npm trusted publishing
+rejects self-hosted runners, so that job uses GitHub-hosted `ubuntu-latest`.
 
 ### CI jobs stay queued while a runner is online
 
@@ -235,15 +239,30 @@ versions by hand.
 3. `scripts/kxm-release-github.mjs` creates a draft GitHub release, uploads the
    tarball, and checks the digest GitHub reports against the local one. The
    workflow then publishes the draft.
-4. **Publish npm** runs in the protected `npm-publish` environment. It skips a
-   version already on npm. Otherwise `scripts/kxm-publish-npm.mjs` confirms the
-   GitHub release is published, downloads the asset, verifies its sha256
-   against the release digest, and runs `npm publish` on that exact file. The
-   job then polls `npm view @kontextmind/kxm@<version> version` (up to 20
-   minutes, `KXM_NPM_VISIBLE_WAIT_MS=0` skips the wait) and reports success
-   only after the registry shows that version. Log lines that say the GitHub
-   release is public are not an npm publish. The registry can lag the GitHub
-   release by many minutes.
+4. **Publish npm** runs in the protected `npm-publish` environment on
+   GitHub-hosted `ubuntu-latest`. It skips a version already on npm. Otherwise
+   `scripts/kxm-publish-npm.mjs` confirms the GitHub release is published,
+   downloads the asset, verifies its sha256 against the release digest, and
+   runs `npm publish` on that exact file. The job uses Node 24, installs
+   `npm@latest`, and refuses to publish unless the npm CLI is at least
+   11.5.1. Authentication is GitHub Actions trusted publishing: the job has
+   `id-token: write` and `contents: read`, and it does not read `NPM_TOKEN`
+   or `NODE_AUTH_TOKEN`. npm attaches provenance for that trusted publish, so
+   the command does not pass `--provenance`. The job then polls
+   `npm view @kontextmind/kxm@<version> version` (up to 20 minutes,
+   `KXM_NPM_VISIBLE_WAIT_MS=0` skips the wait) and reports success only after
+   the registry shows that version. Log lines that say the GitHub release is
+   public are not an npm publish. The registry can lag the GitHub release by
+   many minutes.
+
+   Before a publish can succeed, npmjs.com needs a trusted publisher on
+   package `@kontextmind/kxm`: publisher GitHub Actions, organization
+   `kontextmind`, repository `kxm`, workflow filename `release.yml` (the
+   filename only), environment `npm-publish`, and an allowed action that
+   includes direct `npm publish`. `package.json` `repository.url` is
+   `https://github.com/kontextmind/kxm`, which is the repository npm checks
+   against the provenance statement. A new trusted publisher has to complete
+   its first successful publish within two days or it expires.
 
 Every step is idempotent. Rerunning the Release workflow for a tag that is
 already published or already on npm reports it and changes nothing.

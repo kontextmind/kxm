@@ -147,11 +147,24 @@ export function createGithubReleaseApi({ token, repo }) {
   };
 }
 
-export async function defaultNpmPublish({ assetPath, npmToken, access = "public" }) {
+export function npmPublishArgs(assetPath, access = "public") {
+  return ["publish", assetPath, "--access", access];
+}
+
+export function npmPublishEnv(env = process.env) {
+  const next = { ...env };
+  delete next.NODE_AUTH_TOKEN;
+  delete next.NPM_TOKEN;
+  return next;
+}
+
+// Trusted publishing authenticates with the GitHub Actions OIDC token
+// (id-token: write). npm CLI >= 11.5.1 attaches provenance itself, so this
+// command does not pass --provenance or a registry auth token.
+export async function defaultNpmPublish({ assetPath, access = "public", env = process.env }) {
   return new Promise((resolvePromise, rejectPromise) => {
-    const args = ["publish", assetPath, "--access", access, `--//registry.npmjs.org/:_authToken=${npmToken}`];
-    const env = { ...process.env, NODE_AUTH_TOKEN: npmToken };
-    execFile("npm", args, { env }, (error, stdout, stderr) => {
+    const args = npmPublishArgs(assetPath, access);
+    execFile("npm", args, { env: npmPublishEnv(env) }, (error, stdout, stderr) => {
       if (error) {
         const err = new KxmPublishNpmError("npm_publish_failed", stderr || stdout || error.message, {
           exitCode: typeof error.code === "number" ? error.code : 1,
@@ -170,10 +183,6 @@ export async function runKxmNpmPublish(input) {
   const token = typeof input.token === "string" ? input.token.trim() : "";
   if (!token) {
     throw new KxmPublishNpmError("lookup_auth", "GITHUB_TOKEN is required");
-  }
-  const npmToken = typeof input.npmToken === "string" ? input.npmToken.trim() : "";
-  if (!npmToken) {
-    throw new KxmPublishNpmError("npm_auth_missing", "NODE_AUTH_TOKEN (or NPM_TOKEN) is required");
   }
   const tag = typeof input.tag === "string" ? input.tag.trim() : "";
   if (!tag) {
@@ -254,10 +263,9 @@ export async function runKxmNpmPublish(input) {
     });
   }
 
-  // Step 4: Execute publish
+  // Step 4: Execute publish. Auth is ambient OIDC, not an npm token.
   const publishResult = await publishFn({
     assetPath,
-    npmToken,
     access: "public",
   });
 
@@ -301,9 +309,25 @@ export async function waitForNpmVersion(version, options = {}) {
   }
 }
 
-export async function main(env = process.env, stdout = process.stdout, stderr = process.stderr) {
+export function publishInputError(env) {
+  const repo = env.GITHUB_REPOSITORY;
+  const tag = env.KXM_RELEASE_TAG || env.TAG || env.GITHUB_REF_NAME;
+  const assetName = env.KXM_ASSET;
+  if (!repo || !tag || !assetName) {
+    return "npm publish requires GITHUB_REPOSITORY, tag (GITHUB_REF_NAME), and KXM_ASSET";
+  }
   const token = env.GITHUB_TOKEN || env.GH_TOKEN;
-  const npmToken = env.NODE_AUTH_TOKEN || env.NPM_TOKEN;
+  if (!token) return "lookup_auth: GITHUB_TOKEN is required";
+  return "";
+}
+
+export async function main(env = process.env, stdout = process.stdout, stderr = process.stderr) {
+  const problem = publishInputError(env);
+  if (problem) {
+    stderr.write(`${problem}\n`);
+    return 1;
+  }
+  const token = env.GITHUB_TOKEN || env.GH_TOKEN;
   const repo = env.GITHUB_REPOSITORY;
   // KXM_RELEASE_TAG is explicit for workflow_dispatch runs; GITHUB_REF_NAME
   // is the branch name for that event, not the requested release tag.
@@ -314,23 +338,9 @@ export async function main(env = process.env, stdout = process.stdout, stderr = 
   const tempDir = env.RUNNER_TEMP || tmpdir();
   const waitMs = env.KXM_PUBLISH_WAIT_MS ? Number(env.KXM_PUBLISH_WAIT_MS) : 180000; // default 3 min in CI
 
-  if (!repo || !tag || !assetName) {
-    stderr.write("npm publish requires GITHUB_REPOSITORY, tag (GITHUB_REF_NAME), and KXM_ASSET\n");
-    return 1;
-  }
-  if (!token) {
-    stderr.write("lookup_auth: GITHUB_TOKEN is required\n");
-    return 1;
-  }
-  if (!npmToken) {
-    stderr.write("npm_auth_missing: NODE_AUTH_TOKEN (or NPM_TOKEN) is required\n");
-    return 1;
-  }
-
   try {
     const result = await runKxmNpmPublish({
       token,
-      npmToken,
       repo,
       tag,
       assetName,

@@ -211,12 +211,24 @@ jobs:
   publish-npm:
     name: Publish npm
     needs: release
-    runs-on: kontextmind-doks
+    # npm trusted publishing and its provenance check accept GitHub-hosted
+    # runners only. kontextmind-doks is self-hosted, so this job cannot use
+    # the ARC scale set. The GitHub release job above stays on that scale set.
+    runs-on: ubuntu-latest
     timeout-minutes: 35
     environment: npm-publish
     permissions:
       contents: read
+      id-token: write
     steps:
+      - name: Require a GitHub-hosted runner
+        run: |
+          set -euo pipefail
+          if [ "${RUNNER_ENVIRONMENT}" != "github-hosted" ]; then
+            echo "npm trusted publishing rejects runner environment ${RUNNER_ENVIRONMENT:-unknown}; Publish npm must use a GitHub-hosted runner" >&2
+            exit 1
+          fi
+
       - name: Check out release tag
         uses: actions/checkout@v7
         with:
@@ -232,12 +244,28 @@ jobs:
             scripts/kxm-bump-version.mjs
             scripts/kxm-publish-npm.mjs
 
-      - name: Use Node.js 22.19.0
+      - name: Use Node.js 24
         uses: actions/setup-node@v7
         with:
-          node-version: 22.19.0
+          node-version: "24"
           registry-url: https://registry.npmjs.org
           cache: npm
+
+      - name: Install npm CLI for trusted publishing
+        run: |
+          set -euo pipefail
+          npm install -g npm@latest
+          node --input-type=module <<'NODE'
+          import { execFileSync } from "node:child_process";
+          const version = execFileSync("npm", ["--version"], { encoding: "utf8" }).trim();
+          const [major = 0, minor = 0, patch = 0] = version.split(".").map((part) => Number(part));
+          const supported = major > 11 || (major === 11 && (minor > 5 || (minor === 5 && patch >= 1)));
+          if (!supported || !Number.isFinite(major)) {
+            console.error(`npm ${version} is older than 11.5.1; trusted publishing requires npm >= 11.5.1`);
+            process.exit(1);
+          }
+          console.log(`npm ${version} supports trusted publishing`);
+          NODE
 
       - name: Sync version surfaces from tag
         id: pkg
@@ -283,7 +311,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           KXM_RELEASE_TAG: ${{ needs.release.outputs.tag }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: node .kxm-release-tools/scripts/kxm-publish-npm.mjs
 
       - name: Report idempotent npm publish

@@ -14,7 +14,10 @@ const ciText = readFileSync(".github/workflows/ci.yml", "utf8");
 const smokeText = readFileSync(".github/workflows/smoke.yml", "utf8");
 const nightlyText = readFileSync(".github/workflows/nightly.yml", "utf8");
 const template = readFileSync(".github/pull_request_template.md", "utf8");
-const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { scripts?: Record<string, string> };
+const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
+  scripts?: Record<string, string>;
+  repository?: { type?: string; url?: string };
+};
 const ARC_RUNNER = "kontextmind-doks";
 const SMOKE_IF = "${{ vars.KXM_SMOKE_RUNNER == 'kontextmind-doks' }}";
 // Pull requests only. Push and workflow_dispatch keep the scale set.
@@ -80,24 +83,42 @@ test("npm pack asset name in release.yml is kxmReleaseAssetName", () => {
 test("release workflow is tag- and dispatch-triggered, fail-closed, and npm publish is unlatched", () => {
   const doc = parse(releaseText) as {
     on?: { push?: { tags?: string[] }; workflow_dispatch?: { inputs?: { tag?: { required?: unknown } } } };
-    permissions?: { contents?: string };
-    jobs?: Record<string, { if?: unknown; permissions?: { contents?: string }; "runs-on"?: unknown; environment?: string }>;
+    permissions?: { contents?: string; "id-token"?: string };
+    jobs?: Record<string, {
+      if?: unknown;
+      permissions?: { contents?: string; "id-token"?: string };
+      "runs-on"?: unknown;
+      environment?: string;
+    }>;
   };
   assert.deepEqual(doc.on?.push?.tags, ["v*"]);
   assert.equal(doc.on?.workflow_dispatch?.inputs?.tag?.required, true);
   assert.equal(doc.permissions?.contents, "read");
-  assert.equal(doc.jobs?.release?.permissions?.contents, "write");
   assert.equal(doc.jobs?.release?.if, undefined);
   assert.equal(doc.jobs?.["publish-npm"]?.if, undefined);
   assert.equal(doc.jobs?.["publish-npm"]?.environment, "npm-publish");
   assert.equal(doc.jobs?.release?.["runs-on"], ARC_RUNNER);
-  assert.equal(doc.jobs?.["publish-npm"]?.["runs-on"], ARC_RUNNER);
+  assert.equal(doc.jobs?.["publish-npm"]?.["runs-on"], "ubuntu-latest");
+  assert.equal(doc.jobs?.release?.permissions?.contents, "write");
+  assert.equal(doc.jobs?.release?.permissions?.["id-token"], undefined);
+  assert.equal(doc.permissions?.["id-token"], undefined);
+  assert.equal(doc.jobs?.["publish-npm"]?.permissions?.contents, "read");
+  assert.equal(doc.jobs?.["publish-npm"]?.permissions?.["id-token"], "write");
+  assert.equal((releaseText.match(/id-token:/g) ?? []).length, 1);
+  assert.equal(pkg.repository?.url, "https://github.com/kontextmind/kxm");
   assert.match(releaseText, /draft: false/);
   assert.match(releaseText, /npm-publish/);
   assert.match(releaseText, /scripts\/kxm-publish-npm\.mjs/);
   assert.match(releaseText, /KXM_RELEASE_TAG/);
   assert.match(releaseText, /path: \.kxm-release-tools/);
   assert.match(releaseText, /registry\.npmjs\.org/);
+  assert.match(releaseText, /node-version: "24"/);
+  assert.match(releaseText, /npm install -g npm@latest/);
+  assert.match(releaseText, /11\.5\.1/);
+  assert.match(releaseText, /Skip if this version is already on npm/);
+  assert.doesNotMatch(releaseText, /NPM_TOKEN/);
+  assert.doesNotMatch(releaseText, /NODE_AUTH_TOKEN/);
+  assert.doesNotMatch(releaseText, /--provenance/);
 });
 
 test("auto-release dispatches one explicit release workflow per merged PR", () => {
@@ -322,7 +343,10 @@ test("Linux workflow selectors keep the ARC scale set except approved pull-reque
   delete linuxCi.jobs.validate;
   delete linuxCi.jobs["unit-windows"];
   for (const id of PR_HOSTED_JOBS) delete linuxCi.jobs?.[id];
-  assertArcScaleSetSelectors([linuxCi, release, smoke, nightly]);
+  const releaseArc = structuredClone(release);
+  delete releaseArc.jobs?.["publish-npm"];
+  assertArcScaleSetSelectors([linuxCi, releaseArc, smoke, nightly]);
+  assert.equal(release.jobs?.["publish-npm"]?.["runs-on"], "ubuntu-latest");
   assertSmokeEqualityGate(smoke);
   for (const text of [ciText, releaseText, smokeText, nightlyText]) {
     assert.doesNotMatch(text, /runs-on:[^\n]*self-hosted/);
@@ -331,7 +355,8 @@ test("Linux workflow selectors keep the ARC scale set except approved pull-reque
     assert.doesNotMatch(text, /runs-on:\s*\$\{\{\s*vars\./);
   }
   assert.equal((ciText.match(/ubuntu-latest/g) ?? []).length, PR_HOSTED_JOBS.length);
-  for (const text of [releaseText, smokeText, nightlyText]) {
+  assert.equal((releaseText.match(/ubuntu-latest/g) ?? []).length, 1);
+  for (const text of [smokeText, nightlyText]) {
     assert.doesNotMatch(text, /ubuntu-latest/);
   }
   assert.match(ciText, /labels: windows-latest/);
@@ -349,7 +374,7 @@ test("Linux workflow selectors keep the ARC scale set except approved pull-reque
   const mutatedCi = structuredClone(linuxCi);
   assert.ok(mutatedCi.jobs?.python);
   mutatedCi.jobs.python["runs-on"] = ["self-hosted", "Linux", "X64", "doks"];
-  assert.throws(() => assertArcScaleSetSelectors([mutatedCi, release, smoke, nightly]));
+  assert.throws(() => assertArcScaleSetSelectors([mutatedCi, releaseArc, smoke, nightly]));
   const mutatedSmoke = structuredClone(smoke);
   assert.ok(mutatedSmoke.jobs?.smoke);
   mutatedSmoke.jobs.smoke.if = "${{ vars.KXM_SMOKE_RUNNER != '' }}";
