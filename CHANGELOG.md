@@ -6,6 +6,14 @@ All notable user-facing changes are documented here. The project follows [Semant
 
 ### Added
 
+- **`kxm routes check <selector>` is a live tool-call canary.**
+  It spawns the route once in a scratch checkout with the edit profile and
+  passes only when the worktree witness shows `canary.txt` changed to the
+  expected nonce. Text that describes the file fails. The command writes
+  `kxm.route-canary.v1` evidence under `plans/evidence/`, honors `--json`,
+  and exits non-zero on failure. It does not edit `.kxm/routes.yaml`, and it
+  does not run on dispatch. A catalog `tools` flag is not this check.
+
 - **OpenRouter model prices and the inventory refresh weekly.**
   `.github/workflows/refresh-models.yml` runs Monday at 13:00 UTC, or on
   demand, and opens one pull request on `automation/model-refresh` when

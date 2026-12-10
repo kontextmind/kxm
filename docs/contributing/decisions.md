@@ -2,7 +2,7 @@
 title: "Decisions"
 description: "Decisions of medium significance or higher made by automated KXM work in this repository. One entry per decision: the options evaluated with their weights, and why the selected option won. Recorded the turn the decision is taken."
 audience: "agents and maintainers"
-updated: "2026-10-21"
+updated: "2026-12-10"
 ---
 
 # Decisions
@@ -252,3 +252,38 @@ Evidence: `plans/implementation-plan.md`, `plans/plan-python-migration.md`,
   the writer.
 - Interim recommendation: the admitted selector is enough for `kxm vision assert`.
 Evidence: `plugins/kxm/src/template.ts`, `plugins/kxm/src/workforce-names.mjs`, and `test/core/vision-gate.test.ts`.
+
+## 2026-12-10 — Writer admission needs a live tool-call canary (routing)
+
+- Context: a route can be admitted because a catalog row lists `tools` in
+  `supported_parameters`. Models that print a tool call as text still pass
+  that lookup and fail only after a full authoring attempt. The operator
+  asked for `kxm routes check <selector>` and for admission step 8 to
+  include it. The command had to choose which id a selector is, and
+  whether every roster entry, including read-only critics, must pass a
+  write.
+- Options:
+  - Require the canary for every admission, including Claude and Codex
+    read-only routes — weight 0.2. One rule, but those harnesses have no
+    audited edit profile, so the check cannot pass and would block critic
+    routes that never write.
+  - Treat a catalog `tools` flag as the canary — weight 0.1. That is the
+    check that already admits a model which only prints the file.
+  - Pass a writer when the scratch checkout witness shows `canary.txt`
+    changed to the nonce, and leave read-only routes on the reviewed YAML
+    decision — weight 0.9. It uses the same authoring witness as a live
+    attempt, ignores the model's own `passed` text, and does not spawn an
+    unaudited edit profile.
+- Selected: the canary gates writer admission. `kxm routes check` resolves
+  a route id, alias, or model selector, spawns the oneshot edit profile in
+  a scratch git checkout, and passes only on a witnessed nonce match.
+  Claude, Codex, agy, and Kimi fail closed with `writer_profile_unaudited`
+  and are not writers. The command does not edit `.kxm/routes.yaml` and
+  does not run on dispatch.
+- Solid recommendation: keep the canary as a reviewed admission step for
+  any route whose job is to edit, and keep the witness plus the nonce as
+  the only pass signal.
+- Interim recommendation: run `kxm routes check <selector>` by hand before
+  admitting a writer. Do not auto-run it on dispatch until that cost is a
+  separate decision.
+Evidence: `plugins/kxm/src/route-canary.ts`, `docs/reference/harness-routing.md`, and `test/core/route-canary.test.ts`.

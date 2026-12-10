@@ -74,12 +74,21 @@ work is finished.
 | `kxm routes count` | Count admitted and disabled routes | `--json` |
 | `kxm routes admit` | Admit a model route from the inventory | `--model <id>`, `--dry-run` |
 | `kxm routes disable` | Disable a model route | `--model <id>`, `--dry-run` |
+| `kxm routes check <selector>` | Live tool-call canary for one route | `--json` |
 
 `kxm routes admit` and `kxm routes disable` write `.kxm/routes.yaml`, and the
 model must exist in the inventory. Without `--model` in a non-interactive
 shell they exit 2 with `model_selection_required`. Run them only when the user
 asks, then show `kxm trust diff` and let the user review and commit the
 change. A listed or admitted route is not proof of authentication.
+
+`kxm routes check <selector>` spawns that route once in a scratch checkout
+with the edit profile. The selector is a route id, an alias, or the model
+selector on `.kxm/models/<id>.yaml`. It passes only when the worktree witness
+shows `canary.txt` changed to the expected nonce. Text that describes the file
+fails. It writes `plans/evidence/route-canary-*.json` (`kxm.route-canary.v1`)
+and exits non-zero on failure. It does not edit `.kxm/routes.yaml` or a roster,
+and `--dry-run` is refused. A catalog `tools` flag is not this check.
 
 ## SSH workers
 
