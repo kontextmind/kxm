@@ -6,6 +6,14 @@ All notable user-facing changes are documented here. The project follows [Semant
 
 ### Added
 
+- **Pi in-session context trimming stays on the harness default.**
+  Pi 1.7.0 has no spawn flag for a last-N tool-call window or a running
+  summary of evicted calls. Oh My Pi can load a one-run `--config` file, and
+  that file still sets a token budget. No route default and no writer lineup
+  changed. The sources and the blocked design are
+  `plans/evidence/pi-omp-context-compaction-2026-12-10.md` and
+  `plans/plan-pi-context-trimming.md`.
+
 - **OpenRouter model prices and the inventory refresh weekly.**
   `.github/workflows/refresh-models.yml` runs Monday at 13:00 UTC, or on
   demand, and opens one pull request on `automation/model-refresh` when
