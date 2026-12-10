@@ -11,6 +11,7 @@ import { compileKxmWorkflow } from "../engine-compile.ts";
 import { redactSecrets } from "../redact.ts";
 import {
   telemetryPath,
+  readRoutingLoopEvents,
   readRoutingRecords,
 } from "../telemetry.ts";
 import {
@@ -21,6 +22,8 @@ import {
   formatRoutingReport,
   type RoutingRecord,
   type RoutingRecordV2,
+  type RoutingRunTerminal,
+  type RoutingStageTransition,
 } from "../routing.ts";
 import { acknowledgePriceCatalog, loadPriceCatalog, type PriceCatalog } from "../prices.ts";
 import {
@@ -1012,15 +1015,20 @@ export async function cmdPricesAcknowledge(runtime: Runtime): Promise<number> {
 
 export async function cmdRoutingReport(
   runtime: Runtime,
-  options: { file?: string | undefined; equivalentListCost?: boolean | undefined; listPrices?: boolean | undefined; prices?: string | undefined },
+  options: { file?: string | undefined; equivalentListCost?: boolean | undefined; listPrices?: boolean | undefined; prices?: string | undefined; byStage?: boolean | undefined },
 ): Promise<number> {
   let file: string;
   let records: Array<RoutingRecord | RoutingRecordV2>;
   let sources: RoutingSourceSummary[] | undefined;
   let routeSwitches: LoadedRoutingSources["routeSwitches"] = [];
+  let stageTransitions: RoutingStageTransition[] = [];
+  let runTerminals: RoutingRunTerminal[] = [];
   if (options.file !== undefined) {
     file = options.file;
     records = readRoutingRecords(file).map((entry) => entry.routing);
+    const loop = readRoutingLoopEvents(file);
+    stageTransitions = loop.stageTransitions;
+    runTerminals = loop.runTerminals;
   } else {
     // The project's Runtime store (when cwd is in a KXM project), then telemetry.
     const loaded = loadRoutingSourcesOrReport(runtime, "routing report");
@@ -1029,6 +1037,8 @@ export async function cmdRoutingReport(
     records = loaded.records;
     sources = loaded.sources;
     routeSwitches = loaded.routeSwitches;
+    stageTransitions = loaded.stageTransitions;
+    runTerminals = loaded.runTerminals;
   }
   const includeEquivalentListCost = Boolean(options.equivalentListCost || options.listPrices);
 
@@ -1042,9 +1052,16 @@ export async function cmdRoutingReport(
     }
   }
 
-  const report = generateRoutingReport(records, { catalog, includeEquivalentListCost, routeSwitches });
+  const report = generateRoutingReport(records, {
+    catalog,
+    includeEquivalentListCost,
+    routeSwitches,
+    byStage: options.byStage,
+    stageTransitions,
+    runTerminals,
+  });
 
-  if (records.length === 0) {
+  if (records.length === 0 && !options.byStage) {
     print(runtime.io, runtime.json, { ok: true, command: "routing report", file, ...(sources ? { sources } : {}), configurations: [], report }, "no routing records in telemetry");
     return 0;
   }

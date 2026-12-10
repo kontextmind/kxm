@@ -6,6 +6,15 @@ All notable user-facing changes are documented here. The project follows [Semant
 
 ### Added
 
+- **`kxm routing report --by-stage` shows whether a rework loop reached verify.**
+  For each stage that sent work back, and for each rework edge such as
+  `reviewer-arch->writer`, the report counts transitions, the fraction whose
+  next attempt reached a verify pass, the median added latency, and the added
+  cost when a metered cost was recorded. New routing records store
+  `transitionFrom` and `transitionOutcome`. The event store already records
+  `step.transitioned`, and the report joins those events. Older records with
+  no edge show as `unknown`. Workflow transitions are unchanged.
+
 - **OpenRouter model prices and the inventory refresh weekly.**
   `.github/workflows/refresh-models.yml` runs Monday at 13:00 UTC, or on
   demand, and opens one pull request on `automation/model-refresh` when
