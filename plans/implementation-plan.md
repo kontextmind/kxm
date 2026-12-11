@@ -7,7 +7,7 @@ project: "kxm"
 status: "approved"
 owner: "kxm"
 created: "2026-09-02"
-updated: "2026-11-18"
+updated: "2026-12-11"
 authority: "instruction"
 confidence: "verified"
 summary: "Sole active execution tracker for KXM phase gates, Tracking, and Still open work."
@@ -42,6 +42,7 @@ related:
   - plan-landing-gates.md
   - plan-omp-config-alignment.md
   - research-omp-config-schema.md
+  - plan-pi-context-trimming.md
   - research-omp-config-examples.md
   - plan-kxm-harness-first-run.md
   - plan-studio-cloud-host.md
