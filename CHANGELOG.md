@@ -6,6 +6,13 @@ All notable user-facing changes are documented here. The project follows [Semant
 
 ### Added
 
+- **`kxm.doc.v1` accepts `blocked` as a document status.**
+  Plans and artifact templates may use `blocked` with `draft`, `in_review`,
+  `approved`, `superseded`, and `archived`. `schemas/doc.schema.json` is the
+  frontmatter schema, and docs lint checks every file that declares it.
+  Decision records keep `proposed`, `accepted`, `deprecated`, and `rejected`.
+  `plans/plan-pi-context-trimming.md` stays `blocked`.
+
 - **One-shot writer and reviewer prompts can ask for terse output.**
   A new dispatch uses `outputStyle: terse` unless the role or the workflow
   sets `default`. Terse tells a writer not to restate the task or shorten

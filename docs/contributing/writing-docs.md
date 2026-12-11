@@ -204,9 +204,11 @@ Follow the [glossary](../glossary.md). The rules that come up most:
 ### Frontmatter
 
 Only pages in `kb/`, `prompts/`, `templates/` and `adr/` carry `kxm.doc.v1`
-YAML frontmatter. Human-facing guides have none. No JSON Schema for `kxm.doc.v1`
-exists yet, so nothing validates those fields: keep them consistent with the
-neighboring files.
+YAML frontmatter. Human-facing guides have none. `schemas/doc.schema.json`
+validates those fields. Status is `draft`, `in_review`, `approved`, `blocked`,
+`superseded`, or `archived`. An architecture decision record may also use
+`proposed`, `accepted`, `deprecated`, or `rejected`. Docs lint checks every
+file that declares this schema, including plans.
 
 ## Draw diagrams
 
@@ -297,11 +299,13 @@ exist only in prose, never in command form.
 
 ### Check links
 
-`npm run lint:docs` runs markdownlint, then `scripts/check-plan-links.mjs`.
-That script checks every Markdown link under `plans/`. A relative target has
-to exist. A `#heading` on a Markdown file has to match a heading in that
-file. `related` entries in plan front matter are checked the same way, relative
-to the file. Docs lint runs this on every pull request.
+`npm run lint:docs` runs markdownlint, then `scripts/check-plan-links.mjs`,
+then `scripts/check-doc-schema.mjs`. The link script checks every Markdown
+link under `plans/`. A relative target has to exist. A `#heading` on a
+Markdown file has to match a heading in that file. `related` entries in plan
+front matter are checked the same way, relative to the file. The schema
+script checks every `kxm.doc.v1` frontmatter, including status `blocked`.
+Docs lint runs both on every pull request.
 
 For a page outside `plans/`, run this check on the files you changed. It
 prints each relative link whose target is missing, and it does not check

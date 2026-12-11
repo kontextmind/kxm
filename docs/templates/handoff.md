@@ -4,7 +4,7 @@ id: "HND-0001"
 type: "handoff"
 title: "Structured handoff manifest"
 project: "kxm"
-status: "draft" # draft | in_review | approved | superseded | archived
+status: "draft" # draft | in_review | approved | superseded | archived | blocked
 owner: "@source-role"
 created: "2026-09-08"
 updated: "2026-09-08"
