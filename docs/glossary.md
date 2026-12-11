@@ -403,7 +403,7 @@ Markdown pages compiled from a project's context records by `kxm context wiki-co
 
 ### Admission
 
-The decision that a [route](#route) may run live. `kxm routes admit` lists it under `admitted` in `.kxm/routes.yaml`, and `kxm routes disable` blocks it. A live [drive](#drive) refuses an unadmitted route with `producer_route_not_admitted`.
+The decision that a [route](#route) may run live. `kxm routes admit` lists it under `admitted` in `.kxm/routes.yaml`, and `kxm routes disable` blocks it. A writer admission also needs a passing [`kxm routes check`](reference/cli-reference.md#kxm-routes-check) canary; a catalog `tools` flag is not that check. A live [drive](#drive) refuses an unadmitted route with `producer_route_not_admitted`.
 
 ### Agent definition
 

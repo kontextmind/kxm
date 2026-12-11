@@ -18,7 +18,7 @@ The normative vocabulary for published docs is `docs/glossary.md` and `docs/cont
 
 ## Admission
 
-The decision that a route may run live. `kxm routes admit` lists the selector under `admitted` in `.kxm/routes.yaml`. `kxm routes disable` blocks it. A live drive refuses an unadmitted route with `producer_route_not_admitted` (`docs/glossary.md`).
+The decision that a route may run live. `kxm routes admit` lists the selector under `admitted` in `.kxm/routes.yaml`. `kxm routes disable` blocks it. A writer admission also needs a passing `kxm routes check` canary. A live drive refuses an unadmitted route with `producer_route_not_admitted` (`docs/glossary.md`).
 
 ## Auto-Release
 
