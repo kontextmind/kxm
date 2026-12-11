@@ -104,7 +104,7 @@ kxm -V
 - Plan with `planned`: `backup`, `restore`, `config set`, `role add|remove|modify|resume`, `workflow add|remove|modify`, `goal create`, `task create|run|sync`, `memory note|sync`, `skills evaluate|promote|reject`, `context promote`, `context wiki-compile --out`, `auth token`, `session token`, `session brief`, and `ssh run|file|close`. Each prints its normal result plus `dryRun: true` and `planned`, a list of `{action, target}` entries whose `action` is `write`, `delete`, `move`, `request`, or `ssh`. Text mode prints `dry run: <summary>` and one indented `would <action> <target>` line per entry (`session brief` appends `dry run: would write <file>` lines to the brief instead).
 - Plan in their own shape (described in each section): `init`, `run`, `runs drive|cancel`, `docs build|serve`, `runtime start|stop|sync-retry`, `hub start|stop|bind|unbind`, `session start|stop`, `agent worker`, `dash`, `studio serve`, `models inventory-refresh`, `routes admit|disable`, `update`, `completion install`, `workflow start|signal|export|checkpoint|record|wait`, every `peer` subcommand, `gate degrade|signal`, `skills create`, `improve report`, and `config edit`. `config edit --dry-run` prints one plain frame and writes nothing. `gate github watch --dry-run` still polls GitHub but does not post the signal.
 - Read-only commands run as usual, without leaving a trace: a local SQLite store is opened without creating `-wal` or `-shm` files, and `runs status|list|receipt` only attach to a running Runtime supervisor. With no supervisor running they exit 2 with `dry_run_unsupported` instead of starting one. `context wiki-compile --dry-run` still asks the hub to compile, which is a read.
-- Refused: `kxm models` (the interactive screen), `kxm vision assert`, and `kxm prices acknowledge` exit 2 with `dry_run_unsupported`. The CLI keeps one list of the commands that answer `--dry-run` and refuses every other command the same way before it runs, so a command added without dry-run support fails closed.
+- Refused: `kxm models` (the interactive screen), `kxm vision assert`, `kxm prices acknowledge`, and `kxm routes check` exit 2 with `dry_run_unsupported`. The canary cannot be planned without spawning the route and writing evidence. The CLI keeps one list of the commands that answer `--dry-run` and refuses every other command the same way before it runs, so a command added without dry-run support fails closed.
 
 ```bash
 kxm config set user.theme light --dry-run
@@ -123,7 +123,7 @@ kxm models --dry-run --json
 {"schema":"kxm.cli-result.v1","ok":false,"command":"models","dryRun":true,"error":"dry_run_unsupported","detail":"this command cannot plan without making changes; rerun without --dry-run"}
 ```
 
-For this page, 63 `--dry-run` invocations (every command in the first list, the refusals, and a sample of the others) ran in a throwaway project seeded with a role, a global workflow, a task, a goal, a skill candidate with passing evaluations, a WAL-mode hub store, and a backup, with no harness CLIs on `PATH`. A digest of every file under the temporary root before and after showed nothing created, changed, or removed; no Runtime supervisor was started; and the hub saw only the wiki compile. Harness probes (`update`, `suggest`, `harness list`) run the installed harness CLIs to read their versions and login state, and those CLIs can write their own files: Codex creates `~/.codex/tmp/` whenever it runs.
+For this page, 63 `--dry-run` invocations (every command in the first list, the refusals, and a sample of the others) ran in a throwaway project seeded with a role, a global workflow, a task, a goal, a skill candidate with passing evaluations, a WAL-mode hub store, and a backup, with no harness CLIs on `PATH`. A digest of every file under the temporary root before and after showed nothing created, changed, or removed; no Runtime supervisor was started; and the hub saw only the wiki compile. Harness probes (`update`, `suggest`, `harness list`) run the installed harness CLIs to read their versions and login state, and those CLIs can write their own files: Codex creates `~/.codex/tmp/` whenever it runs. Those 63 invocations predate `kxm routes check`, which refuses `--dry-run` the same way.
 
 ### Exit codes
 
@@ -1196,7 +1196,7 @@ would refresh .kxm/models/inventory.yaml
 
 ## `kxm routes`
 
-Admits or disables model routes recorded in `.kxm/routes.yaml` (`kxm.routes.v2`) in `KXM_WORKDIR` or the current directory. A retired `.kxm/producers.yaml` makes these commands fail. None needs a hub.
+Admits, disables, or canary-checks model routes recorded in `.kxm/routes.yaml` (`kxm.routes.v2`) and `.kxm/models/` in `KXM_WORKDIR` or the current directory. A retired `.kxm/producers.yaml` makes these commands fail. None needs a hub. `routes check` does not write `.kxm/routes.yaml`.
 
 ### `kxm routes list`
 
@@ -1272,6 +1272,32 @@ kxm routes count
 ```text
 0 admitted / 0 disabled
 ```
+
+### `kxm routes check`
+
+```text
+kxm routes check <selector>
+```
+
+Runs a live tool-call canary for one model route. `<selector>` is a route id (`pi-qwen3-7-plus-openrouter`), an alias, or the model selector stored on that file (`openrouter/qwen/qwen3.7-plus`). The match is exact.
+
+The command resolves the route from `.kxm/models/<id>.yaml`, then spawns that harness once in a scratch git checkout with the edit profile. The prompt tells the model to write `canary.txt` containing a random nonce and to read it back. The canary passes only when `captureWorktreeWitness` / `applyAuthoringWitness` report the checkout changed and `canary.txt` contains that nonce. One trailing newline is accepted. The model's own `passed` text is not the pass signal: text that describes the file fails with `canary_unchanged`, and a different file body fails with `canary_nonce_mismatch`.
+
+It writes `plans/evidence/route-canary-<route>-<timestamp>-<id>.json` with schema `kxm.route-canary.v1`. Fields are `route`, `model`, `harness`, `timestamp`, `result` (`pass` or `fail`), and `reason`. The nonce is not written. The scratch checkout is removed. The command does not admit the route, and it does not edit `.kxm/routes.yaml` or a roster. It does not run on dispatch.
+
+The spawn bound is 120 seconds. Harnesses without an audited edit profile (`claude`, `codex`, `agy`, `kimi`) fail before spawn with `writer_profile_unaudited`. `--dry-run` is refused.
+
+No command-specific options. `--json` is the global flag.
+
+- Reads `.kxm/models/<id>.yaml`. Writes one evidence file under `plans/evidence/`. Calls the route's harness.
+- Exit 0 on pass. Exit 1 when the canary fails. Exit 2 when the selector is empty, unknown, ambiguous, or the model file is incomplete, and for `--dry-run`.
+- JSON keys: `selector`, `route`, `model`, `harness`, `result`, `reason`, `authoringWitness`, `evidence`, `timestamp`. Failures add `error` (`route_unresolved`, `route_ambiguous`, `route_incomplete`, `canary_evidence_unwritten`, or `dry_run_unsupported`). `ok: false` is printed on stderr.
+
+```bash
+kxm routes check openrouter/qwen/qwen3.7-plus --json
+```
+
+Not run here: a live check spends a model call. With no matching model file the command exits 2 and writes no evidence.
 
 ### `kxm routes admit`
 

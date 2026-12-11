@@ -125,6 +125,7 @@ cmdBackup,
   cmdRouteList,
   cmdVisionAssert,
   cmdRouteCount,
+  cmdRouteCheck,
   cmdModelInventoryRefresh,
   cmdKxmRuntime,
 } from "./cli/project.ts";
@@ -752,10 +753,11 @@ function createProgram(ctx: CliContext, result: { code: number }, argv: readonly
       result.code = await cmdModelInventoryRefresh(runtimeFrom(ctx, this));
     });
 
-  const routesCmd = addGlobalOptions(program.command("routes").description("Admit or disable verified model routes"));
+  const routesCmd = addGlobalOptions(program.command("routes").description("Admit, disable, or canary-check model routes"));
   routesCmd.helpCommand("help", "Show routes help");
   addGlobalOptions(routesCmd.command("list").description("List route decisions")).action(async function routesListAction(this: Command) { result.code = await cmdRouteList(runtimeFrom(ctx, this)); });
   addGlobalOptions(routesCmd.command("count").description("Count admitted and disabled routes")).action(async function routesCountAction(this: Command) { result.code = await cmdRouteCount(runtimeFrom(ctx, this)); });
+  addGlobalOptions(routesCmd.command("check").description("Run a live tool-call canary for one model route").argument("<selector>", "Route id, alias, or model selector")).action(async function routesCheckAction(this: Command, selector: string) { result.code = await cmdRouteCheck(runtimeFrom(ctx, this), selector); });
   for (const status of ["admit", "disable"] as const) {
     addGlobalOptions(routesCmd.command(status).description(`${status === "admit" ? "Admit" : "Disable"} a model route from the inventory`)).option("--model <id>", "Exact model id; omit to choose interactively").action(async function routeChangeAction(this: Command, options: { model?: string }) { result.code = await cmdRouteChange(runtimeFrom(ctx, this), status === "admit" ? "admitted" : "disabled", options.model); });
   }

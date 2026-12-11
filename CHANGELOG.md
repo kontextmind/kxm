@@ -15,6 +15,14 @@ All notable user-facing changes are documented here. The project follows [Semant
   and shows median `tokensOut`, so the two styles can be compared. The
   writer lineup is unchanged.
 
+- **`kxm routes check <selector>` is a live tool-call canary.**
+  It spawns the route once in a scratch checkout with the edit profile and
+  passes only when the worktree witness shows `canary.txt` changed to the
+  expected nonce. Text that describes the file fails. The command writes
+  `kxm.route-canary.v1` evidence under `plans/evidence/`, honors `--json`,
+  and exits non-zero on failure. It does not edit `.kxm/routes.yaml`, and it
+  does not run on dispatch. A catalog `tools` flag is not this check.
+
 - **Third-party skill intake and `kxm skills audit`.**
   [Review a third-party skill or plugin](docs/contributing/third-party-skills.md)
   is the checklist for importing a skill or plugin that did not originate in
