@@ -131,6 +131,7 @@ import {
   type RoutingRecordV2,
   parseRoutingRecordV2,
   behavioralConfigHash,
+  transitionLinkFromPayloads,
 } from "./routing.ts";
 import {
   assertCommandSeatbelt,
@@ -2763,7 +2764,29 @@ function producerRoutingRecord(
   record.agentRole = result.agentRole ?? dispatch.agentId;
   record.providerMetadata = engineRoutingMetadata(dispatch, result.providerMetadata);
   if (finalOutcome !== undefined) record.finalOutcome = finalOutcome;
+  stampTransitionLink(context, dispatch, record);
   return parseRoutingRecordV2(record);
+}
+
+/** Copy the edge that entered this step onto the routing record. Telemetry only. */
+function stampTransitionLink(
+  context: KxmRuntimeContext,
+  dispatch: PreparedDispatch,
+  record: Record<string, unknown>,
+): void {
+  let after = 0;
+  let link: { transitionFrom: string; transitionOutcome: string } | undefined;
+  for (;;) {
+    const batch = context.eventStore.events(dispatch.run.runId, after, 1000);
+    if (batch.length === 0) break;
+    const matched = transitionLinkFromPayloads(batch, dispatch.stepId);
+    if (matched) link = matched;
+    after = batch[batch.length - 1]!.sequence;
+    if (batch.length < 1000) break;
+  }
+  if (!link) return;
+  record.transitionFrom = link.transitionFrom;
+  record.transitionOutcome = link.transitionOutcome;
 }
 
 function settleMember(
@@ -2842,6 +2865,7 @@ function settleMember(
       finalOutcome: "failed",
       providerMetadata: engineRoutingMetadata(dispatch),
     };
+    stampTransitionLink(context, dispatch, routingRecord as unknown as Record<string, unknown>);
     push("routing.attempt.recorded", { routing: parseRoutingRecordV2(routingRecord) });
 
     push("assignment.result_recorded", {

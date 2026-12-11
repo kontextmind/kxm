@@ -223,6 +223,11 @@ function boundedString(value, field, max) {
   }
   return value;
 }
+function trimBounded(value, field, max) {
+  const bounded = boundedString(value, field, max);
+  const trimmed = bounded?.trim();
+  return trimmed ? trimmed : void 0;
+}
 function parseRoutingRecord(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("routing record must be an object");
@@ -317,12 +322,14 @@ function parseRoutingRecord(value) {
     ["contextPolicyVersion", boundedString(input.contextPolicyVersion, "contextPolicyVersion", 64)],
     ["toolPolicyVersion", boundedString(input.toolPolicyVersion, "toolPolicyVersion", 64)],
     ["workflowDefinitionSha256", boundedString(input.workflowDefinitionSha256, "workflowDefinitionSha256", 64)],
-    ["verifierConfigSha256", boundedString(input.verifierConfigSha256, "verifierConfigSha256", 64)]
+    ["verifierConfigSha256", boundedString(input.verifierConfigSha256, "verifierConfigSha256", 64)],
+    ["transitionFrom", trimBounded(input.transitionFrom, "transitionFrom", 128)],
+    ["transitionOutcome", trimBounded(input.transitionOutcome, "transitionOutcome", 64)]
   ];
   for (const [key, value2] of strings) {
     if (value2 !== void 0) record[key] = value2;
   }
-  for (const [key, value2] of [["attempt", boundedInt(input.attempt, "attempt")], ["tokensIn", boundedInt(input.tokensIn, "tokensIn")], ["tokensOut", boundedInt(input.tokensOut, "tokensOut")], ["cacheReadTokens", boundedInt(input.cacheReadTokens, "cacheReadTokens")]]) {
+  for (const [key, value2] of [["attempt", boundedInt(input.attempt, "attempt")], ["tokensIn", boundedInt(input.tokensIn, "tokensIn")], ["tokensOut", boundedInt(input.tokensOut, "tokensOut")], ["cacheReadTokens", boundedInt(input.cacheReadTokens, "cacheReadTokens")], ["eventSequence", boundedInt(input.eventSequence, "eventSequence")]]) {
     if (value2 !== void 0) record[key] = value2;
   }
   if (costUsd !== void 0) record.costUsd = costUsd;
@@ -440,6 +447,13 @@ function parseRoutingRecordV2(value) {
   }
   if (input.humanInterventions !== void 0) {
     record.humanInterventions = boundedInt(input.humanInterventions, "humanInterventions");
+  }
+  const transitionFrom = trimBounded(input.transitionFrom, "transitionFrom", 128);
+  if (transitionFrom !== void 0) record.transitionFrom = transitionFrom;
+  const transitionOutcome = trimBounded(input.transitionOutcome, "transitionOutcome", 64);
+  if (transitionOutcome !== void 0) record.transitionOutcome = transitionOutcome;
+  if (input.eventSequence !== void 0 && input.eventSequence !== null) {
+    record.eventSequence = boundedInt(input.eventSequence, "eventSequence");
   }
   if (providerMetadata !== void 0) {
     record.providerMetadata = providerMetadata;
@@ -571,16 +585,309 @@ function evaluateCircuitBreaker(records, route, config, now = Date.now()) {
     penaltyMultiplier: 1
   };
 }
+var VERIFY_STAGE_ID = "verify";
+function transitionLinkFromPayloads(events, stepId) {
+  let found;
+  for (const event of events) {
+    if (event.eventType !== "step.transitioned" || !event.payload) continue;
+    const { fromStepId, toStepId, outcome } = event.payload;
+    if (toStepId !== stepId || typeof fromStepId !== "string" || typeof outcome !== "string") continue;
+    const from = fromStepId.trim();
+    const selected = outcome.trim();
+    if (!from || !selected) continue;
+    found = { transitionFrom: from, transitionOutcome: selected };
+  }
+  return found;
+}
+function recordStageId(record) {
+  const stage = record.schema === ROUTING_RECORD_V2_SCHEMA ? record.stepId : record.stageId;
+  const trimmed = stage?.trim();
+  return trimmed ? trimmed : "unknown";
+}
+function recordRunId(record) {
+  const runId = record.schema === ROUTING_RECORD_V2_SCHEMA ? record.runId : record.workflowRunId;
+  return runId?.trim() ?? "";
+}
+function attemptLatency(record) {
+  if (record.schema === ROUTING_RECORD_V2_SCHEMA) {
+    const latency2 = record.latencyMs;
+    return typeof latency2 === "number" && Number.isFinite(latency2) && latency2 >= 0 ? latency2 : null;
+  }
+  const latency = record.providerMetadata?.latencyMs;
+  return typeof latency === "number" && Number.isFinite(latency) && latency >= 0 ? latency : null;
+}
+function attemptCost(record) {
+  if (record.schema === ROUTING_RECORD_V2_SCHEMA) {
+    const v2 = record;
+    if (v2.costBasis === "metered" && typeof v2.costUsd === "number" && Number.isFinite(v2.costUsd)) {
+      return { costUsd: v2.costUsd, costMissing: false };
+    }
+    return { costUsd: null, costMissing: true };
+  }
+  if (typeof record.costUsd === "number" && Number.isFinite(record.costUsd)) {
+    return { costUsd: record.costUsd, costMissing: false };
+  }
+  return { costUsd: null, costMissing: true };
+}
+function isReworkOutcome(outcome) {
+  return outcome !== void 0 && outcome.length > 0 && outcome !== "passed";
+}
+function toLoopAttempt(record, index) {
+  const cost = attemptCost(record);
+  const recordedAt = record.schema === ROUTING_RECORD_V2_SCHEMA ? Date.parse(record.recordedAt) : NaN;
+  const attemptNumber = record.schema === ROUTING_RECORD_SCHEMA ? record.attempt : void 0;
+  const order = typeof record.eventSequence === "number" ? record.eventSequence : Number.isFinite(recordedAt) ? recordedAt * 1e3 + index : typeof attemptNumber === "number" ? attemptNumber * 1e3 + index : index;
+  const attempt = {
+    runId: recordRunId(record),
+    stage: recordStageId(record),
+    order,
+    index,
+    retries: record.retries ?? 0,
+    latencyMs: attemptLatency(record),
+    costUsd: cost.costUsd,
+    costMissing: cost.costMissing,
+    joinable: typeof record.eventSequence === "number"
+  };
+  if (record.transitionFrom) attempt.transitionFrom = record.transitionFrom;
+  if (record.transitionOutcome) attempt.transitionOutcome = record.transitionOutcome;
+  if (record.verifierOutcome) attempt.verifierOutcome = record.verifierOutcome;
+  if (typeof record.finalOutcome === "string") attempt.finalOutcome = record.finalOutcome;
+  return attempt;
+}
+function summarizeAttemptCost(attempts) {
+  if (attempts.length === 0) return { latencyMs: null, costUsd: null, costMissing: true };
+  let latency = 0;
+  let latencyKnown = true;
+  let cost = 0;
+  let costMissing = false;
+  for (const attempt of attempts) {
+    if (attempt.latencyMs === null) latencyKnown = false;
+    else latency += attempt.latencyMs;
+    if (attempt.costMissing || attempt.costUsd === null) costMissing = true;
+    else cost += attempt.costUsd;
+  }
+  return {
+    latencyMs: latencyKnown ? latency : null,
+    costUsd: costMissing ? null : Math.round(cost * 1e4) / 1e4,
+    costMissing
+  };
+}
+function verifyMarkFromAttempt(attempt) {
+  if (attempt.stage !== VERIFY_STAGE_ID) return void 0;
+  if (attempt.verifierOutcome === "passed" || attempt.finalOutcome === "accepted" || attempt.finalOutcome === "completed") {
+    return { order: attempt.order, passed: true };
+  }
+  if (attempt.verifierOutcome === "failed" || attempt.verifierOutcome === "warning" || attempt.finalOutcome === "failed" || attempt.finalOutcome === "blocked" || attempt.finalOutcome === "reworked") {
+    return { order: attempt.order, passed: false };
+  }
+  return void 0;
+}
+function verifyMarkFromTransition(transition) {
+  if (transition.fromStage !== VERIFY_STAGE_ID) return void 0;
+  const passed = transition.outcome === "passed" || transition.terminalStatus === "completed";
+  return { sequence: transition.sequence, passed };
+}
+function dedupeTransitions(transitions) {
+  const seen = /* @__PURE__ */ new Set();
+  const unique = [];
+  for (const transition of transitions) {
+    const key = `${transition.runId}\0${transition.sequence}\0${transition.fromStage}\0${transition.toStage ?? ""}\0${transition.outcome}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(transition);
+  }
+  return unique;
+}
+function measureEventLoops(transitions, attempts, terminal) {
+  const ordered = [...transitions].sort((left, right) => left.sequence - right.sequence || left.fromStage.localeCompare(right.fromStage));
+  const rework = ordered.filter((transition) => transition.toStage && isReworkOutcome(transition.outcome));
+  const measured = [];
+  for (const transition of rework) {
+    const toStage = transition.toStage;
+    const nextRework = rework.find((candidate) => candidate.sequence > transition.sequence);
+    const nextAny = ordered.find((candidate) => candidate.sequence > transition.sequence);
+    const attemptEnd = nextAny ? nextAny.sequence : Number.POSITIVE_INFINITY;
+    const verifyEnd = nextRework ? nextRework.sequence : Number.POSITIVE_INFINITY;
+    const nextAttempts = attempts.filter((attempt) => attempt.joinable && attempt.stage === toStage && attempt.order > transition.sequence && attempt.order < attemptEnd);
+    const summary = summarizeAttemptCost(nextAttempts);
+    const start = nextAttempts[0]?.order ?? transition.sequence;
+    if (nextAttempts.length === 0) {
+      measured.push({
+        fromStage: transition.fromStage,
+        toStage,
+        latencyMs: null,
+        costUsd: null,
+        costMissing: true,
+        verify: "unknown"
+      });
+      continue;
+    }
+    const marks = [
+      ...attempts.filter((attempt) => attempt.joinable).flatMap((attempt) => {
+        const mark = verifyMarkFromAttempt(attempt);
+        return mark && mark.order >= start && mark.order < verifyEnd ? [mark] : [];
+      }),
+      ...ordered.flatMap((candidate) => {
+        const mark = verifyMarkFromTransition(candidate);
+        return mark && mark.sequence > start && mark.sequence < verifyEnd ? [{ order: mark.sequence, passed: mark.passed }] : [];
+      })
+    ].sort((left, right) => left.order - right.order || Number(right.passed) - Number(left.passed));
+    let verify = "unknown";
+    const earliest = marks[0];
+    if (earliest) verify = earliest.passed ? "pass" : "fail";
+    else if (nextRework) verify = "fail";
+    else if (terminal?.status === "failed") verify = "fail";
+    measured.push({
+      fromStage: transition.fromStage,
+      toStage,
+      latencyMs: summary.latencyMs,
+      costUsd: summary.costUsd,
+      costMissing: summary.costMissing,
+      verify
+    });
+  }
+  return measured;
+}
+function measureRecordLoops(attempts, terminal) {
+  const linked = attempts.filter((attempt) => attempt.transitionFrom && isReworkOutcome(attempt.transitionOutcome) && attempt.stage !== "unknown");
+  const clusters = [];
+  let current;
+  for (const attempt of attempts) {
+    const linkedAttempt = linked.find((candidate) => candidate.index === attempt.index);
+    if (!linkedAttempt) {
+      current = void 0;
+      continue;
+    }
+    const previous = current?.[0];
+    if (current && previous && previous.transitionFrom === linkedAttempt.transitionFrom && previous.transitionOutcome === linkedAttempt.transitionOutcome && previous.stage === linkedAttempt.stage && previous.retries === linkedAttempt.retries) {
+      current.push(linkedAttempt);
+    } else {
+      current = [linkedAttempt];
+      clusters.push(current);
+    }
+  }
+  return clusters.map((cluster, index) => {
+    const first = cluster[0];
+    const next = clusters[index + 1];
+    const verifyEnd = next ? next[0].order : Number.POSITIVE_INFINITY;
+    const summary = summarizeAttemptCost(cluster);
+    const marks = attempts.map((attempt) => verifyMarkFromAttempt(attempt)).filter((mark) => mark !== void 0 && mark.order >= first.order && mark.order < verifyEnd).sort((left, right) => left.order - right.order);
+    let verify = "unknown";
+    const earliest = marks[0];
+    if (earliest) verify = earliest.passed ? "pass" : "fail";
+    else if (next) verify = "fail";
+    else if (cluster.some((attempt) => attempt.finalOutcome === "failed" || attempt.finalOutcome === "blocked" || attempt.finalOutcome === "reworked")) verify = "fail";
+    else if (terminal?.status === "failed") verify = "fail";
+    return {
+      fromStage: first.transitionFrom,
+      toStage: first.stage,
+      latencyMs: summary.latencyMs,
+      costUsd: summary.costUsd,
+      costMissing: summary.costMissing,
+      verify
+    };
+  });
+}
+function aggregateLoops(measured, kind) {
+  const groups = /* @__PURE__ */ new Map();
+  for (const item of measured) {
+    const id = item.fromStage === "unknown" ? "unknown" : kind === "stage" ? item.fromStage : `${item.fromStage}->${item.toStage}`;
+    const bucket = groups.get(id) ?? [];
+    bucket.push(item);
+    groups.set(id, bucket);
+  }
+  const rows = [];
+  for (const [id, items] of groups) {
+    const passes = items.filter((item) => item.verify === "pass").length;
+    const unknown = items.filter((item) => item.verify === "unknown").length;
+    const missingCost = items.filter((item) => item.costMissing).length;
+    const latencies = items.map((item) => item.latencyMs).filter((latency) => latency !== null).sort((left, right) => left - right);
+    const targets = new Set(items.map((item) => item.toStage));
+    const summed = items.reduce((sum, item) => sum + (item.costUsd ?? 0), 0);
+    const row = {
+      kind,
+      id,
+      fromStage: items[0].fromStage,
+      transitions: items.length,
+      verifyPassFraction: unknown === 0 ? Math.round(passes / items.length * 1e3) / 1e3 : null,
+      verifyPassCount: passes,
+      verifyUnknownCount: unknown,
+      medianAddedLatencyMs: latencies.length > 0 ? computePercentile(latencies, 0.5) : null,
+      addedCostUsd: missingCost === 0 ? Math.round(summed * 1e4) / 1e4 : null,
+      missingCostCount: missingCost
+    };
+    if (targets.size === 1) row.toStage = items[0].toStage;
+    rows.push(row);
+  }
+  rows.sort((left, right) => {
+    if (left.id === "unknown") return 1;
+    if (right.id === "unknown") return -1;
+    return left.id.localeCompare(right.id);
+  });
+  return rows;
+}
+function buildLoopValue(records, stageTransitions = [], runTerminals = []) {
+  const attempts = records.map((record, index) => toLoopAttempt(record, index));
+  const transitions = dedupeTransitions(stageTransitions);
+  const terminals = /* @__PURE__ */ new Map();
+  for (const terminal of runTerminals) {
+    const previous = terminals.get(terminal.runId);
+    if (!previous || terminal.sequence >= previous.sequence) terminals.set(terminal.runId, terminal);
+  }
+  const byRun = /* @__PURE__ */ new Map();
+  for (const attempt of attempts) {
+    const key = attempt.runId || `unscoped:${attempt.index}`;
+    const bucket = byRun.get(key) ?? [];
+    bucket.push(attempt);
+    byRun.set(key, bucket);
+  }
+  for (const bucket of byRun.values()) bucket.sort((left, right) => left.order - right.order || left.index - right.index);
+  const transitionsByRun = /* @__PURE__ */ new Map();
+  for (const transition of transitions) {
+    const bucket = transitionsByRun.get(transition.runId) ?? [];
+    bucket.push(transition);
+    transitionsByRun.set(transition.runId, bucket);
+  }
+  const measured = [];
+  const runs = /* @__PURE__ */ new Set([...byRun.keys(), ...transitionsByRun.keys()]);
+  for (const runId of runs) {
+    const runAttempts = byRun.get(runId) ?? [];
+    const runTransitions = transitionsByRun.get(runId) ?? [];
+    if (runTransitions.length > 0) {
+      measured.push(...measureEventLoops(runTransitions, runAttempts, terminals.get(runId)));
+      continue;
+    }
+    const linked = measureRecordLoops(runAttempts, terminals.get(runId));
+    measured.push(...linked);
+    if (linked.length > 0) continue;
+    for (const attempt of runAttempts) {
+      const record = records[attempt.index];
+      const unlinked = !record.transitionFrom && (record.finalOutcome === "reworked" || (record.transitions ?? 0) > 0);
+      if (!unlinked) continue;
+      measured.push({
+        fromStage: "unknown",
+        toStage: "unknown",
+        latencyMs: null,
+        costUsd: null,
+        costMissing: true,
+        verify: "unknown"
+      });
+    }
+  }
+  return { stages: aggregateLoops(measured, "stage"), edges: aggregateLoops(measured, "edge") };
+}
 function generateRoutingReport(records, options = {}) {
   const generatedAt = options.now ? options.now() : (/* @__PURE__ */ new Date()).toISOString();
   const routeSwitches = options.routeSwitches?.filter((item) => item.from && item.to) ?? [];
+  const loopValue = options.byStage ? buildLoopValue(records, options.stageTransitions ?? [], options.runTerminals ?? []) : void 0;
   if (records.length === 0) {
     return {
       schema: ROUTING_REPORT_SCHEMA,
       generatedAt,
       totalAttempts: 0,
       rows: [],
-      ...routeSwitches.length > 0 ? { routeSwitches: [...routeSwitches] } : {}
+      ...routeSwitches.length > 0 ? { routeSwitches: [...routeSwitches] } : {},
+      ...loopValue ? { loopValue } : {}
     };
   }
   const groups = /* @__PURE__ */ new Map();
@@ -745,15 +1052,63 @@ function generateRoutingReport(records, options = {}) {
     generatedAt,
     totalAttempts: records.length,
     rows,
-    ...routeSwitches.length > 0 ? { routeSwitches: [...routeSwitches] } : {}
+    ...routeSwitches.length > 0 ? { routeSwitches: [...routeSwitches] } : {},
+    ...loopValue ? { loopValue } : {}
   };
+}
+function formatLoopFraction(value) {
+  if (value === null) return "-";
+  return `${(value * 100).toFixed(1)}%`;
+}
+function formatAddedCost(value) {
+  if (value === null) return "-";
+  return `$${value.toFixed(4)}`;
+}
+function formatLoopTable(rows, label) {
+  const idWidth = Math.max(label.length, 12, ...rows.map((row) => row.id.length));
+  const header = [
+    label.padEnd(idWidth),
+    "Trans".padStart(6),
+    "NextPass".padStart(9),
+    "Med(ms)".padStart(8),
+    "Added($)".padStart(11)
+  ].join(" ");
+  const lines = [header];
+  for (const row of rows) {
+    lines.push([
+      row.id.padEnd(idWidth),
+      String(row.transitions).padStart(6),
+      formatLoopFraction(row.verifyPassFraction).padStart(9),
+      (row.medianAddedLatencyMs === null ? "-" : String(row.medianAddedLatencyMs)).padStart(8),
+      formatAddedCost(row.addedCostUsd).padStart(11)
+    ].join(" "));
+  }
+  return lines.join("\n");
+}
+function formatLoopValue(loop) {
+  if (loop.stages.length === 0 && loop.edges.length === 0) {
+    return ["", "Loop value by stage", "no rework transitions recorded"];
+  }
+  return [
+    "",
+    "Loop value by stage",
+    formatLoopTable(loop.stages, "Stage"),
+    "",
+    "Loop value by rework edge",
+    formatLoopTable(loop.edges, "Edge"),
+    "NextPass is the share of transitions whose next attempt reached a verify pass before the next rework. It is - when any transition in the row has no verify outcome. Added($) is - when any next attempt lacks a metered cost. unknown means the record showed rework and carried no edge."
+  ];
 }
 function formatRoutingReport(report, options = {}) {
   if (report.rows.length === 0 && (!report.routeSwitches || report.routeSwitches.length === 0)) {
-    return "no routing records to report";
+    const lines2 = ["no routing records to report"];
+    if (report.loopValue) lines2.push(...formatLoopValue(report.loopValue));
+    return lines2.join("\n");
   }
   if (report.rows.length === 0) {
-    const lines2 = ["no routing records to report", "", `Route switches (${report.routeSwitches.length})`];
+    const lines2 = ["no routing records to report"];
+    if (report.loopValue) lines2.push(...formatLoopValue(report.loopValue));
+    lines2.push("", `Route switches (${report.routeSwitches.length})`);
     for (const item of report.routeSwitches) {
       const effort = item.effort ? ` effort ${item.effort}` : "";
       lines2.push(`  ${item.from} -> ${item.to} (${item.reason}${effort}) step ${item.stepId}`);
@@ -815,6 +1170,7 @@ function formatRoutingReport(report, options = {}) {
   if (report.rows.some((r) => r.flagged)) {
     lines.push("* = unknown-cost attempts present (never ranked cheapest)");
   }
+  if (report.loopValue) lines.push(...formatLoopValue(report.loopValue));
   if (report.routeSwitches && report.routeSwitches.length > 0) {
     lines.push("");
     lines.push(`Route switches (${report.routeSwitches.length})`);
@@ -3109,6 +3465,7 @@ export {
   agentPresenceView,
   agentWorker,
   behavioralConfigHash,
+  buildLoopValue,
   clearSessionTokenFromDisk,
   compareRoutingRecords,
   computeDecayedWeight,
@@ -3149,6 +3506,7 @@ export {
   sessionTokenPath,
   timingSafeStringCompare,
   toAgentRecord,
+  transitionLinkFromPayloads,
   validateTerminalReceipt,
   workerResult
 };
