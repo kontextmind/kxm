@@ -103,7 +103,7 @@
     "commander": "15.1.0",
     "esbuild": "0.28.2",
     "markdownlint-cli2": "0.24.2",
-    "nx": "24.1.1",
+    "nx": "24.0.6",
     "tsx": "^4.23.13",
     "typebox": "1.4.8",
     "typescript": "7.0.2"
