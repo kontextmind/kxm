@@ -1,6 +1,10 @@
 ---
 name: kxm-roadmap
 description: Update the KXM roadmap when a fact on it changes. Edit only plans/kxm-roadmap/state.json, then regenerate. Use when a phase, task, blocker, question, or architecture surface changes.
+provenance:
+  origin: first-party
+  maintainer: KontextMind
+  repository: https://github.com/kontextmind/kxm
 ---
 
 # KXM roadmap
