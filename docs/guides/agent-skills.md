@@ -109,6 +109,10 @@ Nine skills teach KontextMind, a separate product with its own `kontext` CLI, se
 
 Telemetry never promotes a skill of any kind.
 
+## Import a skill from outside the repository
+
+A directory that is not a suite skill, a governed skill, or a repo-local skill you already maintain goes through [Review a third-party skill or plugin](../contributing/third-party-skills.md) before it is committed. Run `kxm skills audit` on that directory. The command flags unreferenced files, executables, binaries, hooks, install scripts, suspicious patterns, and a missing commit pin. A signature on one file does not cover the rest.
+
 ## Write skill descriptions
 
 The description decides when a harness loads a skill, so every skill in the suite follows these rules:
@@ -136,3 +140,4 @@ CI checks that every command has one owner, every skill directory is declared, e
 - Govern skills your runs produce: [Governed skills](governed-skills.md)
 - Plugin settings, channels and tools: [KXM plugin for Claude Code](../../plugins/kxm/README.md)
 - Every command a skill teaches: [CLI reference](../reference/cli-reference.md)
+- Import a skill or plugin from outside this repository: [Review a third-party skill or plugin](../contributing/third-party-skills.md)

@@ -1,3 +1,12 @@
+---
+name: repo-work-delivery
+description: Turn a repository work request into an evidence-based delivery prompt and execution plan. Use when delivering a change through discovery, validation, and a pull request.
+provenance:
+  origin: first-party
+  maintainer: KontextMind
+  repository: https://github.com/kontextmind/kxm
+---
+
 # Repository Work Delivery
 
 ## Purpose

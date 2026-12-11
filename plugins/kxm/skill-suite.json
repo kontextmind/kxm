@@ -3,6 +3,12 @@
   "version": "1.0.0",
   "name": "KXM Agent Skills Suite",
   "description": "KXM command skills that own every top-level kxm command, browser automation skills, and the separate KontextMind knowledge-plane skills",
+  "provenance": {
+    "origin": "first-party",
+    "maintainer": "KontextMind",
+    "repository": "https://github.com/kontextmind/kxm",
+    "pin": "git-commit"
+  },
   "skills": [
     {
       "name": "kxm",

@@ -1673,7 +1673,10 @@ Both directories are written by commands, not configured by hand.
   `rejected/<id>/`, each with `SKILL.md` and `metadata.json`
   (`kxm.skill-candidate.v1`), plus `history/<id>.jsonl`. Written by
   `kxm skills create|evaluate|promote|reject`; `kxm skills verify` detects
-  out-of-band edits to promoted skills. Promoted skills are hashed into the
+  out-of-band edits to promoted skills. `kxm skills audit` reads a skill
+  directory for unreferenced files, executables, hooks, suspicious patterns,
+  and a missing commit pin. See
+  [Review a third-party skill or plugin](../contributing/third-party-skills.md). Promoted skills are hashed into the
   memory revision pinned on each run. See [Skills](../guides/governed-skills.md).
 - `.kxm/candidates/` holds improvement candidates (`<id>.json`,
   `kxm.candidate.v1`, with a proposed diff file) written by `kxm improve`

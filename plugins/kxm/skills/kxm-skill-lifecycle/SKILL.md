@@ -1,14 +1,14 @@
 ---
 name: kxm-skill-lifecycle
-description: Govern KXM skill candidates. Create one from verified runs, journal entries, receipts, or a kxm improve skill candidate, record static-review, sandbox, functional and safety evaluations, and list or verify pinned hashes, while promotion and rejection stay a non-author decision. Use when turning a repeated practice into a reusable skill. Not for editing the bundled kxm-* plugin skills.
+description: Govern KXM skill candidates. Create one from verified runs, journal entries, receipts, or a kxm improve skill candidate, record static-review, sandbox, functional and safety evaluations, and list or verify pinned hashes, while promotion and rejection stay a non-author decision. Use when turning a repeated practice into a reusable skill, or before importing a third-party skill directory. Not for editing the bundled kxm-* plugin skills.
 ---
 
 # KXM governed skills
 
 This is the governed candidate lifecycle under `.kxm/skills/`, not the bundled
 `plugins/kxm/skills` suite. Bundled skills are authored in Git and mirrored to
-`.agents/skills`. Do not invent `candidate`, `quarantine`, `rollback`,
-`validate`, or `get` verbs.
+`.agents/skills`. `audit` is the directory check. Do not invent `candidate`,
+`quarantine`, `rollback`, `validate`, or `get` verbs.
 
 ## Agent steps
 
@@ -18,12 +18,14 @@ This is the governed candidate lifecycle under `.kxm/skills/`, not the bundled
 | `kxm skills evaluate <skillId>` | Record a protected evaluation | `--kind static-review\|sandbox\|functional\|safety\|optimization`, `--evaluator`, `--fail`, `--score`, `--details` |
 | `kxm skills list` | List skills by state (default `promoted`) | `--state candidate\|promoted\|quarantined\|rejected` |
 | `kxm skills verify <skillId>` | Verify the pinned content hash | `--state candidate\|promoted\|quarantined\|rejected` |
+| `kxm skills audit [path]` | Audit a skill directory before import | `--json`. Reads only. A remaining high finding exits 1 |
 
 ```bash
 kxm skills create --file /tmp/retry-backoff/SKILL.md --name retry-backoff --created-by agent_writer --harness claude-code --models claude/fable --run run_1 --receipt receipt:run_1/verify --dry-run --json
 kxm skills list --state candidate --json
 kxm skills evaluate skill_123 --kind static-review --evaluator eval-1.0.0 --json
 kxm skills verify skill_123 --state candidate --json
+kxm skills audit plugins/kxm/skills --json
 ```
 
 A failed `functional` or `safety` evaluation quarantines the candidate
