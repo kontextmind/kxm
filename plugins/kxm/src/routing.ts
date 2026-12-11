@@ -38,6 +38,8 @@ export interface RoutingRecordV2 {
   effectiveModel: string;
   thinking?: string | undefined;
   agentRole?: string | undefined;
+  /** One-shot length guidance in effect for this attempt. Absent on records written before the field existed. */
+  outputStyle?: "terse" | "default" | undefined;
   behavioralSha256: string;
   contextTokens?: number | null | undefined;
   tokensIn?: number | null | undefined;
@@ -376,6 +378,12 @@ export function parseRoutingRecordV2(value: unknown): RoutingRecordV2 {
   if (rawRole !== undefined && rawRole !== null) {
     record.agentRole = boundedString(rawRole, "agentRole", 64);
   }
+  if (input.outputStyle !== undefined && input.outputStyle !== null) {
+    if (input.outputStyle !== "terse" && input.outputStyle !== "default") {
+      throw new Error("routing record v2 outputStyle must be terse or default");
+    }
+    record.outputStyle = input.outputStyle;
+  }
   if (input.contextTokens !== undefined) {
     record.contextTokens = boundedInt(input.contextTokens, "contextTokens") ?? null;
   }
@@ -512,7 +520,10 @@ export interface RoutingReportRow {
   model: string;
   thinking: string;
   role: string;
+  /** `terse`, `default`, or `unset` for records written before the field existed. */
+  outputStyle: string;
   attempts: number;
+  medianTokensOut: number | null;
   verifyPassRate: number;
   reworkRate: number;
   latencyP50Ms: number;
@@ -656,7 +667,8 @@ export function generateRoutingReport(
     };
   }
 
-  // Group by (harness, model, thinking, role)
+  // Group by (harness, model, thinking, role, outputStyle) so terse and default
+  // tokensOut stay in separate rows. Records from before the field are "unset".
   const groups = new Map<string, Array<RoutingRecord | RoutingRecordV2>>();
   for (const record of records) {
     const isV2 = record.schema === ROUTING_RECORD_V2_SCHEMA;
@@ -664,8 +676,11 @@ export function generateRoutingReport(
     const model = (isV2 ? ((record as RoutingRecordV2).effectiveModel || (record as RoutingRecordV2).requestedModel) : (record.effectiveModel || record.requestedModel)) || "unknown";
     const thinking = (isV2 ? (record as RoutingRecordV2).thinking : record.reasoningEffort) || "none";
     const role = (record as any).role || record.agentRole || "unknown";
+    const outputStyle = isV2 && ((record as RoutingRecordV2).outputStyle === "terse" || (record as RoutingRecordV2).outputStyle === "default")
+      ? (record as RoutingRecordV2).outputStyle!
+      : "unset";
 
-    const key = `${harness}\0${model}\0${thinking}\0${role}`;
+    const key = `${harness}\0${model}\0${thinking}\0${role}\0${outputStyle}`;
     let bucket = groups.get(key);
     if (!bucket) {
       bucket = [];
@@ -677,7 +692,7 @@ export function generateRoutingReport(
   const rows: RoutingReportRow[] = [];
 
   for (const [key, groupRecords] of groups.entries()) {
-    const [harness, model, thinking, role] = key.split("\0") as [string, string, string, string];
+    const [harness, model, thinking, role, outputStyle] = key.split("\0") as [string, string, string, string, string];
     const attempts = groupRecords.length;
 
     let verifyPassedCount = 0;
@@ -690,6 +705,7 @@ export function generateRoutingReport(
 
     const latencies: number[] = [];
     const contextVals: number[] = [];
+    const tokensOutVals: number[] = [];
 
     for (const r of groupRecords) {
       const isV2 = r.schema === ROUTING_RECORD_V2_SCHEMA;
@@ -738,6 +754,9 @@ export function generateRoutingReport(
       if (typeof ctx === "number" && Number.isFinite(ctx) && ctx >= 0) {
         contextVals.push(ctx);
       }
+      if (typeof r.tokensOut === "number" && Number.isFinite(r.tokensOut) && r.tokensOut >= 0) {
+        tokensOutVals.push(r.tokensOut);
+      }
     }
 
     const verifyPassRate = attempts > 0 ? Math.round((verifyPassedCount / attempts) * 1000) / 1000 : 0;
@@ -754,6 +773,14 @@ export function generateRoutingReport(
       medianContextTokens = contextVals.length % 2 !== 0
         ? contextVals[mid]!
         : Math.round((contextVals[mid - 1]! + contextVals[mid]!) / 2);
+    }
+    tokensOutVals.sort((a, b) => a - b);
+    let medianTokensOut: number | null = null;
+    if (tokensOutVals.length > 0) {
+      const mid = Math.floor(tokensOutVals.length / 2);
+      medianTokensOut = tokensOutVals.length % 2 !== 0
+        ? tokensOutVals[mid]!
+        : Math.round((tokensOutVals[mid - 1]! + tokensOutVals[mid]!) / 2);
     }
 
     const meteredCostUsd = Math.round(meteredCostTotal * 10_000) / 10_000;
@@ -802,7 +829,9 @@ export function generateRoutingReport(
       model,
       thinking,
       role,
+      outputStyle,
       attempts,
+      medianTokensOut,
       verifyPassRate,
       reworkRate,
       latencyP50Ms,
@@ -858,7 +887,9 @@ export function generateRoutingReport(
     if (cmpH !== 0) return cmpH;
     const cmpM = a.model.localeCompare(b.model);
     if (cmpM !== 0) return cmpM;
-    return a.role.localeCompare(b.role);
+    const cmpR = a.role.localeCompare(b.role);
+    if (cmpR !== 0) return cmpR;
+    return a.outputStyle.localeCompare(b.outputStyle);
   });
 
   return {
@@ -892,12 +923,14 @@ export function formatRoutingReport(
     "Model".padEnd(24),
     "Effort".padEnd(8),
     "Role".padEnd(14),
+    "Style".padEnd(7),
     "Att".padStart(4),
     "Pass%".padStart(7),
     "Rwk%".padStart(6),
     "p50(ms)".padStart(8),
     "p95(ms)".padStart(8),
     "CtxTok".padStart(8),
+    "OutTok".padStart(8),
     "Metered($)".padStart(11),
     "$/Acc".padStart(9),
     "Unm".padStart(4),
@@ -917,6 +950,7 @@ export function formatRoutingReport(
     const p50 = `${row.latencyP50Ms}`;
     const p95 = `${row.latencyP95Ms}`;
     const ctx = row.medianContextTokens !== null ? `${row.medianContextTokens}` : "-";
+    const outTok = row.medianTokensOut !== null ? `${row.medianTokensOut}` : "-";
     const metered = `$${row.meteredCostUsd.toFixed(4)}`;
     const perAcc = row.costPerAcceptedUsd !== null ? `$${row.costPerAcceptedUsd.toFixed(4)}` : "-";
     const unkText = `${row.unknownCostAttempts}${row.flagged ? "*" : ""}`;
@@ -926,12 +960,14 @@ export function formatRoutingReport(
       (row.model.length > 24 ? `${row.model.slice(0, 21)}...` : row.model).padEnd(24),
       row.thinking.padEnd(8),
       (row.role.length > 14 ? `${row.role.slice(0, 11)}...` : row.role).padEnd(14),
+      (row.outputStyle.length > 7 ? `${row.outputStyle.slice(0, 6)}.` : row.outputStyle).padEnd(7),
       String(row.attempts).padStart(4),
       passPct.padStart(7),
       rwkPct.padStart(6),
       p50.padStart(8),
       p95.padStart(8),
       ctx.padStart(8),
+      outTok.padStart(8),
       metered.padStart(11),
       perAcc.padStart(9),
       String(row.unmeteredAttempts).padStart(4),

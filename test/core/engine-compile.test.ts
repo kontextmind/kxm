@@ -512,6 +512,24 @@ test("duplicate, empty, and unsupported workflow envelopes fail closed", () => {
   ]))[0]?.code, "transitions_missing");
 });
 
+test("workflow outputStyle is terse or default and omitted plans stay unset", () => {
+  const terse = compile(document([
+    { id: "plan", kind: "agent", agent: "planner", on: passedTerminal() },
+  ], { outputStyle: "terse" }));
+  assert.equal(terse.outputStyle, "terse");
+  const off = compile(document([
+    { id: "plan", kind: "agent", agent: "planner", on: passedTerminal() },
+  ], { outputStyle: "default" }));
+  assert.equal(off.outputStyle, "default");
+  const omitted = compile(document([
+    { id: "plan", kind: "agent", agent: "planner", on: passedTerminal() },
+  ]));
+  assert.equal(omitted.outputStyle, undefined);
+  assert.equal(issuesOf(document([
+    { id: "plan", kind: "agent", agent: "planner", on: passedTerminal() },
+  ], { outputStyle: "verbose" }))[0]?.code, "output_style_invalid");
+});
+
 test("kind workflow is reserved and unknown kinds are rejected", () => {
   assert.deepEqual([...KXM_RESERVED_STEP_KINDS], ["workflow"]);
   const reserved = issuesOf(document([

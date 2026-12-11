@@ -20,6 +20,10 @@
     },
     "permission": { "enum": ["edit", "read-only"] },
     "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "outputStyle": {
+      "description": "One-shot length guidance. Omitted means terse. default leaves the JSON outcome suffix unchanged.",
+      "enum": ["terse", "default"]
+    },
     "roster": {
       "type": "array",
       "maxItems": 32,

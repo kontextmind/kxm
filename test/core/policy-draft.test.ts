@@ -97,8 +97,17 @@ test("draft schemas compile closed and reject unknown fields", () => {
     purpose: "writer",
     permission: "edit",
     description: "writer",
+    outputStyle: "terse",
     roster: [{ route: "grok-native" }],
   }), true, ajv.errorsText(validateRole.errors));
+  assert.equal(validateRole({
+    schema: "kxm.role.v2",
+    purpose: "writer",
+    permission: "edit",
+    description: "writer",
+    outputStyle: "loud",
+    roster: [{ route: "grok-native" }],
+  }), false);
   assert.equal(validateRole({
     schema: "kxm.role.v2",
     purpose: "writer",
@@ -350,6 +359,22 @@ test("live role and model files pass validatePolicyDraft with developer ceilings
   }
   const result = validatePolicyDraft({ models: models as never, roles: roles as never, evidence }, options());
   assert.equal(result.ok, true, result.ok ? "" : result.issues.map((issue) => `${issue.code}:${issue.file}:${issue.message}`).join("\n"));
+});
+
+test("validatePolicyDraft accepts terse outputStyle and refuses any other value", () => {
+  const accepted = validatePolicyDraft(currentDraft({
+    roles: {
+      writer: role("writer", { purpose: "writer", permission: "edit", outputStyle: "terse", roster: [{ route: "grok-native" }] }),
+    },
+  }), options());
+  assert.equal(accepted.ok, true, accepted.ok ? "" : accepted.issues.map((issue) => issue.message).join("\n"));
+  const refused = validatePolicyDraft(currentDraft({
+    roles: {
+      writer: role("writer", { purpose: "writer", permission: "edit", outputStyle: "loud", roster: [{ route: "grok-native" }] }),
+    },
+  }), options());
+  assert.equal(refused.ok, false);
+  assert.equal(refused.ok ? "" : refused.issues.some((issue) => issue.code === "schema_enum"), true);
 });
 
 test("validatePolicyDraft refuses an extends cycle", () => {

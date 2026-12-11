@@ -478,6 +478,7 @@ ID used by `kxm run <workflow>`. Three layers check it:
 |---|---|---|---|
 | `schema` | `kxm.workflow.v1` | Required | |
 | `description` | String, at most 4,000 characters | Optional | Prose; neutral in `kxm trust` |
+| `outputStyle` | `terse` or `default` | Optional | Length guidance for every one-shot agent step in the run. When set, it overrides each role. When omitted, the role's `outputStyle` applies, and a role that also omits it uses `terse`. Pinned on the compiled plan |
 | `coordinator` | Agent ID | Optional, `coordinator` | Must exist (`coordinator_unknown`); pinned on the compiled plan. See the note on approval and wait steps below. |
 | `limits.maxTransitions` | Integer, 1 to 1,000 | Required once any back-edge exists (`workflow_cycle_unbounded`) | Run-wide transition budget; defaults to the number of steps. Exceeding it fails the run with `budget_transitions`. |
 | `limits.maxRunDurationMs` | Integer, 0 to 31,536,000,000 | Optional | The Runtime cancels the run with `budget_run_duration`; the smaller of this and the project limit applies. Measured on the wall clock |
@@ -926,6 +927,7 @@ global one with the same id.
 | `purpose` | `writer`, `planner`, `reviewer-arch`, `reviewer-cli`, or `experiment` | Required | Developer ceilings |
 | `permission` | `edit` or `read-only` | Required | Must be granted by every roster route |
 | `description` | String, 1 to 2,000 characters | Required | `kxm role` |
+| `outputStyle` | `terse` or `default` | Optional; omitted means `terse` | One-shot length guidance. `default` leaves the JSON outcome suffix unchanged. A workflow `outputStyle` overrides this for that run |
 | `roster[].route` | Kebab route id, 1 to 64 characters | Required per entry | Must name `.kxm/models/<route>.yaml` |
 | `id` | Identifier | Optional; the filename | `kxm role` |
 | `extends` | Identifier of another role in the same project | Optional | Refused when the chain cycles |
@@ -961,6 +963,7 @@ schema: kxm.role.v2
 id: writer
 purpose: writer
 permission: edit
+outputStyle: terse
 description: Primary implementation agent.
 roster:
   - route: grok-grok-4-7

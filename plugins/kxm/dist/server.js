@@ -14978,6 +14978,7 @@ var ROLE_KEYS = Object.freeze([
   "purpose",
   "permission",
   "description",
+  "outputStyle",
   "extends",
   "roster",
   "skills",
@@ -14986,6 +14987,7 @@ var ROLE_KEYS = Object.freeze([
   "consumes",
   "policy"
 ]);
+var OUTPUT_STYLES = Object.freeze(["terse", "default"]);
 var ORIGIN_KEYS = Object.freeze(["source", "sha256"]);
 var LIMIT_KEYS = Object.freeze(["contextTokens", "outputTokens", "timeoutMs"]);
 var TOOL_KEYS = Object.freeze(["preset", "allow", "deny"]);
