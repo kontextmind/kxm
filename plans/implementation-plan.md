@@ -154,6 +154,17 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
 
 ### Decided
 
+- **npm publish uses trusted publishing (2026-12-09).** Publish npm in
+  `.github/workflows/release.yml` authenticates with GitHub OIDC
+  (`id-token: write`, environment `npm-publish`) and does not read
+  `NPM_TOKEN`. The job runs on `ubuntu-latest` because npm rejects
+  self-hosted runners. The GitHub-release job stays on `kontextmind-doks`.
+  Provenance is automatic. `package.json` `repository.url` is
+  `https://github.com/kontextmind/kxm`. The npmjs.com trusted publisher for
+  `@kontextmind/kxm` is GitHub Actions, organization `kontextmind`, repository
+  `kxm`, workflow filename `release.yml`, environment `npm-publish`, with
+  direct `npm publish` allowed. This supersedes the 2026-09-08 `NPM_TOKEN`
+  secret as the publish credential. That secret is not deleted here.
 - **Planner fallback is Claude Sonnet 5.5 (2026-10-20).** `claude-fable`
   stays the planner primary. `claude-claude-sonnet-5-5` (`claude` /
   `claude-sonnet-5.5`, vendor `anthropic`, selector

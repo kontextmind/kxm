@@ -270,6 +270,12 @@ All notable user-facing changes are documented here. The project follows [Semant
 
 ### Changed
 
+- **npm publishes with GitHub Actions trusted publishing.** The Release
+  workflow's Publish npm job authenticates with OIDC (`id-token: write`)
+  instead of the `NPM_TOKEN` secret, on a GitHub-hosted runner, with npm
+  11.5.1 or newer. Provenance is still attached; npm adds it for a trusted
+  publish. See [CI and release](docs/contributing/ci-and-release.md#release-flow).
+
 - **OpenRouter list prices for Gemini 4 Carbon and Argon, GPT-5.6 Sol, and GLM 5.3 Flash.**
   Verified against `https://openrouter.ai/api/v1/models` on 2026-12-03.
   `.kxm/prices.yaml` is dated 2026-12-03. `google/gemini-4-carbon` and
@@ -1259,6 +1265,15 @@ All notable user-facing changes are documented here. The project follows [Semant
 - **`kxm vision` is owned by the browser-verify skill.** `plugins/kxm/skill-suite.json` lists `vision` on `kxm-browser-verify`, the skill that already teaches `kxm vision assert`.
 
 - **Dry-run ship status no longer rewrites `.git/index`.** `git status` refreshes the index under an optional lock. The ship-status read passes `--no-optional-locks`, so a dry run leaves the checkout untouched.
+
+### Upgrade note
+
+- On npmjs.com, for package `@kontextmind/kxm`, add a trusted publisher:
+  GitHub Actions, organization `kontextmind`, repository `kxm`, workflow
+  filename `release.yml`, environment `npm-publish`, and allow direct
+  `npm publish`. The stored `NPM_TOKEN` secret is unused by this workflow
+  and is not deleted. A new publisher expires if its first publish does not
+  succeed within two days.
 
 ## 0.7.0 - 2026-09-11
 

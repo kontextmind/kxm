@@ -11,6 +11,9 @@ import {
   interpretPublishedReleaseLookup,
   main,
   normalizeSha256Digest,
+  npmPublishArgs,
+  npmPublishEnv,
+  publishInputError,
   runKxmNpmPublish,
   waitForNpmVersion,
   // @ts-expect-error The helper is a workflow script with no declaration artifact.
@@ -92,12 +95,8 @@ test("findPublishedAsset finds asset by name or fails closed", () => {
 
 test("runKxmNpmPublish requires all mandatory inputs", async () => {
   await assert.rejects(
-    () => runKxmNpmPublish({ token: "", npmToken: "npm_test", tag: "v0.6.0", repo: "org/repo", assetName: ASSET }),
+    () => runKxmNpmPublish({ token: "", tag: "v0.6.0", repo: "org/repo", assetName: ASSET }),
     (err) => hasCode(err, "lookup_auth"),
-  );
-  await assert.rejects(
-    () => runKxmNpmPublish({ token: "gh_test", npmToken: "", tag: "v0.6.0", repo: "org/repo", assetName: ASSET }),
-    (err) => hasCode(err, "npm_auth_missing"),
   );
   await assert.rejects(
     () => runKxmNpmPublish({ token: "gh_test", npmToken: "npm_test", tag: "", repo: "org/repo", assetName: ASSET }),
@@ -180,15 +179,14 @@ test("runKxmNpmPublish downloads and verifies asset then calls publish", async (
       },
     };
 
-    const mockPublish = async ({ assetPath, npmToken }: { assetPath: string; npmToken: string }) => {
-      assert.equal(npmToken, "npm_secret_key");
+    const mockPublish = async ({ assetPath, npmToken }: { assetPath: string; npmToken?: string }) => {
+      assert.equal(npmToken, undefined);
       publishedPath = assetPath;
       return { stdout: "+ @kontextmind/kxm@0.6.0" };
     };
 
     const result = await runKxmNpmPublish({
       token: "gh_test",
-      npmToken: "npm_secret_key",
       tag: "v0.6.0",
       repo: "kontextmind/kxm",
       assetName: ASSET,
@@ -313,14 +311,31 @@ test("main() fails closed with exit code 1 when required env vars are missing", 
   assert.equal(code2, 1);
   assert.match(stderr, /lookup_auth/);
 
-  stderr = "";
-  const code3 = await main(
-    { GITHUB_REPOSITORY: "org/repo", GITHUB_REF_NAME: "v0.6.0", KXM_ASSET: ASSET, GITHUB_TOKEN: "token" },
-    outStream as unknown as NodeJS.WriteStream,
-    errStream as unknown as NodeJS.WriteStream,
-  );
-  assert.equal(code3, 1);
-  assert.match(stderr, /npm_auth_missing/);
+  assert.equal(publishInputError({
+    GITHUB_REPOSITORY: "org/repo",
+    GITHUB_REF_NAME: "v0.6.0",
+    KXM_ASSET: ASSET,
+    GITHUB_TOKEN: "token",
+    NODE_AUTH_TOKEN: "expired-token",
+    NPM_TOKEN: "expired-token",
+  }), "");
+});
+
+test("npm publish command uses trusted publishing without a registry token", () => {
+  const args = npmPublishArgs("/tmp/kxm-0.6.0.tgz");
+  assert.deepEqual(args, ["publish", "/tmp/kxm-0.6.0.tgz", "--access", "public"]);
+  assert.equal(args.some((arg) => arg.includes("_authToken") || arg === "--provenance"), false);
+  const env = npmPublishEnv({
+    PATH: "/usr/bin",
+    NODE_AUTH_TOKEN: "expired-token",
+    NPM_TOKEN: "expired-token",
+    GITHUB_TOKEN: "gh_test",
+    ACTIONS_ID_TOKEN_REQUEST_URL: "https://example.invalid/token",
+  });
+  assert.equal(env.NODE_AUTH_TOKEN, undefined);
+  assert.equal(env.NPM_TOKEN, undefined);
+  assert.equal(env.GITHUB_TOKEN, "gh_test");
+  assert.equal(env.ACTIONS_ID_TOKEN_REQUEST_URL, "https://example.invalid/token");
 });
 
 test("waitForNpmVersion reports the version only after npm view shows it", async () => {

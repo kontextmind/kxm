@@ -2,7 +2,7 @@
 title: Release flow
 summary: A merged pull request becomes a patch tag, a GitHub release, and an npm publish of @kontextmind/kxm.
 tags: [release, npm, ci]
-updated: "2026-10-17"
+updated: "2026-12-09"
 sources:
   - .github/workflows/auto-release.yml
   - .github/workflows/release.yml
@@ -49,7 +49,7 @@ Auto-Release only increments the patch number. For a minor or major release, pus
 
 ## npm
 
-The `publish-npm` job runs in the protected `npm-publish` environment. It skips a version already on npm. Otherwise `scripts/kxm-publish-npm.mjs` confirms the GitHub release is published, downloads the asset, verifies its sha256 against the release digest, and runs `npm publish` on that exact file. The package name is `@kontextmind/kxm`. The job then polls `npm view @kontextmind/kxm@<version> version` for up to 20 minutes (`KXM_NPM_VISIBLE_WAIT_MS=0` skips the wait) and reports success only after the registry shows that version.
+The `publish-npm` job runs in the protected `npm-publish` environment on GitHub-hosted `ubuntu-latest`. npm trusted publishing rejects self-hosted runners, so this job does not use `kontextmind-doks`. It skips a version already on npm. Otherwise `scripts/kxm-publish-npm.mjs` confirms the GitHub release is published, downloads the asset, verifies its sha256 against the release digest, and runs `npm publish` on that exact file. Authentication is GitHub Actions OIDC (`id-token: write` on `.github/workflows/release.yml`). The job does not read `NPM_TOKEN` or `NODE_AUTH_TOKEN`. npm attaches provenance for that trusted publish. The package name is `@kontextmind/kxm`. `package.json` `repository.url` is `https://github.com/kontextmind/kxm`. The npmjs.com trusted publisher is GitHub Actions, organization `kontextmind`, repository `kxm`, workflow filename `release.yml`, environment `npm-publish`, with direct `npm publish` allowed. The job then polls `npm view @kontextmind/kxm@<version> version` for up to 20 minutes (`KXM_NPM_VISIBLE_WAIT_MS=0` skips the wait) and reports success only after the registry shows that version.
 
 Every step is idempotent. Rerunning Release for a tag that is already published or already on npm reports it and changes nothing.
 

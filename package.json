@@ -6,7 +6,7 @@
   "author": "KontextMind",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kontextmind/kxm.git"
+    "url": "https://github.com/kontextmind/kxm"
   },
   "homepage": "https://github.com/kontextmind/kxm#readme",
   "bugs": "https://github.com/kontextmind/kxm/issues",

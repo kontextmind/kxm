@@ -1,0 +1,5 @@
+# kontextmind-doks is the Actions Runner Controller scale set. It is not a
+# GitHub-hosted label, so actionlint needs it listed here.
+self-hosted-runner:
+  labels:
+    - kontextmind-doks
