@@ -48489,6 +48489,9 @@ function parseKey(data) {
 }
 var KITTY_CSI_U_REGEX = /^\x1b\[(\d+)(?::(\d*))?(?::(\d+))?(?:;(\d+))?(?::(\d+))?u$/;
 var KITTY_PRINTABLE_ALLOWED_MODIFIERS = MODIFIERS.shift | LOCK_MASK;
+function isControlCodepoint(codepoint) {
+  return codepoint < 32 || codepoint === 127 || codepoint >= 128 && codepoint <= 159;
+}
 function decodeKittyPrintable(data) {
   const match = data.match(KITTY_CSI_U_REGEX);
   if (!match)
@@ -48508,7 +48511,7 @@ function decodeKittyPrintable(data) {
     effectiveCodepoint = shiftedKey;
   }
   effectiveCodepoint = normalizeKittyFunctionalCodepoint(effectiveCodepoint);
-  if (!Number.isFinite(effectiveCodepoint) || effectiveCodepoint < 32)
+  if (!Number.isFinite(effectiveCodepoint) || isControlCodepoint(effectiveCodepoint))
     return void 0;
   if (effectiveCodepoint >= KITTY_FUNCTIONAL_PUA_START && effectiveCodepoint <= KITTY_FUNCTIONAL_PUA_END) {
     return void 0;
@@ -48518,6 +48521,24 @@ function decodeKittyPrintable(data) {
   } catch {
     return void 0;
   }
+}
+function decodeModifyOtherKeysPrintable(data) {
+  const parsed = parseModifyOtherKeysSequence(data);
+  if (!parsed)
+    return void 0;
+  const modifier = parsed.modifier & ~LOCK_MASK;
+  if ((modifier & ~MODIFIERS.shift) !== 0)
+    return void 0;
+  if (!Number.isFinite(parsed.codepoint) || isControlCodepoint(parsed.codepoint))
+    return void 0;
+  try {
+    return String.fromCodePoint(parsed.codepoint);
+  } catch {
+    return void 0;
+  }
+}
+function decodePrintableKey(data) {
+  return decodeKittyPrintable(data) ?? decodeModifyOtherKeysPrintable(data);
 }
 
 // node_modules/@earendil-works/pi-tui/dist/terminal-colors.js
@@ -48612,7 +48633,7 @@ function detectCapabilitiesFromEnvironment(tmuxForwardsHyperlink) {
     return { images: null, trueColor: hasTrueColorHint, hyperlinks: tmuxForwardsHyperlink() };
   }
   if (term.startsWith("screen")) {
-    return { images: null, trueColor: hasTrueColorHint, hyperlinks: false };
+    return { images: null, trueColor: term.endsWith("-direct"), hyperlinks: false };
   }
   if (termProgram === "herdr") {
     return { images: "kitty", trueColor: hasTrueColorHint, hyperlinks: true };
@@ -50030,11 +50051,11 @@ var TUI_KEYBINDINGS = {
   "tui.editor.pageUp": { defaultKeys: ["pageUp", "ctrl+pageUp"], description: "Page up" },
   "tui.editor.pageDown": { defaultKeys: ["pageDown", "ctrl+pageDown"], description: "Page down" },
   "tui.editor.deleteCharBackward": {
-    defaultKeys: "backspace",
+    defaultKeys: ["backspace", "shift+backspace"],
     description: "Delete character backward"
   },
   "tui.editor.deleteCharForward": {
-    defaultKeys: ["delete", "ctrl+d"],
+    defaultKeys: ["delete", "shift+delete", "ctrl+d"],
     description: "Delete character forward"
   },
   "tui.editor.deleteWordBackward": {
@@ -50607,9 +50628,16 @@ var Input = class {
   getValue() {
     return this.value;
   }
+  /**
+   * Replace the value and put the cursor after it, as `Editor.setText` does, so typing continues a prefilled value.
+   * The change is one undo step, and typing, kills and yank-pop after it do not continue edits from before it.
+   */
   setValue(value) {
+    this.lastAction = null;
+    if (value !== this.value)
+      this.pushUndo();
     this.value = value;
-    this.cursor = Math.min(this.cursor, value.length);
+    this.cursor = value.length;
   }
   handleInput(data) {
     if (data.includes("\x1B[200~")) {
@@ -50717,9 +50745,9 @@ var Input = class {
       this.moveWordForwards();
       return;
     }
-    const kittyPrintable = decodeKittyPrintable(data);
-    if (kittyPrintable !== void 0) {
-      this.insertCharacter(kittyPrintable);
+    const printable = decodePrintableKey(data);
+    if (printable !== void 0) {
+      this.insertCharacter(printable);
       return;
     }
     const hasControlChars = [...data].some((ch) => {
