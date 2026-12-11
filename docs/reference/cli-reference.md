@@ -3663,7 +3663,7 @@ Model and harness routing telemetry. No hub needed.
 ### `kxm routing report`
 
 ```text
-kxm routing report [-f <path>] [-l] [--prices <path>]
+kxm routing report [-f <path>] [-l] [--by-stage] [--prices <path>]
 ```
 
 Compare verified completion, cost, and rework per behavioral configuration. The table ranks routes quality-first with columns Harness, Model, Effort, Role, Att, Pass%, Rwk%, p50(ms), p95(ms), CtxTok, Metered($), $/Acc, Unm, Unk, Quota, and optionally ListEquiv($).
@@ -3675,6 +3675,7 @@ Without `--file` it reads the same sources as [`kxm improve report`](#kxm-improv
 | `-f`, `--file` | `<path>` | the Runtime stores, then workspace telemetry | Read only this telemetry or event log JSONL file (default: this project's Runtime event stores plus workspace telemetry) |
 | `-l`, `--equivalent-list-cost` | none | off | Include equivalent list price column using price catalog |
 | `--list-prices` | none | off | Alias for --equivalent-list-cost |
+| `--by-stage` | none | off | Add per-stage and rework-edge loop value (transition count, next-attempt verify pass, median added latency, added cost) |
 | `--prices` | `<path>` | `.kxm/prices.yaml` | Path to price catalog (default: .kxm/prices.yaml) |
 
 - Reads only. A price catalog that cannot be loaded is skipped silently.
@@ -3682,8 +3683,9 @@ Without `--file` it reads the same sources as [`kxm improve report`](#kxm-improv
 - A Runtime store or registry that exists but cannot be read exits 1 with `improve_source_unreadable`. `--file` does not read the registry or any event store.
 - Ranking: quality first (Pass%, then Rwk%), then cost per accepted attempt. Among routes of equal quality, any route with an unknown-cost attempt ranks after every route without one. Such a route's cost is unknown, not a partial sum: `$/Acc` prints `-` (JSON `costPerAcceptedUsd: null`) and the `*` in `Unk` marks it.
 - The `Quota` column counts attempts whose metadata looks quota-exhausted (a quota failure class, a `quota` flag, or text such as `rate limit` or `HTTP 429`). It is a count only. Quota is not an `onError` class, and the column does not choose a route. Walks a role opted into are listed under Route switches when the store has `routing.route_switched` events (`from`, `to`, `reason`, optional `effort`, `stepId`).
-- The text output does not list the sources, and prints `no routing records in telemetry` when no source holds a record. The Rwk% column counts records with `transitions` greater than 0, which Runtime records never set.
-- JSON keys: `file` (the telemetry path, also when the Runtime store was read), `sources` (without `--file`; the same shape as in `kxm improve`), `configurations` (per behavioral hash for v1 records; `totalCostUsd` is `null` when any record lacks a cost, and `missingCostRuns` counts those records), `report` (`schema`, `generatedAt`, `totalAttempts`, `rows`, and `routeSwitches` when the store recorded any).
+- The text output does not list the sources, and prints `no routing records in telemetry` when no source holds a record and `--by-stage` is off. The Rwk% column counts records with `transitions` greater than 0, which Runtime records never set.
+- `--by-stage` appends loop value for each stage that sent work back and for each rework edge (`reviewer-arch->writer`, `reviewer-cli->writer`, `verify->writer` on the default workflow). A rework edge is a transition onto a stage whose outcome is not `passed`. Each row has the transition count (`Trans`), the fraction whose next attempt reached a `verify` pass before the next rework (`NextPass`), the median added latency of that next attempt (`Med(ms)`), and the added metered cost (`Added($)`). `NextPass` prints `-` when any transition in the row has no verify outcome. `Added($)` prints `-` when any next attempt lacks a metered cost. Records that show rework and carry no edge aggregate as `unknown`. The ranked route table stays the same. New routing records store optional `transitionFrom` and `transitionOutcome`. The event-store read joins existing `step.transitioned` events, so a store written before those fields still reports the edge. A `--file` JSONL can include `step.transitioned` and `run.status_changed` lines beside routing records. Older file records with neither an edge nor those events stay `unknown`.
+- JSON keys: `file` (the telemetry path, also when the Runtime store was read), `sources` (without `--file`; the same shape as in `kxm improve`), `configurations` (per behavioral hash for v1 records; `totalCostUsd` is `null` when any record lacks a cost, and `missingCostRuns` counts those records), `report` (`schema`, `generatedAt`, `totalAttempts`, `rows`, `routeSwitches` when the store recorded any, and `loopValue` with `stages` and `edges` when `--by-stage` is set).
 
 With no routing records yet:
 
@@ -3712,6 +3714,30 @@ kxm routing report --file .kxm/logs/telemetry.jsonl -l --prices .kxm/prices.yaml
 ```text
 no routing records in telemetry
 ```
+
+Loop value for recorded rework (the route table above this section is omitted here):
+
+```bash
+kxm routing report --by-stage
+```
+
+```text
+Loop value by stage
+Stage          Trans  NextPass  Med(ms)    Added($)
+reviewer-arch      2     50.0%     2000     $0.3000
+unknown            1         -        -           -
+
+Loop value by rework edge
+Edge                   Trans  NextPass  Med(ms)    Added($)
+reviewer-arch->writer      2     50.0%     2000     $0.3000
+unknown                    1         -        -           -
+```
+
+```bash
+kxm routing report --by-stage --json
+```
+
+`report.loopValue.edges[]` carries `id`, `fromStage`, `toStage`, `transitions`, `verifyPassFraction`, `verifyPassCount`, `verifyUnknownCount`, `medianAddedLatencyMs`, `addedCostUsd`, and `missingCostCount`. `verifyPassFraction` and `addedCostUsd` are JSON `null` where the text prints `-`.
 
 ### `kxm routing benchmark`
 

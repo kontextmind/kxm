@@ -302,6 +302,8 @@ No product producer writes `metered` today. Subscription runs are `unmetered` be
 
 `kxm routing report` groups records by harness, model, effort and role. It ranks routes by quality first (Pass%, then Rwk%), then by cost per accepted attempt. Among routes of equal quality, a route with any unknown-cost attempt ranks after every route without one, because its cost is unknown. Its `$/Acc` prints `-` instead of a partial sum, and the `*` in the `Unk` column marks it. Read `Unm` and `Unk` before you trust `$/Acc`.
 
+`kxm routing report --by-stage` adds a loop-value section for each stage that sent work back and for each rework edge, such as `reviewer-arch->writer`. It reports how many times the edge fired, the fraction whose next attempt reached a verify pass, the median added latency, and the added cost when a metered cost was recorded. Older records with no edge show as `unknown`. The section measures loops and leaves the workflow's transition budgets unchanged. See [Routing](../contracts/routing.md) and [`kxm routing report`](cli-reference.md#kxm-routing-report).
+
 The `Quota` column counts attempts whose metadata looks quota-exhausted. The column does not choose a route, and quota is not an `onError` class. The report has no provider column, so the `Harness` column is what tells you native from Pi.
 
 ### Mid-attempt fallback

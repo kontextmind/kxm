@@ -28225,6 +28225,11 @@ function boundedString(value, field, max) {
   }
   return value;
 }
+function trimBounded(value, field, max) {
+  const bounded = boundedString(value, field, max);
+  const trimmed = bounded?.trim();
+  return trimmed ? trimmed : void 0;
+}
 function parseRoutingRecordV2(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("routing record v2 must be an object");
@@ -28335,10 +28340,30 @@ function parseRoutingRecordV2(value) {
   if (input.humanInterventions !== void 0) {
     record2.humanInterventions = boundedInt(input.humanInterventions, "humanInterventions");
   }
+  const transitionFrom = trimBounded(input.transitionFrom, "transitionFrom", 128);
+  if (transitionFrom !== void 0) record2.transitionFrom = transitionFrom;
+  const transitionOutcome = trimBounded(input.transitionOutcome, "transitionOutcome", 64);
+  if (transitionOutcome !== void 0) record2.transitionOutcome = transitionOutcome;
+  if (input.eventSequence !== void 0 && input.eventSequence !== null) {
+    record2.eventSequence = boundedInt(input.eventSequence, "eventSequence");
+  }
   if (providerMetadata !== void 0) {
     record2.providerMetadata = providerMetadata;
   }
   return record2;
+}
+function transitionLinkFromPayloads(events, stepId) {
+  let found;
+  for (const event of events) {
+    if (event.eventType !== "step.transitioned" || !event.payload) continue;
+    const { fromStepId, toStepId, outcome } = event.payload;
+    if (toStepId !== stepId || typeof fromStepId !== "string" || typeof outcome !== "string") continue;
+    const from = fromStepId.trim();
+    const selected = outcome.trim();
+    if (!from || !selected) continue;
+    found = { transitionFrom: from, transitionOutcome: selected };
+  }
+  return found;
 }
 
 // plugins/kxm/src/engine.ts
@@ -30332,7 +30357,23 @@ function producerRoutingRecord(context, dispatch, result, now, finalOutcome) {
   record2.agentRole = result.agentRole ?? dispatch.agentId;
   record2.providerMetadata = engineRoutingMetadata(dispatch, result.providerMetadata);
   if (finalOutcome !== void 0) record2.finalOutcome = finalOutcome;
+  stampTransitionLink(context, dispatch, record2);
   return parseRoutingRecordV2(record2);
+}
+function stampTransitionLink(context, dispatch, record2) {
+  let after = 0;
+  let link;
+  for (; ; ) {
+    const batch = context.eventStore.events(dispatch.run.runId, after, 1e3);
+    if (batch.length === 0) break;
+    const matched = transitionLinkFromPayloads(batch, dispatch.stepId);
+    if (matched) link = matched;
+    after = batch[batch.length - 1].sequence;
+    if (batch.length < 1e3) break;
+  }
+  if (!link) return;
+  record2.transitionFrom = link.transitionFrom;
+  record2.transitionOutcome = link.transitionOutcome;
 }
 function settleMember(context, dispatch, result, produceError, produceErrorCode) {
   const run = requireRun(context, dispatch.run.runId);
@@ -30401,6 +30442,7 @@ function settleMember(context, dispatch, result, produceError, produceErrorCode)
       finalOutcome: "failed",
       providerMetadata: engineRoutingMetadata(dispatch)
     };
+    stampTransitionLink(context, dispatch, routingRecord);
     push2("routing.attempt.recorded", { routing: parseRoutingRecordV2(routingRecord) });
     push2("assignment.result_recorded", {
       assignmentId: dispatch.assignmentId,
