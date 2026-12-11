@@ -4,7 +4,7 @@ id: "REP-0001"
 type: "test_report"
 title: "Test execution witness report"
 project: "kxm"
-status: "approved" # draft | approved | archived
+status: "approved" # draft | approved | archived | blocked
 owner: "@verifier"
 created: "2026-09-08"
 updated: "2026-09-08"

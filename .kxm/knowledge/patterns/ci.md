@@ -2,7 +2,7 @@
 title: CI conventions
 summary: What runs on a pull request, what runs after merge, and when Windows lanes run.
 tags: [ci, tests, windows]
-updated: "2026-10-21"
+updated: "2026-12-11"
 sources:
   - .github/workflows/ci.yml
   - .github/workflows/e2e.yml
@@ -11,6 +11,7 @@ sources:
   - docs/contributing/ci-and-release.md
   - docs/audits/2026-10-gap-audit.md
   - scripts/check-plan-links.mjs
+  - scripts/check-doc-schema.mjs
 ---
 
 # CI conventions
@@ -29,7 +30,7 @@ A code pull request runs:
 
 | Lane | What |
 |---|---|
-| Docs lint | `npm run lint:docs` (markdownlint and the `plans/` relative-link check) and `npm run check:versions` |
+| Docs lint | `npm run lint:docs` (markdownlint, the `plans/` relative-link check, and `kxm.doc.v1` frontmatter validation) and `npm run check:versions` |
 | Engine | `engine.test.ts` in two shards, Linux Node 24 |
 | Unit | `serial`, `light-1`, and `light-2` on Linux Node 24 |
 | Python | Python 3.13 contracts against PostgreSQL 17 |

@@ -4,7 +4,7 @@ id: "TEST-0001"
 type: "test_plan"
 title: "Test plan: <feature or refactor>"
 project: "kxm"
-status: "draft" # draft | in_review | approved | superseded | archived
+status: "draft" # draft | in_review | approved | superseded | archived | blocked
 owner: "@owner"
 created: "2026-09-08"
 updated: "2026-09-08"

@@ -20,8 +20,9 @@ docs page, use the page template in
    `artifact:<path>@sha256:<digest>`.
 4. **Use the context vocabulary.** The `authority`, `confidence`, `summary` and
    `tags` fields use the same values as KXM context items, so an indexer can
-   weigh an artifact. No KXM code reads this frontmatter today, and no JSON
-   Schema validates `kxm.doc.v1` yet.
+   weigh an artifact. `schemas/doc.schema.json` validates `kxm.doc.v1`
+   frontmatter. Status is `draft`, `in_review`, `approved`, `blocked`,
+   `superseded`, or `archived`.
 
 ## Templates
 
