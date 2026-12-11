@@ -49,7 +49,7 @@ const SUBCOMMANDS: Record<string, string[]> = {
   workflow: ["list", "get", "checkpoint", "record", "wait", "signal", "start", "export", "add", "remove", "modify", "definitions"],
   gate: ["validate", "artifacts-exist", "degrade", "signal", "github"],
   context: ["get", "recall", "state", "episode", "promote", "explain", "wiki-compile", "wiki-lint"],
-  skills: ["create", "evaluate", "promote", "reject", "list", "verify"],
+  skills: ["create", "evaluate", "promote", "reject", "list", "verify", "audit"],
   memory: ["brief", "note", "sync"],
   routing: ["report", "benchmark"],
   hub: ["view", "start", "stop", "bind", "unbind"],
@@ -150,7 +150,7 @@ _kxm() {
     'gate:Validate definitions and operate evidence gates'
     'improve:Propose coded-repeat candidates from routing records'
     'context:KXM context operating-system queries'
-    'skills:Governed skill candidate lifecycle'
+    'skills:Governed skill lifecycle and skill-directory audit'
     'memory:Harness-agnostic Git memory operations'
     'routing:Routing telemetry and behavioral comparisons'
     'hub:Start, inspect, and stop the local KXM hub'

@@ -26,7 +26,7 @@ These are KXM's routing rules. The code enforces them in layers: the Pi native-v
    - Go to step 8.
 6. **If the vendor has no native harness, use Pi with a provider prefix.** Prefer the vendor's own plan provider when Pi has one authenticated, for example `qwen-token-plan/…` or `zai-coding-cn/…`. Otherwise use an allowlisted aggregator: `openrouter/…` or `nous-portal/…`.
 7. **Check Pi readiness for that exact provider.** `pi auth check` must report `ready`. KXM runs this check itself before every Pi dispatch.
-8. **Confirm admission before you dispatch.** The selector must be under `admitted` in `.kxm/routes.yaml` and not under `disabled`. If `.kxm/roles/<role>.yaml` exists, the selector must also be in that roster. If the route is not admitted, stop: admission is a reviewed project decision, recorded in `.kxm/routes.yaml`.
+8. **Confirm admission, including the tool-call canary, before you dispatch.** The selector must be under `admitted` in `.kxm/routes.yaml` and not under `disabled`. If `.kxm/roles/<role>.yaml` exists, the selector must also be in that roster. A route that will write also has to pass [`kxm routes check <selector>`](cli-reference.md#kxm-routes-check). That command is the live tool-call canary: it spawns the route once, in a scratch checkout, with the edit profile, and asks it to write `canary.txt` containing a nonce. It passes only when the worktree witness shows that file changed to the nonce. A model that prints the file as text fails, which is the failure a catalog `supported_parameters` entry of `tools` does not catch. The command writes a `kxm.route-canary.v1` file under `plans/evidence/` and does not edit `.kxm/routes.yaml`. A harness with no audited edit profile cannot pass the canary, so it is not a writer. If the route is not admitted, or the writer canary fails, stop: admission is a reviewed project decision, recorded in `.kxm/routes.yaml`.
 
 | Vendor has a native harness? | Native harness in `kxm harness list` | Harness hosts X? | Route KXM should take |
 |---|---|---|---|
@@ -47,6 +47,8 @@ kxm harness list
 pi auth check --provider openrouter --json --no-refresh
 # Admitted and disabled routes
 kxm routes list
+# Live tool-call canary for a writer selector. Exit is non-zero on failure.
+kxm routes check openrouter/qwen/qwen3.7-plus
 # One role's roster
 kxm role get writer
 ```
@@ -148,6 +150,7 @@ schema: kxm.role.v2
 id: writer
 purpose: writer
 permission: edit
+outputStyle: terse
 description: Primary implementation agent.
 # Rotation priority = order. Effort default: medium for implementation.
 roster:
@@ -301,6 +304,8 @@ No product producer writes `metered` today. Subscription runs are `unmetered` be
 - The harness is `claude` and the token counts are complete. The Runtime runs every harness, Pi included, through the one-shot producer, which estimates only for `claude`. The package also ships a long-lived Pi producer that estimates for any provider, but nothing in the Runtime calls it today.
 
 `kxm routing report` groups records by harness, model, effort and role. It ranks routes by quality first (Pass%, then Rwk%), then by cost per accepted attempt. Among routes of equal quality, a route with any unknown-cost attempt ranks after every route without one, because its cost is unknown. Its `$/Acc` prints `-` instead of a partial sum, and the `*` in the `Unk` column marks it. Read `Unm` and `Unk` before you trust `$/Acc`.
+
+`kxm routing report --by-stage` adds a loop-value section for each stage that sent work back and for each rework edge, such as `reviewer-arch->writer`. It reports how many times the edge fired, the fraction whose next attempt reached a verify pass, the median added latency, and the added cost when a metered cost was recorded. Older records with no edge show as `unknown`. The section measures loops and leaves the workflow's transition budgets unchanged. See [Routing](../contracts/routing.md) and [`kxm routing report`](cli-reference.md#kxm-routing-report).
 
 The `Quota` column counts attempts whose metadata looks quota-exhausted. The column does not choose a route, and quota is not an `onError` class. The report has no provider column, so the `Harness` column is what tells you native from Pi.
 
@@ -509,6 +514,8 @@ Each of those is a fail-closed stop, or a new admission decision.
 | `providerMetadata.priceCatalogStale: true`, and there is no `listCostUsd`. | `.kxm/prices.yaml` is not dated today, or no row matches the route's provider. | Edit `.kxm/prices.yaml` by Git review: add a row for the provider, then update `date` and `sha256`. The loader refuses a hash mismatch. |
 | `kxm routing report --equivalent-list-cost` shows list prices although runs record `priceCatalogStale`. | The report loads the catalog without the date check, so it can price with a stale catalog. | Check the catalog `date` before you rely on the `ListEquiv($)` column. |
 | `kxm routes admit --model <id> --dry-run` prints `select a model from the refreshed inventory`. | The id is not in `.kxm/models/inventory.yaml`: the inventory is stale, or the id is a selector it never carries. | Refresh with `kxm models refresh`. If the id still is not listed, admit it by a Git-reviewed edit. |
+| `kxm routes check <selector>` exits 1 with `canary_unchanged`. | The model described `canary.txt` instead of writing it. A catalog `tools` flag does not catch this. | Do not admit the selector as a writer. The evidence file under `plans/evidence/` records the failure. |
+| `kxm routes check <selector>` exits 1 with `writer_profile_unaudited`. | The route's harness has no audited edit profile (`claude`, `codex`, `agy`, and `kimi`). | Use that harness for read-only work. A writer needs `pi` or `grok`. |
 | A model your harness lists is missing from the inventory, or the inventory has ids like `You` and `Default`. | The inventory is old, or the `grok models` parser took the first word of a non-model line. | Run `kxm models refresh`, then check the harness's own list. Do not treat inventory rows as auth or dispatch evidence. |
 
 The fix commands referenced in the table:
@@ -522,6 +529,7 @@ pi auth check --provider nous-portal --json --no-refresh
 pi list
 pi --list-models nous-portal
 kxm routes admit --model <id>
+kxm routes check <selector>
 kxm models refresh
 kxm routing report --equivalent-list-cost
 ```

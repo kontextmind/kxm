@@ -8,6 +8,10 @@
   "properties": {
     "schema": { "const": "kxm.workflow.v1" },
     "description": { "type": "string", "maxLength": 4000 },
+    "outputStyle": {
+      "description": "One-shot length guidance for every agent step. Overrides the role when set. Omitted means the role value, or terse when the role also omits it.",
+      "enum": ["terse", "default"]
+    },
     "coordinator": { "$ref": "common.schema.json#/$defs/identifier" },
     "aliases": {
       "type": "array",

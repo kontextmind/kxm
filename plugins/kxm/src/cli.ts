@@ -125,11 +125,13 @@ cmdBackup,
   cmdRouteList,
   cmdVisionAssert,
   cmdRouteCount,
+  cmdRouteCheck,
   cmdModelInventoryRefresh,
   cmdKxmRuntime,
 } from "./cli/project.ts";
 
 import { cmdPluginInstall } from "./cli/plugins.ts";
+import { cmdSkillsAudit } from "./cli/skills-audit.ts";
 import { cmdDocsBuild, cmdDocsServe } from "./cli/docs.ts";
 
 import {
@@ -231,7 +233,7 @@ const DRY_RUN_COMMANDS: ReadonlySet<string> = new Set([
   "improve report",
   "context get", "context recall", "context state", "context episode", "context promote", "context explain",
   "context wiki-compile", "context wiki-lint",
-  "skills create", "skills evaluate", "skills promote", "skills reject", "skills list", "skills verify",
+  "skills create", "skills evaluate", "skills promote", "skills reject", "skills list", "skills verify", "skills audit",
   "memory brief", "memory note", "memory sync",
   "routing report", "routing benchmark",
   "ssh info", "ssh run", "ssh file", "ssh close",
@@ -751,10 +753,11 @@ function createProgram(ctx: CliContext, result: { code: number }, argv: readonly
       result.code = await cmdModelInventoryRefresh(runtimeFrom(ctx, this));
     });
 
-  const routesCmd = addGlobalOptions(program.command("routes").description("Admit or disable verified model routes"));
+  const routesCmd = addGlobalOptions(program.command("routes").description("Admit, disable, or canary-check model routes"));
   routesCmd.helpCommand("help", "Show routes help");
   addGlobalOptions(routesCmd.command("list").description("List route decisions")).action(async function routesListAction(this: Command) { result.code = await cmdRouteList(runtimeFrom(ctx, this)); });
   addGlobalOptions(routesCmd.command("count").description("Count admitted and disabled routes")).action(async function routesCountAction(this: Command) { result.code = await cmdRouteCount(runtimeFrom(ctx, this)); });
+  addGlobalOptions(routesCmd.command("check").description("Run a live tool-call canary for one model route").argument("<selector>", "Route id, alias, or model selector")).action(async function routesCheckAction(this: Command, selector: string) { result.code = await cmdRouteCheck(runtimeFrom(ctx, this), selector); });
   for (const status of ["admit", "disable"] as const) {
     addGlobalOptions(routesCmd.command(status).description(`${status === "admit" ? "Admit" : "Disable"} a model route from the inventory`)).option("--model <id>", "Exact model id; omit to choose interactively").action(async function routeChangeAction(this: Command, options: { model?: string }) { result.code = await cmdRouteChange(runtimeFrom(ctx, this), status === "admit" ? "admitted" : "disabled", options.model); });
   }
@@ -1278,7 +1281,7 @@ function createProgram(ctx: CliContext, result: { code: number }, argv: readonly
       result.code = await cmdContextWikiLint(runtimeFrom(ctx, this), project);
     });
 
-  const skills = addGlobalOptions(program.command("skills").description("Governed skill candidate lifecycle"));
+  const skills = addGlobalOptions(program.command("skills").description("Governed skill candidate lifecycle and skill-directory audit"));
   skills.helpCommand("help", "Show skills help");
   addGlobalOptions(skills.command("create").description("Submit a skill candidate from verified episodes"))
     .requiredOption("--file <path>", "SKILL.md content file")
@@ -1330,6 +1333,11 @@ function createProgram(ctx: CliContext, result: { code: number }, argv: readonly
     .action(async function skillsVerifyAction(this: Command, skillId: string, options: { state: string }) {
       result.code = await cmdSkillsVerify(runtimeFrom(ctx, this), skillId, options);
     });
+  addGlobalOptions(skills.command("audit").description("Audit a skill directory for unreferenced files, executables, hooks, suspicious patterns, and a missing provenance pin"))
+    .argument("[path]", "Skill directory, or a parent of skill directories")
+    .action(async function skillsAuditAction(this: Command, skillPath?: string) {
+      result.code = await cmdSkillsAudit(runtimeFrom(ctx, this), typeof skillPath === "string" ? skillPath : undefined);
+    });
 
   const memory = addGlobalOptions(program.command("memory").description("Harness-agnostic Git memory operations"));
   memory.helpCommand("help", "Show memory help");
@@ -1356,8 +1364,9 @@ function createProgram(ctx: CliContext, result: { code: number }, argv: readonly
     .option("-f, --file <path>", "Read only this telemetry or event log JSONL file (default: this project's Runtime event store plus workspace telemetry)")
     .option("-l, --equivalent-list-cost", "Include equivalent list price column using price catalog")
     .option("--list-prices", "Alias for --equivalent-list-cost")
+    .option("--by-stage", "Add per-stage and rework-edge loop value: transition count, next-attempt verify pass, median added latency, and added cost")
     .option("--prices <path>", "Path to price catalog (default: .kxm/prices.yaml)")
-    .action(async function routingReportAction(this: Command, options: { file?: string; equivalentListCost?: boolean; listPrices?: boolean; prices?: string }) {
+    .action(async function routingReportAction(this: Command, options: { file?: string; equivalentListCost?: boolean; listPrices?: boolean; prices?: string; byStage?: boolean }) {
       result.code = await cmdRoutingReport(runtimeFrom(ctx, this), options);
     });
   addGlobalOptions(routing.command("benchmark").description("Dedicated offline benchmark for side-by-side model comparison (Decision Q12)"))

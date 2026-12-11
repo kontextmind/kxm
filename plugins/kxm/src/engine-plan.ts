@@ -33,7 +33,7 @@ const REVISION_REQUIRED = ["config", "executorPolicy", "toolPolicy", "memory"] a
 const PROJECT_LIMIT_REQUIRED = ["maxConcurrentRuns"] as const;
 const PROJECT_LIMIT_OPTIONAL = ["maxRunDurationMs", "maxAgentTimeMs", "agentStepTimeoutMs"] as const;
 const PLAN_REQUIRED = ["schema", "workflowId", "coordinator", "limits", "transitionBudget", "hasBackEdges", "entryStepId", "order", "steps", "requirePlanHash"] as const;
-const PLAN_OPTIONAL = ["sourcePath", "reproOracle", "planHash"] as const;
+const PLAN_OPTIONAL = ["sourcePath", "outputStyle", "reproOracle", "planHash"] as const;
 const LIMIT_OPTIONAL = ["maxTransitions", "maxRunDurationMs", "maxAgentTimeMs", "maxModelCost", "currency"] as const;
 const STEP_REQUIRED = [
   "id",
@@ -394,6 +394,11 @@ function freezeGates(gates: KxmPinnedGates): KxmPinnedGates {
   });
 }
 
+function asOutputStyle(value: unknown, runId: string): "terse" | "default" {
+  if (value === "terse" || value === "default") return value;
+  throw runtimeError("run_plan_corrupt", runId, "outputStyle must be terse or default");
+}
+
 function parseCompiledPlan(raw: unknown, runId: string): KxmCompiledPlan {
   const value = asObject(raw, runId, "compiled plan");
   assertExactKeys(value, PLAN_REQUIRED, PLAN_OPTIONAL, runId, "compiled plan");
@@ -431,6 +436,7 @@ function parseCompiledPlan(raw: unknown, runId: string): KxmCompiledPlan {
     schema: KXM_COMPILED_WORKFLOW_SCHEMA,
     workflowId: asString(value.workflowId, runId, "workflowId"),
     ...(value.sourcePath !== undefined ? { sourcePath: asStringAllowEmpty(value.sourcePath, runId, "sourcePath") } : {}),
+    ...(value.outputStyle !== undefined ? { outputStyle: asOutputStyle(value.outputStyle, runId) } : {}),
     coordinator: asString(value.coordinator, runId, "coordinator"),
     limits,
     transitionBudget: asCount(value.transitionBudget, runId, "transitionBudget"),

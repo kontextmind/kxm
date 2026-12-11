@@ -4,7 +4,7 @@ id: "PM-0001"
 type: "postmortem"
 title: "Incident postmortem: <incident title>"
 project: "kxm"
-status: "draft" # draft | in_review | approved | superseded | archived
+status: "draft" # draft | in_review | approved | superseded | archived | blocked
 owner: "@incident-lead"
 created: "2026-09-08"
 updated: "2026-09-08"

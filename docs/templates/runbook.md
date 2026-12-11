@@ -4,7 +4,7 @@ id: "RB-0001"
 type: "runbook"
 title: "Operational runbook title"
 project: "kxm"
-status: "draft" # draft | in_review | approved | superseded | archived
+status: "draft" # draft | in_review | approved | superseded | archived | blocked
 owner: "@ops"
 created: "2026-09-08"
 updated: "2026-09-08"

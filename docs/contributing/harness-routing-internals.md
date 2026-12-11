@@ -21,6 +21,7 @@ id: writer
 purpose: writer
 permission: edit
 description: Primary implementation agent.
+outputStyle: terse
 skills: []
 roster:
   - route: grok-grok-4-7

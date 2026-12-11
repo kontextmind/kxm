@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import { applyRestorePlan, createBackup, databaseError, planBackup, planRestore, type RestorePlan } from "../database.ts";
 import { readLiveHubClaim } from "../hub-autostart.ts";
 import { refreshModelInventory } from "../model-inventory.ts";
+import { runRouteCanary, type RouteCanaryRequest } from "../route-canary.ts";
 import { listInventoryModels, listRoleBindings, loadRoutePolicy, rolesForInventoryModel, setRouteState, updateRouteState } from "../routes.ts";
 import { runVisionGate } from "../vision-gate.ts";
 import {
@@ -925,6 +926,44 @@ export async function cmdRouteCount(runtime: Runtime): Promise<number> {
   const summary = `${policy.admitted.length} admitted / ${policy.disabled.length} disabled`;
   print(runtime.io, runtime.json, { ok: true, command: "routes count", admitted: policy.admitted.length, disabled: policy.disabled.length, summary }, summary);
   return 0;
+}
+
+/** Live tool-call canary. Does not admit the route or edit `.kxm/routes.yaml`. */
+export async function cmdRouteCheck(
+  runtime: Pick<Runtime, "io" | "json" | "dirs" | "env">,
+  selector: string,
+  deps?: Pick<RouteCanaryRequest, "spawnProcess" | "probeHarness" | "now">,
+): Promise<number> {
+  const report = await runRouteCanary({
+    projectRoot: runtime.dirs.workdir,
+    selector,
+    env: runtime.env,
+    ...(deps?.spawnProcess ? { spawnProcess: deps.spawnProcess } : {}),
+    ...(deps?.probeHarness ? { probeHarness: deps.probeHarness } : {}),
+    ...(deps?.now ? { now: deps.now } : {}),
+  });
+  print(
+    runtime.io,
+    runtime.json,
+    {
+      ok: report.ok,
+      command: "routes check",
+      selector: report.selector,
+      ...(report.error ? { error: report.error } : {}),
+      ...(report.route ? { route: report.route } : {}),
+      ...(report.model ? { model: report.model } : {}),
+      ...(report.harness ? { harness: report.harness } : {}),
+      ...(report.result ? { result: report.result } : {}),
+      reason: report.reason,
+      ...(report.authoringWitness ? { authoringWitness: report.authoringWitness } : {}),
+      ...(report.evidencePath ? { evidence: report.evidencePath } : {}),
+      ...(report.timestamp ? { timestamp: report.timestamp } : {}),
+    },
+    report.ok
+      ? `pass ${report.route} ${report.model} (${report.harness})\n${report.reason}\nevidence: ${report.evidencePath}`
+      : `fail ${report.selector}: ${report.reason}${report.evidencePath ? `\nevidence: ${report.evidencePath}` : ""}`,
+  );
+  return report.exitCode;
 }
 
 export interface VisionAssertOptions {

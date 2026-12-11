@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.kxm.dev/doc.schema.json",
+  "title": "KXM document frontmatter v1",
+  "description": "YAML frontmatter for Markdown artifacts that declare schema kxm.doc.v1. Plans and the artifact templates use draft, in_review, approved, superseded, archived, and blocked. Architecture decision records also use proposed, accepted, deprecated, and rejected.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "type",
+    "title",
+    "project",
+    "status",
+    "owner",
+    "created",
+    "updated",
+    "authority",
+    "confidence",
+    "summary",
+    "tags",
+    "related"
+  ],
+  "properties": {
+    "schema": { "const": "kxm.doc.v1" },
+    "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "type": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+    "project": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "status": {
+      "enum": [
+        "draft",
+        "in_review",
+        "approved",
+        "superseded",
+        "archived",
+        "blocked",
+        "proposed",
+        "accepted",
+        "deprecated",
+        "rejected"
+      ]
+    },
+    "owner": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "created": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "updated": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "authority": {
+      "enum": ["policy", "instruction", "evidence", "hypothesis", "decision"]
+    },
+    "confidence": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+      "maxItems": 64
+    },
+    "related": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+      "maxItems": 128
+    },
+    "depends_on": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+      "maxItems": 64
+    },
+    "blocked_by": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+      "maxItems": 64
+    },
+    "details": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  }
+}

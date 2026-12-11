@@ -154,6 +154,22 @@ Skill text may shape behavior. It never grants a tool, a permission or an approv
 - A journal `skill-candidate` entry records that a procedure worked. Its own approval lifecycle is separate: approving the entry does not create a governed skill. See [Continuous improvement](continuous-improvement.md#governed-promotion-of-journal-entries).
 - `kxm improve` can propose a governed skill for a repeated planning, review or repro step. Its diff is a starting point; submit the result with `kxm skills create`.
 
+## Audit a directory before import
+
+`kxm skills audit` is a read of a directory, not a step in the candidate lifecycle. Use it before you copy a skill or plugin that did not originate in this repository. The intake review is [Review a third-party skill or plugin](../contributing/third-party-skills.md).
+
+```bash
+kxm skills audit path/to/skill
+```
+
+Expected output when nothing high remains:
+
+```text
+audited 1 skill(s), 0 high finding(s)
+```
+
+A remaining high finding exits 1. `--json` prints the same report. Pass `--dry-run` for the same read.
+
 ## Troubleshooting
 
 | Message | Cause | Fix |
@@ -170,4 +186,5 @@ Skill text may shape behavior. It never grants a tool, a permission or an approv
 - See how skills sit beside memory and state in a packet: [Context and memory](context-and-memory.md)
 - Find which steps keep repeating: [Continuous improvement](continuous-improvement.md#coded-repeats-kxm-improve)
 - The skills that ship with KXM: [Agent skills](agent-skills.md)
+- Import a directory from outside the repository: [Review a third-party skill or plugin](../contributing/third-party-skills.md)
 - Every flag: [CLI reference](../reference/cli-reference.md)

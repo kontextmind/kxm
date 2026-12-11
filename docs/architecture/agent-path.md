@@ -14,6 +14,17 @@ a checkout fingerprint, invokes the producer, then fingerprints again
 does not change the tree cannot stay `passed`. A read-only step that changes
 the tree cannot stay `passed`.
 
+The one-shot producer appends length guidance before the JSON outcome suffix.
+`outputStyle: terse` (the default for a new dispatch) tells a writer not to
+restate the task, narrate steps, or shorten code and diffs, and tells
+`reviewer-arch` and `reviewer-cli` to report findings as bullets with
+`file:line` while keeping every required finding field. `outputStyle: default`
+omits that paragraph and leaves the outcome suffix, including its concise
+summary, unchanged. Set it on the role or on the workflow. A workflow value
+overrides the role and is pinned with the compiled plan, so one run can be
+compared with another. The routing record stores `outputStyle`, and
+`kxm routing report` groups on it and shows median `tokensOut`.
+
 When the step's role lists the failure on `policy.fallback.onError`, a
 walkable producer error is redispatched on the next admitted route before the
 attempt settles. The engine records `routing.route_switched` and logs

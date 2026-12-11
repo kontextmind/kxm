@@ -403,7 +403,7 @@ Markdown pages compiled from a project's context records by `kxm context wiki-co
 
 ### Admission
 
-The decision that a [route](#route) may run live. `kxm routes admit` lists it under `admitted` in `.kxm/routes.yaml`, and `kxm routes disable` blocks it. A live [drive](#drive) refuses an unadmitted route with `producer_route_not_admitted`.
+The decision that a [route](#route) may run live. `kxm routes admit` lists it under `admitted` in `.kxm/routes.yaml`, and `kxm routes disable` blocks it. A writer admission also needs a passing [`kxm routes check`](reference/cli-reference.md#kxm-routes-check) canary; a catalog `tools` flag is not that check. A live [drive](#drive) refuses an unadmitted route with `producer_route_not_admitted`.
 
 ### Agent definition
 
@@ -419,7 +419,7 @@ A [trust diff](#trust-diff) change that widens what agents may do, such as a new
 
 ### Role
 
-A `kxm.role.v2` definition in `.kxm/roles/`, managed with `kxm role`, that describes a seat such as `planner`, `writer` or `verifier` and its model roster. When a role file exists, a Runtime step that uses the role may run only routes in its roster.
+A `kxm.role.v2` definition in `.kxm/roles/`, managed with `kxm role`, that describes a seat such as `planner`, `writer` or `verifier` and its model roster. When a role file exists, a Runtime step that uses the role may run only routes in its roster. Optional `outputStyle` (`terse` or `default`) chooses the one-shot length guidance; omitted means `terse`, and a workflow value overrides it.
 
 ### Roster
 

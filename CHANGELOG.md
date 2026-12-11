@@ -6,6 +6,58 @@ All notable user-facing changes are documented here. The project follows [Semant
 
 ### Added
 
+- **`kxm.doc.v1` accepts `blocked` as a document status.**
+  Plans and artifact templates may use `blocked` with `draft`, `in_review`,
+  `approved`, `superseded`, and `archived`. `schemas/doc.schema.json` is the
+  frontmatter schema, and docs lint checks every file that declares it.
+  Decision records keep `proposed`, `accepted`, `deprecated`, and `rejected`.
+  `plans/plan-pi-context-trimming.md` stays `blocked`.
+
+- **One-shot writer and reviewer prompts can ask for terse output.**
+  A new dispatch uses `outputStyle: terse` unless the role or the workflow
+  sets `default`. Terse tells a writer not to restate the task or shorten
+  code and diffs, and tells both reviewers to report findings as bullets
+  with `file:line` while keeping required finding fields. The JSON outcome
+  suffix is unchanged. `kxm routing report` groups records by `outputStyle`
+  and shows median `tokensOut`, so the two styles can be compared. The
+  writer lineup is unchanged.
+
+- **`kxm routes check <selector>` is a live tool-call canary.**
+  It spawns the route once in a scratch checkout with the edit profile and
+  passes only when the worktree witness shows `canary.txt` changed to the
+  expected nonce. Text that describes the file fails. The command writes
+  `kxm.route-canary.v1` evidence under `plans/evidence/`, honors `--json`,
+  and exits non-zero on failure. It does not edit `.kxm/routes.yaml`, and it
+  does not run on dispatch. A catalog `tools` flag is not this check.
+
+- **Third-party skill intake and `kxm skills audit`.**
+  [Review a third-party skill or plugin](docs/contributing/third-party-skills.md)
+  is the checklist for importing a skill or plugin that did not originate in
+  this repository: original maintainer, exact commit SHA, diff review, every
+  bundled file justified, no trust in a signature on one file, no unjustified
+  network or credential access, and a fresh review on update. `kxm skills audit [path]`
+  reports unreferenced files, executables, binaries, hooks, install scripts,
+  suspicious patterns, and a missing pin. `--json` prints the report. A remaining
+  high-severity finding exits 1. Declared suite skills stay first-party, pinned
+  by the commit of this repository.
+
+- **`kxm routing report --by-stage` shows whether a rework loop reached verify.**
+  For each stage that sent work back, and for each rework edge such as
+  `reviewer-arch->writer`, the report counts transitions, the fraction whose
+  next attempt reached a verify pass, the median added latency, and the added
+  cost when a metered cost was recorded. New routing records store
+  `transitionFrom` and `transitionOutcome`. The event store already records
+  `step.transitioned`, and the report joins those events. Older records with
+  no edge show as `unknown`. Workflow transitions are unchanged.
+
+- **Pi in-session context trimming stays on the harness default.**
+  Pi 1.7.0 has no spawn flag for a last-N tool-call window or a running
+  summary of evicted calls. Oh My Pi can load a one-run `--config` file, and
+  that file still sets a token budget. No route default and no writer lineup
+  changed. The sources and the blocked design are
+  `plans/evidence/pi-omp-context-compaction-2026-12-10.md` and
+  `plans/plan-pi-context-trimming.md`.
+
 - **OpenRouter model prices and the inventory refresh weekly.**
   `.github/workflows/refresh-models.yml` runs Monday at 13:00 UTC, or on
   demand, and opens one pull request on `automation/model-refresh` when

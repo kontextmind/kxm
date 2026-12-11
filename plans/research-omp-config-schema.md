@@ -7,7 +7,7 @@ project: "kxm"
 status: "draft"
 owner: "kxm"
 created: "2026-09-25"
-updated: "2026-10-01"
+updated: "2026-12-11"
 authority: "hypothesis"
 confidence: "verified"
 summary: "Reference for omp 18.3.1 config: config.yml settings (modelRoles, retry.fallbackChains, task.*, plan, prewalk, advisor, providers), models.yml provider and model schema, agent markdown frontmatter, rules, commands, prompts, hooks, mcp.json, plugin.json, and the absence of a declarative workflow file. Each surface is explained key by key with an example and mapped onto the KXM file that plays the same part. Read from the installed package source, not from docs."
@@ -21,6 +21,7 @@ related:
   - plan-usage-cost-quota-tracking.md
   - plan-workflow-modes-selective-loading.md
   - history/plan-role-configuration-governance.md
+  - plan-pi-context-trimming.md
 depends_on: []
 blocked_by: []
 details:

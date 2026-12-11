@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -8,10 +8,16 @@ import {
   BEHAVIORAL_HASH_VERSION,
   ROUTING_RECORD_SCHEMA,
   behavioralConfigHash,
+  buildLoopValue,
   compareRoutingRecords,
+  formatRoutingReport,
+  generateRoutingReport,
   groupByBehavior,
   parseRoutingRecord,
+  parseRoutingRecordV2,
+  transitionLinkFromPayloads,
   type RoutingRecord,
+  type RoutingRecordV2,
 } from "../../plugins/kxm/src/routing.ts";
 import { appendTelemetry, readRoutingRecords, readTelemetry, telemetryPath } from "../../plugins/kxm/src/telemetry.ts";
 
@@ -284,6 +290,253 @@ test("kxm routing report aggregates telemetry by behavioral configuration", asyn
     assert.ok(textStdout.includes("Harness"));
     assert.ok(textStdout.includes("Model"));
     assert.ok(textStdout.includes("Pass%"));
+    assert.equal(textStdout.includes("Loop value by stage"), false);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+const LOOP_HASH = "ab".repeat(32);
+
+function loopRecord(overrides: Record<string, unknown> = {}): RoutingRecordV2 {
+  return parseRoutingRecordV2({
+    schema: "kxm.routing-record.v2",
+    recordedAt: "2026-09-01T00:00:00.000Z",
+    project: "kxm",
+    runId: "run_loop",
+    stepId: "writer",
+    assignmentId: "asg_loop",
+    attemptId: "att_loop",
+    harness: "grok",
+    provider: "xai",
+    requestedModel: "grok-4.7",
+    effectiveModel: "grok-4.7",
+    behavioralSha256: LOOP_HASH,
+    latencyMs: 1000,
+    costBasis: "metered",
+    costUsd: 0.1,
+    retries: 0,
+    ...overrides,
+  });
+}
+
+test("loop value reads rework edges from record linkage and leaves older records unknown", () => {
+  const records = [
+    loopRecord({ attemptId: "att_writer_1", recordedAt: "2026-09-01T00:00:00.000Z", latencyMs: 500, costUsd: 0.05, finalOutcome: "accepted" }),
+    loopRecord({
+      attemptId: "att_writer_2",
+      recordedAt: "2026-09-01T00:01:00.000Z",
+      retries: 1,
+      latencyMs: 1000,
+      costUsd: 0.1,
+      transitionFrom: "reviewer-arch",
+      transitionOutcome: "failed",
+    }),
+    loopRecord({
+      attemptId: "att_review",
+      stepId: "reviewer-arch",
+      recordedAt: "2026-09-01T00:01:30.000Z",
+      retries: 0,
+      latencyMs: 200,
+      costUsd: 0.02,
+      transitionFrom: "writer",
+      transitionOutcome: "passed",
+    }),
+    loopRecord({
+      attemptId: "att_writer_3",
+      recordedAt: "2026-09-01T00:02:00.000Z",
+      retries: 2,
+      latencyMs: 3000,
+      costUsd: 0.2,
+      transitionFrom: "reviewer-arch",
+      transitionOutcome: "failed",
+    }),
+    loopRecord({
+      attemptId: "att_verify",
+      stepId: "verify",
+      recordedAt: "2026-09-01T00:03:00.000Z",
+      retries: 0,
+      latencyMs: 100,
+      costUsd: 0.01,
+      verifierOutcome: "passed",
+    }),
+    loopRecord({
+      attemptId: "att_old",
+      runId: "run_old",
+      recordedAt: "2026-08-01T00:00:00.000Z",
+      finalOutcome: "reworked",
+      latencyMs: 800,
+      costUsd: 0.5,
+    }),
+  ];
+
+  const omitted = generateRoutingReport(records, { now: () => "2026-09-02T00:00:00.000Z" });
+  assert.equal(omitted.loopValue, undefined);
+  assert.equal(omitted.totalAttempts, records.length);
+
+  const report = generateRoutingReport(records, { byStage: true, now: () => "2026-09-02T00:00:00.000Z" });
+  const edge = report.loopValue?.edges.find((row) => row.id === "reviewer-arch->writer");
+  assert.ok(edge);
+  assert.equal(edge.transitions, 2);
+  assert.equal(edge.verifyPassCount, 1);
+  assert.equal(edge.verifyUnknownCount, 0);
+  assert.equal(edge.verifyPassFraction, 0.5);
+  assert.equal(edge.medianAddedLatencyMs, 2000);
+  assert.equal(edge.addedCostUsd, 0.3);
+  assert.equal(edge.missingCostCount, 0);
+  assert.equal(report.loopValue?.edges.some((row) => row.id === "writer->reviewer-arch"), false);
+
+  const stage = report.loopValue?.stages.find((row) => row.id === "reviewer-arch");
+  assert.equal(stage?.transitions, 2);
+  assert.equal(stage?.toStage, "writer");
+  assert.equal(stage?.verifyPassFraction, 0.5);
+
+  const unknown = report.loopValue?.edges.find((row) => row.id === "unknown");
+  assert.equal(unknown?.fromStage, "unknown");
+  assert.equal(unknown?.transitions, 1);
+  assert.equal(unknown?.verifyPassFraction, null);
+  assert.equal(unknown?.medianAddedLatencyMs, null);
+  assert.equal(unknown?.addedCostUsd, null);
+  assert.equal(unknown?.missingCostCount, 1);
+
+  const text = formatRoutingReport(report);
+  assert.match(text, /Loop value by stage/);
+  assert.match(text, /reviewer-arch->writer/);
+  assert.match(text, /50\.0%/);
+  assert.match(text, /\$0\.3000/);
+});
+
+test("loop value nulls added cost when a next attempt has no metered cost", () => {
+  const records = [
+    loopRecord({
+      runId: "run_cost",
+      attemptId: "att_cost",
+      stepId: "writer",
+      recordedAt: "2026-09-01T00:04:00.000Z",
+      latencyMs: 4000,
+      costBasis: "unknown",
+      costUsd: null,
+      finalOutcome: "failed",
+      transitionFrom: "verify",
+      transitionOutcome: "implementation-failure",
+    }),
+  ];
+  const loop = buildLoopValue(records);
+  const edge = loop.edges.find((row) => row.id === "verify->writer");
+  assert.equal(edge?.transitions, 1);
+  assert.equal(edge?.verifyPassFraction, 0);
+  assert.equal(edge?.medianAddedLatencyMs, 4000);
+  assert.equal(edge?.addedCostUsd, null);
+  assert.equal(edge?.missingCostCount, 1);
+});
+
+test("loop value joins step.transitioned events to the next attempt", () => {
+  const records = [
+    loopRecord({ runId: "run_events", attemptId: "att_w1", eventSequence: 20, latencyMs: 1000, costUsd: 0.2, retries: 1 }),
+    loopRecord({ runId: "run_events", attemptId: "att_arch", stepId: "reviewer-arch", eventSequence: 40, latencyMs: 100, costUsd: 0.05, retries: 1 }),
+    loopRecord({ runId: "run_events", attemptId: "att_w2", eventSequence: 60, latencyMs: 2000, costUsd: 0.4, retries: 2 }),
+    loopRecord({
+      runId: "run_events",
+      attemptId: "att_verify_evt",
+      stepId: "verify",
+      eventSequence: 70,
+      latencyMs: 50,
+      costUsd: 0.01,
+      retries: 0,
+      verifierOutcome: "passed",
+    }),
+  ];
+  const report = generateRoutingReport(records, {
+    byStage: true,
+    now: () => "2026-09-02T00:00:00.000Z",
+    runTerminals: [{ runId: "run_events", status: "completed", sequence: 90 }],
+    stageTransitions: [
+      { runId: "run_events", fromStage: "reviewer-arch", toStage: "writer", outcome: "failed", sequence: 10 },
+      { runId: "run_events", fromStage: "writer", toStage: "reviewer-arch", outcome: "passed", sequence: 30 },
+      { runId: "run_events", fromStage: "reviewer-cli", toStage: "writer", outcome: "failed", sequence: 50 },
+      { runId: "run_events", fromStage: "verify", outcome: "passed", terminalStatus: "completed", sequence: 80 },
+    ],
+  });
+  const edges = report.loopValue?.edges ?? [];
+  assert.deepEqual(edges.map((row) => row.id), ["reviewer-arch->writer", "reviewer-cli->writer"]);
+  const first = edges[0]!;
+  assert.equal(first.verifyPassFraction, 0);
+  assert.equal(first.medianAddedLatencyMs, 1000);
+  assert.equal(first.addedCostUsd, 0.2);
+  const second = edges[1]!;
+  assert.equal(second.verifyPassFraction, 1);
+  assert.equal(second.medianAddedLatencyMs, 2000);
+  assert.equal(second.addedCostUsd, 0.4);
+  assert.equal(report.rows.length > 0, true);
+});
+
+test("transition link keeps the latest step.transitioned into the attempt", () => {
+  const link = transitionLinkFromPayloads([
+    { eventType: "step.entered", payload: { toStepId: "writer" } },
+    { eventType: "step.transitioned", payload: { fromStepId: "reviewer-cli", toStepId: "writer", outcome: "failed" } },
+    { eventType: "step.transitioned", payload: { fromStepId: "writer", toStepId: "reviewer-arch", outcome: "passed" } },
+    { eventType: "step.transitioned", payload: { fromStepId: "reviewer-arch", toStepId: "writer", outcome: "failed" } },
+  ], "writer");
+  assert.deepEqual(link, { transitionFrom: "reviewer-arch", transitionOutcome: "failed" });
+  assert.equal(transitionLinkFromPayloads([], "writer"), undefined);
+  const parsed = loopRecord({ transitionFrom: " reviewer-arch ", transitionOutcome: "failed" });
+  assert.equal(parsed.transitionFrom, "reviewer-arch");
+  assert.equal(parsed.transitionOutcome, "failed");
+  assert.equal(loopRecord({}).transitionFrom, undefined);
+});
+
+test("kxm routing report --by-stage prints loop value and includes it in JSON", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kxm-routing-stage-"));
+  try {
+    const logs = join(cwd, "logs");
+    mkdirSync(logs, { recursive: true });
+    const path = telemetryPath(logs);
+    const lines = [
+      loopRecord({
+        attemptId: "att_back",
+        recordedAt: "2026-09-01T00:01:00.000Z",
+        retries: 1,
+        latencyMs: 1500,
+        costUsd: 0.25,
+        transitionFrom: "reviewer-cli",
+        transitionOutcome: "failed",
+      }),
+      loopRecord({
+        attemptId: "att_pass",
+        stepId: "verify",
+        recordedAt: "2026-09-01T00:02:00.000Z",
+        retries: 0,
+        latencyMs: 80,
+        costUsd: 0.01,
+        verifierOutcome: "passed",
+      }),
+    ];
+    writeFileSync(path, `${lines.map((record) => JSON.stringify(record)).join("\n")}\n`);
+    const { runCli } = await import("../../plugins/kxm/src/cli.ts");
+    let stdout = "";
+    const exit = await runCli(["--json", "routing", "report", "--by-stage", "--file", path], {}, {
+      stdout: (text: string) => {
+        stdout += text;
+      },
+      stderr: () => undefined,
+    }, cwd);
+    assert.equal(exit, 0);
+    const body = JSON.parse(stdout) as { report: { loopValue?: { edges: Array<{ id: string; verifyPassFraction: number | null; addedCostUsd: number | null }> } } };
+    const edge = body.report.loopValue?.edges.find((row) => row.id === "reviewer-cli->writer");
+    assert.equal(edge?.verifyPassFraction, 1);
+    assert.equal(edge?.addedCostUsd, 0.25);
+
+    let text = "";
+    const textExit = await runCli(["routing", "report", "--by-stage", "--file", path], {}, {
+      stdout: (chunk: string) => {
+        text += chunk;
+      },
+      stderr: () => undefined,
+    }, cwd);
+    assert.equal(textExit, 0);
+    assert.match(text, /Loop value by rework edge/);
+    assert.match(text, /reviewer-cli->writer/);
+    assert.match(text, /100\.0%/);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }

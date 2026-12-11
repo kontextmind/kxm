@@ -104,7 +104,7 @@ kxm -V
 - Plan with `planned`: `backup`, `restore`, `config set`, `role add|remove|modify|resume`, `workflow add|remove|modify`, `goal create`, `task create|run|sync`, `memory note|sync`, `skills evaluate|promote|reject`, `context promote`, `context wiki-compile --out`, `auth token`, `session token`, `session brief`, and `ssh run|file|close`. Each prints its normal result plus `dryRun: true` and `planned`, a list of `{action, target}` entries whose `action` is `write`, `delete`, `move`, `request`, or `ssh`. Text mode prints `dry run: <summary>` and one indented `would <action> <target>` line per entry (`session brief` appends `dry run: would write <file>` lines to the brief instead).
 - Plan in their own shape (described in each section): `init`, `run`, `runs drive|cancel`, `docs build|serve`, `runtime start|stop|sync-retry`, `hub start|stop|bind|unbind`, `session start|stop`, `agent worker`, `dash`, `studio serve`, `models inventory-refresh`, `routes admit|disable`, `update`, `completion install`, `workflow start|signal|export|checkpoint|record|wait`, every `peer` subcommand, `gate degrade|signal`, `skills create`, `improve report`, and `config edit`. `config edit --dry-run` prints one plain frame and writes nothing. `gate github watch --dry-run` still polls GitHub but does not post the signal.
 - Read-only commands run as usual, without leaving a trace: a local SQLite store is opened without creating `-wal` or `-shm` files, and `runs status|list|receipt` only attach to a running Runtime supervisor. With no supervisor running they exit 2 with `dry_run_unsupported` instead of starting one. `context wiki-compile --dry-run` still asks the hub to compile, which is a read.
-- Refused: `kxm models` (the interactive screen), `kxm vision assert`, and `kxm prices acknowledge` exit 2 with `dry_run_unsupported`. The CLI keeps one list of the commands that answer `--dry-run` and refuses every other command the same way before it runs, so a command added without dry-run support fails closed.
+- Refused: `kxm models` (the interactive screen), `kxm vision assert`, `kxm prices acknowledge`, and `kxm routes check` exit 2 with `dry_run_unsupported`. The canary cannot be planned without spawning the route and writing evidence. The CLI keeps one list of the commands that answer `--dry-run` and refuses every other command the same way before it runs, so a command added without dry-run support fails closed.
 
 ```bash
 kxm config set user.theme light --dry-run
@@ -123,7 +123,7 @@ kxm models --dry-run --json
 {"schema":"kxm.cli-result.v1","ok":false,"command":"models","dryRun":true,"error":"dry_run_unsupported","detail":"this command cannot plan without making changes; rerun without --dry-run"}
 ```
 
-For this page, 63 `--dry-run` invocations (every command in the first list, the refusals, and a sample of the others) ran in a throwaway project seeded with a role, a global workflow, a task, a goal, a skill candidate with passing evaluations, a WAL-mode hub store, and a backup, with no harness CLIs on `PATH`. A digest of every file under the temporary root before and after showed nothing created, changed, or removed; no Runtime supervisor was started; and the hub saw only the wiki compile. Harness probes (`update`, `suggest`, `harness list`) run the installed harness CLIs to read their versions and login state, and those CLIs can write their own files: Codex creates `~/.codex/tmp/` whenever it runs.
+For this page, 63 `--dry-run` invocations (every command in the first list, the refusals, and a sample of the others) ran in a throwaway project seeded with a role, a global workflow, a task, a goal, a skill candidate with passing evaluations, a WAL-mode hub store, and a backup, with no harness CLIs on `PATH`. A digest of every file under the temporary root before and after showed nothing created, changed, or removed; no Runtime supervisor was started; and the hub saw only the wiki compile. Harness probes (`update`, `suggest`, `harness list`) run the installed harness CLIs to read their versions and login state, and those CLIs can write their own files: Codex creates `~/.codex/tmp/` whenever it runs. Those 63 invocations predate `kxm routes check`, which refuses `--dry-run` the same way.
 
 ### Exit codes
 
@@ -1196,7 +1196,7 @@ would refresh .kxm/models/inventory.yaml
 
 ## `kxm routes`
 
-Admits or disables model routes recorded in `.kxm/routes.yaml` (`kxm.routes.v2`) in `KXM_WORKDIR` or the current directory. A retired `.kxm/producers.yaml` makes these commands fail. None needs a hub.
+Admits, disables, or canary-checks model routes recorded in `.kxm/routes.yaml` (`kxm.routes.v2`) and `.kxm/models/` in `KXM_WORKDIR` or the current directory. A retired `.kxm/producers.yaml` makes these commands fail. None needs a hub. `routes check` does not write `.kxm/routes.yaml`.
 
 ### `kxm routes list`
 
@@ -1272,6 +1272,32 @@ kxm routes count
 ```text
 0 admitted / 0 disabled
 ```
+
+### `kxm routes check`
+
+```text
+kxm routes check <selector>
+```
+
+Runs a live tool-call canary for one model route. `<selector>` is a route id (`pi-qwen3-7-plus-openrouter`), an alias, or the model selector stored on that file (`openrouter/qwen/qwen3.7-plus`). The match is exact.
+
+The command resolves the route from `.kxm/models/<id>.yaml`, then spawns that harness once in a scratch git checkout with the edit profile. The prompt tells the model to write `canary.txt` containing a random nonce and to read it back. The canary passes only when `captureWorktreeWitness` / `applyAuthoringWitness` report the checkout changed and `canary.txt` contains that nonce. One trailing newline is accepted. The model's own `passed` text is not the pass signal: text that describes the file fails with `canary_unchanged`, and a different file body fails with `canary_nonce_mismatch`.
+
+It writes `plans/evidence/route-canary-<route>-<timestamp>-<id>.json` with schema `kxm.route-canary.v1`. Fields are `route`, `model`, `harness`, `timestamp`, `result` (`pass` or `fail`), and `reason`. The nonce is not written. The scratch checkout is removed. The command does not admit the route, and it does not edit `.kxm/routes.yaml` or a roster. It does not run on dispatch.
+
+The spawn bound is 120 seconds. Harnesses without an audited edit profile (`claude`, `codex`, `agy`, `kimi`) fail before spawn with `writer_profile_unaudited`. `--dry-run` is refused.
+
+No command-specific options. `--json` is the global flag.
+
+- Reads `.kxm/models/<id>.yaml`. Writes one evidence file under `plans/evidence/`. Calls the route's harness.
+- Exit 0 on pass. Exit 1 when the canary fails. Exit 2 when the selector is empty, unknown, ambiguous, or the model file is incomplete, and for `--dry-run`.
+- JSON keys: `selector`, `route`, `model`, `harness`, `result`, `reason`, `authoringWitness`, `evidence`, `timestamp`. Failures add `error` (`route_unresolved`, `route_ambiguous`, `route_incomplete`, `canary_evidence_unwritten`, or `dry_run_unsupported`). `ok: false` is printed on stderr.
+
+```bash
+kxm routes check openrouter/qwen/qwen3.7-plus --json
+```
+
+Not run here: a live check spends a model call. With no matching model file the command exits 2 and writes no evidence.
 
 ### `kxm routes admit`
 
@@ -1455,7 +1481,7 @@ kxm role get writer --json
 ```
 
 ```text
-{"schema":"kxm.cli-result.v1","ok":true,"command":"role get","roleId":"writer","scope":"local","filePath":"/work/kxm/.kxm/roles/writer.yaml","role":{"schema":"kxm.role.v2","id":"writer","purpose":"writer","permission":"edit","description":"Primary implementation agent.","skills":[],"roster":[{"route":"grok-grok-4-7","effort":"medium"},{"route":"pi-qwen3-7-plus-openrouter","effort":"medium"},{"route":"agy-gemini-4-argon-high","effort":"medium"},{"route":"agy-gemini-4-argon-medium","effort":"medium"},{"route":"agy-gemini-3-8-flash-medium","effort":"medium"},{"route":"agy-gemini-3-8-flash-high","effort":"medium"}]}}
+{"schema":"kxm.cli-result.v1","ok":true,"command":"role get","roleId":"writer","scope":"local","filePath":"/work/kxm/.kxm/roles/writer.yaml","role":{"schema":"kxm.role.v2","id":"writer","purpose":"writer","permission":"edit","description":"Primary implementation agent.","outputStyle":"terse","skills":[],"roster":[{"route":"grok-grok-4-7","effort":"medium"},{"route":"pi-qwen3-7-plus-openrouter","effort":"medium"},{"route":"agy-gemini-4-argon-high","effort":"medium"},{"route":"agy-gemini-4-argon-medium","effort":"medium"},{"route":"agy-gemini-3-8-flash-medium","effort":"medium"},{"route":"agy-gemini-3-8-flash-high","effort":"medium"}]}}
 ```
 
 Captured from this checkout with `node scripts/kxm.mjs role get writer --json`. The path is shortened to `/work/kxm`.
@@ -1465,7 +1491,7 @@ kxm role modify writer --add-skill kxm --dry-run --json
 ```
 
 ```text
-{"schema":"kxm.cli-result.v1","ok":true,"command":"role modify","roleId":"writer","id":"writer","role":{"schema":"kxm.role.v2","id":"writer","purpose":"writer","permission":"edit","description":"Primary implementation agent.","skills":["kxm"],"roster":[{"route":"grok-grok-4-7","effort":"medium"},{"route":"pi-qwen3-7-plus-openrouter","effort":"medium"},{"route":"agy-gemini-4-argon-high","effort":"medium"},{"route":"agy-gemini-4-argon-medium","effort":"medium"},{"route":"agy-gemini-3-8-flash-medium","effort":"medium"},{"route":"agy-gemini-3-8-flash-high","effort":"medium"}]},"filePath":"/work/kxm/.kxm/roles/writer.yaml","scope":"local","dryRun":true,"planned":[{"action":"write","target":"/work/kxm/.kxm/roles/writer.yaml"}]}
+{"schema":"kxm.cli-result.v1","ok":true,"command":"role modify","roleId":"writer","id":"writer","role":{"schema":"kxm.role.v2","id":"writer","purpose":"writer","permission":"edit","description":"Primary implementation agent.","outputStyle":"terse","skills":["kxm"],"roster":[{"route":"grok-grok-4-7","effort":"medium"},{"route":"pi-qwen3-7-plus-openrouter","effort":"medium"},{"route":"agy-gemini-4-argon-high","effort":"medium"},{"route":"agy-gemini-4-argon-medium","effort":"medium"},{"route":"agy-gemini-3-8-flash-medium","effort":"medium"},{"route":"agy-gemini-3-8-flash-high","effort":"medium"}]},"filePath":"/work/kxm/.kxm/roles/writer.yaml","scope":"local","dryRun":true,"planned":[{"action":"write","target":"/work/kxm/.kxm/roles/writer.yaml"}]}
 ```
 
 Add an existing route to a role's roster (Not run):
@@ -3564,6 +3590,34 @@ kxm skills verify skill_x --json
 skills verify failed: skill skill_x not found in promoted
 ```
 
+### `kxm skills audit`
+
+```text
+kxm skills audit [path]
+```
+
+Audit a skill directory, or each immediate child directory that contains `SKILL.md`. With no path, the command audits `plugins/kxm/skills` when that directory exists, and the current directory otherwise. It does not execute files or follow symlinks.
+
+| Option | Argument | Default | Description |
+|---|---|---|---|
+| `path` | `[path]` | the suite directory, or the current directory | Skill directory, or a parent of skill directories |
+
+- Reads only. `--dry-run` prints the same report. JSON keys: `root`, `skillCount`, `highCount`, `skills` (`path`, `name`, `provenance`, `findings`).
+- `provenance.status` is `pinned` (maintainer, `https` repository, 40-character lowercase `pinnedSha`), `first-party` (a suite skill declared in this package, `pin` `git-commit`), or `missing`.
+- Each finding has `severity` (`high` or `medium`), `rule`, `path`, optional `line`, `message`, `annotated`, and `reason` when an allow marker covers it. `highCount` counts high findings that are not annotated.
+- Exit 0 when `highCount` is 0, exit 1 when it is not, and exit 2 for a missing path, a non-directory, a symlink path, or a directory with no `SKILL.md` (`skill_audit_not_found`, `skill_audit_not_a_directory`, `skill_audit_symlink`, `skill_audit_no_skills`, `skill_audit_unreadable`).
+- The review steps are in [Review a third-party skill or plugin](../contributing/third-party-skills.md).
+
+```bash
+kxm skills audit path/to/skill --json
+```
+
+Expected output when the skill is pinned and every extra file is referenced:
+
+```text
+audited 1 skill(s), 0 high finding(s)
+```
+
 ## `kxm improve`
 
 Proposes coded-repeat candidates from this project's Runtime routing records and telemetry. `kxm improve` with no subcommand runs `improve report`.
@@ -3635,7 +3689,7 @@ Model and harness routing telemetry. No hub needed.
 ### `kxm routing report`
 
 ```text
-kxm routing report [-f <path>] [-l] [--prices <path>]
+kxm routing report [-f <path>] [-l] [--by-stage] [--prices <path>]
 ```
 
 Compare verified completion, cost, and rework per behavioral configuration. The table ranks routes quality-first with columns Harness, Model, Effort, Role, Att, Pass%, Rwk%, p50(ms), p95(ms), CtxTok, Metered($), $/Acc, Unm, Unk, Quota, and optionally ListEquiv($).
@@ -3647,6 +3701,7 @@ Without `--file` it reads the same sources as [`kxm improve report`](#kxm-improv
 | `-f`, `--file` | `<path>` | the Runtime stores, then workspace telemetry | Read only this telemetry or event log JSONL file (default: this project's Runtime event stores plus workspace telemetry) |
 | `-l`, `--equivalent-list-cost` | none | off | Include equivalent list price column using price catalog |
 | `--list-prices` | none | off | Alias for --equivalent-list-cost |
+| `--by-stage` | none | off | Add per-stage and rework-edge loop value (transition count, next-attempt verify pass, median added latency, added cost) |
 | `--prices` | `<path>` | `.kxm/prices.yaml` | Path to price catalog (default: .kxm/prices.yaml) |
 
 - Reads only. A price catalog that cannot be loaded is skipped silently.
@@ -3654,8 +3709,9 @@ Without `--file` it reads the same sources as [`kxm improve report`](#kxm-improv
 - A Runtime store or registry that exists but cannot be read exits 1 with `improve_source_unreadable`. `--file` does not read the registry or any event store.
 - Ranking: quality first (Pass%, then Rwk%), then cost per accepted attempt. Among routes of equal quality, any route with an unknown-cost attempt ranks after every route without one. Such a route's cost is unknown, not a partial sum: `$/Acc` prints `-` (JSON `costPerAcceptedUsd: null`) and the `*` in `Unk` marks it.
 - The `Quota` column counts attempts whose metadata looks quota-exhausted (a quota failure class, a `quota` flag, or text such as `rate limit` or `HTTP 429`). It is a count only. Quota is not an `onError` class, and the column does not choose a route. Walks a role opted into are listed under Route switches when the store has `routing.route_switched` events (`from`, `to`, `reason`, optional `effort`, `stepId`).
-- The text output does not list the sources, and prints `no routing records in telemetry` when no source holds a record. The Rwk% column counts records with `transitions` greater than 0, which Runtime records never set.
-- JSON keys: `file` (the telemetry path, also when the Runtime store was read), `sources` (without `--file`; the same shape as in `kxm improve`), `configurations` (per behavioral hash for v1 records; `totalCostUsd` is `null` when any record lacks a cost, and `missingCostRuns` counts those records), `report` (`schema`, `generatedAt`, `totalAttempts`, `rows`, and `routeSwitches` when the store recorded any).
+- The text output does not list the sources, and prints `no routing records in telemetry` when no source holds a record and `--by-stage` is off. The Rwk% column counts records with `transitions` greater than 0, which Runtime records never set.
+- `--by-stage` appends loop value for each stage that sent work back and for each rework edge (`reviewer-arch->writer`, `reviewer-cli->writer`, `verify->writer` on the default workflow). A rework edge is a transition onto a stage whose outcome is not `passed`. Each row has the transition count (`Trans`), the fraction whose next attempt reached a `verify` pass before the next rework (`NextPass`), the median added latency of that next attempt (`Med(ms)`), and the added metered cost (`Added($)`). `NextPass` prints `-` when any transition in the row has no verify outcome. `Added($)` prints `-` when any next attempt lacks a metered cost. Records that show rework and carry no edge aggregate as `unknown`. The ranked route table stays the same. New routing records store optional `transitionFrom` and `transitionOutcome`. The event-store read joins existing `step.transitioned` events, so a store written before those fields still reports the edge. A `--file` JSONL can include `step.transitioned` and `run.status_changed` lines beside routing records. Older file records with neither an edge nor those events stay `unknown`.
+- JSON keys: `file` (the telemetry path, also when the Runtime store was read), `sources` (without `--file`; the same shape as in `kxm improve`), `configurations` (per behavioral hash for v1 records; `totalCostUsd` is `null` when any record lacks a cost, and `missingCostRuns` counts those records), `report` (`schema`, `generatedAt`, `totalAttempts`, `rows`, `routeSwitches` when the store recorded any, and `loopValue` with `stages` and `edges` when `--by-stage` is set).
 
 With no routing records yet:
 
@@ -3684,6 +3740,30 @@ kxm routing report --file .kxm/logs/telemetry.jsonl -l --prices .kxm/prices.yaml
 ```text
 no routing records in telemetry
 ```
+
+Loop value for recorded rework (the route table above this section is omitted here):
+
+```bash
+kxm routing report --by-stage
+```
+
+```text
+Loop value by stage
+Stage          Trans  NextPass  Med(ms)    Added($)
+reviewer-arch      2     50.0%     2000     $0.3000
+unknown            1         -        -           -
+
+Loop value by rework edge
+Edge                   Trans  NextPass  Med(ms)    Added($)
+reviewer-arch->writer      2     50.0%     2000     $0.3000
+unknown                    1         -        -           -
+```
+
+```bash
+kxm routing report --by-stage --json
+```
+
+`report.loopValue.edges[]` carries `id`, `fromStage`, `toStage`, `transitions`, `verifyPassFraction`, `verifyPassCount`, `verifyUnknownCount`, `medianAddedLatencyMs`, `addedCostUsd`, and `missingCostCount`. `verifyPassFraction` and `addedCostUsd` are JSON `null` where the text prints `-`.
 
 ### `kxm routing benchmark`
 

@@ -2,6 +2,7 @@ import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { nowIso } from "./protocol.ts";
 import type { WorkerResultEnvelope } from "./envelope.ts";
+import type { RoutingRunTerminal, RoutingStageTransition } from "./routing.ts";
 
 export const TELEMETRY_SCHEMA = "kxm.telemetry.v1" as const;
 
@@ -113,6 +114,67 @@ export function readRoutingRecords(path: string): Array<{ recordedAt: string; ro
     // file unreadable
   }
   return records;
+}
+
+/**
+ * Read `step.transitioned` and `run.status_changed` lines from a JSONL event
+ * log. Routing records in the same file are ignored here.
+ */
+export function readRoutingLoopEvents(path: string): { stageTransitions: RoutingStageTransition[]; runTerminals: RoutingRunTerminal[] } {
+  const stageTransitions: RoutingStageTransition[] = [];
+  const runTerminals: RoutingRunTerminal[] = [];
+  try {
+    const raw = readFileSync(path, "utf8");
+    for (const line of raw.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      let parsed: Record<string, unknown>;
+      try {
+        const value = JSON.parse(line) as unknown;
+        if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+        parsed = value as Record<string, unknown>;
+      } catch {
+        continue;
+      }
+      const eventType = parsed.eventType;
+      const runId = typeof parsed.runId === "string" ? parsed.runId.trim()
+        : typeof parsed.run_id === "string" ? parsed.run_id.trim() : "";
+      const sequence = typeof parsed.sequence === "number" && Number.isInteger(parsed.sequence) ? parsed.sequence : undefined;
+      if (!runId || sequence === undefined) continue;
+      const payload = parsed.payload && typeof parsed.payload === "object" && !Array.isArray(parsed.payload)
+        ? parsed.payload as Record<string, unknown>
+        : undefined;
+      if (eventType === "step.transitioned" && payload) {
+        const fromStage = typeof payload.fromStepId === "string" ? payload.fromStepId.trim() : "";
+        const outcome = typeof payload.outcome === "string" ? payload.outcome.trim() : "";
+        if (!fromStage || !outcome) continue;
+        const toStage = typeof payload.toStepId === "string" ? payload.toStepId.trim() : "";
+        const terminalStatus = typeof payload.status === "string" ? payload.status.trim() : "";
+        stageTransitions.push({
+          runId,
+          fromStage,
+          outcome,
+          sequence,
+          ...(toStage ? { toStage } : {}),
+          ...(terminalStatus ? { terminalStatus } : {}),
+        });
+      } else if (eventType === "run.status_changed" && payload && typeof payload.status === "string") {
+        const status = payload.status.trim();
+        if (!status) continue;
+        const previous = runTerminals.find((terminal) => terminal.runId === runId);
+        if (!previous || sequence >= previous.sequence) {
+          if (previous) {
+            previous.status = status;
+            previous.sequence = sequence;
+          } else {
+            runTerminals.push({ runId, status, sequence });
+          }
+        }
+      }
+    }
+  } catch {
+    // file unreadable
+  }
+  return { stageTransitions, runTerminals };
 }
 
 export const FEDERATED_METRIC_SCHEMA = "kxm.federated-metric.v1" as const;
