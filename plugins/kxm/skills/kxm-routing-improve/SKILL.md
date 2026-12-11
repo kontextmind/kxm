@@ -71,7 +71,7 @@ Never apply a candidate diff yourself or treat `readyForReview` as approval.
 
 | Command | Purpose | Options |
 |---|---|---|
-| `kxm routing report` | Compare verified completion, cost, and rework per behavioral configuration | `-f/--file`, `-l/--equivalent-list-cost`, `--list-prices`, `--prices <path>` |
+| `kxm routing report` | Compare verified completion, cost, and rework per behavioral configuration. `--by-stage` adds per-stage and rework-edge loop value | `-f/--file`, `-l/--equivalent-list-cost`, `--list-prices`, `--by-stage`, `--prices <path>` |
 | `kxm routing benchmark` | Placeholder side-by-side comparison | `--task`, `--arms`, `--runs` |
 | `kxm prices acknowledge` | Stamp the existing `.kxm/prices.yaml` list as today's estimate without fetching vendor rates | `--json` |
 
@@ -90,9 +90,12 @@ cost.
 
 ```bash
 kxm routing report --json
+kxm routing report --by-stage
 kxm routing report --equivalent-list-cost --json
 kxm improve report --dry-run --json
 ```
+
+`--by-stage` reports each rework edge (for example `reviewer-arch->writer`): how many transitions, the fraction whose next attempt reached a verify pass, the median added latency, and the added cost when every next attempt has a metered cost. Records that show rework and carry no edge are `unknown`. The flag does not change a workflow.
 
 Do not invent list, get, compare, or top-models verbs, prices, or a ranking
 from missing cost. Never present an equivalent list cost from an old catalog

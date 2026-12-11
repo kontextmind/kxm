@@ -15,6 +15,15 @@ All notable user-facing changes are documented here. The project follows [Semant
   and shows median `tokensOut`, so the two styles can be compared. The
   writer lineup is unchanged.
 
+- **`kxm routing report --by-stage` shows whether a rework loop reached verify.**
+  For each stage that sent work back, and for each rework edge such as
+  `reviewer-arch->writer`, the report counts transitions, the fraction whose
+  next attempt reached a verify pass, the median added latency, and the added
+  cost when a metered cost was recorded. New routing records store
+  `transitionFrom` and `transitionOutcome`. The event store already records
+  `step.transitioned`, and the report joins those events. Older records with
+  no edge show as `unknown`. Workflow transitions are unchanged.
+
 - **Pi in-session context trimming stays on the harness default.**
   Pi 1.7.0 has no spawn flag for a last-N tool-call window or a running
   summary of evicted calls. Oh My Pi can load a one-run `--config` file, and

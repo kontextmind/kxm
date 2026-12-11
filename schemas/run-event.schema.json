@@ -513,6 +513,8 @@
         "retries": { "type": "integer", "minimum": 0 },
         "transitions": { "type": "integer", "minimum": 0 },
         "humanInterventions": { "type": "integer", "minimum": 0 },
+        "transitionFrom": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "transitionOutcome": { "type": "string", "minLength": 1, "maxLength": 64 },
         "providerMetadata": { "type": "object" }
       },
       "additionalProperties": false

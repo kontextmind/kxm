@@ -32,7 +32,8 @@ Optional when present and valid: `workflowRunId`, `stageId`, `attempt`,
 `requestedModel`, `effectiveModel`, `reasoningEffort`, `agentRole`,
 `rolePromptSha256`, `contextPolicyVersion`, `toolPolicyVersion`,
 `workflowDefinitionSha256`, `verifierConfigSha256`, `tokensIn`, `tokensOut`,
-`cacheReadTokens`, `costUsd`, `verifierOutcome`, `finalOutcome`, bounded
+`cacheReadTokens`, `costUsd`, `verifierOutcome`, `finalOutcome`,
+`transitionFrom`, `transitionOutcome`, `eventSequence`, bounded
 `providerMetadata`.
 
 The behavioral hash covers the configuration tuple (normalized models, role,
@@ -173,6 +174,7 @@ Fields carried on `RoutingRecordV2`:
 - Routing configuration: `harness`, `provider`, `requestedModel`, `effectiveModel`, optional `thinking`, optional `agentRole`, optional `outputStyle` (`terse` or `default`), `behavioralSha256`. `outputStyle` is outside the behavioral hash. Records written before the field existed omit it.
 - Execution metrics: `latencyMs`, `contextTokens`, `tokensIn`, `tokensOut`, `cacheReadTokens`, `cacheWriteTokens`.
 - Outcomes: `verifierOutcome` (`passed` | `warning` | `failed`), `finalOutcome` (`accepted` | `blocked` | `failed` | `pending`), `retries`, optional `transitions`, optional `humanInterventions`, optional `providerMetadata`.
+- Loop linkage, optional: `transitionFrom` (the stage whose transition entered this attempt) and `transitionOutcome` (the outcome that selected it). Absent on records written before this linkage, and on a run's first entry. `eventSequence` is reader-attached from the event log and is not stored by the engine.
 - Cost accounting: `costBasis` (`"metered" | "unmetered" | "unknown"`), `costUsd` (required when metered), optional `priceRef`.
 
 The KXM engine settle transaction appends a `routing.attempt.recorded` event carrying the v2 record and refuses to settle without a valid `costBasis`. Attempt dispatch enforces `limits.maxModelCost` against metered cost before invocation (`budget_model_cost`). No producer records `metered` cost today, so the cap cannot trip on a live run; the separate limit of 100 unmetered or unknown attempts per run (`budget_unmetered_attempts`) is the only cost-side limit that can stop one.
@@ -205,6 +207,11 @@ failure path in `settleMember`, `plugins/kxm/src/engine.ts`):
   it, including panel members and any assignment retried inside that step attempt, so
   the improvement report's rule that a later retry supersedes an earlier attempt never
   separates them.
+- **`transitionFrom` / `transitionOutcome`** are copied from the latest
+  `step.transitioned` whose `toStepId` is this step, when one exists at settle
+  time. The copy is telemetry. It does not choose a transition or change a budget.
+  `schemas/run-event.schema.json` allows those two optional strings on the v2
+  record. `eventSequence` is not stored on the event.
 
 **Read-time resolution.** Readers of the event store resolve each Runtime attempt's
 outcome in memory and never write it back (`readEngineRoutingRecords`,
@@ -231,6 +238,9 @@ backfilled: they still resolve an outcome, but they group per run.
 - **Population separation:** Reports metered cost, unmetered attempt counts, unknown-cost attempt counts, and quota-exhausted attempt counts as separate metrics rather than a single misleading total.
 - **List prices flag:** Supports `--equivalent-list-cost` / `--list-prices` to display estimated list rates for comparison alongside actual recorded spend.
 - **Rework column:** reads `transitions`, which Runtime records never set, so Runtime rework shows up only as a resolved `reworked` outcome, which the report does not count as a pass.
+- **Loop value (`--by-stage`):** adds `report.loopValue` and leaves the ranked rows unchanged. Routing records already carry `stepId` or `stageId`, `runId`, latency, and cost. Run events already carry each edge on `step.transitioned` (`fromStepId`, `toStepId`, `outcome`) plus the run's terminal status. Those two were not joined, and a routing record alone had no edge, so a file of older records cannot name `reviewer-arch->writer`. The report now joins `step.transitioned` when it reads the event store. New records also store `transitionFrom` and `transitionOutcome`, so a later file of routing records can name the edge without the event log. A record that shows rework (`finalOutcome: reworked` or `transitions > 0`) and has neither an edge nor a `step.transitioned` event counts under `unknown`.
+
+  A rework edge is a transition onto a stage whose outcome is not `passed`. The default workflow's loops are `reviewer-arch->writer`, `reviewer-cli->writer`, and `verify->writer`. Stage rows group those edges by the stage that sent the work back. For each row the report counts transitions, the fraction whose next attempt reached a later `verify` pass before the next rework, the median added latency of that next attempt, and the added metered cost. The fraction is null when any transition in the row has no verify outcome. The cost is null when any next attempt lacks a metered cost (unmetered and unknown included). A completed run with no `verify` observation stays unknown rather than counting as a verify pass. This view measures loops. It does not change workflow transitions or `maxTransitions`.
 - **Post-MVP:** Dynamic catalog price feeds (`kxm update --models`) and budget roll-over. Coded-repeat candidates from `kxm improve` only propose; activation is a reviewed Git change.
 
 ## Readers: `kxm routing report` and `kxm improve`
@@ -245,8 +255,8 @@ Both commands load routing records the same way (`loadRoutingSources`,
    Runtime event store is read first:
    `<state root>/runtime/projects/<key>/run-events.db`, where the key is derived from
    the checkout's real path exactly as the Runtime derives it. It is opened read-only
-   for one `SELECT` over the `events` table (routing, `step.entered` and
-   `run.status_changed` events only); the runs table, run plans and the prompt sidecar
+   for one `SELECT` over the `events` table (routing, `step.entered`,
+   `step.transitioned`, and `run.status_changed` events only); the runs table, run plans and the prompt sidecar
    are never read, and nothing is created, written or migrated. Outcomes are resolved
    as described above.
 3. Then `telemetry.jsonl` in the workspace logs directory.
