@@ -451,6 +451,13 @@ test("a mid-run rate limit continues on the fallback route and the reports show 
 
       const read = readEngineRoutingRecords(context.eventStore.path);
       assert.equal(read.routeSwitches.length, 1);
+      const implement = context.eventStore.events(accepted.run.runId, 0, 800)
+        .filter((event) => event.eventType === "routing.attempt.recorded")
+        .map((event) => event.payload.routing as { stepId?: string; transitionFrom?: string; transitionOutcome?: string })
+        .find((record) => record.stepId === "implement");
+      assert.equal(implement?.transitionFrom, "plan");
+      assert.equal(implement?.transitionOutcome, "passed");
+      assert.ok(read.stageTransitions.some((transition) => transition.fromStage === "plan" && transition.toStage === "implement" && transition.outcome === "passed"));
       const report = generateRoutingReport([], { routeSwitches: read.routeSwitches, now: () => "2026-09-27T00:00:00.000Z" });
       assert.equal(report.routeSwitches?.length, 1);
       assert.match(formatRoutingReport(report), /implementation -> critic-claude \(rate_limit effort medium\)/);

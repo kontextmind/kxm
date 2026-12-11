@@ -4,15 +4,17 @@ import { DatabaseSync, openReadOnlyDatabase } from "./sqlite.ts";
 import { discoverKxmProjectRoot } from "./project-config.ts";
 import { kxmRuntimePaths, projectRuntimeKey } from "./runtime-paths.ts";
 import { parseRouteSwitchRecord, type RouteSwitchRecord } from "./route-switch.ts";
-import { parseRoutingRecordV2, ROUTING_RECORD_V2_SCHEMA, type RoutingRecord, type RoutingRecordV2 } from "./routing.ts";
-import { readRoutingRecords, telemetryPath } from "./telemetry.ts";
+import { parseRoutingRecordV2, ROUTING_RECORD_V2_SCHEMA, type RoutingRecord, type RoutingRecordV2, type RoutingRunTerminal, type RoutingStageTransition } from "./routing.ts";
+import { readRoutingLoopEvents, readRoutingRecords, telemetryPath } from "./telemetry.ts";
 
 /**
  * Routing-record sources for `kxm improve` and `kxm routing report`.
  *
  * Each Runtime event store is read read-only: one SELECT over the events
- * table, never the runs table, the run plans, or the prompts sidecar, and
- * never a write or a migration. When the user-state registry is present and
+ * table (`routing.attempt.recorded`, `routing.route_switched`, `step.entered`,
+ * `step.transitioned`, and `run.status_changed`), never the runs table, the
+ * run plans, or the prompts sidecar, and never a write or a migration.
+ * When the user-state registry is present and
  * this checkout is registered, the home store and every lane store for that
  * project id are read. The registry itself is opened read-only at schema
  * version 2: no constructor, migration, write lock, directory, or sidecar.
@@ -36,6 +38,8 @@ export interface EngineRoutingRead {
   records: RoutingRecordV2[];
   source: RoutingSourceSummary;
   routeSwitches: RouteSwitchRecord[];
+  stageTransitions: RoutingStageTransition[];
+  runTerminals: RoutingRunTerminal[];
 }
 
 export interface LoadedRoutingSources {
@@ -43,10 +47,12 @@ export interface LoadedRoutingSources {
   records: Array<RoutingRecord | RoutingRecordV2>;
   sources: RoutingSourceSummary[];
   routeSwitches: RouteSwitchRecord[];
+  stageTransitions: RoutingStageTransition[];
+  runTerminals: RoutingRunTerminal[];
 }
 
 const ENGINE_EVENTS_SQL = "SELECT run_id, sequence, event_type, payload FROM events"
-  + " WHERE event_type IN ('routing.attempt.recorded','routing.route_switched','step.entered','run.status_changed')"
+  + " WHERE event_type IN ('routing.attempt.recorded','routing.route_switched','step.entered','step.transitioned','run.status_changed')"
   + " ORDER BY run_id, sequence";
 
 /** Home row first, then lanes by registration time and project key. One query. */
@@ -97,7 +103,7 @@ export function readEngineRoutingRecords(path: string): EngineRoutingRead {
     undecided: 0,
     duplicatesDropped: 0,
   };
-  if (!existsSync(path)) return { records: [], source, routeSwitches: [] };
+  if (!existsSync(path)) return { records: [], source, routeSwitches: [], stageTransitions: [], runTerminals: [] };
   source.exists = true;
 
   let rows: Array<Record<string, unknown>>;
@@ -119,6 +125,8 @@ export function readEngineRoutingRecords(path: string): EngineRoutingRead {
 
   const runs = new Map<string, RunLog>();
   const routeSwitches: RouteSwitchRecord[] = [];
+  const stageTransitions: RoutingStageTransition[] = [];
+  const runTerminals: RoutingRunTerminal[] = [];
   for (const row of rows) {
     const runId = String(row.run_id);
     const sequence = Number(row.sequence);
@@ -142,9 +150,36 @@ export function readEngineRoutingRecords(path: string): EngineRoutingRead {
     } else if (eventType === "step.entered") {
       const stepId = parsePayload(payload)?.stepId;
       if (typeof stepId === "string") run.lastEntered.set(stepId, sequence);
+    } else if (eventType === "step.transitioned") {
+      const parsed = parsePayload(payload);
+      const fromStage = typeof parsed?.fromStepId === "string" ? parsed.fromStepId.trim() : "";
+      const outcome = typeof parsed?.outcome === "string" ? parsed.outcome.trim() : "";
+      if (fromStage && outcome) {
+        const toStage = typeof parsed?.toStepId === "string" ? parsed.toStepId.trim() : "";
+        const terminalStatus = typeof parsed?.status === "string" ? parsed.status.trim() : "";
+        stageTransitions.push({
+          runId,
+          fromStage,
+          outcome,
+          sequence,
+          ...(toStage ? { toStage } : {}),
+          ...(terminalStatus ? { terminalStatus } : {}),
+        });
+      }
     } else if (eventType === "run.status_changed") {
       const status = parsePayload(payload)?.status;
-      if (typeof status === "string") run.lastStatus = status;
+      if (typeof status === "string") {
+        run.lastStatus = status;
+        const previous = runTerminals.find((terminal) => terminal.runId === runId);
+        if (!previous || sequence >= previous.sequence) {
+          if (previous) {
+            previous.status = status;
+            previous.sequence = sequence;
+          } else {
+            runTerminals.push({ runId, status, sequence });
+          }
+        }
+      }
     }
   }
 
@@ -178,12 +213,15 @@ export function readEngineRoutingRecords(path: string): EngineRoutingRead {
         delete record.finalOutcome;
         undecided += 1;
       }
+      record.eventSequence = entry.sequence;
       records.push(record);
     }
   }
   return {
     records,
     routeSwitches,
+    stageTransitions,
+    runTerminals,
     source: { ...source, records: records.length, skippedInvalid, excludedSimulated, undecided },
   };
 }
@@ -257,10 +295,21 @@ function eventStoresFromRegistryRows(registryDb: string, projectsDir: string, ro
   return parsed.map((row) => join(projectsDir, row.projectKey, "run-events.db"));
 }
 
-function readJsonlSource(kind: "telemetry" | "file", path: string): { records: Array<RoutingRecord | RoutingRecordV2>; source: RoutingSourceSummary } {
+function readJsonlSource(kind: "telemetry" | "file", path: string): {
+  records: Array<RoutingRecord | RoutingRecordV2>;
+  source: RoutingSourceSummary;
+  stageTransitions: RoutingStageTransition[];
+  runTerminals: RoutingRunTerminal[];
+} {
   const exists = existsSync(path);
   const records = exists ? readRoutingRecords(path).map((entry) => entry.routing) : [];
-  return { records, source: { kind, path, exists, records: records.length, duplicatesDropped: 0 } };
+  const loop = exists ? readRoutingLoopEvents(path) : { stageTransitions: [], runTerminals: [] };
+  return {
+    records,
+    stageTransitions: loop.stageTransitions,
+    runTerminals: loop.runTerminals,
+    source: { kind, path, exists, records: records.length, duplicatesDropped: 0 },
+  };
 }
 
 function attemptKey(record: RoutingRecord | RoutingRecordV2): string | undefined {
@@ -284,7 +333,13 @@ export function loadRoutingSources(options: {
   file?: string | undefined;
 }): LoadedRoutingSources {
   const projectRoot = discoverKxmProjectRoot(options.cwd);
-  const reads: Array<{ records: Array<RoutingRecord | RoutingRecordV2>; source: RoutingSourceSummary; routeSwitches?: RouteSwitchRecord[] }> = [];
+  const reads: Array<{
+    records: Array<RoutingRecord | RoutingRecordV2>;
+    source: RoutingSourceSummary;
+    routeSwitches?: RouteSwitchRecord[];
+    stageTransitions?: RoutingStageTransition[];
+    runTerminals?: RoutingRunTerminal[];
+  }> = [];
   if (options.file !== undefined) {
     reads.push(readJsonlSource("file", resolve(options.cwd, options.file)));
   } else {
@@ -319,5 +374,7 @@ export function loadRoutingSources(options: {
     records,
     sources: reads.map((read) => read.source),
     routeSwitches: reads.flatMap((read) => read.routeSwitches ?? []),
+    stageTransitions: reads.flatMap((read) => read.stageTransitions ?? []),
+    runTerminals: reads.flatMap((read) => read.runTerminals ?? []),
   };
 }

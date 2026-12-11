@@ -1358,8 +1358,9 @@ function createProgram(ctx: CliContext, result: { code: number }, argv: readonly
     .option("-f, --file <path>", "Read only this telemetry or event log JSONL file (default: this project's Runtime event store plus workspace telemetry)")
     .option("-l, --equivalent-list-cost", "Include equivalent list price column using price catalog")
     .option("--list-prices", "Alias for --equivalent-list-cost")
+    .option("--by-stage", "Add per-stage and rework-edge loop value: transition count, next-attempt verify pass, median added latency, and added cost")
     .option("--prices <path>", "Path to price catalog (default: .kxm/prices.yaml)")
-    .action(async function routingReportAction(this: Command, options: { file?: string; equivalentListCost?: boolean; listPrices?: boolean; prices?: string }) {
+    .action(async function routingReportAction(this: Command, options: { file?: string; equivalentListCost?: boolean; listPrices?: boolean; prices?: string; byStage?: boolean }) {
       result.code = await cmdRoutingReport(runtimeFrom(ctx, this), options);
     });
   addGlobalOptions(routing.command("benchmark").description("Dedicated offline benchmark for side-by-side model comparison (Decision Q12)"))
