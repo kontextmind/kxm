@@ -131,6 +131,7 @@ cmdBackup,
 } from "./cli/project.ts";
 
 import { cmdPluginInstall } from "./cli/plugins.ts";
+import { cmdSkillsAudit } from "./cli/skills-audit.ts";
 import { cmdDocsBuild, cmdDocsServe } from "./cli/docs.ts";
 
 import {
@@ -232,7 +233,7 @@ const DRY_RUN_COMMANDS: ReadonlySet<string> = new Set([
   "improve report",
   "context get", "context recall", "context state", "context episode", "context promote", "context explain",
   "context wiki-compile", "context wiki-lint",
-  "skills create", "skills evaluate", "skills promote", "skills reject", "skills list", "skills verify",
+  "skills create", "skills evaluate", "skills promote", "skills reject", "skills list", "skills verify", "skills audit",
   "memory brief", "memory note", "memory sync",
   "routing report", "routing benchmark",
   "ssh info", "ssh run", "ssh file", "ssh close",
@@ -1280,7 +1281,7 @@ function createProgram(ctx: CliContext, result: { code: number }, argv: readonly
       result.code = await cmdContextWikiLint(runtimeFrom(ctx, this), project);
     });
 
-  const skills = addGlobalOptions(program.command("skills").description("Governed skill candidate lifecycle"));
+  const skills = addGlobalOptions(program.command("skills").description("Governed skill candidate lifecycle and skill-directory audit"));
   skills.helpCommand("help", "Show skills help");
   addGlobalOptions(skills.command("create").description("Submit a skill candidate from verified episodes"))
     .requiredOption("--file <path>", "SKILL.md content file")
@@ -1331,6 +1332,11 @@ function createProgram(ctx: CliContext, result: { code: number }, argv: readonly
     .option("--state <state>", "candidate, promoted, quarantined, or rejected", "promoted")
     .action(async function skillsVerifyAction(this: Command, skillId: string, options: { state: string }) {
       result.code = await cmdSkillsVerify(runtimeFrom(ctx, this), skillId, options);
+    });
+  addGlobalOptions(skills.command("audit").description("Audit a skill directory for unreferenced files, executables, hooks, suspicious patterns, and a missing provenance pin"))
+    .argument("[path]", "Skill directory, or a parent of skill directories")
+    .action(async function skillsAuditAction(this: Command, skillPath?: string) {
+      result.code = await cmdSkillsAudit(runtimeFrom(ctx, this), typeof skillPath === "string" ? skillPath : undefined);
     });
 
   const memory = addGlobalOptions(program.command("memory").description("Harness-agnostic Git memory operations"));

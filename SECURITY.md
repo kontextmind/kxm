@@ -79,3 +79,8 @@ Authentication does not make a peer message trustworthy. Agents must retain thei
 - Rotate the token after suspected disclosure.
 - Never expose the hub directly to the public internet.
 - Keep Node.js, Pi, Claude Code, and this package updated.
+- Import a third-party skill or plugin only after the review in [Review a third-party skill or plugin](docs/contributing/third-party-skills.md), including `kxm skills audit` on the directory you intend to add.
+
+## Third-party skills and plugins
+
+A skill or plugin from outside this repository needs the intake review in [Review a third-party skill or plugin](docs/contributing/third-party-skills.md). Record the original maintainer and the exact commit, read the diff, and run `kxm skills audit`. A signature on one file does not cover the other files in the directory. `kxm plugin install` installs the plugin that ships in this repository.

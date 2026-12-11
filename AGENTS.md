@@ -264,5 +264,6 @@ The `kxm` CLI is the unified agent surface for peer collaboration and workflow s
 - Bypass fail-closed identity checks
 - Weaken `/fix` independent repro-before-oracle
 - Add backwards-compat shims or dual product names; brake old names instead
+- Import a third-party skill or plugin without the intake review in [`docs/contributing/third-party-skills.md`](docs/contributing/third-party-skills.md) and a clean `kxm skills audit`. `kxm plugin install` installs the plugin from this repository
 
 @RTK.md

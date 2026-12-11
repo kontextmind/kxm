@@ -22,7 +22,7 @@ writers, or replace the trusted role and model policy.
 | Role definitions and model rosters | `kxm-definitions` | `role` |
 | Create, drive, inspect, or cancel a run, use a worktree lane, land a branch, run the developer assignment loop, or build and serve the docs site | `kxm-runs` | `run`, `runs`, `lane`, `land`, `assign`, `docs` |
 | What we know or decided, recall, context footprint, Git memory | `kxm-context-memory` | `context`, `memory`, `explain` |
-| Turn a repeated practice into a governed skill | `kxm-skill-lifecycle` | `skills` |
+| Turn a repeated practice into a governed skill, or audit a skill directory before import | `kxm-skill-lifecycle` | `skills` |
 | What KXM learned, repeated asks, recorded route spend | `kxm-routing-improve` | `routing`, `improve` |
 | Which workflow fits, goals and tasks | `kxm-tasks` | `suggest`, `goal`, `task` |
 | Remote browser sessions, human takeover, exploration | `kxm-browser-session`, `kxm-browser-takeover`, `kxm-browser-auth`, `kxm-browser-explore`, `kxm-browser-diagnostics`, `kxm-browser-annotate` | none |

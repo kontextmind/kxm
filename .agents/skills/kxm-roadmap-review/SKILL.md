@@ -1,6 +1,10 @@
 ---
 name: kxm-roadmap-review
 description: Reobserve the KXM roadmap before editing it. Use for a deep pass over state.json, architecture docs, drift rows, and done tasks. A refresh of generated pages is the other skill.
+provenance:
+  origin: first-party
+  maintainer: KontextMind
+  repository: https://github.com/kontextmind/kxm
 ---
 
 # KXM roadmap review
