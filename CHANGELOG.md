@@ -6,6 +6,17 @@ All notable user-facing changes are documented here. The project follows [Semant
 
 ### Added
 
+- **Third-party skill intake and `kxm skills audit`.**
+  [Review a third-party skill or plugin](docs/contributing/third-party-skills.md)
+  is the checklist for importing a skill or plugin that did not originate in
+  this repository: original maintainer, exact commit SHA, diff review, every
+  bundled file justified, no trust in a signature on one file, no unjustified
+  network or credential access, and a fresh review on update. `kxm skills audit [path]`
+  reports unreferenced files, executables, binaries, hooks, install scripts,
+  suspicious patterns, and a missing pin. `--json` prints the report. A remaining
+  high-severity finding exits 1. Declared suite skills stay first-party, pinned
+  by the commit of this repository.
+
 - **OpenRouter model prices and the inventory refresh weekly.**
   `.github/workflows/refresh-models.yml` runs Monday at 13:00 UTC, or on
   demand, and opens one pull request on `automation/model-refresh` when

@@ -3564,6 +3564,34 @@ kxm skills verify skill_x --json
 skills verify failed: skill skill_x not found in promoted
 ```
 
+### `kxm skills audit`
+
+```text
+kxm skills audit [path]
+```
+
+Audit a skill directory, or each immediate child directory that contains `SKILL.md`. With no path, the command audits `plugins/kxm/skills` when that directory exists, and the current directory otherwise. It does not execute files or follow symlinks.
+
+| Option | Argument | Default | Description |
+|---|---|---|---|
+| `path` | `[path]` | the suite directory, or the current directory | Skill directory, or a parent of skill directories |
+
+- Reads only. `--dry-run` prints the same report. JSON keys: `root`, `skillCount`, `highCount`, `skills` (`path`, `name`, `provenance`, `findings`).
+- `provenance.status` is `pinned` (maintainer, `https` repository, 40-character lowercase `pinnedSha`), `first-party` (a suite skill declared in this package, `pin` `git-commit`), or `missing`.
+- Each finding has `severity` (`high` or `medium`), `rule`, `path`, optional `line`, `message`, `annotated`, and `reason` when an allow marker covers it. `highCount` counts high findings that are not annotated.
+- Exit 0 when `highCount` is 0, exit 1 when it is not, and exit 2 for a missing path, a non-directory, a symlink path, or a directory with no `SKILL.md` (`skill_audit_not_found`, `skill_audit_not_a_directory`, `skill_audit_symlink`, `skill_audit_no_skills`, `skill_audit_unreadable`).
+- The review steps are in [Review a third-party skill or plugin](../contributing/third-party-skills.md).
+
+```bash
+kxm skills audit path/to/skill --json
+```
+
+Expected output when the skill is pinned and every extra file is referenced:
+
+```text
+audited 1 skill(s), 0 high finding(s)
+```
+
 ## `kxm improve`
 
 Proposes coded-repeat candidates from this project's Runtime routing records and telemetry. `kxm improve` with no subcommand runs `improve report`.

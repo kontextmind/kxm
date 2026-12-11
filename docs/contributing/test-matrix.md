@@ -170,6 +170,7 @@ up or restores stores a running supervisor wrote.
 | Playwright CDP defaults to Obscura; `KXM_BROWSER=steel` uses the Steel session URL | `browser.test.ts` |
 | Obscura Playwright smoke loads a local page over CDP | `test/e2e/obscura-smoke.spec.ts` via `npm run e2e` (not `node --test`) |
 | Skill suite: manifest shape, one owner per command, strict YAML frontmatter, no legacy names, mirror parity | `skill-suite.test.ts` ("every bundled SKILL.md frontmatter parses as strict YAML") |
+| Third-party skill audit: clean and malicious fixtures, allow markers, suite skills have no remaining high findings | `skill-audit.test.ts` |
 | The extension and MCP server never import the hub, store or workflow; library bundles stay host-neutral | `import-boundary.test.ts` |
 | Workspace packages keep their layers, required files and by-name imports | `package-layers.test.ts` |
 | Retired product names stay out of the scanned docs | `docs-copy.test.ts` |

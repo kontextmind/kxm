@@ -44,7 +44,7 @@ Use this skill to investigate and resolve connectivity failures, CDP attachment 
 ### 5. Orphaned Browser Processes & Cleanup
 
 - **Symptom**: Node memory pressure or high active session counts.
-- **Diagnosis**: Query active sessions list. Send the same Basic header as session create: `basic="$(printf '%s:%s' "$STEEL_AUTH_USER" "$STEEL_AUTH_TOKEN" | base64 | tr -d '\n')"; printf 'Authorization: Basic %s\n' "$basic" | curl -sS -H @- "$STEEL_API_URL/v1/sessions"`.
+- **Diagnosis**: Query active sessions list. <!-- kxm-audit-allow: rule=env-exfil reason="Lists Steel sessions with the operator basic-auth header sent only to STEEL_API_URL" --> Send the same Basic header as session create: `basic="$(printf '%s:%s' "$STEEL_AUTH_USER" "$STEEL_AUTH_TOKEN" | base64 | tr -d '\n')"; printf 'Authorization: Basic %s\n' "$basic" | curl -sS -H @- "$STEEL_API_URL/v1/sessions"`.
 - **Remedy**:
   - Iterate through inactive sessions and post `/release` for each stale ID.
   - Ensure all automation scripts wrap browser usage in `try...finally` to release sessions reliably.
