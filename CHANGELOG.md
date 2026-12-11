@@ -6,6 +6,15 @@ All notable user-facing changes are documented here. The project follows [Semant
 
 ### Added
 
+- **One-shot writer and reviewer prompts can ask for terse output.**
+  A new dispatch uses `outputStyle: terse` unless the role or the workflow
+  sets `default`. Terse tells a writer not to restate the task or shorten
+  code and diffs, and tells both reviewers to report findings as bullets
+  with `file:line` while keeping required finding fields. The JSON outcome
+  suffix is unchanged. `kxm routing report` groups records by `outputStyle`
+  and shows median `tokensOut`, so the two styles can be compared. The
+  writer lineup is unchanged.
+
 - **`kxm routes check <selector>` is a live tool-call canary.**
   It spawns the route once in a scratch checkout with the edit profile and
   passes only when the worktree witness shows `canary.txt` changed to the

@@ -24,9 +24,10 @@ const MODEL_KEYS = Object.freeze([
   "thinking", "tags", "capabilities", "priority", "fallbacks", "limits",
 ]);
 const ROLE_KEYS = Object.freeze([
-  "schema", "id", "purpose", "permission", "description", "extends", "roster",
+  "schema", "id", "purpose", "permission", "description", "outputStyle", "extends", "roster",
   "skills", "tools", "produces", "consumes", "policy",
 ]);
+const OUTPUT_STYLES = Object.freeze(["terse", "default"]);
 const ORIGIN_KEYS = Object.freeze(["source", "sha256"]);
 const LIMIT_KEYS = Object.freeze(["contextTokens", "outputTokens", "timeoutMs"]);
 const TOOL_KEYS = Object.freeze(["preset", "allow", "deny"]);
@@ -335,6 +336,9 @@ function validateRoleShape(document, id, label, issues) {
   }
   if (document.description !== undefined && (typeof document.description !== "string" || document.description.length < 1 || document.description.length > 2000)) {
     issues.push(issue("schema", "schema_type", label, "description must be a bounded string"));
+  }
+  if (document.outputStyle !== undefined && !OUTPUT_STYLES.includes(document.outputStyle)) {
+    issues.push(issue("schema", "schema_enum", label, "outputStyle must be terse or default"));
   }
   if (document.roster !== undefined) {
     if (!Array.isArray(document.roster) || document.roster.length > 32) {

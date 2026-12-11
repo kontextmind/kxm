@@ -8880,7 +8880,7 @@ var require_public_api = __commonJS({
       }
       return doc;
     }
-    function parse14(src, reviver, options) {
+    function parse15(src, reviver, options) {
       let _reviver = void 0;
       if (typeof reviver === "function") {
         _reviver = reviver;
@@ -8921,7 +8921,7 @@ var require_public_api = __commonJS({
         return value.toString(options);
       return new Document.Document(value, _replacer, options).toString(options);
     }
-    exports.parse = parse14;
+    exports.parse = parse15;
     exports.parseAllDocuments = parseAllDocuments;
     exports.parseDocument = parseDocument3;
     exports.stringify = stringify12;
@@ -14044,7 +14044,7 @@ var require_fast_uri = __commonJS({
         normalizeString(uri, options);
       } else if (typeof uri === "object") {
         uri = /** @type {T} */
-        parse14(serialize(uri, options), options);
+        parse15(serialize(uri, options), options);
       }
       return uri;
     }
@@ -14084,8 +14084,8 @@ var require_fast_uri = __commonJS({
     function resolveComponent(base, relative8, options, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
-        base = parse14(serialize(base, options), options);
-        relative8 = parse14(serialize(relative8, options), options);
+        base = parse15(serialize(base, options), options);
+        relative8 = parse15(serialize(relative8, options), options);
       }
       options = options || {};
       if (!options.tolerant && relative8.scheme) {
@@ -14377,7 +14377,7 @@ var require_fast_uri = __commonJS({
       }
       return { parsed, malformedAuthorityOrPort, malformedPercentEncoding, malformedSchemeSpecific, malformedHost, malformedScheme };
     }
-    function parse14(uri, opts) {
+    function parse15(uri, opts) {
       return parseWithStatus(uri, opts).parsed;
     }
     function normalizeString(uri, opts) {
@@ -14414,7 +14414,7 @@ var require_fast_uri = __commonJS({
       resolveComponent,
       equal,
       serialize,
-      parse: parse14
+      parse: parse15
     };
     module.exports = fastUri;
     module.exports.default = fastUri;
@@ -18055,6 +18055,9 @@ function validateRoleShape(document, id, label, issues) {
   if (document.description !== void 0 && (typeof document.description !== "string" || document.description.length < 1 || document.description.length > 2e3)) {
     issues.push(issue2("schema", "schema_type", label, "description must be a bounded string"));
   }
+  if (document.outputStyle !== void 0 && !OUTPUT_STYLES.includes(document.outputStyle)) {
+    issues.push(issue2("schema", "schema_enum", label, "outputStyle must be terse or default"));
+  }
   if (document.roster !== void 0) {
     if (!Array.isArray(document.roster) || document.roster.length > 32) {
       issues.push(issue2("schema", "schema_type", label, "roster must be a bounded array"));
@@ -18314,7 +18317,7 @@ function validatePolicyDraft(input, options) {
   });
   return { ok: true, data };
 }
-var POLICY_DRAFT_MODEL_SCHEMA, POLICY_DRAFT_ROLE_SCHEMA, POLICY_DRAFT_PURPOSES, POLICY_DRAFT_PERMISSIONS, POLICY_DRAFT_STATUSES, IDENTIFIER, ROUTE_ID, SHA256, TOKEN, EFFORTS, MODES, MODEL_KEYS, ROLE_KEYS, ORIGIN_KEYS, LIMIT_KEYS, TOOL_KEYS, TEMPLATE_KEYS, POLICY_KEYS, FALLBACK_KEYS, FALLBACK_ERRORS, FALLBACK_REVERT, ROSTER_ENTRY_KEYS, CRITIC_PURPOSES;
+var POLICY_DRAFT_MODEL_SCHEMA, POLICY_DRAFT_ROLE_SCHEMA, POLICY_DRAFT_PURPOSES, POLICY_DRAFT_PERMISSIONS, POLICY_DRAFT_STATUSES, IDENTIFIER, ROUTE_ID, SHA256, TOKEN, EFFORTS, MODES, MODEL_KEYS, ROLE_KEYS, OUTPUT_STYLES, ORIGIN_KEYS, LIMIT_KEYS, TOOL_KEYS, TEMPLATE_KEYS, POLICY_KEYS, FALLBACK_KEYS, FALLBACK_ERRORS, FALLBACK_REVERT, ROSTER_ENTRY_KEYS, CRITIC_PURPOSES;
 var init_policy_draft = __esm({
   "plugins/kxm/src/policy-draft.mjs"() {
     "use strict";
@@ -18359,6 +18362,7 @@ var init_policy_draft = __esm({
       "purpose",
       "permission",
       "description",
+      "outputStyle",
       "extends",
       "roster",
       "skills",
@@ -18367,6 +18371,7 @@ var init_policy_draft = __esm({
       "consumes",
       "policy"
     ]);
+    OUTPUT_STYLES = Object.freeze(["terse", "default"]);
     ORIGIN_KEYS = Object.freeze(["source", "sha256"]);
     LIMIT_KEYS = Object.freeze(["contextTokens", "outputTokens", "timeoutMs"]);
     TOOL_KEYS = Object.freeze(["preset", "allow", "deny"]);
@@ -25159,6 +25164,7 @@ function compileKxmWorkflow(input) {
       pushIssue(sink, { code: "plan_hash_stage_unknown", message: `requirePlanHash references unknown stage ${stageId}` });
     }
   }
+  const outputStyle = compileOutputStyle(value.outputStyle, sink);
   if (sink.issues.length > 0) throw new KxmEngineCompileError(sink.issues);
   const order = compiledSteps.map((step) => step.id);
   const steps = /* @__PURE__ */ Object.create(null);
@@ -25171,6 +25177,7 @@ function compileKxmWorkflow(input) {
     schema: KXM_COMPILED_WORKFLOW_SCHEMA,
     workflowId: input.id,
     ...input.logicalPath !== void 0 ? { sourcePath: input.logicalPath } : {},
+    ...outputStyle ? { outputStyle } : {},
     coordinator,
     limits,
     transitionBudget,
@@ -25183,6 +25190,12 @@ function compileKxmWorkflow(input) {
     requirePlanHash: [...requirePlanHash]
   };
   return deepFreeze(plan);
+}
+function compileOutputStyle(value, sink) {
+  if (value === void 0) return void 0;
+  if (value === "terse" || value === "default") return value;
+  pushIssue(sink, { code: "output_style_invalid", message: "outputStyle must be terse or default" });
+  return void 0;
 }
 function compileLimits(limits, sink) {
   if (!limits) return {};
@@ -26149,12 +26162,14 @@ function parseRoleFile(filePath) {
     const id = parsed.id || filePath.replace(/^.*[\\/]/, "").replace(/\.ya?ml$/i, "");
     const purpose = parsed.purpose ?? rolePurposeForId(id);
     const permission = parsed.permission ?? (purpose === "writer" ? "edit" : "read-only");
+    const outputStyle = parsed.outputStyle === "terse" || parsed.outputStyle === "default" ? parsed.outputStyle : void 0;
     return {
       schema: KXM_ROLE_SCHEMA,
       id,
       purpose,
       permission,
       description: parsed.description || "",
+      ...outputStyle ? { outputStyle } : {},
       ...parsed.extends ? { extends: parsed.extends } : {},
       skills: Array.isArray(parsed.skills) ? parsed.skills : [],
       tools: parsed.tools,
@@ -26521,6 +26536,52 @@ var init_context_packet = __esm({
   }
 });
 
+// plugins/kxm/src/output-style.ts
+function outputStyleGuidance(style, role) {
+  if (style !== "terse") return "";
+  const id = (role ?? "").trim().toLowerCase();
+  if (id === "writer") return WRITER_GUIDANCE;
+  if (id === "reviewer-arch") return ARCH_GUIDANCE;
+  if (id === "reviewer-cli") return CLI_GUIDANCE;
+  return OTHER_GUIDANCE;
+}
+function composeOneShotPrompt(taskPrompt, allowedOutcomes, style, role) {
+  const resolved = style === "default" ? "default" : "terse";
+  const guidance = outputStyleGuidance(resolved, role);
+  const suffix = `Return a final JSON object with an "outcome" field chosen from ${JSON.stringify(allowedOutcomes)} and a concise "summary". Do not wrap it in Markdown. If no allowed outcome is truthful, return {"outcome":"failed"}; never infer success from an incomplete task.`;
+  return guidance.length > 0 ? `${taskPrompt}
+
+${guidance}
+
+${suffix}` : `${taskPrompt}
+
+${suffix}`;
+}
+var import_yaml10, WRITER_GUIDANCE, ARCH_GUIDANCE, CLI_GUIDANCE, OTHER_GUIDANCE;
+var init_output_style = __esm({
+  "plugins/kxm/src/output-style.ts"() {
+    "use strict";
+    import_yaml10 = __toESM(require_dist(), 1);
+    init_workforce_names();
+    WRITER_GUIDANCE = [
+      "Be terse. Do not restate the task or narrate each step. No pleasantries.",
+      "Do not shorten code or diffs."
+    ].join("\n");
+    ARCH_GUIDANCE = [
+      "Be terse. Architecture findings are bullets with file:line. Do not restate the task or narrate each step. No pleasantries.",
+      "Do not shorten code or diffs. Keep every required finding field."
+    ].join("\n");
+    CLI_GUIDANCE = [
+      "Be terse. CLI and docs findings are bullets with file:line. Do not restate the task or narrate each step. No pleasantries.",
+      "Do not shorten code or diffs. Keep every required finding field."
+    ].join("\n");
+    OTHER_GUIDANCE = [
+      "Be terse. Do not restate the task or narrate each step. No pleasantries.",
+      "Do not shorten code, diffs, or required fields."
+    ].join("\n");
+  }
+});
+
 // plugins/kxm/src/context.ts
 var init_context = __esm({
   "plugins/kxm/src/context.ts"() {
@@ -26553,7 +26614,7 @@ function parseFrontmatter(content) {
 }
 function parseMemoryRecord(raw, filename = "memory.md") {
   const { frontmatter, body } = parseFrontmatter(raw);
-  const data = (0, import_yaml10.parse)(frontmatter);
+  const data = (0, import_yaml11.parse)(frontmatter);
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     throw new Error(`invalid YAML frontmatter in ${filename}`);
   }
@@ -26633,7 +26694,7 @@ function formatMemoryRecord(record) {
     lifecycle: record.lifecycle,
     evidenceRefs: record.evidenceRefs
   };
-  const yamlText = (0, import_yaml10.stringify)(frontmatter).trim();
+  const yamlText = (0, import_yaml11.stringify)(frontmatter).trim();
   const bodyText = record.body?.trim() ?? "";
   return bodyText ? `---
 ${yamlText}
@@ -26790,11 +26851,11 @@ function syncHarnessMemory(repoRoot, options = {}) {
   }
   return { updated, unchanged, missing };
 }
-var import_yaml10, MEMORY_SCHEMA, MEMORY_BRIEF_SCHEMA, MEMORY_MARKER_START, MEMORY_MARKER_END, VALID_SCOPES, VALID_AUTHORITIES, VALID_CONFIDENCES, VALID_LIFECYCLES, BANNED_CONTROL_PLANE_FIELDS, HARNESS_INSTRUCTION_FILES;
+var import_yaml11, MEMORY_SCHEMA, MEMORY_BRIEF_SCHEMA, MEMORY_MARKER_START, MEMORY_MARKER_END, VALID_SCOPES, VALID_AUTHORITIES, VALID_CONFIDENCES, VALID_LIFECYCLES, BANNED_CONTROL_PLANE_FIELDS, HARNESS_INSTRUCTION_FILES;
 var init_memory = __esm({
   "plugins/kxm/src/memory.ts"() {
     "use strict";
-    import_yaml10 = __toESM(require_dist(), 1);
+    import_yaml11 = __toESM(require_dist(), 1);
     init_redact();
     MEMORY_SCHEMA = "kxm.memory.v1";
     MEMORY_BRIEF_SCHEMA = "kxm.memory-brief.v1";
@@ -26846,7 +26907,7 @@ function parseSkillFrontmatter(content) {
     return { frontmatter: null, body: content };
   }
   try {
-    const parsed = (0, import_yaml11.parse)(rawFm);
+    const parsed = (0, import_yaml12.parse)(rawFm);
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
       return { frontmatter: parsed, body: rawBody };
     }
@@ -26903,11 +26964,11 @@ function boundedList(value, field) {
 function readdirSorted(dir) {
   return readdirSync7(dir).filter((entry) => statSync3(join20(dir, entry)).isDirectory()).sort();
 }
-var import_yaml11, SKILL_CANDIDATE_SCHEMA, SKILL_EVALUATION_SCHEMA, SKILL_DECISION_SCHEMA, MAX_SKILL_NAME_CHARS, MAX_SKILL_CONTENT_CHARS, MAX_SKILL_EVIDENCE_REFS, MAX_SKILL_MODELS, PROMOTION_REQUIRED_EVALUATIONS, SkillLifecycleError, SkillLifecycle;
+var import_yaml12, SKILL_CANDIDATE_SCHEMA, SKILL_EVALUATION_SCHEMA, SKILL_DECISION_SCHEMA, MAX_SKILL_NAME_CHARS, MAX_SKILL_CONTENT_CHARS, MAX_SKILL_EVIDENCE_REFS, MAX_SKILL_MODELS, PROMOTION_REQUIRED_EVALUATIONS, SkillLifecycleError, SkillLifecycle;
 var init_skills = __esm({
   "plugins/kxm/src/skills.ts"() {
     "use strict";
-    import_yaml11 = __toESM(require_dist(), 1);
+    import_yaml12 = __toESM(require_dist(), 1);
     init_redact();
     SKILL_CANDIDATE_SCHEMA = "kxm.skill-candidate.v1";
     SKILL_EVALUATION_SCHEMA = "kxm.skill-evaluation.v1";
@@ -27573,6 +27634,12 @@ function parseRoutingRecordV2(value) {
   if (rawRole !== void 0 && rawRole !== null) {
     record.agentRole = boundedString(rawRole, "agentRole", 64);
   }
+  if (input.outputStyle !== void 0 && input.outputStyle !== null) {
+    if (input.outputStyle !== "terse" && input.outputStyle !== "default") {
+      throw new Error("routing record v2 outputStyle must be terse or default");
+    }
+    record.outputStyle = input.outputStyle;
+  }
   if (input.contextTokens !== void 0) {
     record.contextTokens = boundedInt(input.contextTokens, "contextTokens") ?? null;
   }
@@ -27990,7 +28057,8 @@ function generateRoutingReport(records, options = {}) {
     const model = (isV2 ? record.effectiveModel || record.requestedModel : record.effectiveModel || record.requestedModel) || "unknown";
     const thinking = (isV2 ? record.thinking : record.reasoningEffort) || "none";
     const role = record.role || record.agentRole || "unknown";
-    const key = `${harness}\0${model}\0${thinking}\0${role}`;
+    const outputStyle = isV2 && (record.outputStyle === "terse" || record.outputStyle === "default") ? record.outputStyle : "unset";
+    const key = `${harness}\0${model}\0${thinking}\0${role}\0${outputStyle}`;
     let bucket = groups.get(key);
     if (!bucket) {
       bucket = [];
@@ -28000,7 +28068,7 @@ function generateRoutingReport(records, options = {}) {
   }
   const rows = [];
   for (const [key, groupRecords] of groups.entries()) {
-    const [harness, model, thinking, role] = key.split("\0");
+    const [harness, model, thinking, role, outputStyle] = key.split("\0");
     const attempts = groupRecords.length;
     let verifyPassedCount = 0;
     let reworkCount = 0;
@@ -28011,6 +28079,7 @@ function generateRoutingReport(records, options = {}) {
     let quotaExhaustedAttempts = 0;
     const latencies = [];
     const contextVals = [];
+    const tokensOutVals = [];
     for (const r of groupRecords) {
       const isV2 = r.schema === ROUTING_RECORD_V2_SCHEMA;
       const v2 = isV2 ? r : void 0;
@@ -28044,6 +28113,9 @@ function generateRoutingReport(records, options = {}) {
       if (typeof ctx === "number" && Number.isFinite(ctx) && ctx >= 0) {
         contextVals.push(ctx);
       }
+      if (typeof r.tokensOut === "number" && Number.isFinite(r.tokensOut) && r.tokensOut >= 0) {
+        tokensOutVals.push(r.tokensOut);
+      }
     }
     const verifyPassRate = attempts > 0 ? Math.round(verifyPassedCount / attempts * 1e3) / 1e3 : 0;
     const reworkRate = attempts > 0 ? Math.round(reworkCount / attempts * 1e3) / 1e3 : 0;
@@ -28055,6 +28127,12 @@ function generateRoutingReport(records, options = {}) {
     if (contextVals.length > 0) {
       const mid = Math.floor(contextVals.length / 2);
       medianContextTokens = contextVals.length % 2 !== 0 ? contextVals[mid] : Math.round((contextVals[mid - 1] + contextVals[mid]) / 2);
+    }
+    tokensOutVals.sort((a, b2) => a - b2);
+    let medianTokensOut = null;
+    if (tokensOutVals.length > 0) {
+      const mid = Math.floor(tokensOutVals.length / 2);
+      medianTokensOut = tokensOutVals.length % 2 !== 0 ? tokensOutVals[mid] : Math.round((tokensOutVals[mid - 1] + tokensOutVals[mid]) / 2);
     }
     const meteredCostUsd = Math.round(meteredCostTotal * 1e4) / 1e4;
     const costPerAcceptedUsd = acceptedCount > 0 ? unknownCostAttempts > 0 ? null : meteredCostUsd > 0 || unmeteredAttempts > 0 ? Math.round(meteredCostUsd / acceptedCount * 1e4) / 1e4 : 0 : null;
@@ -28093,7 +28171,9 @@ function generateRoutingReport(records, options = {}) {
       model,
       thinking,
       role,
+      outputStyle,
       attempts,
+      medianTokensOut,
       verifyPassRate,
       reworkRate,
       latencyP50Ms,
@@ -28138,7 +28218,9 @@ function generateRoutingReport(records, options = {}) {
     if (cmpH !== 0) return cmpH;
     const cmpM = a.model.localeCompare(b2.model);
     if (cmpM !== 0) return cmpM;
-    return a.role.localeCompare(b2.role);
+    const cmpR = a.role.localeCompare(b2.role);
+    if (cmpR !== 0) return cmpR;
+    return a.outputStyle.localeCompare(b2.outputStyle);
   });
   return {
     schema: ROUTING_REPORT_SCHEMA,
@@ -28214,12 +28296,14 @@ function formatRoutingReport(report2, options = {}) {
     "Model".padEnd(24),
     "Effort".padEnd(8),
     "Role".padEnd(14),
+    "Style".padEnd(7),
     "Att".padStart(4),
     "Pass%".padStart(7),
     "Rwk%".padStart(6),
     "p50(ms)".padStart(8),
     "p95(ms)".padStart(8),
     "CtxTok".padStart(8),
+    "OutTok".padStart(8),
     "Metered($)".padStart(11),
     "$/Acc".padStart(9),
     "Unm".padStart(4),
@@ -28237,6 +28321,7 @@ function formatRoutingReport(report2, options = {}) {
     const p50 = `${row.latencyP50Ms}`;
     const p95 = `${row.latencyP95Ms}`;
     const ctx = row.medianContextTokens !== null ? `${row.medianContextTokens}` : "-";
+    const outTok = row.medianTokensOut !== null ? `${row.medianTokensOut}` : "-";
     const metered = `$${row.meteredCostUsd.toFixed(4)}`;
     const perAcc = row.costPerAcceptedUsd !== null ? `$${row.costPerAcceptedUsd.toFixed(4)}` : "-";
     const unkText = `${row.unknownCostAttempts}${row.flagged ? "*" : ""}`;
@@ -28245,12 +28330,14 @@ function formatRoutingReport(report2, options = {}) {
       (row.model.length > 24 ? `${row.model.slice(0, 21)}...` : row.model).padEnd(24),
       row.thinking.padEnd(8),
       (row.role.length > 14 ? `${row.role.slice(0, 11)}...` : row.role).padEnd(14),
+      (row.outputStyle.length > 7 ? `${row.outputStyle.slice(0, 6)}.` : row.outputStyle).padEnd(7),
       String(row.attempts).padStart(4),
       passPct.padStart(7),
       rwkPct.padStart(6),
       p50.padStart(8),
       p95.padStart(8),
       ctx.padStart(8),
+      outTok.padStart(8),
       metered.padStart(11),
       perAcc.padStart(9),
       String(row.unmeteredAttempts).padStart(4),
@@ -28302,7 +28389,7 @@ function readYamlFile(file) {
 function readModelDocument(file) {
   if (!existsSync21(file)) return void 0;
   try {
-    const parsed = (0, import_yaml12.parse)(readFileSync18(file, "utf8"));
+    const parsed = (0, import_yaml13.parse)(readFileSync18(file, "utf8"));
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return void 0;
     return parsed;
   } catch {
@@ -28793,17 +28880,18 @@ function pinnedGatesForCompiledPlan(plan, bundle, projectRoot) {
     controlRoot: { repositoryId: "control", projectKey: projectRuntimeKey(projectRoot) }
   };
 }
-var import_yaml12, trustedProducers, ENGINE_ROUTING_METADATA_KEYS, MAX_PRODUCER_ROUTING_METADATA_FIELDS;
+var import_yaml13, trustedProducers, ENGINE_ROUTING_METADATA_KEYS, MAX_PRODUCER_ROUTING_METADATA_FIELDS;
 var init_engine = __esm({
   "plugins/kxm/src/engine.ts"() {
     "use strict";
-    import_yaml12 = __toESM(require_dist(), 1);
+    import_yaml13 = __toESM(require_dist(), 1);
     init_routes();
     init_route_fallback();
     init_workforce_names();
     init_worktree_witness();
     init_context_packet();
     init_engine_compile();
+    init_output_style();
     init_harness();
     init_oneshot_evidence();
     init_engine_fold();
@@ -29110,9 +29198,12 @@ function createKxmOneShotProducer(options = {}) {
       throw new Error(`oneshot_harness_unsupported: ${harness} permission_profile_unaudited`);
     }
     const taskPrompt = request.prompt ?? `Execute step ${request.stepId} (attempt ${request.stepAttempt}) for agent ${request.agentId}.`;
-    const promptMessage = `${taskPrompt}
-
-Return a final JSON object with an "outcome" field chosen from ${JSON.stringify(request.allowedOutcomes)} and a concise "summary". Do not wrap it in Markdown. If no allowed outcome is truthful, return {"outcome":"failed"}; never infer success from an incomplete task.`;
+    const promptMessage = composeOneShotPrompt(
+      taskPrompt,
+      request.allowedOutcomes,
+      request.outputStyle,
+      request.rolePurpose ?? request.agentRole ?? request.agentId
+    );
     let input;
     if (oneShot.promptVia === "stdin") {
       input = promptMessage;
@@ -29279,6 +29370,7 @@ var init_oneshot_producer = __esm({
     init_harness();
     init_prices();
     init_engine();
+    init_output_style();
     MAX_OUTCOME_CLOSERS = 32;
     MAX_OUTCOME_OPENERS = 32;
     MAX_OUTCOME_SLICE_BYTES = 256 * 1024;
@@ -30037,14 +30129,14 @@ async function refreshModelInventory(options) {
   for (const item of nous.data) add(item, "nous", "discount");
   const inventory = { schema: "kxm.model-inventory.v1", fetchedAt, currency: "USD", sources, models: [...byId.values()].sort((a, b2) => a.id.localeCompare(b2.id)) };
   mkdirSync20(join30(options.outputRoot, ".kxm", "models"), { recursive: true });
-  writeFileSync19(join30(options.outputRoot, ".kxm", "models", "inventory.yaml"), (0, import_yaml17.stringify)(inventory), "utf8");
+  writeFileSync19(join30(options.outputRoot, ".kxm", "models", "inventory.yaml"), (0, import_yaml18.stringify)(inventory), "utf8");
   return inventory;
 }
-var import_yaml17, OPENROUTER_MODELS_URL, OR_URL, NOUS_URL;
+var import_yaml18, OPENROUTER_MODELS_URL, OR_URL, NOUS_URL;
 var init_model_inventory = __esm({
   "plugins/kxm/src/model-inventory.ts"() {
     "use strict";
-    import_yaml17 = __toESM(require_dist(), 1);
+    import_yaml18 = __toESM(require_dist(), 1);
     init_oneshot_process();
     OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models";
     OR_URL = OPENROUTER_MODELS_URL;
@@ -30114,7 +30206,7 @@ function loadRoutes(projectRoot) {
     const route = name.slice(0, -".yaml".length);
     let parsed;
     try {
-      parsed = (0, import_yaml18.parse)(readFileSync26(join31(dir, name), "utf8"));
+      parsed = (0, import_yaml19.parse)(readFileSync26(join31(dir, name), "utf8"));
     } catch {
       incomplete.push(route);
       continue;
@@ -30284,11 +30376,11 @@ async function runRouteCanary(input) {
     rmSync8(scratch, { recursive: true, force: true });
   }
 }
-var import_yaml18, ROUTE_CANARY_SCHEMA, CANARY_TIMEOUT_MS, CANARY_FILE;
+var import_yaml19, ROUTE_CANARY_SCHEMA, CANARY_TIMEOUT_MS, CANARY_FILE;
 var init_route_canary = __esm({
   "plugins/kxm/src/route-canary.ts"() {
     "use strict";
-    import_yaml18 = __toESM(require_dist(), 1);
+    import_yaml19 = __toESM(require_dist(), 1);
     init_harness();
     init_oneshot_producer();
     init_redact();
@@ -39057,7 +39149,7 @@ init_runtime_store();
 init_types();
 
 // plugins/kxm/src/cli/roles.ts
-var import_yaml13 = __toESM(require_dist(), 1);
+var import_yaml14 = __toESM(require_dist(), 1);
 init_sqlite();
 init_role();
 init_project_config();
@@ -39158,7 +39250,7 @@ async function cmdRoleGet(runtime, roleId, options) {
     runtime.io,
     runtime.json,
     { ok: true, command: "role get", roleId, scope: result.scope, filePath: result.filePath, role: result.role },
-    (0, import_yaml13.stringify)(result.role)
+    (0, import_yaml14.stringify)(result.role)
   );
   return 0;
 }
@@ -39207,7 +39299,7 @@ async function cmdRoleAdd(runtime, roleId, options) {
   if (options.file) {
     const filePath = resolve16(runtime.cwd, options.file);
     const content = readFileSync21(filePath, "utf8");
-    roleDef = (0, import_yaml13.parse)(content);
+    roleDef = (0, import_yaml14.parse)(content);
     roleDef.id = roleId;
     roleDef.schema = "kxm.role.v2";
     roleDef.purpose ??= rolePurposeForId(roleDef.id);
@@ -39246,7 +39338,7 @@ async function cmdRoleAdd(runtime, roleId, options) {
       );
       return 2;
     }
-    const issues = kxmRoleWriteIssues(projectRoot2, roleDef.id, (0, import_yaml13.stringify)(roleDef));
+    const issues = kxmRoleWriteIssues(projectRoot2, roleDef.id, (0, import_yaml14.stringify)(roleDef));
     if (issues.length > 0) {
       print(
         runtime.io,
@@ -39542,7 +39634,7 @@ async function cmdRoleResume(runtime, runId, ruling) {
 }
 
 // plugins/kxm/src/cli/workflows.ts
-var import_yaml15 = __toESM(require_dist(), 1);
+var import_yaml16 = __toESM(require_dist(), 1);
 init_sqlite();
 import { randomUUID as randomUUID10 } from "node:crypto";
 import { existsSync as existsSync25, readFileSync as readFileSync23 } from "node:fs";
@@ -39979,7 +40071,7 @@ async function watchGithubChecks(input) {
 }
 
 // plugins/kxm/src/workflow-manager.ts
-var import_yaml14 = __toESM(require_dist(), 1);
+var import_yaml15 = __toESM(require_dist(), 1);
 init_config();
 init_engine_compile();
 init_project_config();
@@ -39992,7 +40084,7 @@ function assertWorkflowId(workflowId) {
 }
 var workflowSchemaRegistry;
 function workflowPayload(workflowId, content, filePath) {
-  const payload = typeof content === "string" ? content : (0, import_yaml14.stringify)(content);
+  const payload = typeof content === "string" ? content : (0, import_yaml15.stringify)(content);
   const value = parseRestrictedYaml2(payload, filePath);
   const issues = (workflowSchemaRegistry ??= new KxmSchemaRegistry()).validate("workflow", value, filePath);
   if (issues.length > 0) throw new KxmConfigError(issues);
@@ -40489,7 +40581,7 @@ async function cmdWorkflowAdd(runtime, workflowId, options) {
     } else if (!content) {
       content = scaffoldWorkflowDefinition(options.description || `Workflow ${workflowId}`);
     }
-    const document = typeof content === "string" ? content : (0, import_yaml15.stringify)(content);
+    const document = typeof content === "string" ? content : (0, import_yaml16.stringify)(content);
     let repoRoot = runtime.cwd;
     if (scope === "local") {
       const projectRoot = discoverKxmProjectRoot(runtime.cwd);
@@ -40943,7 +41035,7 @@ async function cmdRetrospectiveExport(runtime, runId, options) {
 }
 
 // plugins/kxm/src/cli/tasks.ts
-var import_yaml19 = __toESM(require_dist(), 1);
+var import_yaml20 = __toESM(require_dist(), 1);
 init_harness();
 import { existsSync as existsSync33, readFileSync as readFileSync30, readdirSync as readdirSync12 } from "node:fs";
 import { basename as basename7, join as join36, resolve as resolve24 } from "node:path";
@@ -41103,7 +41195,7 @@ function suggestWorkflowAndRoles(prompt, options = {}) {
 }
 
 // plugins/kxm/src/task-manager.ts
-var import_yaml16 = __toESM(require_dist(), 1);
+var import_yaml17 = __toESM(require_dist(), 1);
 import { randomUUID as randomUUID11 } from "node:crypto";
 import { existsSync as existsSync26, mkdirSync as mkdirSync18, readFileSync as readFileSync24, readdirSync as readdirSync9, writeFileSync as writeFileSync18 } from "node:fs";
 import { join as join28, resolve as resolve19 } from "node:path";
@@ -41137,7 +41229,7 @@ function createGoal(repoRoot, input, options = {}) {
   };
   if (options.dryRun) return record;
   mkdirSync18(goalsDirectory(repoRoot), { recursive: true });
-  writeFileSync18(goalFilePath(repoRoot, id), (0, import_yaml16.stringify)(record).trim() + "\n", "utf8");
+  writeFileSync18(goalFilePath(repoRoot, id), (0, import_yaml17.stringify)(record).trim() + "\n", "utf8");
   return record;
 }
 function listGoals(repoRoot) {
@@ -41149,7 +41241,7 @@ function listGoals(repoRoot) {
     if (entry.isFile() && (entry.name.endsWith(".yaml") || entry.name.endsWith(".yml"))) {
       try {
         const text = readFileSync24(join28(dir, entry.name), "utf8");
-        const doc = (0, import_yaml16.parse)(text);
+        const doc = (0, import_yaml17.parse)(text);
         if (doc && doc.schema === GOAL_SCHEMA) goals.push(doc);
       } catch {
       }
@@ -41181,7 +41273,7 @@ function createTask(repoRoot, input, options = {}) {
   };
   if (options.dryRun) return record;
   mkdirSync18(tasksDirectory(repoRoot), { recursive: true });
-  writeFileSync18(taskFilePath(repoRoot, id), (0, import_yaml16.stringify)(record).trim() + "\n", "utf8");
+  writeFileSync18(taskFilePath(repoRoot, id), (0, import_yaml17.stringify)(record).trim() + "\n", "utf8");
   return record;
 }
 function listTasks(repoRoot, options = {}) {
@@ -41193,7 +41285,7 @@ function listTasks(repoRoot, options = {}) {
     if (entry.isFile() && (entry.name.endsWith(".yaml") || entry.name.endsWith(".yml"))) {
       try {
         const text = readFileSync24(join28(dir, entry.name), "utf8");
-        const doc = (0, import_yaml16.parse)(text);
+        const doc = (0, import_yaml17.parse)(text);
         if (doc && doc.schema === TASK_SCHEMA) {
           if (options.goalId && doc.goalId !== options.goalId) continue;
           if (options.status && doc.status !== options.status) continue;
@@ -41211,7 +41303,7 @@ function getTask(repoRoot, taskId) {
   if (!existsSync26(filePath)) return void 0;
   try {
     const text = readFileSync24(filePath, "utf8");
-    const doc = (0, import_yaml16.parse)(text);
+    const doc = (0, import_yaml17.parse)(text);
     return doc && doc.schema === TASK_SCHEMA ? doc : void 0;
   } catch {
     return void 0;
@@ -41229,7 +41321,7 @@ function syncTaskWithTracker(repoRoot, taskId, options = {}) {
   task.trackerSync.syncStatus = "synced";
   task.trackerSync.lastSyncedAt = now;
   task.updatedAt = now;
-  if (!options.dryRun) writeFileSync18(taskFilePath(repoRoot, taskId), (0, import_yaml16.stringify)(task).trim() + "\n", "utf8");
+  if (!options.dryRun) writeFileSync18(taskFilePath(repoRoot, taskId), (0, import_yaml17.stringify)(task).trim() + "\n", "utf8");
   return task;
 }
 
@@ -42317,7 +42409,7 @@ steps:
         maxTransitions: 2
 `;
     }
-    const parsedYaml = (0, import_yaml19.parse)(yamlContent);
+    const parsedYaml = (0, import_yaml20.parse)(yamlContent);
     const plan = compileKxmWorkflow({ id: workflowId, value: parsedYaml });
     const layout = generateStudioLayout(plan);
     print(runtime.io, runtime.json, { ok: true, command: "studio layout", layout }, JSON.stringify(layout, null, 2));
@@ -42359,7 +42451,7 @@ async function cmdStudioServe(runtime, options) {
           }
           if (targetPath && existsSync33(targetPath)) {
             const raw = readFileSync30(targetPath, "utf8");
-            const parsed = (0, import_yaml19.parse)(raw);
+            const parsed = (0, import_yaml20.parse)(raw);
             const wfId = basename7(targetPath).replace(/\.(yaml|yml)$/, "");
             return compileKxmWorkflow({ id: wfId, value: parsed });
           }
@@ -42867,7 +42959,7 @@ ${lines.join("\n")}`
 init_project();
 
 // plugins/kxm/src/cli/plugins.ts
-var import_yaml20 = __toESM(require_dist(), 1);
+var import_yaml21 = __toESM(require_dist(), 1);
 init_repo_root();
 init_harness();
 init_types();
@@ -42908,7 +43000,7 @@ function readOmpGlobalStatusSettings(runtime, command) {
   const configPath = ["config.yml", "config.yaml"].map((name) => join39(agentDir, name)).find(existsSync34);
   let document = {};
   try {
-    if (configPath) document = (0, import_yaml20.parse)(readFileSync32(configPath, "utf8"));
+    if (configPath) document = (0, import_yaml21.parse)(readFileSync32(configPath, "utf8"));
   } catch {
     return {
       args,
@@ -57389,7 +57481,7 @@ function resolveInstallKind(probe, npmGlobalRoot) {
 init_bindings();
 
 // plugins/kxm/src/kxm-update-config.ts
-var import_yaml21 = __toESM(require_dist(), 1);
+var import_yaml22 = __toESM(require_dist(), 1);
 import { existsSync as existsSync42, readFileSync as readFileSync39 } from "node:fs";
 import { join as join54 } from "node:path";
 init_bindings();
@@ -57398,7 +57490,7 @@ function loadKxmUpdateConfig(env = process.env) {
   if (!existsSync42(path4)) return { schema: KXM_UPDATE_SCHEMA, auto: false, source: "npm" };
   let parsed;
   try {
-    parsed = (0, import_yaml21.parse)(readFileSync39(path4, "utf8"));
+    parsed = (0, import_yaml22.parse)(readFileSync39(path4, "utf8"));
   } catch {
     throw new KxmUpdateConfigError("update.yaml is not valid YAML");
   }
@@ -59071,7 +59163,7 @@ function loadRoutingSources(options) {
 }
 
 // plugins/kxm/src/modes.ts
-var import_yaml22 = __toESM(require_dist(), 1);
+var import_yaml23 = __toESM(require_dist(), 1);
 init_prices();
 import { existsSync as existsSync47, readFileSync as readFileSync43 } from "node:fs";
 import { join as join59 } from "node:path";
@@ -59143,7 +59235,7 @@ function loadModesConfig(projectRoot) {
   }
   try {
     const raw = readFileSync43(modesPath, "utf8");
-    const parsed = (0, import_yaml22.parse)(raw);
+    const parsed = (0, import_yaml23.parse)(raw);
     if (parsed && parsed.schema === "kxm.modes.v1" && parsed.majorModes) {
       return {
         schema: "kxm.modes.v1",
@@ -59733,7 +59825,7 @@ function executeSshRun(params) {
 init_config();
 
 // plugins/kxm/src/config-editor.ts
-var import_yaml23 = __toESM(require_dist(), 1);
+var import_yaml24 = __toESM(require_dist(), 1);
 import { existsSync as existsSync49, readFileSync as readFileSync45 } from "node:fs";
 init_config();
 var KXM_CONFIG_EDITOR_SOURCE = "kxm/config";
@@ -59985,7 +60077,7 @@ function parseEditorValue(field, raw) {
 }
 function readScopeDocument(file) {
   if (!existsSync49(file)) return void 0;
-  const parsed = (0, import_yaml23.parse)(readFileSync45(file, "utf8"));
+  const parsed = (0, import_yaml24.parse)(readFileSync45(file, "utf8"));
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     throw new KxmConfigEditorError(`config file ${file} must be a mapping`);
   }
@@ -60436,7 +60528,7 @@ ${line}
 }
 
 // plugins/kxm/src/init-guide-setup.ts
-var import_yaml24 = __toESM(require_dist(), 1);
+var import_yaml25 = __toESM(require_dist(), 1);
 init_routes();
 import { existsSync as existsSync51, mkdirSync as mkdirSync36, writeFileSync as writeFileSync31 } from "node:fs";
 import { dirname as dirname27, join as join62 } from "node:path";
@@ -60871,7 +60963,7 @@ function renderGuideSetupFiles(projectRoot, plan) {
     if (binding.harness === "pi" && !piMatch) {
       files.push({
         path: join62(projectRoot, ".kxm", "agents", `${role}.yaml`),
-        content: (0, import_yaml24.stringify)(agentDocument(role, stage))
+        content: (0, import_yaml25.stringify)(agentDocument(role, stage))
       });
       continue;
     }
@@ -60896,15 +60988,15 @@ function renderGuideSetupFiles(projectRoot, plan) {
     }
     files.push({
       path: join62(projectRoot, ".kxm", "agents", `${role}.yaml`),
-      content: (0, import_yaml24.stringify)(agentDocument(role, stage))
+      content: (0, import_yaml25.stringify)(agentDocument(role, stage))
     });
     files.push({
       path: join62(projectRoot, ".kxm", "models", `${routeId2}.yaml`),
-      content: (0, import_yaml24.stringify)(modelDocument)
+      content: (0, import_yaml25.stringify)(modelDocument)
     });
     files.push({
       path: join62(projectRoot, ".kxm", "roles", `${role}.yaml`),
-      content: (0, import_yaml24.stringify)({
+      content: (0, import_yaml25.stringify)({
         schema: "kxm.role.v2",
         id: role,
         purpose: writer ? "writer" : "experiment",
@@ -60917,7 +61009,7 @@ function renderGuideSetupFiles(projectRoot, plan) {
   for (const workflow of plan.workflows) {
     files.push({
       path: join62(projectRoot, ".kxm", "workflows", `${workflow.slug}.yaml`),
-      content: (0, import_yaml24.stringify)(workflowDocument(workflow))
+      content: (0, import_yaml25.stringify)(workflowDocument(workflow))
     });
   }
   return files;
@@ -60935,7 +61027,7 @@ function mergeGuideRouteAdmission(projectRoot, plan) {
   policy.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
   const path4 = join62(projectRoot, ".kxm", "routes.yaml");
   mkdirSync36(dirname27(path4), { recursive: true });
-  writeFileSync31(path4, (0, import_yaml24.stringify)(policy), "utf8");
+  writeFileSync31(path4, (0, import_yaml25.stringify)(policy), "utf8");
   return added;
 }
 function writeGuideSetupFiles(files) {

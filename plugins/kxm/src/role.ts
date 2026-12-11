@@ -12,6 +12,7 @@ export const KXM_ROLE_SCHEMA = "kxm.role.v2" as const;
 
 export type KxmRolePurpose = "writer" | "planner" | "reviewer-arch" | "reviewer-cli" | "experiment";
 export type KxmRolePermission = "edit" | "read-only";
+export type KxmRoleOutputStyle = "terse" | "default";
 export type KxmRoleEffort = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
 export interface KxmRosterEntry {
@@ -50,6 +51,7 @@ export interface KxmRoleDefinition {
   purpose: KxmRolePurpose;
   permission: KxmRolePermission;
   description: string;
+  outputStyle?: KxmRoleOutputStyle | undefined;
   extends?: string | undefined;
   skills?: string[] | undefined;
   tools?: KxmRoleToolPolicy | undefined;
@@ -112,12 +114,16 @@ export function parseRoleFile(filePath: string): KxmRoleDefinition | undefined {
     const id = parsed.id || filePath.replace(/^.*[\\/]/, "").replace(/\.ya?ml$/i, "");
     const purpose = parsed.purpose ?? rolePurposeForId(id);
     const permission = parsed.permission ?? (purpose === "writer" ? "edit" : "read-only");
+    const outputStyle = parsed.outputStyle === "terse" || parsed.outputStyle === "default"
+      ? parsed.outputStyle
+      : undefined;
     return {
       schema: KXM_ROLE_SCHEMA,
       id,
       purpose,
       permission,
       description: parsed.description || "",
+      ...(outputStyle ? { outputStyle } : {}),
       ...(parsed.extends ? { extends: parsed.extends } : {}),
       skills: Array.isArray(parsed.skills) ? parsed.skills : [],
       tools: parsed.tools,

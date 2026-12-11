@@ -150,6 +150,7 @@ schema: kxm.role.v2
 id: writer
 purpose: writer
 permission: edit
+outputStyle: terse
 description: Primary implementation agent.
 # Rotation priority = order. Effort default: medium for implementation.
 roster:

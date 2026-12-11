@@ -555,8 +555,10 @@ test("One-shot producer uses the request harness, resolveModel, an explicit prom
     assert.equal(res.provider, "xai");
     assert.equal(res.requestedModel, "grok-4.6");
     assert.equal(res.outcome, "passed");
-    assert.ok(capturedInput?.startsWith("Custom prompt text\n\nReturn a final JSON object"));
-    assert.ok(capturedInput?.includes('["passed","failed"]'));
+    assert.ok(capturedInput?.startsWith("Custom prompt text\n\nBe terse."));
+    assert.ok(capturedInput?.includes("Do not shorten code, diffs, or required fields."));
+    assert.ok(capturedInput?.includes('Return a final JSON object with an "outcome" field chosen from ["passed","failed"]'));
+    assert.ok(capturedInput?.includes("a concise \"summary\""));
   } finally {
     await producer.close();
   }

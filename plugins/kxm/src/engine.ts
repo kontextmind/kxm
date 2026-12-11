@@ -25,6 +25,7 @@ import {
   type HandoffManifestV1,
 } from "./context-packet.ts";
 import { compileKxmWorkflow, type KxmCompiledPlan, type KxmCompiledStep } from "./engine-compile.ts";
+import { readAgentOutputSeat, resolveOutputStyle } from "./output-style.ts";
 import { BUILTIN_HARNESSES, oneShotPermissionArgs, oneShotWriterArgs, validateHarnessModelPair } from "./harness.ts";
 import { readOneShotObservedChildExit } from "./oneshot-evidence.ts";
 import {
@@ -172,6 +173,10 @@ export interface KxmProducerRequest {
   readonly harness?: string | undefined;
   /** Live producers select an audited argv profile from this ceiling. */
   readonly permission?: "read-only" | "edit" | undefined;
+  /** Length guidance for the one-shot prompt. Absent is treated as terse by the one-shot producer. */
+  readonly outputStyle?: "terse" | "default" | undefined;
+  /** Role purpose used to pick writer or reviewer guidance. Absent uses agentRole, then agentId. */
+  readonly rolePurpose?: string | undefined;
   /** Agent and moa steps only. Absent means the producer options, then the process default. */
   readonly timeoutMs?: number | undefined;
   readonly contextPacket?: FormalContextPacketV2 | undefined;
@@ -2181,6 +2186,8 @@ function birthMember(
   const agentId = (allowed && allowed.length > born && allowed[born])
     ? allowed[born]!
     : (input.step.kind === "agent" || input.step.kind === "moa" ? input.step.agent : "coordinator");
+  const seat = readAgentOutputSeat(context.projectRoot, agentId);
+  const outputStyle = resolveOutputStyle(input.plan.outputStyle, seat.outputStyle);
   const toolDispatch = resolveToolDispatch(context.projectRoot, input.step, agentId);
   if ("error" in toolDispatch) {
     return { handoff: { ...toolDispatch.error, stepId: input.stepId } };
@@ -2321,6 +2328,8 @@ function birthMember(
       signal: controller.signal,
       prompt: input.step.instructions ? `${input.step.instructions}\n\n${generatedPrompt}` : generatedPrompt,
       permission: toolDispatch.permission,
+      outputStyle,
+      ...(seat.purpose ? { rolePurpose: seat.purpose } : {}),
       ...((input.step.kind === "agent" || input.step.kind === "moa") && input.step.timeoutMs !== undefined
         ? { timeoutMs: input.step.timeoutMs }
         : {}),
@@ -2757,6 +2766,7 @@ function producerRoutingRecord(
     costBasis: result.costBasis, costUsd: result.costUsd ?? null,
     retries: Math.max(0, dispatch.stepAttempt - 1),
     thinking: result.thinking ?? dispatch.request.thinking,
+    outputStyle: dispatch.request.outputStyle === "default" ? "default" : "terse",
   };
   for (const field of ["contextTokens", "tokensIn", "tokensOut", "cacheReadTokens", "cacheWriteTokens", "priceRef"] as const) {
     if (result[field] !== undefined) record[field] = result[field];
@@ -2862,6 +2872,7 @@ function settleMember(
       costUsd: null,
       retries: Math.max(0, dispatch.stepAttempt - 1),
       agentRole: dispatch.agentId,
+      outputStyle: dispatch.request.outputStyle === "default" ? "default" : "terse",
       finalOutcome: "failed",
       providerMetadata: engineRoutingMetadata(dispatch),
     };

@@ -497,6 +497,7 @@
         "effectiveModel": { "type": "string" },
         "thinking": { "type": "string" },
         "agentRole": { "type": "string" },
+        "outputStyle": { "enum": ["terse", "default"] },
         "behavioralSha256": { "$ref": "common.schema.json#/$defs/sha256" },
         "contextTokens": { "type": ["integer", "null"], "minimum": 0 },
         "tokensIn": { "type": ["integer", "null"], "minimum": 0 },

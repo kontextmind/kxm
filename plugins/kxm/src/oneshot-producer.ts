@@ -25,6 +25,7 @@ import {
   type KxmProducerRequest,
   type KxmProducerResult,
 } from "./engine.ts";
+import { composeOneShotPrompt } from "./output-style.ts";
 
 export interface KxmOneShotProducerOptions {
   projectRoot?: string | undefined;
@@ -417,7 +418,12 @@ export function createKxmOneShotProducer(options: KxmOneShotProducerOptions = {}
 
       const taskPrompt = request.prompt
         ?? `Execute step ${request.stepId} (attempt ${request.stepAttempt}) for agent ${request.agentId}.`;
-      const promptMessage = `${taskPrompt}\n\nReturn a final JSON object with an "outcome" field chosen from ${JSON.stringify(request.allowedOutcomes)} and a concise "summary". Do not wrap it in Markdown. If no allowed outcome is truthful, return {"outcome":"failed"}; never infer success from an incomplete task.`;
+      const promptMessage = composeOneShotPrompt(
+        taskPrompt,
+        request.allowedOutcomes,
+        request.outputStyle,
+        request.rolePurpose ?? request.agentRole ?? request.agentId,
+      );
 
       let input: string | undefined;
       if (oneShot.promptVia === "stdin") {

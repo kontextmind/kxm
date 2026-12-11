@@ -92,6 +92,7 @@ export interface KxmCompiledPlan {
   readonly schema: typeof KXM_COMPILED_WORKFLOW_SCHEMA;
   readonly workflowId: string;
   readonly sourcePath?: string;
+  readonly outputStyle?: "terse" | "default";
   readonly coordinator: string;
   readonly limits: {
     readonly maxTransitions?: number;
@@ -193,6 +194,7 @@ export function compileKxmWorkflow(input: KxmWorkflowCompileInput): KxmCompiledP
     }
   }
 
+  const outputStyle = compileOutputStyle(value.outputStyle, sink);
   if (sink.issues.length > 0) throw new KxmEngineCompileError(sink.issues);
 
   const order = compiledSteps.map((step) => step.id);
@@ -206,6 +208,7 @@ export function compileKxmWorkflow(input: KxmWorkflowCompileInput): KxmCompiledP
     schema: KXM_COMPILED_WORKFLOW_SCHEMA,
     workflowId: input.id,
     ...(input.logicalPath !== undefined ? { sourcePath: input.logicalPath } : {}),
+    ...(outputStyle ? { outputStyle } : {}),
     coordinator,
     limits,
     transitionBudget,
@@ -218,6 +221,13 @@ export function compileKxmWorkflow(input: KxmWorkflowCompileInput): KxmCompiledP
     requirePlanHash: [...requirePlanHash],
   };
   return deepFreeze(plan);
+}
+
+function compileOutputStyle(value: unknown, sink: IssueSink): "terse" | "default" | undefined {
+  if (value === undefined) return undefined;
+  if (value === "terse" || value === "default") return value;
+  pushIssue(sink, { code: "output_style_invalid", message: "outputStyle must be terse or default" });
+  return undefined;
 }
 
 function compileLimits(
