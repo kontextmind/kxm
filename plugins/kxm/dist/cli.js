@@ -46410,7 +46410,7 @@ function truncateFragmentToWidth(text, maxWidth) {
   if (!hasAnsi && !hasTabs) {
     let result2 = "";
     let width2 = 0;
-    for (const { segment } of graphemeSegmenter.segment(text)) {
+    for (const segment of graphemesOf(text)) {
       const w = graphemeWidth(segment);
       if (width2 + w > maxWidth) {
         break;
@@ -46452,7 +46452,7 @@ function truncateFragmentToWidth(text, maxWidth) {
       }
       end++;
     }
-    for (const { segment } of graphemeSegmenter.segment(text.slice(i, end))) {
+    for (const segment of graphemesOf(text.slice(i, end))) {
       const w = graphemeWidth(segment);
       if (width + w > maxWidth) {
         return { text: result, width };
@@ -46485,6 +46485,8 @@ function isStandaloneGraphemeUnit(code) {
     return true;
   if (code >= 160 && code <= 767)
     return code !== 173;
+  if (code >= 880 && code <= 1327)
+    return code < 1155 || code > 1161;
   if (code >= 8208 && code <= 11263) {
     return !(code >= 8232 && code <= 8238) && !(code >= 8288 && code <= 8303) && !(code >= 8400 && code <= 8447);
   }
@@ -46579,9 +46581,9 @@ function visibleWidth(str) {
   if (str.length === 0) {
     return 0;
   }
-  const asciiWidth = asciiVisibleWidth(str);
-  if (asciiWidth !== -1) {
-    return asciiWidth;
+  const simpleWidth = simpleVisibleWidth(str);
+  if (simpleWidth !== -1) {
+    return simpleWidth;
   }
   const cached = widthCache.get(str);
   if (cached !== void 0) {
@@ -46609,7 +46611,7 @@ function visibleWidth(str) {
     clean = stripped + clean.slice(copyFrom);
   }
   let width = 0;
-  for (const { segment } of graphemeSegmenter.segment(clean)) {
+  for (const segment of graphemesOf(clean)) {
     width += graphemeWidth(segment);
   }
   if (widthCache.size >= WIDTH_CACHE_SIZE) {
@@ -46723,7 +46725,7 @@ function getOsc8LinkAtColumn(line, column) {
     let textEnd = i;
     while (textEnd < line.length && !extractAnsiCode(line, textEnd))
       textEnd++;
-    for (const { segment } of graphemeSegmenter.segment(line.slice(i, textEnd))) {
+    for (const segment of graphemesOf(line.slice(i, textEnd))) {
       const width = segment === "	" ? 3 : graphemeWidth(segment);
       if (column >= currentCol && column < currentCol + width)
         return activeUrl;
@@ -46760,12 +46762,12 @@ function extractAnsiCode(str, pos) {
   const length = ansiCodeLength(str, pos);
   return length > 0 ? { code: str.substring(pos, pos + length), length } : null;
 }
-function asciiVisibleWidth(str) {
+function simpleVisibleWidth(str) {
   let width = 0;
   let i = 0;
   while (i < str.length) {
     const code = str.charCodeAt(i);
-    if (code >= 32 && code <= 126) {
+    if (code >= 32 && code <= 126 || code >= 9472 && code <= 9631) {
       width++;
       i++;
     } else if (code === 9) {
@@ -47068,10 +47070,6 @@ function getActiveBackgroundAnsi(text) {
   updateTrackerFromText(text, tracker);
   return tracker.getActiveBackgroundCode();
 }
-function* graphemeSegments(text) {
-  for (const { segment } of graphemeSegmenter.segment(text))
-    yield segment;
-}
 function splitIntoTokensWithAnsi(text) {
   const tokens = [];
   let current = "";
@@ -47101,7 +47099,7 @@ function splitIntoTokensWithAnsi(text) {
       end = text.length;
     const chunk = text.slice(i, end);
     const ascii = isPrintableAscii(chunk);
-    for (const segment of ascii ? chunk : graphemeSegments(chunk)) {
+    for (const segment of graphemesOf(chunk)) {
       const segmentIsSpace = segment === " ";
       if (!ascii && !segmentIsSpace && cjkBreakRegex.test(segment)) {
         flushCurrent();
@@ -47249,8 +47247,8 @@ function breakLongWord(word, width, tracker) {
         end++;
       }
       const textPortion = word.slice(i, end);
-      for (const seg of graphemeSegmenter.segment(textPortion)) {
-        segments.push({ type: "grapheme", value: seg.segment });
+      for (const segment of graphemesOf(textPortion)) {
+        segments.push({ type: "grapheme", value: segment });
       }
       i = end;
     }
@@ -47326,7 +47324,7 @@ function truncateToWidth(text, maxWidth, ellipsis = "...", pad2 = false) {
   const hasAnsi = text.includes("\x1B");
   const hasTabs = text.includes("	");
   if (!hasAnsi && !hasTabs) {
-    for (const { segment } of graphemeSegmenter.segment(text)) {
+    for (const segment of graphemesOf(text)) {
       const width = graphemeWidth(segment);
       if (keepContiguousPrefix && keptWidth + width <= targetWidth) {
         result += segment;
@@ -47378,7 +47376,7 @@ function truncateToWidth(text, maxWidth, ellipsis = "...", pad2 = false) {
         }
         end++;
       }
-      for (const { segment } of graphemeSegmenter.segment(text.slice(i, end))) {
+      for (const segment of graphemesOf(text.slice(i, end))) {
         const width = graphemeWidth(segment);
         if (keepContiguousPrefix && keptWidth + width <= targetWidth) {
           if (pendingAnsi) {
@@ -47491,7 +47489,7 @@ function extractSegments(line, beforeEnd, afterStart, afterLen, strictAfter = fa
     let textEnd = i;
     while (textEnd < line.length && !extractAnsiCode(line, textEnd))
       textEnd++;
-    for (const { segment } of graphemeSegmenter.segment(line.slice(i, textEnd))) {
+    for (const segment of graphemesOf(line.slice(i, textEnd))) {
       const w = graphemeWidth(segment);
       if (currentCol < beforeEnd && currentCol + w <= beforeEnd) {
         if (pendingAnsiBefore) {
@@ -49838,14 +49836,19 @@ var TuiBase = class _TuiBase extends Container {
     return result;
   }
   applyLineResets(lines) {
-    const reset = SEGMENT_RESET;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      if (!isImageLine(line)) {
-        lines[i] = normalizeTerminalOutput(line.replaceAll(CURSOR_MARKER, "")) + reset;
-      }
+      if (!isImageLine(line))
+        lines[i] = this.prepareTextLine(line) + SEGMENT_RESET;
     }
     return lines;
+  }
+  /**
+   * Make a text line ready for the terminal, except for the SEGMENT_RESET that ends it: drop cursor
+   * markers and normalize it. Returns the same string when there is nothing to change.
+   */
+  prepareTextLine(line) {
+    return normalizeTerminalOutput(line.includes(CURSOR_MARKER) ? line.replaceAll(CURSOR_MARKER, "") : line);
   }
   compositeLineAt(baseLine, overlayLine, startCol, overlayWidth, totalWidth) {
     return compositeTuiLine(baseLine, overlayLine, startCol, overlayWidth, totalWidth);
@@ -49878,12 +49881,14 @@ var TuiBase = class _TuiBase extends Container {
    * of components without focus have no CURSOR_MARKER and stay visible.
    */
   resolveFakeCursors(lines) {
-    return lines.map((line) => {
-      if (!line.includes(FAKE_CURSOR_START))
-        return line;
-      const resolved = this.showHardwareCursor ? line.replace(FOCUSED_FAKE_CURSOR, "$1$2") : line;
-      return resolved.replaceAll(FAKE_CURSOR_START, "\x1B[7m").replaceAll(FAKE_CURSOR_END, "\x1B[27m");
-    });
+    return lines.map((line) => this.resolveFakeCursor(line));
+  }
+  /** Resolve the fake cursor markers of one line; see resolveFakeCursors(). */
+  resolveFakeCursor(line) {
+    if (!line.includes(FAKE_CURSOR_START))
+      return line;
+    const resolved = this.showHardwareCursor ? line.replace(FOCUSED_FAKE_CURSOR, "$1$2") : line;
+    return resolved.replaceAll(FAKE_CURSOR_START, "\x1B[7m").replaceAll(FAKE_CURSOR_END, "\x1B[27m");
   }
   /**
    * Query the terminal's theme colors: the default foreground (OSC 10), the default background
@@ -51257,7 +51262,8 @@ var LATEX_MARKDOWN_EXTENSIONS = [
     name: "latexBlock",
     level: "block",
     start(source) {
-      const match = /(?:^|\n) {0,3}(?:\$\$|\\\[)/.exec(source);
+      const blankLine = /\n[ \t]*\n/.exec(source);
+      const match = /(?:^|\n) {0,3}(?:\$\$|\\\[)/.exec(blankLine ? source.slice(0, blankLine.index) : source);
       return match ? match.index + (match[0].startsWith("\n") ? 1 : 0) : void 0;
     },
     tokenizer: tokenizeBlockLatex
