@@ -861,6 +861,12 @@ All notable user-facing changes are documented here. The project follows [Semant
 
 ### Fixed
 
+- **Wave 12 CLI and browser-bridge tests now pass on Windows, and `kxmd browser` / `kxmd state` have skill owners.**
+  Native Messaging manifest paths for Linux and macOS use POSIX separators even when resolved on Windows.
+  Windows installs write the host manifest under `~/.kxmd/run/native-messaging/`, register HKCU NativeMessagingHosts keys, and launch a `.cmd` shim.
+  The local bridge listen path is a named pipe on Windows instead of a Unix socket file.
+  `kxmd-browser-bridge` owns `browser`; `kxmd-hub-ops` owns `state`.
+
 - **History plan task links resolve again, and leftover Pi fixtures use OpenCode.**
   The nine previously tracked `.kxmd/tasks/*.yaml` records are restored with
   `kxmd.task.v1` schemas so the history plan links resolve. Dry-run,

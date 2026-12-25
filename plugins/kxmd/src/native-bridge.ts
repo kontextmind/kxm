@@ -1,7 +1,8 @@
+import { spawnSync } from "node:child_process";
 import { chmodSync, lstatSync, mkdirSync, writeFileSync } from "node:fs";
 import { createConnection } from "node:net";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, posix as posixPath, resolve, win32 as win32Path } from "node:path";
 import type { Duplex } from "node:stream";
 
 export const NATIVE_HOST_NAME = "com.kontextmind.kxmd.bridge";
@@ -71,6 +72,16 @@ export function buildNativeMessagingManifest(
   };
 }
 
+const WINDOWS_NATIVE_MESSAGING_REGISTRY_ROOTS = [
+  "HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts",
+  "HKCU\\Software\\BraveSoftware\\Brave-Browser\\NativeMessagingHosts",
+  "HKCU\\Software\\Chromium\\NativeMessagingHosts",
+] as const;
+
+function joinNativeMessagingPath(platform: NodeJS.Platform, ...parts: string[]): string {
+  return platform === "win32" ? win32Path.join(...parts) : posixPath.join(...parts);
+}
+
 /** Resolve Native Messaging host manifest paths for Chrome, Brave, and Chromium. */
 export function resolveNativeMessagingManifestPaths(
   platform: NodeJS.Platform = process.platform,
@@ -78,22 +89,63 @@ export function resolveNativeMessagingManifestPaths(
 ): NativeMessagingManifestPath[] {
   const fileName = `${NATIVE_HOST_NAME}.json`;
   if (platform === "darwin") {
-    const base = join(homeDir, "Library", "Application Support");
+    const base = joinNativeMessagingPath(platform, homeDir, "Library", "Application Support");
     return [
-      { browser: "chrome", path: join(base, "Google", "Chrome", "NativeMessagingHosts", fileName) },
-      { browser: "brave", path: join(base, "BraveSoftware", "Brave-Browser", "NativeMessagingHosts", fileName) },
-      { browser: "chromium", path: join(base, "Chromium", "NativeMessagingHosts", fileName) },
+      { browser: "chrome", path: joinNativeMessagingPath(platform, base, "Google", "Chrome", "NativeMessagingHosts", fileName) },
+      { browser: "brave", path: joinNativeMessagingPath(platform, base, "BraveSoftware", "Brave-Browser", "NativeMessagingHosts", fileName) },
+      { browser: "chromium", path: joinNativeMessagingPath(platform, base, "Chromium", "NativeMessagingHosts", fileName) },
     ];
   }
   if (platform === "linux") {
-    const base = join(homeDir, ".config");
+    const base = joinNativeMessagingPath(platform, homeDir, ".config");
     return [
-      { browser: "chrome", path: join(base, "google-chrome", "NativeMessagingHosts", fileName) },
-      { browser: "brave", path: join(base, "BraveSoftware", "Brave-Browser", "NativeMessagingHosts", fileName) },
-      { browser: "chromium", path: join(base, "chromium", "NativeMessagingHosts", fileName) },
+      { browser: "chrome", path: joinNativeMessagingPath(platform, base, "google-chrome", "NativeMessagingHosts", fileName) },
+      { browser: "brave", path: joinNativeMessagingPath(platform, base, "BraveSoftware", "Brave-Browser", "NativeMessagingHosts", fileName) },
+      { browser: "chromium", path: joinNativeMessagingPath(platform, base, "chromium", "NativeMessagingHosts", fileName) },
+    ];
+  }
+  if (platform === "win32") {
+    // Windows looks up the host in HKCU; the manifest file itself may live anywhere.
+    const manifestPath = joinNativeMessagingPath(
+      platform,
+      homeDir,
+      ".kxmd",
+      "run",
+      "native-messaging",
+      fileName,
+    );
+    return [
+      { browser: "chrome", path: manifestPath },
+      { browser: "brave", path: manifestPath },
+      { browser: "chromium", path: manifestPath },
     ];
   }
   return [];
+}
+
+export function windowsNativeMessagingRegistryKeys(): string[] {
+  return WINDOWS_NATIVE_MESSAGING_REGISTRY_ROOTS.map((root) => `${root}\\${NATIVE_HOST_NAME}`);
+}
+
+function registerWindowsNativeMessagingHost(manifestPath: string): void {
+  for (const key of windowsNativeMessagingRegistryKeys()) {
+    const result = spawnSync(
+      "reg",
+      ["add", key, "/ve", "/t", "REG_SZ", "/d", manifestPath, "/f"],
+      { encoding: "utf8", windowsHide: true },
+    );
+    if (result.status !== 0) {
+      const detail = (result.stderr || result.stdout || `exit ${result.status}`).trim();
+      throw new Error(`Failed to register Native Messaging host ${key}: ${detail}`);
+    }
+  }
+}
+
+export function unregisterWindowsNativeMessagingHost(): void {
+  if (process.platform !== "win32") return;
+  for (const key of windowsNativeMessagingRegistryKeys()) {
+    spawnSync("reg", ["delete", key, "/f"], { encoding: "utf8", windowsHide: true });
+  }
 }
 
 export interface WriteNativeHostShimOptions {
@@ -119,9 +171,14 @@ function quoteShSingle(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
+function quoteCmdArg(value: string): string {
+  return `"${value.replaceAll('"', '""')}"`;
+}
+
 /**
- * Write an executable mode-0700 POSIX wrapper script invoking
- * `<nodePath> <cliScriptPath> browser native-host "$@"` for Chromium.
+ * Write an executable native-host wrapper invoking
+ * `<nodePath> <cliScriptPath> browser native-host` for Chromium.
+ * POSIX uses a mode-0700 `sh` script; Windows writes a `.cmd` launcher.
  */
 export function writeNativeHostShim(options: WriteNativeHostShimOptions): string {
   const shimPath = resolve(options.shimPath);
@@ -138,11 +195,17 @@ export function writeNativeHostShim(options: WriteNativeHostShimOptions): string
   }
   assertNotSymlinkTarget(shimPath);
   mkdirSync(dirname(shimPath), { recursive: true, mode: 0o700 });
-  const content = [
-    "#!/usr/bin/env sh",
-    `exec ${quoteShSingle(nodePath)} ${quoteShSingle(cliScriptPath)} browser native-host "$@"`,
-    "",
-  ].join("\n");
+  const content = process.platform === "win32"
+    ? [
+      "@echo off",
+      `${quoteCmdArg(nodePath)} ${quoteCmdArg(cliScriptPath)} browser native-host %*`,
+      "",
+    ].join("\r\n")
+    : [
+      "#!/usr/bin/env sh",
+      `exec ${quoteShSingle(nodePath)} ${quoteShSingle(cliScriptPath)} browser native-host "$@"`,
+      "",
+    ].join("\n");
   writeFileSync(shimPath, content, { encoding: "utf8", mode: 0o700 });
   try {
     chmodSync(shimPath, 0o700);
@@ -162,20 +225,24 @@ export function installNativeMessagingHost(
     ...(options.description !== undefined ? { description: options.description } : {}),
   };
   const manifest = buildNativeMessagingManifest(manifestOptions);
+  const platform = options.platform ?? process.platform;
   const targets = options.manifestPaths
     ? options.manifestPaths.map((p) => resolve(p))
     : resolveNativeMessagingManifestPaths(
-      options.platform ?? process.platform,
+      platform,
       options.homeDir ?? homedir(),
     ).map((entry) => entry.path);
 
   if (targets.length === 0) {
-    throw new Error(`No Native Messaging manifest paths available for platform: ${options.platform ?? process.platform}`);
+    throw new Error(`No Native Messaging manifest paths available for platform: ${platform}`);
   }
 
   const body = `${JSON.stringify(manifest, null, 2)}\n`;
   const writtenPaths: string[] = [];
+  const seen = new Set<string>();
   for (const target of targets) {
+    if (seen.has(target)) continue;
+    seen.add(target);
     assertNotSymlinkTarget(target);
     mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
     writeFileSync(target, body, { encoding: "utf8", mode: 0o600 });
@@ -185,6 +252,9 @@ export function installNativeMessagingHost(
       // Ignore on filesystems without POSIX permissions.
     }
     writtenPaths.push(target);
+  }
+  if (platform === "win32" && process.platform === "win32" && writtenPaths[0]) {
+    registerWindowsNativeMessagingHost(writtenPaths[0]);
   }
   return {
     hostName: NATIVE_HOST_NAME,

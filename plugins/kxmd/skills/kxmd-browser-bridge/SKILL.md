@@ -1,6 +1,6 @@
 ---
 name: kxmd-browser-bridge
-description: Locate the unpacked Brave or Chromium Browser Bridge extension, print its relay token, and show relay status. Playwright testing uses Obscura. Use when setting up kxmd browser-bridge or the local kxmd_browser tools.
+description: Locate the unpacked Brave or Chromium Browser Bridge extension, print its relay token, show relay status, and install the Native Messaging host. Playwright testing uses Obscura. Use when setting up kxmd browser-bridge, kxmd browser, or the local kxmd_browser tools.
 ---
 
 # KXMD Browser Bridge
@@ -16,8 +16,10 @@ Playwright tests and verification use Obscura through `kxmd-browser-verify`. Ste
 | `kxmd browser-bridge path` | Print the unpacked extension directory | `--json` |
 | `kxmd browser-bridge token` | Print the relay token, creating the token file on first use (mode 0600 on POSIX) | `--json`, `--path` |
 | `kxmd browser-bridge status` | Print the relay port, extension directory, and token path | `--json` |
+| `kxmd browser native-host` | Run the Chromium Native Messaging stdio bridge to the local relay | origin argument from Chrome |
+| `kxmd browser install-native-host` | Write pinned Native Messaging manifests and a host shim | `--extension-id <id>`, `--host-binary <path>`, `--dry-run`, `--json` |
 
-`--dry-run` is refused with `dry_run_unsupported`.
+`--dry-run` is refused with `dry_run_unsupported` on `browser-bridge`. `browser install-native-host --dry-run` prints the shim and manifest paths and writes nothing.
 
 Load the directory from `kxmd browser-bridge path` as an unpacked extension in `brave://extensions` or `chrome://extensions` (Developer mode). On first connect the extension pairs itself and pins its id in `browser-bridge.extension-id` beside the token file. `kxmd browser-bridge token` is the manual override. `--path` prints only the token file path and does not create the file.
 

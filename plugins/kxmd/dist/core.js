@@ -8985,6 +8985,13 @@ function normalizeProfileId(raw) {
   if (trimmed && PROFILE_ID_RE.test(trimmed)) return trimmed;
   return "default";
 }
+function isWindowsNamedPipePath(path) {
+  return /^\\\\[.?]\\pipe\\/i.test(path);
+}
+function resolveIpcListenPath(raw) {
+  const trimmed = raw.trim();
+  return isWindowsNamedPipePath(trimmed) ? trimmed : resolve2(trimmed);
+}
 function probeUnixSocketAlive(socketPath, timeoutMs = 400) {
   return new Promise((resolveProbe) => {
     const sock = netConnect({ path: socketPath });
@@ -8998,7 +9005,7 @@ function probeUnixSocketAlive(socketPath, timeoutMs = 400) {
     sock.setTimeout(timeoutMs, () => finish({ status: "stale" }));
     sock.once("connect", () => finish({ status: "alive" }));
     sock.once("error", (err) => {
-      if (err.code === "ECONNREFUSED" || err.code === "ENOENT" || err.code === "ENOTSOCK") {
+      if (err.code === "ECONNREFUSED" || err.code === "ENOENT" || err.code === "ENOTSOCK" || err.code === "ECONNRESET") {
         finish({ status: "stale" });
         return;
       }
@@ -9029,7 +9036,7 @@ ${message}`
 }
 async function createRelayServer(options) {
   const host = options.host ?? DEFAULT_BROWSER_BRIDGE_HOST;
-  const socketPath = options.socketPath?.trim() ? resolve2(options.socketPath.trim()) : void 0;
+  const socketPath = options.socketPath?.trim() ? resolveIpcListenPath(options.socketPath.trim()) : void 0;
   const requestedPort = socketPath ? 0 : options.port ?? DEFAULT_BROWSER_BRIDGE_PORT;
   const token = options.token;
   const extensionDir = options.extensionDir ?? resolveBrowserExtensionDir();
@@ -9316,7 +9323,8 @@ Sec-WebSocket-Accept: ${accept}\r
     };
     conn.sendJson({ type: "welcome", role: "mcp", version: "0.2.0" });
   });
-  if (socketPath) {
+  const namedPipe = Boolean(socketPath && isWindowsNamedPipePath(socketPath));
+  if (socketPath && !namedPipe) {
     mkdirSync(dirname2(socketPath), { recursive: true, mode: 448 });
     if (existsSync(socketPath)) {
       const probe = await probeUnixSocketAlive(socketPath);
@@ -9329,6 +9337,16 @@ Sec-WebSocket-Accept: ${accept}\r
         throw probe.error ?? new Error(`Cannot probe browser bridge Unix socket: ${socketPath}`);
       }
       safeUnlink(socketPath);
+    }
+  } else if (socketPath && namedPipe) {
+    const probe = await probeUnixSocketAlive(socketPath);
+    if (probe.status === "alive") {
+      const err = new Error(`Browser bridge named pipe already in use: ${socketPath}`);
+      err.code = "EADDRINUSE";
+      throw err;
+    }
+    if (probe.status === "error") {
+      throw probe.error ?? new Error(`Cannot probe browser bridge named pipe: ${socketPath}`);
     }
   }
   await new Promise((resolveListen, rejectListen) => {
@@ -9348,7 +9366,7 @@ Sec-WebSocket-Accept: ${accept}\r
       server.listen(requestedPort, host);
     }
   });
-  if (socketPath) {
+  if (socketPath && !namedPipe) {
     try {
       chmodSync(socketPath, 384);
     } catch {
@@ -9410,7 +9428,7 @@ Sec-WebSocket-Accept: ${accept}\r
         if (server.listening) {
           await new Promise((resolveClose) => server.close(() => resolveClose()));
         }
-        if (socketPath) safeUnlink(socketPath);
+        if (socketPath && !isWindowsNamedPipePath(socketPath)) safeUnlink(socketPath);
       })();
       return closePromise;
     }
@@ -9475,7 +9493,7 @@ function connectUnixWs(socketPath, pathAndQuery, timeoutMs = 5e3) {
 }
 async function createBrowserBridgeClient(env = process.env, options) {
   const host = DEFAULT_BROWSER_BRIDGE_HOST;
-  const socketPath = options?.socketPath?.trim() ? resolve2(options.socketPath.trim()) : env.KXMD_BROWSER_BRIDGE_SOCKET_PATH?.trim() ? resolve2(env.KXMD_BROWSER_BRIDGE_SOCKET_PATH.trim()) : void 0;
+  const socketPath = options?.socketPath?.trim() ? resolveIpcListenPath(options.socketPath.trim()) : env.KXMD_BROWSER_BRIDGE_SOCKET_PATH?.trim() ? resolveIpcListenPath(env.KXMD_BROWSER_BRIDGE_SOCKET_PATH.trim()) : void 0;
   const port = socketPath ? 0 : resolveBrowserBridgePort(env);
   const token = getOrCreateBrowserBridgeToken(env);
   const extensionDir = resolveBrowserExtensionDir();

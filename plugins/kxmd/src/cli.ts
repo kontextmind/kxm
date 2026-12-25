@@ -48,6 +48,7 @@ import {
   migrateLegacyStateToKxmdHome,
   resolveBaseHome,
   resolveKxmdLayout,
+  ensureKxmdLayoutDirs,
   type LegacyMigrationReceipt,
 } from "./state-paths.ts";
 import { readWorkspaceUid } from "./workspace-uid.ts";
@@ -1710,7 +1711,7 @@ function createProgram(ctx: CliContext, result: { code: number }, argv: readonly
     program.command("browser").description("Browser bridge Native Messaging host and extension utilities"),
   );
   browserCmd.helpCommand("help", "Show browser help");
-  addGlobalOptions(browserCmd.command("native-host [origin]").description("Run Chromium Native Messaging stdio-to-Unix-socket bridge host"))
+  addGlobalOptions(browserCmd.command("native-host [origin]").description("Run Chromium Native Messaging stdio-to-local-bridge host"))
     .allowExcessArguments(true)
     .action(async function browserNativeHostAction(this: Command) {
       const runtime = runtimeFrom(ctx, this);
@@ -1745,16 +1746,22 @@ function createProgram(ctx: CliContext, result: { code: number }, argv: readonly
       const layout = resolveKxmdLayout({ env: runtime.env });
       const defaultBin = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "scripts", "kxmd.mjs");
       const cliScriptPath = existsSync(defaultBin) ? defaultBin : resolve(process.argv[1] ?? process.execPath);
-      const defaultShimPath = join(layout.runDir, "kxmd-native-host");
+      const defaultShimPath = join(
+        layout.runDir,
+        process.platform === "win32" ? "kxmd-native-host.cmd" : "kxmd-native-host",
+      );
       const usingDefaultShim = !options.hostBinary;
       const hostBinaryPath = options.hostBinary ? resolve(options.hostBinary) : defaultShimPath;
+      const windowsManifestPath = join(layout.nativeMessagingDir, `${NATIVE_HOST_NAME}.json`);
       try {
         if (runtime.dryRun) {
           const manifest = buildNativeMessagingManifest({
             hostBinaryPath,
             extensionIds: options.extensionId,
           });
-          const targetPaths = resolveNativeMessagingManifestPaths(process.platform, homeDir).map((p) => p.path);
+          const targetPaths = process.platform === "win32"
+            ? [windowsManifestPath]
+            : resolveNativeMessagingManifestPaths(process.platform, homeDir).map((p) => p.path);
           const payload = {
             ok: true,
             dryRun: true,
@@ -1773,6 +1780,7 @@ function createProgram(ctx: CliContext, result: { code: number }, argv: readonly
           );
           return;
         }
+        ensureKxmdLayoutDirs(layout);
         if (usingDefaultShim) {
           writeNativeHostShim({
             shimPath: defaultShimPath,
@@ -1784,6 +1792,7 @@ function createProgram(ctx: CliContext, result: { code: number }, argv: readonly
           hostBinaryPath,
           extensionIds: options.extensionId,
           homeDir,
+          ...(process.platform === "win32" ? { manifestPaths: [windowsManifestPath] } : {}),
         });
         const payload = {
           ok: true,

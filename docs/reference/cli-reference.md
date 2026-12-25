@@ -13,11 +13,12 @@ Output shown under examples was captured from a source checkout, inside a throwa
 - [Task to command](#task-to-command)
 - Setup: [`init`](#kxmd-init), [`doctor`](#kxmd-doctor), [`config`](#kxmd-config), [`completion`](#kxmd-completion), [`trust`](#kxmd-trust)
 - Hub and sessions: [`hub`](#kxmd-hub-view), [`session`](#kxmd-session), [`dash`](#kxmd-dash), [`studio`](#kxmd-studio)
-- Browser bridge: [`browser-bridge`](#kxmd-browser-bridge)
+- Browser bridge: [`browser-bridge`](#kxmd-browser-bridge), [`browser`](#kxmd-browser)
+- Local state: [`state`](#kxmd-state)
 - Harnesses, models, and roles: [`harness`](#kxmd-harness), [`plugin`](#kxmd-plugin), [`auth`](#kxmd-auth), [`update`](#kxmd-update), [`models`](#kxmd-models), [`routes`](#kxmd-routes), [`vision`](#kxmd-vision), [`role`](#kxmd-role)
 - Running work: [`lane`](#kxmd-lane), [`land`](#kxmd-land), [`assign`](#kxmd-assign), [`run`](#kxmd-run), [`runs`](#kxmd-runs), [`docs`](#kxmd-docs), [`runtime`](#kxmd-runtime), [`agent`](#kxmd-agent), [`workflow`](#kxmd-workflow), [`gate`](#kxmd-gate), [`peer`](#kxmd-peer), [`task`](#kxmd-task), [`goal`](#kxmd-goal), [`suggest`](#kxmd-suggest), [`explain`](#kxmd-explain)
 - Context and learning: [`context`](#kxmd-context), [`memory`](#kxmd-memory), [`skills`](#kxmd-skills), [`improve`](#kxmd-improve), [`routing`](#kxmd-routing), [`prices`](#kxmd-prices)
-- Operations: [`backup`](#kxmd-backup), [`restore`](#kxmd-restore), [`tenant`](#kxmd-tenant), [`ssh`](#kxmd-ssh), [`help`](#kxmd-help)
+- Operations: [`backup`](#kxmd-backup), [`restore`](#kxmd-restore), [`tenant`](#kxmd-tenant), [`state`](#kxmd-state), [`ssh`](#kxmd-ssh), [`help`](#kxmd-help)
 - [Known behavior gaps](#known-behavior-gaps)
 
 ## Invoking the CLI
@@ -102,7 +103,7 @@ kxmd -V
 `--dry-run` changes nothing: no file is written, deleted, or moved, no request that changes hub or Runtime state is sent, no process is started, and no remote command runs. A command that cannot say what it would do without doing some of it refuses the flag instead of acting.
 
 - Plan with `planned`: `backup`, `restore`, `config set`, `role add|remove|modify|resume`, `workflow add|remove|modify`, `goal create`, `task create|run|sync`, `memory note|sync`, `skills evaluate|promote|reject`, `context promote`, `context wiki-compile --out`, `auth token`, `session token`, `session brief`, and `ssh run|file|close`. Each prints its normal result plus `dryRun: true` and `planned`, a list of `{action, target}` entries whose `action` is `write`, `delete`, `move`, `request`, or `ssh`. Text mode prints `dry run: <summary>` and one indented `would <action> <target>` line per entry (`session brief` appends `dry run: would write <file>` lines to the brief instead).
-- Plan in their own shape (described in each section): `init`, `run`, `runs drive|cancel`, `docs build|serve`, `runtime start|stop|sync-retry`, `hub start|stop|bind|unbind`, `session start|stop`, `agent worker`, `dash`, `studio serve`, `models inventory-refresh`, `routes admit|disable`, `update`, `completion install`, `workflow start|signal|export|checkpoint|record|wait`, every `peer` subcommand, `gate degrade|signal`, `skills create`, `improve report`, and `config edit`. `config edit --dry-run` prints one plain frame and writes nothing. `gate github watch --dry-run` still polls GitHub but does not post the signal.
+- Plan in their own shape (described in each section): `init`, `run`, `runs drive|cancel`, `docs build|serve`, `runtime start|stop|sync-retry`, `hub start|stop|bind|unbind`, `session start|stop`, `agent worker`, `dash`, `studio serve`, `models inventory-refresh`, `routes admit|disable`, `update`, `completion install`, `workflow start|signal|export|checkpoint|record|wait`, every `peer` subcommand, `gate degrade|signal`, `skills create`, `improve report`, `config edit`, `state migrate`, and `browser install-native-host`. `config edit --dry-run` prints one plain frame and writes nothing. `gate github watch --dry-run` still polls GitHub but does not post the signal.
 - Read-only commands run as usual, without leaving a trace: a local SQLite store is opened without creating `-wal` or `-shm` files, and `runs status|list|receipt` only attach to a running Runtime supervisor. With no supervisor running they exit 2 with `dry_run_unsupported` instead of starting one. `context wiki-compile --dry-run` still asks the hub to compile, which is a read.
 - Refused: `kxmd models` (the interactive screen), `kxmd vision assert`, `kxmd prices acknowledge`, and `kxmd routes check` exit 2 with `dry_run_unsupported`. The canary cannot be planned without spawning the route and writing evidence. The CLI keeps one list of the commands that answer `--dry-run` and refuses every other command the same way before it runs, so a command added without dry-run support fails closed.
 
@@ -974,6 +975,46 @@ kxmd browser-bridge status
 ```
 
 Prints the relay port, extension directory, and token path. It does not open the relay. The port is `KXMD_BROWSER_BRIDGE_PORT` or `17339`. Text mode prints `port=`, `extension=`, and `tokenPath=`. JSON keys: `command` (`browser-bridge.status`), `port`, `extensionDir`, `tokenPath`.
+
+## `kxmd browser`
+
+Native Messaging host utilities for the local Browser Bridge. `native-host` is the Chromium stdio entrypoint. `install-native-host` writes pinned manifests and, by default, a host shim under `~/.kxmd/run/`.
+
+### `kxmd browser native-host`
+
+```text
+kxmd browser native-host [origin]
+```
+
+Runs the Native Messaging stdio bridge to the local relay (`~/.kxmd/run/bridge.sock` on POSIX, a named pipe on Windows). Chrome starts this process; it is not an interactive operator command.
+
+### `kxmd browser install-native-host`
+
+```text
+kxmd browser install-native-host --extension-id <id> [--host-binary <path>] [--dry-run] [--json]
+```
+
+Writes Chromium Native Messaging host manifests restricted to the given 32-character extension ID. `--extension-id` is repeatable. Without `--host-binary`, the command writes a host shim (`kxmd-native-host` on POSIX, `kxmd-native-host.cmd` on Windows). `--dry-run` prints the shim and target paths and writes nothing. On POSIX, manifests land in the Chrome, Brave, and Chromium user NativeMessagingHosts directories. On Windows, one manifest is written under `~/.kxmd/run/native-messaging/` and HKCU NativeMessagingHosts keys are registered. JSON keys include `command` (`browser.install-native-host`), `hostBinaryPath`, `shimPath`, `writtenPaths` or `targetPaths`, and `allowedOrigins`.
+
+## `kxmd state`
+
+Unified `~/.kxmd/` home layout. `KXMD_HOME` overrides the root when it is an absolute path.
+
+### `kxmd state status`
+
+```text
+kxmd state status [--json]
+```
+
+Reads the resolved layout, workspace UID, legacy roots, and migration receipt. Opens `state.sqlite` read-only and does not create `-wal` or `-shm` files. JSON keys: `command` (`state.status`), `layout`, `workspaceIdentity`, `legacyRoots`, `stateDbExists`, `migrationReceipt`.
+
+### `kxmd state migrate`
+
+```text
+kxmd state migrate [--dry-run] [--json]
+```
+
+Copies legacy config and state files into `~/.kxmd/` without deleting the originals, then records a receipt in `state.sqlite`. `--dry-run` prints the layout and discovered legacy roots and writes nothing. JSON keys: `command` (`state.migrate`), `receipt`, or `dryRun` plus `layout` and `legacyRoots`.
 
 ## `kxmd vision`
 

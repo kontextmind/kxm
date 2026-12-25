@@ -194,7 +194,7 @@ Wave 12 introduces the consolidated V2 local state layout (`kxmd.home-layout.v2`
 | `config.json` | Non-secret user preferences | `0600` |
 | `state.sqlite` | Consolidated WAL-mode state index (`schema_migrations`, `kv_meta`, `workspaces`, `repo_bindings`, `hub_bindings`, `sync_watermarks`, `bridge_peers`) | `0600` |
 | `workspaces/<workspaceUid>/` | Per-workspace runtime state (`runs/`, `cache/`, `snapshots/`), surviving directory moves, worktrees, and multiple clones | `0700` |
-| `run/bridge.sock` | Unix domain socket for the multi-profile browser bridge relay | `0600` |
+| `run/bridge.sock` | Unix domain socket for the multi-profile browser bridge relay on POSIX; Windows uses a named pipe derived from the home path | `0600` |
 | `logs/` | Rotated machine-level logs | `0700` |
 
 ### Immutable workspace identity
@@ -211,7 +211,7 @@ Run `kxmd state status [--json]` to inspect the resolved `~/.kxmd/` layout, curr
 
 ### Native Messaging and MV3 extension rehydration
 
-The browser bridge (`com.kontextmind.kxmd.bridge`) supports both the legacy loopback relay and a `0600` Unix domain socket (`~/.kxmd/run/bridge.sock`) with multi-profile routing (`?role=extension&profile=<id>`). Install pinned Chromium Native Messaging host manifests (`0600`) with `kxmd browser install-native-host --extension-id <id> [--json]`. Extension `0.2.0` persists its `prof_<16-hex>` ID in `chrome.storage.local`, stores bounded tab metadata in `chrome.storage.session`, and calls `chrome.debugger.getTargets()` during service-worker rehydration to restore attached tabs and badges after idle unload.
+The browser bridge (`com.kontextmind.kxmd.bridge`) supports both the legacy loopback relay and a local IPC endpoint with multi-profile routing (`?role=extension&profile=<id>`): a `0600` Unix domain socket (`~/.kxmd/run/bridge.sock`) on POSIX, and a named pipe (`\\.\pipe\kxmd-bridge-<id>`) on Windows. Install pinned Chromium Native Messaging host manifests (`0600`) with `kxmd browser install-native-host --extension-id <id> [--json]`. On Windows the installer writes the manifest under `~/.kxmd/run/native-messaging/` and registers HKCU NativeMessagingHosts keys for Chrome, Brave, and Chromium. Extension `0.2.0` persists its `prof_<16-hex>` ID in `chrome.storage.local`, stores bounded tab metadata in `chrome.storage.session`, and calls `chrome.debugger.getTargets()` during service-worker rehydration to restore attached tabs and badges after idle unload.
 
 ## Related
 

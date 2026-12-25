@@ -18205,8 +18205,8 @@ function validateWorkflow(workflow, agents, models, repositories, gates, issues)
       const writable = Object.values(objectValue(step.repositories) ?? {}).filter((access) => access === "write").length;
       if (maxWriteRepositories > writable) issues.push(issue3("semantic", "write_repository_bound_invalid", file, `${stepId} maxWriteRepositories exceeds writable repository scope`));
     }
-    const join34 = objectValue(step.join);
-    const minimumPassed = join34 && typeof join34.minimumPassed === "number" ? join34.minimumPassed : void 0;
+    const join33 = objectValue(step.join);
+    const minimumPassed = join33 && typeof join33.minimumPassed === "number" ? join33.minimumPassed : void 0;
     if (minimumPassed !== void 0 && minimumPassed > maximum) issues.push(issue3("semantic", "join_impossible", file, `${stepId} minimumPassed exceeds assignment maximum`));
     const distinctBy = names(assignment?.distinctBy);
     if (distinctBy.length > 0) {
@@ -23367,7 +23367,7 @@ function compileStep(step, index, stepIndex, requirePlanHash, sink) {
   const maxAttempts = compileCountField(step.maxAttempts, 1, `${id}.maxAttempts`, id, sink);
   const timeoutMs = compileOptionalDuration(step.timeoutMs, `${id}.timeoutMs`, id, sink);
   const assignments = compileAssignments(step, id, agent, sink);
-  const join34 = compileJoin(step, id, sink);
+  const join33 = compileJoin(step, id, sink);
   const requiredEvidence = compileEvidence(step, id, sink);
   const transitions = compileTransitions(step, id, index, stepIndex, sink);
   const outcomes = Object.keys(transitions).sort(compareCodeUnits5);
@@ -23395,7 +23395,7 @@ function compileStep(step, index, stepIndex, requirePlanHash, sink) {
     transitions: orderedTransitions,
     requiresPlanHash: requirePlanHash.includes(id),
     assignments,
-    join: join34
+    join: join33
   };
   if (kind === "agent" || kind === "moa") {
     if (!agent) return void 0;
@@ -23445,15 +23445,15 @@ function compileAssignments(step, stepId, primaryAgentId, sink) {
   };
 }
 function compileJoin(step, stepId, sink) {
-  const join34 = objectValue2(step.join);
-  if (!join34) return { strategy: "all" };
-  const declared = stringValue2(join34.strategy);
+  const join33 = objectValue2(step.join);
+  if (!join33) return { strategy: "all" };
+  const declared = stringValue2(join33.strategy);
   const strategy = declared && JOIN_STRATEGIES.has(declared) ? declared : "all";
-  const minimumPassed = compileOptionalCount(join34.minimumPassed, `${stepId}.join.minimumPassed`, stepId, sink);
+  const minimumPassed = compileOptionalCount(join33.minimumPassed, `${stepId}.join.minimumPassed`, stepId, sink);
   const compiled = {
     strategy,
     ...minimumPassed !== void 0 ? { minimumPassed } : {},
-    ...typeof join34.cancelRemaining === "boolean" ? { cancelRemaining: join34.cancelRemaining } : {}
+    ...typeof join33.cancelRemaining === "boolean" ? { cancelRemaining: join33.cancelRemaining } : {}
   };
   return compiled;
 }
@@ -28081,6 +28081,13 @@ function normalizeProfileId(raw) {
   if (trimmed && PROFILE_ID_RE.test(trimmed)) return trimmed;
   return "default";
 }
+function isWindowsNamedPipePath(path) {
+  return /^\\\\[.?]\\pipe\\/i.test(path);
+}
+function resolveIpcListenPath(raw) {
+  const trimmed = raw.trim();
+  return isWindowsNamedPipePath(trimmed) ? trimmed : resolve8(trimmed);
+}
 function probeUnixSocketAlive(socketPath, timeoutMs = 400) {
   return new Promise((resolveProbe) => {
     const sock = netConnect({ path: socketPath });
@@ -28094,7 +28101,7 @@ function probeUnixSocketAlive(socketPath, timeoutMs = 400) {
     sock.setTimeout(timeoutMs, () => finish({ status: "stale" }));
     sock.once("connect", () => finish({ status: "alive" }));
     sock.once("error", (err) => {
-      if (err.code === "ECONNREFUSED" || err.code === "ENOENT" || err.code === "ENOTSOCK") {
+      if (err.code === "ECONNREFUSED" || err.code === "ENOENT" || err.code === "ENOTSOCK" || err.code === "ECONNRESET") {
         finish({ status: "stale" });
         return;
       }
@@ -28125,7 +28132,7 @@ ${message}`
 }
 async function createRelayServer(options) {
   const host = options.host ?? DEFAULT_BROWSER_BRIDGE_HOST;
-  const socketPath = options.socketPath?.trim() ? resolve8(options.socketPath.trim()) : void 0;
+  const socketPath = options.socketPath?.trim() ? resolveIpcListenPath(options.socketPath.trim()) : void 0;
   const requestedPort = socketPath ? 0 : options.port ?? DEFAULT_BROWSER_BRIDGE_PORT;
   const token = options.token;
   const extensionDir = options.extensionDir ?? resolveBrowserExtensionDir();
@@ -28412,7 +28419,8 @@ Sec-WebSocket-Accept: ${accept}\r
     };
     conn.sendJson({ type: "welcome", role: "mcp", version: "0.2.0" });
   });
-  if (socketPath) {
+  const namedPipe = Boolean(socketPath && isWindowsNamedPipePath(socketPath));
+  if (socketPath && !namedPipe) {
     mkdirSync6(dirname7(socketPath), { recursive: true, mode: 448 });
     if (existsSync16(socketPath)) {
       const probe = await probeUnixSocketAlive(socketPath);
@@ -28425,6 +28433,16 @@ Sec-WebSocket-Accept: ${accept}\r
         throw probe.error ?? new Error(`Cannot probe browser bridge Unix socket: ${socketPath}`);
       }
       safeUnlink(socketPath);
+    }
+  } else if (socketPath && namedPipe) {
+    const probe = await probeUnixSocketAlive(socketPath);
+    if (probe.status === "alive") {
+      const err = new Error(`Browser bridge named pipe already in use: ${socketPath}`);
+      err.code = "EADDRINUSE";
+      throw err;
+    }
+    if (probe.status === "error") {
+      throw probe.error ?? new Error(`Cannot probe browser bridge named pipe: ${socketPath}`);
     }
   }
   await new Promise((resolveListen, rejectListen) => {
@@ -28444,7 +28462,7 @@ Sec-WebSocket-Accept: ${accept}\r
       server.listen(requestedPort, host);
     }
   });
-  if (socketPath) {
+  if (socketPath && !namedPipe) {
     try {
       chmodSync2(socketPath, 384);
     } catch {
@@ -28506,7 +28524,7 @@ Sec-WebSocket-Accept: ${accept}\r
         if (server.listening) {
           await new Promise((resolveClose) => server.close(() => resolveClose()));
         }
-        if (socketPath) safeUnlink(socketPath);
+        if (socketPath && !isWindowsNamedPipePath(socketPath)) safeUnlink(socketPath);
       })();
       return closePromise;
     }
@@ -28571,7 +28589,7 @@ function connectUnixWs(socketPath, pathAndQuery, timeoutMs = 5e3) {
 }
 async function createBrowserBridgeClient(env = process.env, options) {
   const host = DEFAULT_BROWSER_BRIDGE_HOST;
-  const socketPath = options?.socketPath?.trim() ? resolve8(options.socketPath.trim()) : env.KXMD_BROWSER_BRIDGE_SOCKET_PATH?.trim() ? resolve8(env.KXMD_BROWSER_BRIDGE_SOCKET_PATH.trim()) : void 0;
+  const socketPath = options?.socketPath?.trim() ? resolveIpcListenPath(options.socketPath.trim()) : env.KXMD_BROWSER_BRIDGE_SOCKET_PATH?.trim() ? resolveIpcListenPath(env.KXMD_BROWSER_BRIDGE_SOCKET_PATH.trim()) : void 0;
   const port = socketPath ? 0 : resolveBrowserBridgePort(env);
   const token = getOrCreateBrowserBridgeToken(env);
   const extensionDir = resolveBrowserExtensionDir();
@@ -39089,6 +39107,7 @@ var SubagentManager = class {
 };
 
 // plugins/kxmd/src/state-paths.ts
+import { createHash as createHash20 } from "node:crypto";
 import {
   chmodSync as chmodSync4,
   copyFileSync as copyFileSync2,
@@ -39121,6 +39140,16 @@ function resolveKxmdHome(options = {}) {
   }
   return join30(resolveBaseHome(options), ".kxmd");
 }
+function isWindowsNamedPipePath2(path) {
+  return /^\\\\[.?]\\pipe\\/i.test(path);
+}
+function resolveBridgeListenPath(home, platform = process.platform) {
+  if (platform === "win32") {
+    const id = createHash20("sha256").update(home.replaceAll("\\", "/").toLowerCase()).digest("hex").slice(0, 16);
+    return `\\\\.\\pipe\\kxmd-bridge-${id}`;
+  }
+  return join30(home, "run", "bridge.sock");
+}
 function resolveKxmdLayout(options = {}) {
   const home = resolveKxmdHome(options);
   const runDir = join30(home, "run");
@@ -39132,7 +39161,7 @@ function resolveKxmdLayout(options = {}) {
     workspacesDir: join30(home, "workspaces"),
     runDir,
     logsDir: join30(home, "logs"),
-    bridgeSocketPath: join30(runDir, "bridge.sock"),
+    bridgeSocketPath: resolveBridgeListenPath(home),
     nativeMessagingDir: join30(runDir, "native-messaging")
   };
 }
@@ -39429,7 +39458,7 @@ function ensureWorkspaceRuntimeDirs(workspaceUid, options = {}) {
 }
 
 // plugins/kxmd/src/state-store.ts
-import { createHash as createHash20 } from "node:crypto";
+import { createHash as createHash21 } from "node:crypto";
 import { chmodSync as chmodSync6, existsSync as existsSync30, mkdirSync as mkdirSync17, readdirSync as readdirSync15, readFileSync as readFileSync26 } from "node:fs";
 import { dirname as dirname17, join as join32, resolve as resolve18 } from "node:path";
 
@@ -39760,7 +39789,7 @@ CREATE TABLE IF NOT EXISTS bridge_peers (
 );
 `;
 function deterministicWorkspaceUid(seed) {
-  const hex = createHash20("sha256").update(seed, "utf8").digest("hex").slice(0, 24);
+  const hex = createHash21("sha256").update(seed, "utf8").digest("hex").slice(0, 24);
   return `ws_${hex}`;
 }
 function readJsonObject2(filePath) {
@@ -40116,10 +40145,11 @@ var KxmdStateStore = class {
 };
 
 // plugins/kxmd/src/native-bridge.ts
+import { spawnSync as spawnSync9 } from "node:child_process";
 import { chmodSync as chmodSync7, lstatSync as lstatSync8, mkdirSync as mkdirSync18, writeFileSync as writeFileSync15 } from "node:fs";
 import { createConnection } from "node:net";
 import { homedir as homedir7 } from "node:os";
-import { dirname as dirname18, isAbsolute as isAbsolute10, join as join33, resolve as resolve19 } from "node:path";
+import { dirname as dirname18, isAbsolute as isAbsolute10, posix as posixPath, resolve as resolve19, win32 as win32Path2 } from "node:path";
 var NATIVE_HOST_NAME = "com.kontextmind.kxmd.bridge";
 var MAX_NATIVE_MESSAGE_BYTES = 8 * 1024 * 1024;
 var EXTENSION_ID_RE = /^[a-z]{32}$/;
@@ -40146,25 +40176,70 @@ function buildNativeMessagingManifest(options) {
     allowed_origins: uniqueIds.map((id) => `chrome-extension://${id}/`)
   };
 }
+var WINDOWS_NATIVE_MESSAGING_REGISTRY_ROOTS = [
+  "HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts",
+  "HKCU\\Software\\BraveSoftware\\Brave-Browser\\NativeMessagingHosts",
+  "HKCU\\Software\\Chromium\\NativeMessagingHosts"
+];
+function joinNativeMessagingPath(platform, ...parts) {
+  return platform === "win32" ? win32Path2.join(...parts) : posixPath.join(...parts);
+}
 function resolveNativeMessagingManifestPaths(platform = process.platform, homeDir = homedir7()) {
   const fileName = `${NATIVE_HOST_NAME}.json`;
   if (platform === "darwin") {
-    const base = join33(homeDir, "Library", "Application Support");
+    const base = joinNativeMessagingPath(platform, homeDir, "Library", "Application Support");
     return [
-      { browser: "chrome", path: join33(base, "Google", "Chrome", "NativeMessagingHosts", fileName) },
-      { browser: "brave", path: join33(base, "BraveSoftware", "Brave-Browser", "NativeMessagingHosts", fileName) },
-      { browser: "chromium", path: join33(base, "Chromium", "NativeMessagingHosts", fileName) }
+      { browser: "chrome", path: joinNativeMessagingPath(platform, base, "Google", "Chrome", "NativeMessagingHosts", fileName) },
+      { browser: "brave", path: joinNativeMessagingPath(platform, base, "BraveSoftware", "Brave-Browser", "NativeMessagingHosts", fileName) },
+      { browser: "chromium", path: joinNativeMessagingPath(platform, base, "Chromium", "NativeMessagingHosts", fileName) }
     ];
   }
   if (platform === "linux") {
-    const base = join33(homeDir, ".config");
+    const base = joinNativeMessagingPath(platform, homeDir, ".config");
     return [
-      { browser: "chrome", path: join33(base, "google-chrome", "NativeMessagingHosts", fileName) },
-      { browser: "brave", path: join33(base, "BraveSoftware", "Brave-Browser", "NativeMessagingHosts", fileName) },
-      { browser: "chromium", path: join33(base, "chromium", "NativeMessagingHosts", fileName) }
+      { browser: "chrome", path: joinNativeMessagingPath(platform, base, "google-chrome", "NativeMessagingHosts", fileName) },
+      { browser: "brave", path: joinNativeMessagingPath(platform, base, "BraveSoftware", "Brave-Browser", "NativeMessagingHosts", fileName) },
+      { browser: "chromium", path: joinNativeMessagingPath(platform, base, "chromium", "NativeMessagingHosts", fileName) }
+    ];
+  }
+  if (platform === "win32") {
+    const manifestPath = joinNativeMessagingPath(
+      platform,
+      homeDir,
+      ".kxmd",
+      "run",
+      "native-messaging",
+      fileName
+    );
+    return [
+      { browser: "chrome", path: manifestPath },
+      { browser: "brave", path: manifestPath },
+      { browser: "chromium", path: manifestPath }
     ];
   }
   return [];
+}
+function windowsNativeMessagingRegistryKeys() {
+  return WINDOWS_NATIVE_MESSAGING_REGISTRY_ROOTS.map((root) => `${root}\\${NATIVE_HOST_NAME}`);
+}
+function registerWindowsNativeMessagingHost(manifestPath) {
+  for (const key of windowsNativeMessagingRegistryKeys()) {
+    const result = spawnSync9(
+      "reg",
+      ["add", key, "/ve", "/t", "REG_SZ", "/d", manifestPath, "/f"],
+      { encoding: "utf8", windowsHide: true }
+    );
+    if (result.status !== 0) {
+      const detail = (result.stderr || result.stdout || `exit ${result.status}`).trim();
+      throw new Error(`Failed to register Native Messaging host ${key}: ${detail}`);
+    }
+  }
+}
+function unregisterWindowsNativeMessagingHost() {
+  if (process.platform !== "win32") return;
+  for (const key of windowsNativeMessagingRegistryKeys()) {
+    spawnSync9("reg", ["delete", key, "/f"], { encoding: "utf8", windowsHide: true });
+  }
 }
 function assertNotSymlinkTarget(targetPath) {
   let info;
@@ -40181,6 +40256,9 @@ function assertNotSymlinkTarget(targetPath) {
 function quoteShSingle(value) {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
+function quoteCmdArg(value) {
+  return `"${value.replaceAll('"', '""')}"`;
+}
 function writeNativeHostShim(options) {
   const shimPath = resolve19(options.shimPath);
   const nodePath = options.nodePath.trim();
@@ -40196,7 +40274,11 @@ function writeNativeHostShim(options) {
   }
   assertNotSymlinkTarget(shimPath);
   mkdirSync18(dirname18(shimPath), { recursive: true, mode: 448 });
-  const content = [
+  const content = process.platform === "win32" ? [
+    "@echo off",
+    `${quoteCmdArg(nodePath)} ${quoteCmdArg(cliScriptPath)} browser native-host %*`,
+    ""
+  ].join("\r\n") : [
     "#!/usr/bin/env sh",
     `exec ${quoteShSingle(nodePath)} ${quoteShSingle(cliScriptPath)} browser native-host "$@"`,
     ""
@@ -40215,17 +40297,21 @@ function installNativeMessagingHost(options) {
     ...options.description !== void 0 ? { description: options.description } : {}
   };
   const manifest = buildNativeMessagingManifest(manifestOptions);
+  const platform = options.platform ?? process.platform;
   const targets = options.manifestPaths ? options.manifestPaths.map((p) => resolve19(p)) : resolveNativeMessagingManifestPaths(
-    options.platform ?? process.platform,
+    platform,
     options.homeDir ?? homedir7()
   ).map((entry) => entry.path);
   if (targets.length === 0) {
-    throw new Error(`No Native Messaging manifest paths available for platform: ${options.platform ?? process.platform}`);
+    throw new Error(`No Native Messaging manifest paths available for platform: ${platform}`);
   }
   const body = `${JSON.stringify(manifest, null, 2)}
 `;
   const writtenPaths = [];
+  const seen = /* @__PURE__ */ new Set();
   for (const target of targets) {
+    if (seen.has(target)) continue;
+    seen.add(target);
     assertNotSymlinkTarget(target);
     mkdirSync18(dirname18(target), { recursive: true, mode: 448 });
     writeFileSync15(target, body, { encoding: "utf8", mode: 384 });
@@ -40234,6 +40320,9 @@ function installNativeMessagingHost(options) {
     } catch {
     }
     writtenPaths.push(target);
+  }
+  if (platform === "win32" && process.platform === "win32" && writtenPaths[0]) {
+    registerWindowsNativeMessagingHost(writtenPaths[0]);
   }
   return {
     hostName: NATIVE_HOST_NAME,
@@ -40512,6 +40601,7 @@ export {
   isTransactionContention,
   isValidSecretRef,
   isWindowsHarnessShim,
+  isWindowsNamedPipePath2 as isWindowsNamedPipePath,
   kxmDeclaredExecutorIds,
   kxmDeclaredRepositoryIds,
   kxmdBackupCeiling,
@@ -40584,6 +40674,7 @@ export {
   resetLegacySteelAuthWarningForTests,
   resolveActiveMode,
   resolveBaseHome,
+  resolveBridgeListenPath,
   resolveBrowserCdpConnect,
   resolveBrowserCdpEndpoint,
   resolveDispatchStatus,
@@ -40615,12 +40706,14 @@ export {
   syncKxmdOutbox,
   tableColumns,
   truncateSshOutput,
+  unregisterWindowsNativeMessagingHost,
   updateRouteState,
   userTables,
   validateHarnessModelPair,
   validateWorkerRoutePolicy,
   verifyExpectedTables,
   verifyKxmDriveReceipt,
+  windowsNativeMessagingRegistryKeys,
   withDatabaseTransaction,
   workspaceIdentityPath,
   writeImprovementReport,

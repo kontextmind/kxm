@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -29,6 +29,7 @@ import {
   encodeNativeMessage,
   installNativeMessagingHost,
   resolveNativeMessagingManifestPaths,
+  unregisterWindowsNativeMessagingHost,
   writeNativeHostShim,
 } from "../../plugins/kxmd/src/native-bridge.ts";
 import { runCli } from "../../plugins/kxmd/src/cli.ts";
@@ -202,6 +203,13 @@ test("native messaging manifest builder, path resolver, and 0600 installer", () 
   const linuxPaths = resolveNativeMessagingManifestPaths("linux", "/home/tester");
   assert.equal(linuxPaths.length, 3);
   assert.ok(linuxPaths.some((p) => p.browser === "chrome" && p.path.includes(".config/google-chrome")));
+  assert.ok(linuxPaths.every((p) => p.path.includes("/")));
+  assert.ok(linuxPaths.every((p) => !p.path.includes("\\")));
+
+  const winPaths = resolveNativeMessagingManifestPaths("win32", "C:\\Users\\tester");
+  assert.equal(winPaths.length, 3);
+  assert.ok(winPaths.every((p) => p.path.endsWith(`${NATIVE_HOST_NAME}.json`)));
+  assert.ok(winPaths.every((p) => p.path.includes("native-messaging")));
 
   const tmp = mkdtempSync(join(tmpdir(), "kxmd-nm-install-"));
   try {
@@ -282,7 +290,9 @@ test("bridgeNativeStdioToSocket relays framed messages bi-directionally", async 
 test("Unix domain socket leader/follower cleans stale socket and routes multi-profile extensions", async (context) => {
   const tmp = mkdtempSync(join(tmpdir(), "kxmd-bb-unix-"));
   context.after(() => rmSync(tmp, { recursive: true, force: true }));
-  const socketPath = join(tmp, "run", "bridge.sock");
+  const socketPath = process.platform === "win32"
+    ? `\\\\.\\pipe\\kxmd-bb-${randomBytes(8).toString("hex")}`
+    : join(tmp, "run", "bridge.sock");
   const token = "f".repeat(64);
   const env = {
     KXMD_BROWSER_BRIDGE_TOKEN: token,
@@ -290,13 +300,15 @@ test("Unix domain socket leader/follower cleans stale socket and routes multi-pr
     KXMD_BROWSER_BRIDGE_SOCKET_PATH: socketPath,
   };
 
-  // Seed a stale socket path (created then closed without unlinking).
-  const staleSrv = createNetServer();
-  mkdirSync(join(tmp, "run"), { recursive: true, mode: 0o700 });
-  await new Promise<void>((res) => staleSrv.listen(socketPath, () => res()));
-  await new Promise<void>((res) => staleSrv.close(() => res()));
-  if (!existsSync(socketPath)) {
-    writeFileSync(socketPath, "");
+  if (process.platform !== "win32") {
+    // Seed a stale socket path (created then closed without unlinking).
+    const staleSrv = createNetServer();
+    mkdirSync(join(tmp, "run"), { recursive: true, mode: 0o700 });
+    await new Promise<void>((res) => staleSrv.listen(socketPath, () => res()));
+    await new Promise<void>((res) => staleSrv.close(() => res()));
+    if (!existsSync(socketPath)) {
+      writeFileSync(socketPath, "");
+    }
   }
 
   let leader;
@@ -638,21 +650,37 @@ test("native-bridge rejects symlink targets, writes 0700 shim, and validates edg
   assert.throws(() => buildNativeMessagingManifest({ hostBinaryPath: "rel/kxmd", extensionIds: [extId] }), /absolute/);
   assert.throws(() => buildNativeMessagingManifest({ hostBinaryPath: "/usr/bin/kxmd", extensionIds: [] }), /At least one/);
   assert.throws(() => buildNativeMessagingManifest({ hostBinaryPath: "/usr/bin/kxmd", extensionIds: ["BAD"] }), /Invalid/);
-  assert.deepEqual(resolveNativeMessagingManifestPaths("win32", dir), []);
-  assert.throws(
-    () => installNativeMessagingHost({ hostBinaryPath: "/usr/bin/kxmd", extensionIds: [extId], platform: "win32", homeDir: dir }),
-    /No Native Messaging manifest paths/,
-  );
+  const winManifestPaths = resolveNativeMessagingManifestPaths("win32", dir);
+  assert.equal(winManifestPaths.length, 3);
+  assert.ok(winManifestPaths.every((entry) => entry.path.includes("native-messaging")));
+  const winInstalled = installNativeMessagingHost({
+    hostBinaryPath: resolve("/usr/bin/kxmd"),
+    extensionIds: [extId],
+    platform: "win32",
+    homeDir: dir,
+    ...(process.platform === "win32"
+      ? {}
+      : { manifestPaths: [join(dir, "win-native-messaging", `${NATIVE_HOST_NAME}.json`)] }),
+  });
+  assert.equal(winInstalled.writtenPaths.length, 1);
+  assert.equal(existsSync(winInstalled.writtenPaths[0]!), true);
 
-  const shimPath = join(dir, "dir'with'quote", "kxmd-native-host");
+  const shimPath = join(
+    dir,
+    "dir'with'quote",
+    process.platform === "win32" ? "kxmd-native-host.cmd" : "kxmd-native-host",
+  );
   writeNativeHostShim({
     shimPath,
     nodePath: "/usr/local/bin/node",
     cliScriptPath: "/opt/it's/kxmd.mjs",
   });
   const shimContent = readFileSync(shimPath, "utf8");
-  assert.match(shimContent, /^#!\/usr\/bin\/env sh\nexec '\/usr\/local\/bin\/node' '\/opt\/it'\\''s\/kxmd\.mjs' browser native-host "\$@"\n$/);
-  if (process.platform !== "win32") {
+  if (process.platform === "win32") {
+    assert.match(shimContent, /browser native-host %\*/);
+    assert.match(shimContent, /\/usr\/local\/bin\/node/);
+  } else {
+    assert.match(shimContent, /^#!\/usr\/bin\/env sh\nexec '\/usr\/local\/bin\/node' '\/opt\/it'\\''s\/kxmd\.mjs' browser native-host "\$@"\n$/);
     assert.equal(statSync(shimPath).mode & 0o777, 0o700);
   }
 });
@@ -744,7 +772,10 @@ test("bridgeNativeStdioToSocket handles malformed stdin, socket errors, oversize
 
 test("CLI state status is read-only, migrate/install-native-host honor --dry-run, and install uses HOME shim", async (context) => {
   const dir = mkdtempSync(join(tmpdir(), "kxmd-cli-w12-fixes-"));
-  context.after(() => rmSync(dir, { recursive: true, force: true }));
+  context.after(() => {
+    unregisterWindowsNativeMessagingHost();
+    rmSync(dir, { recursive: true, force: true });
+  });
   const home = join(dir, "kxmd-home");
   const legacy = join(dir, "legacy");
   const extId = "abcdefghijklmnopqrstuvwxyzabcdef";
@@ -785,7 +816,9 @@ test("CLI state status is read-only, migrate/install-native-host honor --dry-run
   const dryHostJson = JSON.parse(dryHost.stdout) as { ok: boolean; dryRun: boolean; targetPaths: string[]; shimPath: string };
   assert.equal(dryHostJson.ok, true);
   assert.equal(dryHostJson.dryRun, true);
-  assert.ok(dryHostJson.shimPath.endsWith("kxmd-native-host"));
+  assert.ok(
+    dryHostJson.shimPath.endsWith(process.platform === "win32" ? "kxmd-native-host.cmd" : "kxmd-native-host"),
+  );
   assert.equal(existsSync(dryHostJson.shimPath), false);
   if (dryHostJson.targetPaths.length > 0) {
     assert.ok(dryHostJson.targetPaths.every((p) => p.startsWith(dir)));
@@ -810,5 +843,5 @@ test("CLI state status is read-only, migrate/install-native-host honor --dry-run
   // browser native-host --help exits cleanly.
   const helpRes = await capture(["browser", "native-host", "--help"]);
   assert.equal(helpRes.code, 0);
-  assert.match(helpRes.stdout, /Native Messaging stdio-to-Unix-socket/);
+  assert.match(helpRes.stdout, /Native Messaging stdio-to-local-bridge/);
 });

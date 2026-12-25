@@ -296,6 +296,15 @@ function normalizeProfileId(raw: string | null | undefined): string {
   return "default";
 }
 
+function isWindowsNamedPipePath(path: string): boolean {
+  return /^\\\\[.?]\\pipe\\/i.test(path);
+}
+
+function resolveIpcListenPath(raw: string): string {
+  const trimmed = raw.trim();
+  return isWindowsNamedPipePath(trimmed) ? trimmed : resolve(trimmed);
+}
+
 function probeUnixSocketAlive(
   socketPath: string,
   timeoutMs = 400,
@@ -312,7 +321,12 @@ function probeUnixSocketAlive(
     sock.setTimeout(timeoutMs, () => finish({ status: "stale" }));
     sock.once("connect", () => finish({ status: "alive" }));
     sock.once("error", (err: NodeJS.ErrnoException) => {
-      if (err.code === "ECONNREFUSED" || err.code === "ENOENT" || err.code === "ENOTSOCK") {
+      if (
+        err.code === "ECONNREFUSED"
+        || err.code === "ENOENT"
+        || err.code === "ENOTSOCK"
+        || err.code === "ECONNRESET"
+      ) {
         finish({ status: "stale" });
         return;
       }
@@ -348,7 +362,7 @@ function rejectUpgrade(socket: Socket, status = 403, message = "Forbidden"): voi
  */
 export async function createRelayServer(options: RelayServerOptions): Promise<RelayServerHandle> {
   const host = options.host ?? DEFAULT_BROWSER_BRIDGE_HOST;
-  const socketPath = options.socketPath?.trim() ? resolve(options.socketPath.trim()) : undefined;
+  const socketPath = options.socketPath?.trim() ? resolveIpcListenPath(options.socketPath.trim()) : undefined;
   const requestedPort = socketPath ? 0 : (options.port ?? DEFAULT_BROWSER_BRIDGE_PORT);
   const token = options.token;
   const extensionDir = options.extensionDir ?? resolveBrowserExtensionDir();
@@ -680,7 +694,8 @@ export async function createRelayServer(options: RelayServerOptions): Promise<Re
     conn.sendJson({ type: "welcome", role: "mcp", version: "0.2.0" });
   });
 
-  if (socketPath) {
+  const namedPipe = Boolean(socketPath && isWindowsNamedPipePath(socketPath));
+  if (socketPath && !namedPipe) {
     mkdirSync(dirname(socketPath), { recursive: true, mode: 0o700 });
     if (existsSync(socketPath)) {
       const probe = await probeUnixSocketAlive(socketPath);
@@ -693,6 +708,16 @@ export async function createRelayServer(options: RelayServerOptions): Promise<Re
         throw probe.error ?? new Error(`Cannot probe browser bridge Unix socket: ${socketPath}`);
       }
       safeUnlink(socketPath);
+    }
+  } else if (socketPath && namedPipe) {
+    const probe = await probeUnixSocketAlive(socketPath);
+    if (probe.status === "alive") {
+      const err = new Error(`Browser bridge named pipe already in use: ${socketPath}`) as NodeJS.ErrnoException;
+      err.code = "EADDRINUSE";
+      throw err;
+    }
+    if (probe.status === "error") {
+      throw probe.error ?? new Error(`Cannot probe browser bridge named pipe: ${socketPath}`);
     }
   }
 
@@ -714,7 +739,7 @@ export async function createRelayServer(options: RelayServerOptions): Promise<Re
     }
   });
 
-  if (socketPath) {
+  if (socketPath && !namedPipe) {
     try {
       chmodSync(socketPath, 0o600);
     } catch {
@@ -781,7 +806,7 @@ export async function createRelayServer(options: RelayServerOptions): Promise<Re
         if (server.listening) {
           await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
         }
-        if (socketPath) safeUnlink(socketPath);
+        if (socketPath && !isWindowsNamedPipePath(socketPath)) safeUnlink(socketPath);
       })();
       return closePromise;
     },
@@ -866,9 +891,9 @@ export async function createBrowserBridgeClient(
 ): Promise<BrowserBridgeClient> {
   const host = DEFAULT_BROWSER_BRIDGE_HOST;
   const socketPath = options?.socketPath?.trim()
-    ? resolve(options.socketPath.trim())
+    ? resolveIpcListenPath(options.socketPath.trim())
     : (env.KXMD_BROWSER_BRIDGE_SOCKET_PATH?.trim()
-      ? resolve(env.KXMD_BROWSER_BRIDGE_SOCKET_PATH.trim())
+      ? resolveIpcListenPath(env.KXMD_BROWSER_BRIDGE_SOCKET_PATH.trim())
       : undefined);
   const port = socketPath ? 0 : resolveBrowserBridgePort(env);
   const token = getOrCreateBrowserBridgeToken(env);

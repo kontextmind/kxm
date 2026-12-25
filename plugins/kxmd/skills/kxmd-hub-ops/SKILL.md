@@ -1,6 +1,6 @@
 ---
 name: kxmd-hub-ops
-description: Start, inspect, stop, bind, and unbind the KXMD hub (default http://127.0.0.1:7331), read tenant status, and back up or restore its SQLite state. Use when kxmd_list or peer commands cannot reach the hub, when binding to a local or authenticated remote hub, or before upgrades.
+description: Start, inspect, stop, bind, and unbind the KXMD hub (default http://127.0.0.1:7331), read tenant status, inspect or migrate ~/.kxmd state, and back up or restore SQLite stores. Use when kxmd_list or peer commands cannot reach the hub, when binding to a local or authenticated remote hub, or before upgrades.
 ---
 
 # KXMD hub operations
@@ -16,6 +16,8 @@ invent restart or status subcommands.
 | `kxmd hub view` | Check `/health` and `/ready`; exits 1 when the hub is down | `--json` |
 | `kxmd tenant status` | Hub metadata and Runtime run state as one labeled view; reads only and never starts the supervisor | `--json` |
 | `kxmd backup` | Verified SQLite backup of this project's hub store and Runtime event store with a hashed manifest; exits 1 when the backup is incomplete | `--out <dir>`, `--all-projects`, `--json` |
+| `kxmd state status` | Show the unified `~/.kxmd/` layout, workspace UID, legacy roots, and migration receipt; reads only | `--json` |
+| `kxmd state migrate` | Copy legacy OS-divergent KXMD state into `~/.kxmd/` without deleting originals | `--dry-run`, `--json` |
 
 ```bash
 kxmd hub view --json

@@ -75,7 +75,11 @@ test("resolveKxmdHome and resolveKxmdLayout converge roots and reject relative K
   assert.equal(layout.workspacesDir, join(customHome, "workspaces"));
   assert.equal(layout.runDir, join(customHome, "run"));
   assert.equal(layout.logsDir, join(customHome, "logs"));
-  assert.equal(layout.bridgeSocketPath, join(customHome, "run", "bridge.sock"));
+  if (process.platform === "win32") {
+    assert.match(layout.bridgeSocketPath, /^\\\\\.\\pipe\\kxmd-bridge-[0-9a-f]{16}$/);
+  } else {
+    assert.equal(layout.bridgeSocketPath, join(customHome, "run", "bridge.sock"));
+  }
   assert.equal(layout.nativeMessagingDir, join(customHome, "run", "native-messaging"));
 
   ensureKxmdLayoutDirs(layout);

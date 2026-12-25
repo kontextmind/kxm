@@ -53,7 +53,7 @@ Every top-level `kxmd` command is owned by exactly one skill. A skill can own se
 | `kxmd` | none | Pick the right skill or `kxmd_*` tool and follow the shared safety rules |
 | `kxmd-project-setup` | `init`, `trust`, `config`, `completion` | Set up a repository, review permission changes, configure, and run a first workflow |
 | `kxmd-harness-auth` | `harness`, `doctor`, `auth`, `update`, `runtime`, `agent`, `models`, `routes`, `ssh` | Check harness auth, run doctor, update, run the Runtime supervisor, refresh models, admit routes, use SSH and Pi workers |
-| `kxmd-hub-ops` | `hub`, `backup`, `restore`, `tenant` | Start, inspect, bind and stop the hub, read tenant status, back up and restore |
+| `kxmd-hub-ops` | `hub`, `backup`, `restore`, `tenant`, `state` | Start, inspect, bind and stop the hub, read tenant status, inspect or migrate `~/.kxmd` state, back up and restore |
 | `kxmd-session` | `session`, `dash`, `studio` | Read session and hub status and open dashboard or studio screens |
 | `kxmd-peer` | `peer` | Delegate to, fan out to, await and answer other agents |
 | `kxmd-workflow` | `workflow`, `gate` | Record journal entries, pass checkpoints and wait on signed callbacks |
@@ -68,7 +68,7 @@ Tools map the same way: peer tools to `kxmd-peer`, workflow tools to `kxmd-workf
 
 ## Browser automation skills
 
-Playwright testing and verification use Obscura ([ADR-0005](../adr/ADR-0005-obscura-default-playwright.md)). The Steel skills cover remote and hosted browsing, human takeover, MFA, and the live session viewer. Steel is `https://steel.kontextmind.com`, reached only through Caddy and Authentik ([ADR-0007](../adr/ADR-0007-steel-caddy-authentik.md)). Send `Authorization: Basic` (`STEEL_AUTH_HEADER`, then `STEEL_AUTH_BASIC`, then `STEEL_AUTH_USER` and `STEEL_AUTH_TOKEN`) and keep the credential out of URLs. `STEEL_API_KEY` is deprecated and is not enforced. `kxmd` 0.7.135 or newer is required for Steel. `kxmd-browser-verify` owns `vision`. `kxmd-browser-bridge` owns `browser-bridge`, the local Brave or Chromium extension relay. The other browser skills own no `kxmd` command. See [Browser automation](browser-automation.md).
+Playwright testing and verification use Obscura ([ADR-0005](../adr/ADR-0005-obscura-default-playwright.md)). The Steel skills cover remote and hosted browsing, human takeover, MFA, and the live session viewer. Steel is `https://steel.kontextmind.com`, reached only through Caddy and Authentik ([ADR-0007](../adr/ADR-0007-steel-caddy-authentik.md)). Send `Authorization: Basic` (`STEEL_AUTH_HEADER`, then `STEEL_AUTH_BASIC`, then `STEEL_AUTH_USER` and `STEEL_AUTH_TOKEN`) and keep the credential out of URLs. `STEEL_API_KEY` is deprecated and is not enforced. `kxmd` 0.7.135 or newer is required for Steel. `kxmd-browser-verify` owns `vision`. `kxmd-browser-bridge` owns `browser-bridge` and `browser`, the local Brave or Chromium extension relay and Native Messaging host. The other browser skills own no `kxmd` command. See [Browser automation](browser-automation.md).
 
 | Skill | Use it to |
 |---|---|
@@ -79,7 +79,7 @@ Playwright testing and verification use Obscura ([ADR-0005](../adr/ADR-0005-obsc
 | `kxmd-browser-verify` | Reproduce a UI bug on Obscura, gather evidence, assert a screenshot with `kxmd vision`, and write a durable Playwright test |
 | `kxmd-browser-diagnostics` | Diagnose Steel connectivity, CDP errors and timeouts, and clean up orphaned sessions |
 | `kxmd-browser-annotate` | Capture page sections, attach structured annotations and hand the changes to an agent |
-| `kxmd-browser-bridge` | Locate the unpacked Browser Bridge extension, print its relay token, and show relay status for the local Brave or Chromium tools |
+| `kxmd-browser-bridge` | Locate the unpacked Browser Bridge extension, print its relay token, show relay status, and install the Native Messaging host |
 
 ## KontextMind knowledge-plane skills
 

@@ -5,6 +5,7 @@
  * one portable root (`KXMD_HOME` if set and absolute, else `~/.kxmd`).
  */
 
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   copyFileSync,
@@ -87,6 +88,29 @@ export function resolveKxmdHome(options: KxmdHomeOptions = {}): string {
   return join(resolveBaseHome(options), ".kxmd");
 }
 
+/** True when `path` is a Windows named-pipe listen address (`\\.\pipe\...`). */
+export function isWindowsNamedPipePath(path: string): boolean {
+  return /^\\\\[.?]\\pipe\\/i.test(path);
+}
+
+/**
+ * Local IPC endpoint for the browser bridge.
+ * POSIX uses `~/.kxmd/run/bridge.sock`; Windows uses a named pipe derived from the home path.
+ */
+export function resolveBridgeListenPath(
+  home: string,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  if (platform === "win32") {
+    const id = createHash("sha256")
+      .update(home.replaceAll("\\", "/").toLowerCase())
+      .digest("hex")
+      .slice(0, 16);
+    return `\\\\.\\pipe\\kxmd-bridge-${id}`;
+  }
+  return join(home, "run", "bridge.sock");
+}
+
 /**
  * Compute the full canonical `~/.kxmd/` directory and file layout.
  */
@@ -101,7 +125,7 @@ export function resolveKxmdLayout(options: KxmdHomeOptions = {}): KxmdHomeLayout
     workspacesDir: join(home, "workspaces"),
     runDir,
     logsDir: join(home, "logs"),
-    bridgeSocketPath: join(runDir, "bridge.sock"),
+    bridgeSocketPath: resolveBridgeListenPath(home),
     nativeMessagingDir: join(runDir, "native-messaging"),
   };
 }
