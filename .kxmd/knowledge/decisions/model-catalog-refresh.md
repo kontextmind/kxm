@@ -2,7 +2,7 @@
 title: Model catalog refresh
 summary: Monday OpenRouter refresh of prices and inventory, the manual command, and the disappearance guard.
 tags: [models, prices, inventory, ci]
-updated: "2026-11-18"
+updated: "2026-12-25"
 sources:
   - .github/workflows/refresh-models.yml
   - scripts/refresh-model-catalog.mjs
@@ -15,7 +15,7 @@ sources:
 
 # Model catalog refresh
 
-[PR #404](https://github.com/kontextmind/kxmd/pull/404) added a weekly OpenRouter refresh so `.kxmd/prices.yaml` and `.kxmd/models/inventory.yaml` do not drift without a reviewed diff. The workflow is `.github/workflows/refresh-models.yml`.
+[PR #404](https://github.com/kontextmind/kxm/pull/404) added a weekly OpenRouter refresh so `.kxmd/prices.yaml` and `.kxmd/models/inventory.yaml` do not drift without a reviewed diff. The workflow is `.github/workflows/refresh-models.yml`.
 
 ## Schedule and token
 
