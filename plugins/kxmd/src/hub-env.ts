@@ -18,6 +18,7 @@ import {
   resolveCloudHubToken,
   type HubBindingRecord,
 } from "./hub-binding.ts";
+import { isKxmdV2HomeActive, resolveBaseHome, resolveKxmdHome } from "./state-paths.ts";
 
 export const HUB_ENV_SCHEMA = "kxmd.hub-env.v1" as const;
 
@@ -42,15 +43,21 @@ function resolveUserStateRoot(env: NodeJS.ProcessEnv): string {
     if (!isAbsolute(explicit)) throw new HubEnvError("local_state_root_not_absolute");
     return resolve(explicit);
   }
+  const baseHome = resolveBaseHome({ env });
   if (process.platform === "win32") {
     const localAppData = env.LOCALAPPDATA?.trim();
-    const base = localAppData && isAbsolute(localAppData) ? localAppData : join(homedir(), "AppData", "Local");
-    return resolve(base, "KXMD");
+    if (localAppData && isAbsolute(localAppData)) return resolve(localAppData, "KXMD");
+    if (isKxmdV2HomeActive({ env })) return resolveKxmdHome({ env });
+    return resolve(baseHome, "AppData", "Local", "KXMD");
   }
-  if (process.platform === "darwin") return resolve(homedir(), "Library", "Application Support", "KXMD");
+  if (process.platform === "darwin") {
+    if (isKxmdV2HomeActive({ env })) return resolveKxmdHome({ env });
+    return resolve(baseHome, "Library", "Application Support", "KXMD");
+  }
   const xdgState = env.XDG_STATE_HOME?.trim();
-  const base = xdgState && isAbsolute(xdgState) ? xdgState : join(homedir(), ".local", "state");
-  return resolve(base, "kxmd");
+  if (xdgState && isAbsolute(xdgState)) return resolve(xdgState, "kxmd");
+  if (isKxmdV2HomeActive({ env })) return resolveKxmdHome({ env });
+  return resolve(baseHome, ".local", "state", "kxmd");
 }
 
 export function hubEnvFile(env: NodeJS.ProcessEnv = process.env): string {

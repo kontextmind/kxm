@@ -557,10 +557,37 @@ var RuntimeHubClient = class {
       events
     });
   }
-  async request(path, body) {
-    const headers = { "content-type": "application/json" };
+  /** Poll open durable messages addressed to `role:<name>` for this project. */
+  async listRoleInbox(role) {
+    const clean = role.startsWith("role:") ? role.slice(5) : role;
+    const path = `/v1/messages/inbox?project=${encodeURIComponent(this.options.project)}&role=${encodeURIComponent(clean)}`;
+    const result = await this.request(path, void 0, "GET");
+    return result.messages;
+  }
+  /** Acknowledge delivery of a `role:<name>` message using the project token. */
+  async acknowledgeRoleMessage(messageId) {
+    const result = await this.request(
+      `/v1/messages/${encodeURIComponent(messageId)}/ack`,
+      {},
+      "POST"
+    );
+    return result.message;
+  }
+  /** Reply to a `role:<name>` message using the project token. */
+  async replyRoleMessage(messageId, content) {
+    const result = await this.request(
+      `/v1/messages/${encodeURIComponent(messageId)}/reply`,
+      { content },
+      "POST"
+    );
+    return result.message;
+  }
+  async request(path, body, method = "POST") {
+    const headers = {};
+    if (method !== "GET") headers["content-type"] = "application/json";
     if (this.options.authToken) headers.authorization = `Bearer ${this.options.authToken}`;
-    return await hubJsonRequest(this.options, path, { method: "POST", body: JSON.stringify(body) }, headers);
+    const init = method === "GET" ? { method } : { method, body: JSON.stringify(body) };
+    return await hubJsonRequest(this.options, path, init, headers);
   }
 };
 export {

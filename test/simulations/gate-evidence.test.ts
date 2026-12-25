@@ -364,7 +364,7 @@ test("G1 store brake refuses v2 files and missing gate tables", () => {
 
     const shaped = join(directory, "v3.db");
     const store = new KxmdRunEventStore(shaped);
-    assert.equal(KXMD_EVENT_STORE_SCHEMA_VERSION, 7);
+    assert.equal(KXMD_EVENT_STORE_SCHEMA_VERSION, 8);
     store.close();
     sql(shaped, (database) => database.exec("DROP TABLE gate_attempts"));
     assert.throws(() => new KxmdRunEventStore(shaped), /runtime_schema_shape_invalid[\s\S]*gate_attempts/);

@@ -21,7 +21,11 @@ import {
   validateIntakeMessage,
   type JsonValue,
 } from "./project-config.ts";
+import type { HubRoleInboxClient } from "./client.ts";
+import type { KxmdProjectBundle } from "./project-config.ts";
 import type { KxmdRuntimeContext } from "./runtime-service.ts";
+import type { KxmdProducer } from "./engine.ts";
+import type { KxmdOneShotProducerOptions, KxmdOneShotSpawn } from "./oneshot-producer.ts";
 import { runtimeError, type KxmdIntakeMessageRow, type KxmdProjectControlRow } from "./runtime-store.ts";
 
 /** Largest intake payload we are willing to hash and persist, in bytes. */
@@ -468,7 +472,7 @@ export function isKxmdProjectPaused(context: KxmdRuntimeContext): boolean {
 }
 
 /** How many held rows one drain page reads. Bounds a page, not the whole drain. */
-const INTAKE_DRAIN_PAGE_ROWS = 500;
+const INTAKE_DRAIN_PAGE_ROWS = 128;
 
 function releaseHeldIntake(context: KxmdRuntimeContext, now: string): KxmdIntakeMessage[] {
   const released: KxmdIntakeMessage[] = [];
@@ -640,6 +644,182 @@ function requireTimestamp(value: string, field: string): string {
     throw runtimeError("intake_field_invalid", field, `${field} is not a real timestamp`);
   }
   return value;
+}
+
+function normalizeRoleName(raw: string): string {
+  const trimmed = requireText(raw, "role", 80);
+  const stripped = trimmed.startsWith("role:") ? trimmed.slice(5) : trimmed;
+  return requireIdentifier(stripped, "role");
+}
+
+export interface PullHubRoleIntakeResult {
+  accepted: KxmdIntakeMessage[];
+  duplicates: KxmdIntakeMessage[];
+  acknowledgedIds: string[];
+}
+
+/**
+ * Outbound pull bridge from the hub's durable `role:<name>` queue into the
+ * Runtime's intake table (P4c). Pull-only: acknowledges each delivered message
+ * under its hub message id as the idempotency key so a double pull leaves
+ * exactly one `ready` row.
+ */
+export async function pullHubRoleIntakeMessages(
+  context: KxmdRuntimeContext,
+  hubClient: Pick<HubRoleInboxClient, "listRoleInbox" | "acknowledgeRoleMessage">,
+  input: {
+    coordinatorId: string;
+    role: string;
+    maxMessages?: number;
+    now?: string;
+  },
+): Promise<PullHubRoleIntakeResult> {
+  const coordinator = resolveKxmdCoordinator(context, input.coordinatorId);
+  const role = normalizeRoleName(input.role);
+  if (coordinator.role !== role) {
+    throw runtimeError(
+      "intake_role_mismatch",
+      coordinator.coordinatorId,
+      `coordinator role ${coordinator.role} does not match requested hub role ${role}`,
+    );
+  }
+  const limit = Math.max(1, Math.min(500, Math.floor(input.maxMessages ?? 50)));
+  const queued = await hubClient.listRoleInbox(role);
+  const accepted: KxmdIntakeMessage[] = [];
+  const duplicates: KxmdIntakeMessage[] = [];
+  const acknowledgedIds: string[] = [];
+  for (const msg of queued.slice(0, limit)) {
+    const content = typeof msg.content === "string" ? msg.content : "";
+    const bytes = Buffer.byteLength(content, "utf8");
+    if (bytes > MAX_INTAKE_CONTENT_BYTES) {
+      throw runtimeError(
+        "intake_content_too_large",
+        coordinator.coordinatorId,
+        `hub message ${msg.id} is ${bytes} bytes; the limit is ${MAX_INTAKE_CONTENT_BYTES}`,
+      );
+    }
+    const sourceId = (msg.from || msg.fromName || "hub").slice(0, 200);
+    const intake = acceptKxmdIntakeMessage(context, {
+      coordinatorId: coordinator.coordinatorId,
+      idempotencyKey: msg.id,
+      content,
+      source: { kind: "peer", id: sourceId },
+      ...(input.now !== undefined ? { now: input.now } : {}),
+    });
+    if (intake.duplicate) {
+      duplicates.push(intake.message);
+    } else {
+      accepted.push(intake.message);
+    }
+    await hubClient.acknowledgeRoleMessage(msg.id);
+    acknowledgedIds.push(msg.id);
+  }
+  return { accepted, duplicates, acknowledgedIds };
+}
+
+export interface DispatchRoleIntakeResult {
+  message: KxmdIntakeMessage;
+  runId: string;
+  receiptId: string;
+  outcome: string;
+  replyPayload: { receiptId: string; runId: string; outcome: string };
+  replied: boolean;
+}
+
+/**
+ * Admit the next `ready` intake message in durable `arrival_seq` order, run it
+ * through the audited OpenCode one-shot route, verify a settled drive receipt,
+ * and reply on the originating hub message strictly from `{ receiptId, runId, outcome }`
+ * (never prose-derived success) (P4d).
+ */
+export async function dispatchReadyRoleIntakeOnce(
+  context: KxmdRuntimeContext,
+  options: {
+    projectBundle: KxmdProjectBundle;
+    workflowId?: string;
+    defaultModel?: string;
+    evidenceRoot?: string;
+    producer?: KxmdProducer;
+    spawnProcess?: KxmdOneShotSpawn;
+    probeHarness?: KxmdOneShotProducerOptions["probeHarness"];
+    hubClient?: Pick<HubRoleInboxClient, "replyRoleMessage">;
+    now?: string;
+    allowLimits?: boolean;
+    liveMode?: boolean;
+  },
+): Promise<DispatchRoleIntakeResult | undefined> {
+  if (isKxmdProjectPaused(context)) return undefined;
+  const next = listKxmDispatchableIntake(context, 1)[0];
+  if (!next) return undefined;
+  if (typeof next.content !== "string" || next.content.length === 0) {
+    throw runtimeError(
+      "intake_content_omitted",
+      next.messageId,
+      "intake message has no persisted content to dispatch",
+    );
+  }
+  const [{ acceptKxmdRun }, { KxmdRunScheduler, pinKxmdCompiledPlan }, { createKxmdOneShotProducer }] = await Promise.all([
+    import("./runtime-service.ts"),
+    import("./engine.ts"),
+    import("./oneshot-producer.ts"),
+  ]);
+
+  const accepted = acceptKxmdRun(context, options.projectBundle, {
+    workflowId: options.workflowId ?? "default",
+    prompt: next.content,
+  });
+  const runId = accepted.run.runId;
+  pinKxmdCompiledPlan(context, options.projectBundle, runId);
+  const admitted = admitKxmdIntakeRun(context, next.messageId, {
+    runId,
+    ...(options.now !== undefined ? { now: options.now } : {}),
+  });
+
+  const scheduler = KxmdRunScheduler.for(context, options.projectBundle);
+  const mode = options.liveMode ? "live" : "simulated";
+  const handle = await scheduler.openDriveSession(runId, {
+    mode,
+    ...(options.allowLimits !== undefined ? { allowLimits: options.allowLimits } : {}),
+    ...(options.liveMode !== undefined ? { liveMode: options.liveMode } : {}),
+    createProducer: () =>
+      options.producer ?? createKxmdOneShotProducer({
+        projectRoot: options.projectBundle.projectRoot,
+        defaultProvider: "opencode",
+        ...(options.defaultModel !== undefined ? { defaultModel: options.defaultModel } : {}),
+        ...(options.evidenceRoot !== undefined ? { evidenceRoot: options.evidenceRoot } : {}),
+        ...(options.spawnProcess !== undefined ? { spawnProcess: options.spawnProcess } : {}),
+        ...(options.probeHarness !== undefined ? { probeHarness: options.probeHarness } : {}),
+      }),
+  });
+  await handle.settled;
+
+  const latestReceipt = context.eventStore.driveReceipt(handle.driveId)
+    ?? context.eventStore.driveReceiptsForRun(runId, 1)[0];
+  if (!latestReceipt || "divergence" in latestReceipt) {
+    throw runtimeError(
+      "intake_drive_receipt_missing",
+      runId,
+      "refusing to reply to hub without a settled drive receipt",
+    );
+  }
+  const replyPayload = {
+    receiptId: latestReceipt.driveId,
+    runId: latestReceipt.runId,
+    outcome: latestReceipt.settlement.status,
+  };
+  let replied = false;
+  if (options.hubClient && admitted.source.kind === "peer") {
+    await options.hubClient.replyRoleMessage(admitted.idempotencyKey, JSON.stringify(replyPayload));
+    replied = true;
+  }
+  return {
+    message: admitted,
+    runId,
+    receiptId: replyPayload.receiptId,
+    outcome: replyPayload.outcome,
+    replyPayload,
+    replied,
+  };
 }
 
 function stableStringify(value: unknown): string {

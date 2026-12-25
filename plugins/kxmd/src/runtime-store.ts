@@ -867,7 +867,7 @@ export interface KxmdCommandRecord {
   recordedAt: string;
 }
 
-export const KXMD_EVENT_STORE_SCHEMA_VERSION = 7;
+export const KXMD_EVENT_STORE_SCHEMA_VERSION = 8;
 export const KXMD_DRIVE_RECEIPT_SCHEMA = "kxmd.drive-receipt.v1";
 export const DRIVE_RECEIPT_MAX_BYTES = 8 * 1024;
 
@@ -896,11 +896,11 @@ const EVENT_STORE_TABLES = {
   ],
   drive_receipts: ["drive_id", "run_id", "project_id", "opened_sequence", "last_sequence", "closed_at", "schema", "receipt"],
   coordinators: [
-    "coordinator_id", "project_id", "role", "channel", "ceiling_hash", "config_revision", "bound_at", "schema", "record",
+    "coordinator_id", "project_id", "role", "channel", "ceiling_hash", "config_revision", "bound_at", "schema", "record", "active",
   ],
   intake_messages: [
     "message_id", "project_id", "coordinator_id", "idempotency_key", "content_hash", "received_at", "dispatch_state",
-    "schema", "record",
+    "schema", "record", "arrival_seq",
   ],
   project_controls: ["project_id", "paused", "reason", "updated_at", "actor", "schema", "record"],
   outbox: [
@@ -1075,9 +1075,10 @@ CREATE TABLE coordinators (
   config_revision TEXT NOT NULL,
   bound_at TEXT NOT NULL,
   schema TEXT NOT NULL,
-  record TEXT NOT NULL
+  record TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
 ) STRICT;
-CREATE UNIQUE INDEX coordinators_slot ON coordinators(project_id, role, channel);
+CREATE UNIQUE INDEX coordinators_slot ON coordinators(project_id, role, channel) WHERE active = 1;
 CREATE TABLE intake_messages (
   message_id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL,
@@ -1087,10 +1088,12 @@ CREATE TABLE intake_messages (
   received_at TEXT NOT NULL,
   dispatch_state TEXT NOT NULL CHECK (dispatch_state IN ('ready','held_paused','admitted','refused')),
   schema TEXT NOT NULL,
-  record TEXT NOT NULL
+  record TEXT NOT NULL,
+  arrival_seq INTEGER NOT NULL
 ) STRICT;
 CREATE UNIQUE INDEX intake_idempotency ON intake_messages(project_id, coordinator_id, idempotency_key);
-CREATE INDEX intake_dispatch ON intake_messages(project_id, dispatch_state, received_at, message_id);
+CREATE UNIQUE INDEX intake_arrival_seq ON intake_messages(project_id, arrival_seq);
+CREATE INDEX intake_dispatch ON intake_messages(project_id, dispatch_state, arrival_seq, message_id);
 CREATE TABLE project_controls (
   project_id TEXT PRIMARY KEY,
   paused INTEGER NOT NULL CHECK (paused IN (0, 1)),
@@ -1164,6 +1167,7 @@ export interface KxmdCoordinatorRow {
   configRevision: string;
   boundAt: string;
   record: string;
+  active?: boolean;
 }
 
 /** One persisted intake message (`kxmd.intake-message.v1`). */
@@ -1176,6 +1180,7 @@ export interface KxmdIntakeMessageRow {
   receivedAt: string;
   dispatchState: "ready" | "held_paused" | "admitted" | "refused";
   record: string;
+  arrivalSeq?: number;
 }
 
 /** The project's intake control: paused or running, with who said so. */
@@ -1588,12 +1593,12 @@ export class KxmdRunEventStore {
     });
   }
 
-  /** Insert a coordinator unless the (project, role, channel) slot is taken. */
+  /** Insert a coordinator unless the active (project, role, channel) slot is taken. */
   insertCoordinatorIfAbsent(row: KxmdCoordinatorRow): boolean {
     const result = this.database.prepare(`
       INSERT OR IGNORE INTO coordinators
-        (coordinator_id, project_id, role, channel, ceiling_hash, config_revision, bound_at, schema, record)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (coordinator_id, project_id, role, channel, ceiling_hash, config_revision, bound_at, schema, record, active)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
     `).run(
       row.coordinatorId,
       row.projectId,
@@ -1617,46 +1622,60 @@ export class KxmdRunEventStore {
 
   coordinatorInSlot(projectId: string, role: string, channel: string): KxmdCoordinatorRow | undefined {
     const row = this.database.prepare(`
-      SELECT * FROM coordinators WHERE project_id = ? AND role = ? AND channel = ?
+      SELECT * FROM coordinators WHERE project_id = ? AND role = ? AND channel = ? AND active = 1
     `).get(projectId, role, channel) as CoordinatorSqlRow | undefined;
     return row ? coordinatorFromRow(row) : undefined;
   }
 
   /**
-   * Replace the coordinator holding a (project, role, channel) slot, guarded by
-   * the identity that is currently there. A rebind therefore cannot clobber a
-   * record that changed underneath it, and cannot leave two live identities for
-   * one slot.
+   * Replace the active coordinator holding a (project, role, channel) slot,
+   * preserving the prior row as `active = 0` so historical `rebindOf` references
+   * remain resolvable by `coordinatorById`.
    */
   replaceCoordinatorInSlot(
     expectedCoordinatorId: string,
     row: KxmdCoordinatorRow,
   ): boolean {
-    const result = this.database.prepare(`
-      UPDATE coordinators
-      SET coordinator_id = ?, ceiling_hash = ?, config_revision = ?, bound_at = ?, schema = ?, record = ?
-      WHERE project_id = ? AND role = ? AND channel = ? AND coordinator_id = ?
-    `).run(
-      row.coordinatorId,
-      row.ceilingHash,
-      row.configRevision,
-      row.boundAt,
-      "kxmd.coordinator.v1",
-      row.record,
-      row.projectId,
-      row.role,
-      row.channel,
-      expectedCoordinatorId,
-    );
-    return Number(result.changes) === 1;
+    return this.transaction(() => {
+      const deactivated = this.database.prepare(`
+        UPDATE coordinators
+        SET active = 0
+        WHERE project_id = ? AND role = ? AND channel = ? AND coordinator_id = ? AND active = 1
+      `).run(
+        row.projectId,
+        row.role,
+        row.channel,
+        expectedCoordinatorId,
+      );
+      if (Number(deactivated.changes) !== 1) return false;
+      this.database.prepare(`
+        INSERT INTO coordinators
+          (coordinator_id, project_id, role, channel, ceiling_hash, config_revision, bound_at, schema, record, active)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+      `).run(
+        row.coordinatorId,
+        row.projectId,
+        row.role,
+        row.channel,
+        row.ceilingHash,
+        row.configRevision,
+        row.boundAt,
+        "kxmd.coordinator.v1",
+        row.record,
+      );
+      return true;
+    });
   }
 
   /** Insert an intake message unless its idempotency slot is taken. */
   insertIntakeMessageIfAbsent(row: KxmdIntakeMessageRow): boolean {
     const result = this.database.prepare(`
       INSERT OR IGNORE INTO intake_messages
-        (message_id, project_id, coordinator_id, idempotency_key, content_hash, received_at, dispatch_state, schema, record)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (message_id, project_id, coordinator_id, idempotency_key, content_hash, received_at, dispatch_state, schema, record, arrival_seq)
+      VALUES (
+        ?, ?, ?, ?, ?, ?, ?, ?, ?,
+        COALESCE((SELECT MAX(arrival_seq) FROM intake_messages WHERE project_id = ?), 0) + 1
+      )
     `).run(
       row.messageId,
       row.projectId,
@@ -1667,6 +1686,7 @@ export class KxmdRunEventStore {
       row.dispatchState,
       "kxmd.intake-message.v1",
       row.record,
+      row.projectId,
     );
     return Number(result.changes) === 1;
   }
@@ -1686,12 +1706,8 @@ export class KxmdRunEventStore {
   }
 
   /**
-   * Intake rows in the given dispatch states, in arrival order (replay-safe).
-   *
-   * `rowid` gives same-store arrival order, which is what queue priority needs
-   * here. It is **not** a durable sequence: this repository backs stores up with
-   * `VACUUM INTO`, and a vacuum may renumber implicit rowids. An explicit
-   * immutable arrival sequence is tracked in the plan's schema-v6 follow-ups.
+   * Intake rows in the given dispatch states, ordered by durable per-project
+   * `arrival_seq` so dispatch order survives `VACUUM INTO` backup and restore.
    */
   intakeInStates(projectId: string, states: readonly KxmdIntakeMessageRow["dispatchState"][], limit = 100): KxmdIntakeMessageRow[] {
     if (states.length === 0) return [];
@@ -1699,7 +1715,7 @@ export class KxmdRunEventStore {
     const rows = this.database.prepare(`
       SELECT * FROM intake_messages
       WHERE project_id = ? AND dispatch_state IN (${placeholders})
-      ORDER BY rowid ASC
+      ORDER BY arrival_seq ASC, message_id ASC
       LIMIT ?
     `).all(projectId, ...states, limit) as unknown as IntakeSqlRow[];
     return rows.map(intakeFromRow);
@@ -1961,6 +1977,7 @@ interface CoordinatorSqlRow {
   bound_at: string;
   schema: string;
   record: string;
+  active: number;
 }
 
 interface IntakeSqlRow {
@@ -1973,6 +1990,7 @@ interface IntakeSqlRow {
   dispatch_state: KxmdIntakeMessageRow["dispatchState"];
   schema: string;
   record: string;
+  arrival_seq: number;
 }
 
 interface ControlSqlRow {
@@ -2019,6 +2037,7 @@ function coordinatorFromRow(row: CoordinatorSqlRow): KxmdCoordinatorRow {
     configRevision: row.config_revision,
     boundAt: row.bound_at,
     record: row.record,
+    active: row.active === 1,
   };
 }
 
@@ -2051,6 +2070,7 @@ function intakeFromRow(row: IntakeSqlRow): KxmdIntakeMessageRow {
     receivedAt: row.received_at,
     dispatchState: row.dispatch_state,
     record: row.record,
+    arrivalSeq: row.arrival_seq,
   };
 }
 

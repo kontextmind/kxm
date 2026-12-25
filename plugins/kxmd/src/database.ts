@@ -642,7 +642,7 @@ export const KXMD_BACKUP_CEILINGS = {
   "hub-store": 5,
   registry: 2,
   "binding-store": 1,
-  events: 7,
+  events: 8,
 } as const;
 
 export function kxmdBackupCeiling(storeId: string): number {

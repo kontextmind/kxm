@@ -777,7 +777,7 @@ test("outbox rows are sync-safe and the hub accepts each project-run-sequence ex
       () => new KxmdRunEventStore(outdated),
       new RegExp(`runtime_schema_outdated[\\s\\S]*is schema version 5; this build requires ${KXMD_EVENT_STORE_SCHEMA_VERSION}`),
     );
-    assert.equal(KXMD_EVENT_STORE_SCHEMA_VERSION, 7);
+    assert.equal(KXMD_EVENT_STORE_SCHEMA_VERSION, 8);
     assert(KXMD_EVENT_STORE_TABLE_NAMES.includes("outbox"));
 
     const bundle = loadKxmdProject(root);

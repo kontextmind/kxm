@@ -71,7 +71,48 @@ KXMD_MODULE_VERBS = frozenset({
     "session",
     "auth",
     "completion",
+    "state",
+    "browser",
+    "browser-bridge",
+    "remote",
 })
+
+
+def _base_home(env: dict[str, str] | os._Environ[str] | None = None) -> Path:
+    source = os.environ if env is None else env
+    home_env = (source.get("HOME") or "").strip()
+    if home_env:
+        candidate = Path(home_env).expanduser()
+        if candidate.is_absolute():
+            return candidate.resolve()
+    return Path.home()
+
+
+def _legacy_config_dir(env: dict[str, str] | os._Environ[str] | None = None) -> Path:
+    source = os.environ if env is None else env
+    xdg = (source.get("XDG_CONFIG_HOME") or "").strip()
+    base = Path(xdg).expanduser().resolve() if xdg else (_base_home(source) / ".config")
+    return base / "kxmd"
+
+
+def _v2_home_info(env: dict[str, str] | os._Environ[str] | None = None) -> dict[str, Any]:
+    source = os.environ if env is None else env
+    explicit_home = (source.get("KXMD_HOME") or "").strip()
+    if explicit_home:
+        home_path = Path(explicit_home).expanduser().resolve()
+        return {
+            "home": str(home_path),
+            "active": True,
+            "state_sqlite_present": (home_path / "state.sqlite").is_file(),
+        }
+    home_path = _base_home(source) / ".kxmd"
+    sqlite_present = (home_path / "state.sqlite").is_file()
+    cfg_present = (home_path / "config").is_file()
+    return {
+        "home": str(home_path),
+        "active": bool(sqlite_present or cfg_present),
+        "state_sqlite_present": sqlite_present,
+    }
 
 
 def config_dir(env: dict[str, str] | os._Environ[str] | None = None) -> Path:
@@ -79,19 +120,17 @@ def config_dir(env: dict[str, str] | os._Environ[str] | None = None) -> Path:
     explicit = (source.get("KXMD_CONFIG_DIR") or source.get("KXMD_USER_CONFIG_DIR") or "").strip()
     if explicit:
         return Path(explicit).expanduser().resolve()
-    xdg = (source.get("XDG_CONFIG_HOME") or "").strip()
-    base = Path(xdg).expanduser().resolve() if xdg else (Path.home() / ".config")
-    return base / "kxmd"
+    v2 = _v2_home_info(source)
+    if v2["active"]:
+        return Path(v2["home"])
+    return _legacy_config_dir(source)
 
 
 def config_file(env: dict[str, str] | os._Environ[str] | None = None) -> Path:
     return config_dir(env) / "config"
 
 
-def read_config_map(env: dict[str, str] | os._Environ[str] | None = None) -> dict[str, str]:
-    path = config_file(env)
-    if not path.exists():
-        return {}
+def _parse_config_file(path: Path) -> dict[str, str]:
     out: dict[str, str] = {}
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         stripped = line.strip()
@@ -100,6 +139,19 @@ def read_config_map(env: dict[str, str] | os._Environ[str] | None = None) -> dic
         k, v = stripped.split("=", 1)
         out[k.strip()] = v.strip()
     return out
+
+
+def read_config_map(env: dict[str, str] | os._Environ[str] | None = None) -> dict[str, str]:
+    path = config_file(env)
+    if path.exists():
+        return _parse_config_file(path)
+    source = os.environ if env is None else env
+    explicit = (source.get("KXMD_CONFIG_DIR") or source.get("KXMD_USER_CONFIG_DIR") or "").strip()
+    if not explicit:
+        legacy = _legacy_config_dir(source) / "config"
+        if legacy != path and legacy.exists():
+            return _parse_config_file(legacy)
+    return {}
 
 
 def write_config_map(values: dict[str, str], env: dict[str, str] | os._Environ[str] | None = None) -> Path:
@@ -748,6 +800,7 @@ def _cmd_doctor(args: list[str], *, workspace: str | None, api_base: str | None,
             ws_check = {"workspace": workspace, "error": str(exc)}
             warnings.append(f"workspace check failed: {exc}")
 
+    v2_home = _v2_home_info()
     report: dict[str, Any] = {
         "ok": bool(kxmd_info["ok"]),
         "cli_version": CLI_VERSION,
@@ -758,6 +811,7 @@ def _cmd_doctor(args: list[str], *, workspace: str | None, api_base: str | None,
             "config_exists": cpath.exists(),
             "mode": cfg_mode,
         },
+        "v2_home": v2_home,
         "platform_auth": auth_check,
         "kxmd_module": {k: v for k, v in kxmd_info.items() if k != "argv_prefix"},
         "harnesses": harnesses,
@@ -999,10 +1053,6 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == "open":
         name = rest[0] if rest else sys.exit("need NAME")
         _open_url(f"https://{name}.kxmd.dev")
-        return 0
-    if cmd in ("browser", "remote"):
-        name = rest[0] if rest else sys.exit("need NAME")
-        _open_url(f"https://{name}.kxmd.dev/_remote/")
         return 0
     if cmd in ("term", "console"):
         name = rest[0] if rest else sys.exit("need NAME")

@@ -8656,10 +8656,10 @@ function redactStringList(values, maxItems = 32) {
 }
 
 // plugins/kxmd/src/commands.ts
-import { createHash as createHash3, randomUUID as randomUUID3, timingSafeEqual as timingSafeEqual2 } from "node:crypto";
-import { chmodSync as chmodSync2, existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync as readFileSync2, unlinkSync as unlinkSync2, writeFileSync as writeFileSync2 } from "node:fs";
+import { createHash as createHash4, randomUUID as randomUUID3, timingSafeEqual as timingSafeEqual2 } from "node:crypto";
+import { chmodSync as chmodSync3, existsSync as existsSync3, mkdirSync as mkdirSync3, readFileSync as readFileSync2, unlinkSync as unlinkSync2, writeFileSync as writeFileSync2 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
-import { dirname as dirname3, join as join3, resolve as resolve3 } from "node:path";
+import { dirname as dirname4, join as join4, resolve as resolve4 } from "node:path";
 
 // plugins/kxmd/src/relevance.ts
 var RELEVANCE_STOPWORDS = Object.freeze(/* @__PURE__ */ new Set([
@@ -8756,22 +8756,109 @@ var HubHttpError = class extends Error {
 };
 
 // plugins/kxmd/src/browser-bridge.ts
-import { createHash as createHash2, randomBytes, randomUUID as randomUUID2, timingSafeEqual } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { createHash as createHash3, randomBytes, randomUUID as randomUUID2, timingSafeEqual } from "node:crypto";
+import { chmodSync as chmodSync2, existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { connect as netConnect } from "node:net";
-import { dirname as dirname2, join as join2, resolve as resolve2 } from "node:path";
+import { dirname as dirname3, join as join3, resolve as resolve3 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // plugins/kxmd/src/config.ts
 var import_yaml = __toESM(require_dist(), 1);
-import { tmpdir, homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname as dirname2, join as join2, resolve as resolve2 } from "node:path";
+
+// plugins/kxmd/src/state-paths.ts
+import { createHash as createHash2 } from "node:crypto";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  statSync
+} from "node:fs";
+import { homedir } from "node:os";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+
+// plugins/kxmd/src/sqlite.ts
+import { createRequire } from "node:module";
+var requireFromHere = createRequire(import.meta.url);
+function loadNative() {
+  try {
+    const mod = requireFromHere("node:sqlite");
+    if (mod.DatabaseSync) return { Ctor: mod.DatabaseSync, bun: false };
+  } catch {
+  }
+  try {
+    const mod = requireFromHere("bun:sqlite");
+    const Ctor = mod?.DatabaseSync ?? mod?.Database;
+    if (Ctor) return { Ctor, bun: true };
+  } catch {
+  }
+  throw new Error("kxmd: no supported sqlite module found (need node:sqlite or bun:sqlite)");
+}
+var native = loadNative();
+
+// plugins/kxmd/src/state-paths.ts
+var KXMD_HOME_SCHEMA = "kxmd.home-layout.v2";
+function resolveBaseHome(options = {}) {
+  const envHome = options.env?.HOME?.trim();
+  if (options.homeDir) return resolve(options.homeDir);
+  if (envHome && isAbsolute(envHome)) return resolve(envHome);
+  return resolve(homedir());
+}
+function resolveKxmdHome(options = {}) {
+  const env = options.env ?? process.env;
+  const explicit = env.KXMD_HOME?.trim();
+  if (explicit) {
+    if (!isAbsolute(explicit)) {
+      throw new Error(`KXMD_HOME must be an absolute path (got: ${explicit})`);
+    }
+    return resolve(explicit);
+  }
+  return join(resolveBaseHome(options), ".kxmd");
+}
+function isKxmdV2HomeActive(options = {}) {
+  const env = options.env ?? process.env;
+  if (env.KXMD_HOME?.trim()) return true;
+  try {
+    return existsSync(join(resolveKxmdHome(options), "state.sqlite"));
+  } catch {
+    return false;
+  }
+}
+function resolveBridgeListenPath(home, platform = process.platform) {
+  if (platform === "win32") {
+    const id = createHash2("sha256").update(home.replaceAll("\\", "/").toLowerCase()).digest("hex").slice(0, 16);
+    return `\\\\.\\pipe\\kxmd-bridge-${id}`;
+  }
+  return join(home, "run", "bridge.sock");
+}
+function resolveKxmdLayout(options = {}) {
+  const home = resolveKxmdHome(options);
+  const runDir = join(home, "run");
+  return {
+    schema: KXMD_HOME_SCHEMA,
+    home,
+    configFile: join(home, "config.json"),
+    stateDbFile: join(home, "state.sqlite"),
+    workspacesDir: join(home, "workspaces"),
+    runDir,
+    logsDir: join(home, "logs"),
+    bridgeSocketPath: resolveBridgeListenPath(home),
+    nativeMessagingDir: join(runDir, "native-messaging")
+  };
+}
+
+// plugins/kxmd/src/config.ts
 function defaultKxmdUserConfigDir(env = process.env, _options = {}) {
   const explicit = env.KXMD_USER_CONFIG_DIR?.trim();
-  if (explicit) return resolve(explicit);
-  const xdg = env.XDG_CONFIG_HOME?.trim() ? resolve(env.XDG_CONFIG_HOME.trim()) : join(homedir(), ".config");
-  return join(xdg, "kxmd");
+  if (explicit) return resolve2(explicit);
+  const xdg = env.XDG_CONFIG_HOME?.trim();
+  if (xdg) return join2(resolve2(xdg), "kxmd");
+  if (isKxmdV2HomeActive({ env })) return resolveKxmdHome({ env });
+  return join2(resolveBaseHome({ env }), ".config", "kxmd");
 }
 
 // plugins/kxmd/src/browser-bridge.ts
@@ -8781,27 +8868,47 @@ var WS_MAGIC_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 var PROFILE_ID_RE = /^[A-Za-z0-9._:-]{1,64}$/;
 function resolveBrowserBridgeTokenPath(env = process.env) {
   const override = env.KXMD_BROWSER_BRIDGE_TOKEN_PATH?.trim();
-  if (override) return resolve2(override);
+  if (override) return resolve3(override);
   const configDir = defaultKxmdUserConfigDir(env);
-  return join2(configDir, "browser-bridge.token");
+  return join3(configDir, "browser-bridge.token");
 }
 function getOrCreateBrowserBridgeToken(env = process.env) {
   const envToken = env.KXMD_BROWSER_BRIDGE_TOKEN?.trim();
   if (envToken) return envToken;
   const tokenPath = resolveBrowserBridgeTokenPath(env);
-  if (existsSync(tokenPath)) {
+  if (existsSync2(tokenPath)) {
     const existing = readFileSync(tokenPath, "utf8").trim();
     if (existing) return existing;
   }
-  mkdirSync(dirname2(tokenPath), { recursive: true, mode: 448 });
+  if (!env.KXMD_BROWSER_BRIDGE_TOKEN_PATH?.trim() && isKxmdV2HomeActive({ env })) {
+    const legacyBase = env.XDG_CONFIG_HOME?.trim() ? resolve3(env.XDG_CONFIG_HOME.trim()) : join3(resolveBaseHome({ env }), ".config");
+    const legacyTokenPath = join3(legacyBase, "kxmd", "browser-bridge.token");
+    if (legacyTokenPath !== tokenPath && existsSync2(legacyTokenPath)) {
+      const legacyToken = readFileSync(legacyTokenPath, "utf8").trim();
+      if (legacyToken) return legacyToken;
+    }
+  }
+  mkdirSync2(dirname3(tokenPath), { recursive: true, mode: 448 });
   const token = randomBytes(32).toString("hex");
   writeFileSync(tokenPath, `${token}
 `, { encoding: "utf8", mode: 384 });
   try {
-    chmodSync(tokenPath, 384);
+    chmodSync2(tokenPath, 384);
   } catch {
   }
   return token;
+}
+function resolveDefaultBrowserBridgeSocketPath(env = process.env) {
+  const explicitSocket = env.KXMD_BROWSER_BRIDGE_SOCKET_PATH?.trim();
+  if (explicitSocket) return resolveIpcListenPath(explicitSocket);
+  if (env.KXMD_BROWSER_BRIDGE_PORT?.trim()) return void 0;
+  if (!isKxmdV2HomeActive({ env })) return void 0;
+  try {
+    const candidate = resolveKxmdLayout({ env }).bridgeSocketPath;
+    return existsSync2(candidate) ? candidate : void 0;
+  } catch {
+    return void 0;
+  }
 }
 function resolveBrowserBridgePort(env = process.env) {
   const raw = env.KXMD_BROWSER_BRIDGE_PORT?.trim();
@@ -8813,14 +8920,14 @@ function resolveBrowserBridgePort(env = process.env) {
   return parsed;
 }
 function resolveBrowserExtensionDir() {
-  const here = dirname2(fileURLToPath(import.meta.url));
+  const here = dirname3(fileURLToPath(import.meta.url));
   const candidates = [
-    resolve2(here, "..", "browser-extension"),
-    resolve2(here, "browser-extension"),
-    resolve2(here, "..", "..", "plugins", "kxmd", "browser-extension")
+    resolve3(here, "..", "browser-extension"),
+    resolve3(here, "browser-extension"),
+    resolve3(here, "..", "..", "plugins", "kxmd", "browser-extension")
   ];
   for (const candidate of candidates) {
-    if (existsSync(join2(candidate, "manifest.json"))) return candidate;
+    if (existsSync2(join3(candidate, "manifest.json"))) return candidate;
   }
   return candidates[0];
 }
@@ -8990,7 +9097,7 @@ function isWindowsNamedPipePath(path) {
 }
 function resolveIpcListenPath(raw) {
   const trimmed = raw.trim();
-  return isWindowsNamedPipePath(trimmed) ? trimmed : resolve2(trimmed);
+  return isWindowsNamedPipePath(trimmed) ? trimmed : resolve3(trimmed);
 }
 function probeUnixSocketAlive(socketPath, timeoutMs = 400) {
   return new Promise((resolveProbe) => {
@@ -9041,7 +9148,7 @@ async function createRelayServer(options) {
   const token = options.token;
   const extensionDir = options.extensionDir ?? resolveBrowserExtensionDir();
   const tokenPath = options.tokenPath ?? resolveBrowserBridgeTokenPath();
-  const extensionIdPath = options.extensionIdPath ?? join2(dirname2(tokenPath), "browser-bridge.extension-id");
+  const extensionIdPath = options.extensionIdPath ?? join3(dirname3(tokenPath), "browser-bridge.extension-id");
   const extensionConns = /* @__PURE__ */ new Map();
   let activeProfileId;
   const followers = /* @__PURE__ */ new Set();
@@ -9113,16 +9220,16 @@ async function createRelayServer(options) {
     return match ? match[1] : void 0;
   }
   function readPinnedExtensionId() {
-    if (!existsSync(extensionIdPath)) return void 0;
+    if (!existsSync2(extensionIdPath)) return void 0;
     const id = readFileSync(extensionIdPath, "utf8").trim();
     return /^[a-z]{32}$/.test(id) ? id : void 0;
   }
   function pinExtensionId(extensionId) {
-    mkdirSync(dirname2(extensionIdPath), { recursive: true, mode: 448 });
+    mkdirSync2(dirname3(extensionIdPath), { recursive: true, mode: 448 });
     writeFileSync(extensionIdPath, `${extensionId}
 `, { encoding: "utf8", mode: 384 });
     try {
-      chmodSync(extensionIdPath, 384);
+      chmodSync2(extensionIdPath, 384);
     } catch {
     }
   }
@@ -9213,7 +9320,7 @@ async function createRelayServer(options) {
       rejectUpgrade(socket, 400, "Missing Sec-WebSocket-Key");
       return;
     }
-    const accept = createHash2("sha1").update(`${wsKey}${WS_MAGIC_GUID}`).digest("base64");
+    const accept = createHash3("sha1").update(`${wsKey}${WS_MAGIC_GUID}`).digest("base64");
     socket.write(
       `HTTP/1.1 101 Switching Protocols\r
 Upgrade: websocket\r
@@ -9325,8 +9432,8 @@ Sec-WebSocket-Accept: ${accept}\r
   });
   const namedPipe = Boolean(socketPath && isWindowsNamedPipePath(socketPath));
   if (socketPath && !namedPipe) {
-    mkdirSync(dirname2(socketPath), { recursive: true, mode: 448 });
-    if (existsSync(socketPath)) {
+    mkdirSync2(dirname3(socketPath), { recursive: true, mode: 448 });
+    if (existsSync2(socketPath)) {
       const probe = await probeUnixSocketAlive(socketPath);
       if (probe.status === "alive") {
         const err = new Error(`Browser bridge Unix socket already in use: ${socketPath}`);
@@ -9368,7 +9475,7 @@ Sec-WebSocket-Accept: ${accept}\r
   });
   if (socketPath && !namedPipe) {
     try {
-      chmodSync(socketPath, 384);
+      chmodSync2(socketPath, 384);
     } catch {
     }
   }
@@ -9438,7 +9545,7 @@ function connectUnixWs(socketPath, pathAndQuery, timeoutMs = 5e3) {
   return new Promise((resolveConn, rejectConn) => {
     const sock = netConnect({ path: socketPath });
     const wsKey = randomBytes(16).toString("base64");
-    const expectedAccept = createHash2("sha1").update(`${wsKey}${WS_MAGIC_GUID}`).digest("base64");
+    const expectedAccept = createHash3("sha1").update(`${wsKey}${WS_MAGIC_GUID}`).digest("base64");
     let settled = false;
     let buf = Buffer.alloc(0);
     const timer = setTimeout(() => {
@@ -9493,7 +9600,7 @@ function connectUnixWs(socketPath, pathAndQuery, timeoutMs = 5e3) {
 }
 async function createBrowserBridgeClient(env = process.env, options) {
   const host = DEFAULT_BROWSER_BRIDGE_HOST;
-  const socketPath = options?.socketPath?.trim() ? resolveIpcListenPath(options.socketPath.trim()) : env.KXMD_BROWSER_BRIDGE_SOCKET_PATH?.trim() ? resolveIpcListenPath(env.KXMD_BROWSER_BRIDGE_SOCKET_PATH.trim()) : void 0;
+  const socketPath = options?.socketPath?.trim() ? resolveIpcListenPath(options.socketPath.trim()) : resolveDefaultBrowserBridgeSocketPath(env);
   const port = socketPath ? 0 : resolveBrowserBridgePort(env);
   const token = getOrCreateBrowserBridgeToken(env);
   const extensionDir = resolveBrowserExtensionDir();
@@ -9754,8 +9861,8 @@ async function executeBrowserTool(toolName, args, env = process.env) {
       const buf = Buffer.from(res.data, "base64");
       let savedPath;
       if (typeof args.savePath === "string" && args.savePath.trim()) {
-        savedPath = resolve2(args.savePath.trim());
-        mkdirSync(dirname2(savedPath), { recursive: true });
+        savedPath = resolve3(args.savePath.trim());
+        mkdirSync2(dirname3(savedPath), { recursive: true });
         writeFileSync(savedPath, buf);
       }
       return {
@@ -10792,8 +10899,8 @@ function parseAttemptToken(token) {
 }
 function timingSafeStringCompare(a, b) {
   if (typeof a !== "string" || typeof b !== "string") return false;
-  const hashA = createHash3("sha256").update(a).digest();
-  const hashB = createHash3("sha256").update(b).digest();
+  const hashA = createHash4("sha256").update(a).digest();
+  const hashB = createHash4("sha256").update(b).digest();
   return timingSafeEqual2(hashA, hashB);
 }
 function mintSessionToken(input) {
@@ -10852,28 +10959,28 @@ function parseSessionToken(token) {
   return void 0;
 }
 function resolveUserConfigDirectory(overrideDir, forWrite = false) {
-  if (overrideDir) return resolve3(overrideDir);
+  if (overrideDir) return resolve4(overrideDir);
   return defaultKxmdUserConfigDir(process.env, { forWrite });
 }
 function sessionTokenPath(userConfigDir) {
-  return join3(resolveUserConfigDirectory(userConfigDir), "session.token");
+  return join4(resolveUserConfigDirectory(userConfigDir), "session.token");
 }
 function persistSessionTokenToDisk(token, options) {
-  const filePath = join3(resolveUserConfigDirectory(options?.userConfigDir, true), "session.token");
-  const dir = dirname3(filePath);
-  mkdirSync2(dir, { recursive: true, mode: 448 });
+  const filePath = join4(resolveUserConfigDirectory(options?.userConfigDir, true), "session.token");
+  const dir = dirname4(filePath);
+  mkdirSync3(dir, { recursive: true, mode: 448 });
   const mode = options?.mode ?? 384;
   writeFileSync2(filePath, `${token.trim()}
 `, { encoding: "utf8", mode });
   try {
-    chmodSync2(filePath, mode);
+    chmodSync3(filePath, mode);
   } catch {
   }
   return filePath;
 }
 function readSessionTokenFromDisk(options) {
   const filePath = sessionTokenPath(options?.userConfigDir);
-  if (!existsSync2(filePath)) return void 0;
+  if (!existsSync3(filePath)) return void 0;
   try {
     const token = readFileSync2(filePath, "utf8").trim();
     if (!token) return void 0;
@@ -10887,13 +10994,13 @@ function readSessionTokenFromDisk(options) {
 function clearSessionTokenFromDisk(options) {
   const candidates = options?.userConfigDir ? [sessionTokenPath(options.userConfigDir)] : (() => {
     const explicit = process.env.KXMD_USER_CONFIG_DIR?.trim();
-    if (explicit) return [join3(resolve3(explicit), "session.token")];
-    const xdg = process.env.XDG_CONFIG_HOME?.trim() ? resolve3(process.env.XDG_CONFIG_HOME.trim()) : join3(homedir2(), ".config");
-    return [join3(xdg, "kxmd", "session.token")];
+    if (explicit) return [join4(resolve4(explicit), "session.token")];
+    const xdg = process.env.XDG_CONFIG_HOME?.trim() ? resolve4(process.env.XDG_CONFIG_HOME.trim()) : join4(homedir2(), ".config");
+    return [join4(xdg, "kxmd", "session.token")];
   })();
   let removed = false;
   for (const filePath of candidates) {
-    if (!existsSync2(filePath)) continue;
+    if (!existsSync3(filePath)) continue;
     try {
       unlinkSync2(filePath);
       removed = true;
@@ -10998,7 +11105,7 @@ function enforceToolPolicy(commandName, env = process.env, options) {
     return { allowed: true };
   }
   const tokenFile = sessionTokenPath(env.KXMD_USER_CONFIG_DIR);
-  if (existsSync2(tokenFile)) {
+  if (existsSync3(tokenFile)) {
     let tokenRaw;
     try {
       tokenRaw = readFileSync2(tokenFile, "utf8").trim();
@@ -11022,8 +11129,8 @@ function enforceToolPolicy(commandName, env = process.env, options) {
 }
 
 // plugins/kxmd/src/logger.ts
-import { appendFileSync, existsSync as existsSync3, mkdirSync as mkdirSync3, renameSync, statSync, unlinkSync as unlinkSync3 } from "node:fs";
-import { dirname as dirname4 } from "node:path";
+import { appendFileSync, existsSync as existsSync4, mkdirSync as mkdirSync4, renameSync, statSync as statSync2, unlinkSync as unlinkSync3 } from "node:fs";
+import { dirname as dirname5 } from "node:path";
 var LOG_LEVEL_PRIORITY = {
   debug: 10,
   info: 20,
@@ -11060,7 +11167,7 @@ function redactLogValue(val, key) {
 function rotateLogFiles(filePath, maxFiles) {
   for (let i = maxFiles; i >= 1; i--) {
     const current = `${filePath}.${i}`;
-    if (existsSync3(current)) {
+    if (existsSync4(current)) {
       if (i >= maxFiles) {
         try {
           unlinkSync3(current);
@@ -11074,7 +11181,7 @@ function rotateLogFiles(filePath, maxFiles) {
       }
     }
   }
-  if (existsSync3(filePath)) {
+  if (existsSync4(filePath)) {
     try {
       renameSync(filePath, `${filePath}.1`);
     } catch {
@@ -11091,9 +11198,9 @@ function createLogger(options) {
   const shouldStdout = options.stdout ?? !isDaemon;
   const correlationDefaults = options.correlation ?? {};
   let currentSize = 0;
-  if (filePath && existsSync3(filePath)) {
+  if (filePath && existsSync4(filePath)) {
     try {
-      currentSize = statSync(filePath).size;
+      currentSize = statSync2(filePath).size;
     } catch {
       currentSize = 0;
     }
@@ -11129,7 +11236,7 @@ function createLogger(options) {
         currentSize = 0;
       }
       try {
-        mkdirSync3(dirname4(filePath), { recursive: true });
+        mkdirSync4(dirname5(filePath), { recursive: true });
         appendFileSync(filePath, line, { encoding: "utf8", mode: 384 });
         currentSize += lineBytes;
       } catch {

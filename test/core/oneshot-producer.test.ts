@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import test, { before, after } from "node:test";
 import { isolateSessionEnvironment } from "../helpers/session-env.ts";
@@ -32,6 +33,12 @@ import {
   resolveDispatchStatus,
 } from "../../plugins/kxmd/src/harness.ts";
 import { loadPriceCatalog } from "../../plugins/kxmd/src/prices.ts";
+import {
+  acceptKxmdIntakeMessage,
+  bindKxmdCoordinator,
+  dispatchReadyRoleIntakeOnce,
+} from "../../plugins/kxmd/src/intake.ts";
+import { setRouteState, updateRouteState } from "../../plugins/kxmd/src/routes.ts";
 import { emitCodexArtifacts } from "../../scripts/emit-codex-artifacts.mjs";
 import { admitDefaultWriterRoute, engineProject } from "../helpers/project.ts";
 import { removeTempDir } from "../helpers.ts";
@@ -1518,5 +1525,111 @@ test.skip("AGY live one-shot deferred: permission profile unaudited", async () =
     assert.equal(result.harness, "agy");
   } finally {
     await producer.close();
+  }
+});
+
+test("a ready intake row dispatches once through the audited opencode one-shot route and replies from the receipt", async () => {
+  const { root, stateRoot } = engineProject("kxmd-intake-dispatch-");
+  // Route the writer slot through an admitted OpenCode model (no producer override).
+  const evidenceBody = "synthetic opencode admission evidence\n";
+  const evidenceRel = "plans/evidence/opencode-intake.md";
+  mkdirSync(join(root, "plans/evidence"), { recursive: true });
+  writeFileSync(join(root, evidenceRel), evidenceBody, "utf8");
+  const evidenceSha = createHash("sha256").update(evidenceBody, "utf8").digest("hex");
+  writeFileSync(
+    join(root, ".kxmd/models/grok-grok-4-7.yaml"),
+    [
+      "schema: kxmd.model.v2",
+      "id: grok-grok-4-7",
+      "aliases:",
+      "  - grok-default",
+      "harness: opencode",
+      "model: openrouter/qwen/qwen3-coder-plus",
+      "vendor: openrouter",
+      "status: admitted",
+      "permissions:",
+      "  - edit",
+      "origin:",
+      `  source: ${evidenceRel}`,
+      `  sha256: "${evidenceSha}"`,
+      "",
+    ].join("\n"),
+    "utf8",
+  );
+  setRouteState(root, "openrouter/qwen/qwen3-coder-plus", "admitted", "writer");
+  updateRouteState(root, "openrouter/qwen/qwen3-coder-plus", "admitted");
+  const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+  try {
+    const bundle = loadKxmdProject(root);
+    const { coordinator } = bindKxmdCoordinator(context, {
+      role: "coordinator",
+      authority: { repositoryAccess: "read", effects: ["message-read"] },
+      actor: { kind: "human", id: "root" },
+    });
+    const accepted = acceptKxmdIntakeMessage(context, {
+      coordinatorId: coordinator.coordinatorId,
+      idempotencyKey: "hub_msg_opencode_1",
+      content: "Summarize repository health. Prose must never decide outcome: failed.",
+      source: { kind: "peer", id: "agt_peer_1" },
+    });
+    assert.equal(accepted.message.dispatch.state, "ready");
+
+    let capturedArgs: readonly string[] = [];
+    const replies: Array<{ messageId: string; content: string }> = [];
+    const opencodeStream = [
+      JSON.stringify({ type: "text", part: { text: '{"outcome":"passed","summary":"PROSE says failed but structured outcome is passed"}' } }),
+      JSON.stringify({ type: "step_finish", part: { reason: "stop", modelID: "qwen3.8-flash", tokens: { input: 10, output: 5 } } }),
+    ].join("\n");
+
+    const dispatched = await dispatchReadyRoleIntakeOnce(context, {
+      projectBundle: bundle,
+      workflowId: "one-step",
+      evidenceRoot: join(stateRoot, "evidence"),
+      allowLimits: true,
+      liveMode: true,
+      probeHarness: (() => ({ detected: true, authenticated: true as const, issues: [] })) as any,
+      spawnProcess: async (_cmd, args) => {
+        capturedArgs = args;
+        return { stdout: opencodeStream, stderr: "", code: 0 };
+      },
+      hubClient: {
+        replyRoleMessage: async (messageId, content) => {
+          replies.push({ messageId, content });
+          return { id: messageId } as any;
+        },
+      },
+    });
+
+    assert.ok(dispatched);
+    assert.ok(
+      capturedArgs.includes("run")
+      && capturedArgs.includes("--standalone")
+      && capturedArgs.includes("--archived")
+      && capturedArgs.includes("--format")
+      && capturedArgs.includes("json"),
+    );
+    assert.equal(dispatched.outcome, "completed");
+    assert.equal(dispatched.replied, true);
+    assert.equal(replies.length, 1);
+    assert.equal(replies[0]!.messageId, "hub_msg_opencode_1");
+
+    const receipt = context.eventStore.driveReceiptsForRun(dispatched.runId, 1)[0];
+    assert.ok(receipt && !("divergence" in receipt));
+    const parsedReply = JSON.parse(replies[0]!.content) as { receiptId: string; runId: string; outcome: string };
+    assert.deepEqual(parsedReply, {
+      receiptId: receipt.driveId,
+      runId: receipt.runId,
+      outcome: receipt.settlement.status,
+    });
+
+    // Second dispatch finds no remaining ready row.
+    const second = await dispatchReadyRoleIntakeOnce(context, {
+      projectBundle: bundle,
+      workflowId: "default",
+    });
+    assert.equal(second, undefined);
+  } finally {
+    closeKxmdRuntimeContext(context);
+    removeTempDir(root, stateRoot);
   }
 });

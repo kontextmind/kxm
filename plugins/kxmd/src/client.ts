@@ -745,12 +745,20 @@ export interface SyncPushResponse {
   cursors: Array<{ projectId: string; runId: string; cursor: number }>;
 }
 
+/** Minimal outbound role-inbox surface consumed by Runtime intake polling. */
+export interface HubRoleInboxClient {
+  listRoleInbox(role: string): Promise<MessageRecord[]>;
+  acknowledgeRoleMessage(messageId: string): Promise<MessageRecord>;
+  replyRoleMessage(messageId: string, content: string): Promise<MessageRecord>;
+}
+
 /**
  * The Runtime's machine client for one hub project (P5). It registers
- * presence and pushes derived sync events outbound; the hub never calls the
- * Runtime back. No agent identity, no message verbs.
+ * presence, pushes derived sync events outbound, and polls/acks/replies to
+ * durable `role:<name>` coordinator inbox messages; the hub never calls the
+ * Runtime back. No agent identity.
  */
-export class RuntimeHubClient {
+export class RuntimeHubClient implements HubRoleInboxClient {
   readonly options: RuntimeHubClientOptions;
 
   constructor(options: RuntimeHubClientOptions) {
@@ -775,9 +783,41 @@ export class RuntimeHubClient {
     });
   }
 
-  private async request<T>(path: string, body: unknown): Promise<T> {
-    const headers: Record<string, string> = { "content-type": "application/json" };
+  /** Poll open durable messages addressed to `role:<name>` for this project. */
+  async listRoleInbox(role: string): Promise<MessageRecord[]> {
+    const clean = role.startsWith("role:") ? role.slice(5) : role;
+    const path = `/v1/messages/inbox?project=${encodeURIComponent(this.options.project)}&role=${encodeURIComponent(clean)}`;
+    const result = await this.request<{ messages: MessageRecord[] }>(path, undefined, "GET");
+    return result.messages;
+  }
+
+  /** Acknowledge delivery of a `role:<name>` message using the project token. */
+  async acknowledgeRoleMessage(messageId: string): Promise<MessageRecord> {
+    const result = await this.request<{ message: MessageRecord }>(
+      `/v1/messages/${encodeURIComponent(messageId)}/ack`,
+      {},
+      "POST",
+    );
+    return result.message;
+  }
+
+  /** Reply to a `role:<name>` message using the project token. */
+  async replyRoleMessage(messageId: string, content: string): Promise<MessageRecord> {
+    const result = await this.request<{ message: MessageRecord }>(
+      `/v1/messages/${encodeURIComponent(messageId)}/reply`,
+      { content },
+      "POST",
+    );
+    return result.message;
+  }
+
+  private async request<T>(path: string, body: unknown, method: "GET" | "POST" = "POST"): Promise<T> {
+    const headers: Record<string, string> = {};
+    if (method !== "GET") headers["content-type"] = "application/json";
     if (this.options.authToken) headers.authorization = `Bearer ${this.options.authToken}`;
-    return await hubJsonRequest<T>(this.options, path, { method: "POST", body: JSON.stringify(body) }, headers);
+    const init: RequestInit = method === "GET"
+      ? { method }
+      : { method, body: JSON.stringify(body) };
+    return await hubJsonRequest<T>(this.options, path, init, headers);
   }
 }

@@ -10,6 +10,8 @@ import { closeKxmdRuntimeContext, openKxmdRuntimeContext } from "../../plugins/k
 import { isTransactionContention, TRANSACTION_BUSY_BACKOFF_MS, withDatabaseTransaction } from "../../plugins/kxmd/src/database.ts";
 import { DatabaseSync as KxmDatabaseSync } from "../../plugins/kxmd/src/sqlite.ts";
 import type { KxmdRuntimeContext } from "../../plugins/kxmd/src/runtime-service.ts";
+import { createMeshHub } from "../../plugins/kxmd/src/hub.ts";
+import { HubClient, HubHttpError, RuntimeHubClient } from "../../plugins/kxmd/src/client.ts";
 import {
   MAX_INTAKE_CONTENT_BYTES,
   acceptKxmdIntakeMessage,
@@ -18,6 +20,7 @@ import {
   isKxmdProjectPaused,
   kxmdCeilingHash,
   listKxmDispatchableIntake,
+  pullHubRoleIntakeMessages,
   resolveKxmdCoordinator,
   setKxmdProjectPause,
   type KxmdCoordinatorAuthority,
@@ -1261,6 +1264,179 @@ test("identity, dedupe and dispatch state survive a restart", () => {
       closeIntakeContext(reopened);
     }
   } finally {
+    removeTempDir(root, stateRoot);
+  }
+});
+
+test("v5 coordinator rebind preserves historical identity after migration", () => {
+  const { root, stateRoot, context } = intakeContext("kxmd-intake-history-");
+  try {
+    const first = bound(context);
+    const narrowed = bindKxmdCoordinator(context, {
+      role: "coordinator",
+      authority: { repositoryAccess: "none", effects: [] },
+      actor: OPERATOR,
+      rebind: { approvedBy: OPERATOR, reason: "narrow authority" },
+    });
+    assert.equal(narrowed.created, true);
+    assert.equal(narrowed.coordinator.rebindOf, first.coordinator.coordinatorId);
+
+    const activeRow = context.eventStore.coordinatorInSlot(context.projectId, "coordinator", "primary");
+    assert.equal(activeRow?.coordinatorId, narrowed.coordinator.coordinatorId);
+    assert.equal(activeRow?.active, true);
+
+    const historicalRow = context.eventStore.coordinatorById(first.coordinator.coordinatorId);
+    assert.equal(historicalRow?.coordinatorId, first.coordinator.coordinatorId);
+    assert.equal(historicalRow?.active, false);
+    assert.equal(resolveKxmdCoordinator(context, first.coordinator.coordinatorId).coordinatorId, first.coordinator.coordinatorId);
+    assert.equal(resolveKxmdCoordinator(context, narrowed.coordinator.coordinatorId).rebindOf, first.coordinator.coordinatorId);
+
+    // Partial unique index forbids a second active row in the same slot.
+    assert.equal(
+      context.eventStore.insertCoordinatorIfAbsent({
+        coordinatorId: "crd_DUPLICATEACTIVE000001",
+        projectId: context.projectId,
+        role: "coordinator",
+        channel: "primary",
+        ceilingHash: narrowed.coordinator.ceilingHash,
+        configRevision: context.configRevision,
+        boundAt: narrowed.coordinator.boundAt,
+        record: JSON.stringify({ ...narrowed.coordinator, coordinatorId: "crd_DUPLICATEACTIVE000001" }),
+      }),
+      false,
+    );
+  } finally {
+    closeIntakeContext(context);
+    removeTempDir(root, stateRoot);
+  }
+});
+
+test("dispatch order survives a VACUUM INTO restore and resume releases held intent in bounded pages", () => {
+  const { root, stateRoot, context } = intakeContext("kxmd-intake-vacuum-");
+  const { root: restoredRoot, stateRoot: restoredStateRoot } = engineProject("kxmd-intake-restored-");
+  const backupPath = join(stateRoot, "events-backup.sqlite");
+  let restoredContext: KxmdRuntimeContext | undefined;
+  try {
+    const { coordinator } = bound(context);
+    setKxmdProjectPause(context, { paused: true, actor: OPERATOR, reason: "maintenance" });
+    const count = 140; // Spans > 1 bounded drain page (pageSize = 128).
+    const expectedIds: string[] = [];
+    for (let i = 0; i < count; i += 1) {
+      // Deliberately reverse timestamps so ordering must come from arrival_seq, not received_at.
+      const minute = String(59 - Math.floor(i / 60)).padStart(2, "0");
+      const second = String(59 - (i % 60)).padStart(2, "0");
+      const accepted = acceptKxmdIntakeMessage(context, {
+        coordinatorId: coordinator.coordinatorId,
+        idempotencyKey: `seq-${String(i).padStart(4, "0")}`,
+        content: `payload-${i}`,
+        source: { kind: "operator", id: "root" },
+        now: `2026-12-24T12:${minute}:${second}.000Z`,
+      });
+      expectedIds.push(accepted.message.messageId);
+    }
+
+    const sourceDb = new KxmDatabaseSync(context.eventStore.path);
+    try {
+      sourceDb.exec(`VACUUM INTO '${backupPath.replaceAll("'", "''")}'`);
+    } finally {
+      sourceDb.close();
+    }
+
+    // Open restored DB at the exact same store path via KxmdRuntimeContext swap.
+    closeIntakeContext(context);
+    const restoredDb = new KxmDatabaseSync(backupPath);
+    try {
+      const seqs = restoredDb.prepare(
+        "SELECT message_id, arrival_seq FROM intake_messages WHERE project_id = ? ORDER BY arrival_seq ASC",
+      ).all(context.projectId) as Array<{ message_id: string; arrival_seq: number }>;
+      assert.deepEqual(seqs.map((r) => r.message_id), expectedIds);
+      assert.deepEqual(seqs.map((r) => r.arrival_seq), Array.from({ length: count }, (_, idx) => idx + 1));
+    } finally {
+      restoredDb.close();
+    }
+
+    restoredContext = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const resumed = setKxmdProjectPause(restoredContext, { paused: false, actor: OPERATOR });
+    assert.equal(resumed.released.length, count);
+    assert.deepEqual(resumed.released.map((m) => m.messageId), expectedIds);
+
+    const dispatchable = listKxmDispatchableIntake(restoredContext, 200);
+    assert.deepEqual(dispatchable.map((m) => m.messageId), expectedIds);
+  } finally {
+    if (restoredContext) closeIntakeContext(restoredContext);
+    else closeIntakeContext(context);
+    removeTempDir(root, stateRoot, restoredRoot, restoredStateRoot);
+  }
+});
+
+test("a hub-queued request for a coordinator slot enters intake once under its message id", async () => {
+  const { root, stateRoot, context } = intakeContext("kxmd-intake-hub-");
+  const authToken = "hub-role-intake-token";
+  const hub = createMeshHub({ port: 0, authToken, rateLimit: false });
+  let senderClient: HubClient | undefined;
+  try {
+    const info = await hub.start();
+    const { coordinator } = bound(context);
+
+    // Offline role target without allowOffline fails closed.
+    senderClient = new HubClient({
+      serverUrl: info.url,
+      authToken,
+      name: "peer-sender",
+      purpose: "test role queue",
+      project: context.projectId,
+    });
+    await senderClient.start(() => {});
+    await assert.rejects(
+      () => senderClient!.send({ target: "role:coordinator", content: "must fail online-only" }),
+      (error: unknown) =>
+        error instanceof HubHttpError
+        && error.statusCode === 400
+        && error.code === "role_target_requires_offline"
+        && /allowOffline/.test(error.message),
+    );
+
+    const queued = await senderClient.send({
+      target: "role:coordinator",
+      content: "please triage issue #42",
+      allowOffline: true,
+    });
+    assert.equal(queued.to, "role:coordinator");
+    assert.equal(queued.status, "queued");
+
+    const runtimeHub = new RuntimeHubClient({
+      serverUrl: info.url,
+      authToken,
+      project: context.projectId,
+      runtimeId: HOME,
+    });
+
+    const firstPull = await pullHubRoleIntakeMessages(context, runtimeHub, {
+      coordinatorId: coordinator.coordinatorId,
+      role: "coordinator",
+    });
+    assert.equal(firstPull.accepted.length, 1);
+    assert.equal(firstPull.duplicates.length, 0);
+    assert.deepEqual(firstPull.acknowledgedIds, [queued.id]);
+    assert.equal(firstPull.accepted[0]!.idempotencyKey, queued.id);
+    assert.equal(firstPull.accepted[0]!.source.kind, "peer");
+
+    // Second pull sees delivered message, hits idempotency slot, leaves exactly one ready row.
+    const secondPull = await pullHubRoleIntakeMessages(context, runtimeHub, {
+      coordinatorId: coordinator.coordinatorId,
+      role: "coordinator",
+    });
+    assert.equal(secondPull.accepted.length, 0);
+    assert.equal(secondPull.duplicates.length, 1);
+    assert.equal(secondPull.duplicates[0]!.messageId, firstPull.accepted[0]!.messageId);
+
+    const ready = listKxmDispatchableIntake(context, 10);
+    assert.equal(ready.length, 1);
+    assert.equal(ready[0]!.idempotencyKey, queued.id);
+  } finally {
+    if (senderClient) await senderClient.stop();
+    await hub.close();
+    closeIntakeContext(context);
     removeTempDir(root, stateRoot);
   }
 });
