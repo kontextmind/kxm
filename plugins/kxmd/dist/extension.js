@@ -15118,7 +15118,7 @@ async function hubJsonRequest(options, path, init, headers) {
 
 // plugins/kxmd/src/browser-bridge.ts
 import { createHash as createHash3, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { chmodSync as chmodSync2, existsSync as existsSync4, mkdirSync as mkdirSync3, readFileSync as readFileSync2, unlinkSync, writeFileSync as writeFileSync2 } from "node:fs";
+import { chmodSync as chmodSync2, existsSync as existsSync4, lstatSync as lstatSync2, mkdirSync as mkdirSync3, readFileSync as readFileSync2, unlinkSync, writeFileSync as writeFileSync2 } from "node:fs";
 import { createServer } from "node:http";
 import { connect as netConnect } from "node:net";
 import { dirname as dirname3, join as join3, resolve as resolve4 } from "node:path";
@@ -15653,9 +15653,12 @@ function getOrCreateBrowserBridgeToken(env = process.env) {
   if (!env.KXMD_BROWSER_BRIDGE_TOKEN_PATH?.trim() && isKxmdV2HomeActive({ env })) {
     const legacyBase = env.XDG_CONFIG_HOME?.trim() ? resolve4(env.XDG_CONFIG_HOME.trim()) : join3(resolveBaseHome({ env }), ".config");
     const legacyTokenPath = join3(legacyBase, "kxmd", "browser-bridge.token");
-    if (legacyTokenPath !== tokenPath && existsSync4(legacyTokenPath)) {
-      const legacyToken = readFileSync2(legacyTokenPath, "utf8").trim();
-      if (legacyToken) return legacyToken;
+    if (legacyTokenPath !== tokenPath) {
+      const legacyStat = lstatSync2(legacyTokenPath, { throwIfNoEntry: false });
+      if (legacyStat && !legacyStat.isSymbolicLink() && legacyStat.isFile()) {
+        const legacyToken = readFileSync2(legacyTokenPath, "utf8").trim();
+        if (legacyToken) return legacyToken;
+      }
     }
   }
   mkdirSync3(dirname3(tokenPath), { recursive: true, mode: 448 });
@@ -38750,7 +38753,7 @@ function diagnosticSummary(diagnostic) {
 
 // plugins/kxmd/src/recovery.ts
 import { createHash as createHash8 } from "node:crypto";
-import { lstatSync as lstatSync2, readFileSync as readFileSync9, renameSync as renameSync3, rmSync as rmSync3 } from "node:fs";
+import { lstatSync as lstatSync3, readFileSync as readFileSync9, renameSync as renameSync3, rmSync as rmSync3 } from "node:fs";
 import { join as join11 } from "node:path";
 function workerStateKey(project, agentName) {
   const safeProject = project.replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 24) || "project";
@@ -38815,7 +38818,7 @@ function findWorkerRecoveryEnvelope(stateDir, agentName, project) {
   ] : [{ path: legacyRecoveryEnvelopePath(stateDir, agentName), quarantineInvalid: false }];
   for (const candidate of candidates) {
     try {
-      const stats = lstatSync2(candidate.path);
+      const stats = lstatSync3(candidate.path);
       if (!stats.isFile() || stats.isSymbolicLink() || stats.size > 128 * 1024) {
         throw new Error("recovery envelope is not a bounded regular file");
       }

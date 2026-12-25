@@ -9622,7 +9622,7 @@ var init_client = __esm({
 
 // plugins/kxmd/src/browser-bridge.ts
 import { createHash as createHash2, randomBytes, randomUUID as randomUUID3, timingSafeEqual } from "node:crypto";
-import { chmodSync as chmodSync2, existsSync as existsSync10, mkdirSync as mkdirSync8, readFileSync as readFileSync9, unlinkSync, writeFileSync as writeFileSync6 } from "node:fs";
+import { chmodSync as chmodSync2, existsSync as existsSync10, lstatSync as lstatSync2, mkdirSync as mkdirSync8, readFileSync as readFileSync9, unlinkSync, writeFileSync as writeFileSync6 } from "node:fs";
 import { createServer } from "node:http";
 import { connect as netConnect } from "node:net";
 import { dirname as dirname6, join as join9, resolve as resolve8 } from "node:path";
@@ -9644,9 +9644,12 @@ function getOrCreateBrowserBridgeToken(env = process.env) {
   if (!env.KXMD_BROWSER_BRIDGE_TOKEN_PATH?.trim() && isKxmdV2HomeActive({ env })) {
     const legacyBase = env.XDG_CONFIG_HOME?.trim() ? resolve8(env.XDG_CONFIG_HOME.trim()) : join9(resolveBaseHome({ env }), ".config");
     const legacyTokenPath = join9(legacyBase, "kxmd", "browser-bridge.token");
-    if (legacyTokenPath !== tokenPath && existsSync10(legacyTokenPath)) {
-      const legacyToken = readFileSync9(legacyTokenPath, "utf8").trim();
-      if (legacyToken) return legacyToken;
+    if (legacyTokenPath !== tokenPath) {
+      const legacyStat = lstatSync2(legacyTokenPath, { throwIfNoEntry: false });
+      if (legacyStat && !legacyStat.isSymbolicLink() && legacyStat.isFile()) {
+        const legacyToken = readFileSync9(legacyTokenPath, "utf8").trim();
+        if (legacyToken) return legacyToken;
+      }
     }
   }
   mkdirSync8(dirname6(tokenPath), { recursive: true, mode: 448 });

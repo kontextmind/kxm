@@ -25632,7 +25632,7 @@ function assertKxmdConfigError(error) {
 // plugins/kxmd/src/runtime-supervisor.ts
 import { spawn as spawn3 } from "node:child_process";
 import { createHash as createHash19, createHmac, randomBytes as randomBytes4, timingSafeEqual as timingSafeEqual3 } from "node:crypto";
-import { chmodSync as chmodSync4, existsSync as existsSync26, lstatSync as lstatSync7, mkdirSync as mkdirSync13, readFileSync as readFileSync22, renameSync as renameSync5, rmSync as rmSync5, writeFileSync as writeFileSync12 } from "node:fs";
+import { chmodSync as chmodSync4, existsSync as existsSync26, lstatSync as lstatSync8, mkdirSync as mkdirSync13, readFileSync as readFileSync22, renameSync as renameSync5, rmSync as rmSync5, writeFileSync as writeFileSync12 } from "node:fs";
 import { createServer as createServer2 } from "node:http";
 import { dirname as dirname15, isAbsolute as isAbsolute9, join as join28 } from "node:path";
 
@@ -28184,7 +28184,7 @@ var RuntimeHubClient = class {
 
 // plugins/kxmd/src/browser-bridge.ts
 import { createHash as createHash13, randomBytes as randomBytes2, randomUUID as randomUUID5, timingSafeEqual } from "node:crypto";
-import { chmodSync as chmodSync3, existsSync as existsSync17, mkdirSync as mkdirSync7, readFileSync as readFileSync14, unlinkSync as unlinkSync2, writeFileSync as writeFileSync7 } from "node:fs";
+import { chmodSync as chmodSync3, existsSync as existsSync17, lstatSync as lstatSync6, mkdirSync as mkdirSync7, readFileSync as readFileSync14, unlinkSync as unlinkSync2, writeFileSync as writeFileSync7 } from "node:fs";
 import { createServer } from "node:http";
 import { connect as netConnect } from "node:net";
 import { dirname as dirname8, join as join18, resolve as resolve9 } from "node:path";
@@ -28210,9 +28210,12 @@ function getOrCreateBrowserBridgeToken(env = process.env) {
   if (!env.KXMD_BROWSER_BRIDGE_TOKEN_PATH?.trim() && isKxmdV2HomeActive({ env })) {
     const legacyBase = env.XDG_CONFIG_HOME?.trim() ? resolve9(env.XDG_CONFIG_HOME.trim()) : join18(resolveBaseHome({ env }), ".config");
     const legacyTokenPath = join18(legacyBase, "kxmd", "browser-bridge.token");
-    if (legacyTokenPath !== tokenPath && existsSync17(legacyTokenPath)) {
-      const legacyToken = readFileSync14(legacyTokenPath, "utf8").trim();
-      if (legacyToken) return legacyToken;
+    if (legacyTokenPath !== tokenPath) {
+      const legacyStat = lstatSync6(legacyTokenPath, { throwIfNoEntry: false });
+      if (legacyStat && !legacyStat.isSymbolicLink() && legacyStat.isFile()) {
+        const legacyToken = readFileSync14(legacyTokenPath, "utf8").trim();
+        if (legacyToken) return legacyToken;
+      }
     }
   }
   mkdirSync7(dirname8(tokenPath), { recursive: true, mode: 448 });
@@ -31546,7 +31549,7 @@ ${divider}
 import { join as join23 } from "node:path";
 
 // plugins/kxmd/src/artifacts-exist.ts
-import { lstatSync as lstatSync6, realpathSync as realpathSync4, statSync as statSync5 } from "node:fs";
+import { lstatSync as lstatSync7, realpathSync as realpathSync4, statSync as statSync5 } from "node:fs";
 import { isAbsolute as isAbsolute6, relative as relative5, resolve as resolve11 } from "node:path";
 function staysUnder(root, candidate) {
   const child = relative5(root, candidate);
@@ -31574,7 +31577,7 @@ function verifyArtifactExists(rootInput, pathInput) {
     return { ok: false, error: "artifact_outside_workspace_assets", path: lexicalPath };
   }
   try {
-    const link = lstatSync6(lexicalPath);
+    const link = lstatSync7(lexicalPath);
     if (link.isSymbolicLink()) {
       return { ok: false, error: "artifact_outside_workspace_assets", path: lexicalPath };
     }
@@ -36883,7 +36886,7 @@ function hashKxmdSupervisorToken(token) {
 }
 function readKxmdSupervisorToken(paths) {
   const file = kxmdSupervisorTokenFile(paths);
-  const stat = lstatSync7(file, { throwIfNoEntry: false });
+  const stat = lstatSync8(file, { throwIfNoEntry: false });
   if (!stat) return void 0;
   if (stat.isSymbolicLink() || !stat.isFile()) {
     throw runtimeError("runtime_path_invalid", file, "supervisor token file must be a regular file, not a link");
@@ -36918,7 +36921,7 @@ function recordSupervisorError(paths, message) {
 }
 function readRecentSupervisorError(paths) {
   const file = supervisorErrorFile(paths);
-  const stat = lstatSync7(file, { throwIfNoEntry: false });
+  const stat = lstatSync8(file, { throwIfNoEntry: false });
   if (!stat) return void 0;
   const ageMs = Date.now() - stat.mtimeMs;
   if (ageMs > SUPERVISOR_ERROR_MAX_AGE_MS) return void 0;
@@ -40286,7 +40289,7 @@ var KxmdStateStore = class {
 
 // plugins/kxmd/src/native-bridge.ts
 import { spawnSync as spawnSync9 } from "node:child_process";
-import { chmodSync as chmodSync7, lstatSync as lstatSync8, mkdirSync as mkdirSync18, writeFileSync as writeFileSync15 } from "node:fs";
+import { chmodSync as chmodSync7, lstatSync as lstatSync9, mkdirSync as mkdirSync18, writeFileSync as writeFileSync15 } from "node:fs";
 import { createConnection } from "node:net";
 import { homedir as homedir5 } from "node:os";
 import { dirname as dirname18, isAbsolute as isAbsolute10, posix as posixPath, resolve as resolve19, win32 as win32Path2 } from "node:path";
@@ -40384,7 +40387,7 @@ function unregisterWindowsNativeMessagingHost() {
 function assertNotSymlinkTarget(targetPath) {
   let info;
   try {
-    info = lstatSync8(targetPath);
+    info = lstatSync9(targetPath);
   } catch (err) {
     if (err.code === "ENOENT") return;
     throw err;

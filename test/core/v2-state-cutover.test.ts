@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -163,6 +164,35 @@ test("browser bridge token falls back read-only to legacy path and socket resolv
   assert.equal(resolveDefaultBrowserBridgeSocketPath({ ...env, KXMD_BROWSER_BRIDGE_PORT: "17444" }), undefined);
   const customSocket = join(fakeHome, "custom.sock");
   assert.equal(resolveDefaultBrowserBridgeSocketPath({ ...env, KXMD_BROWSER_BRIDGE_SOCKET_PATH: customSocket }), customSocket);
+});
+
+test("browser bridge legacy token fallback refuses symlinks", (t) => {
+  const fakeHome = makeTempDir(t);
+  const targetTokenFile = join(fakeHome, "secret-target.token");
+  writeFileSync(targetTokenFile, "should-never-be-read\n", "utf8");
+
+  const legacyDir = join(fakeHome, ".config", "kxmd");
+  mkdirSync(legacyDir, { recursive: true });
+  const legacyTokenPath = join(legacyDir, "browser-bridge.token");
+  try {
+    symlinkSync(targetTokenFile, legacyTokenPath, "file");
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (process.platform === "win32" && (code === "EPERM" || code === "EACCES")) {
+      t.skip("Windows symlink privilege unavailable");
+      return;
+    }
+    throw err;
+  }
+
+  const env: NodeJS.ProcessEnv = { HOME: fakeHome };
+  const store = new KxmdStateStore({ env });
+  store.close();
+
+  const minted = getOrCreateBrowserBridgeToken(env);
+  assert.notEqual(minted, "should-never-be-read");
+  assert.match(minted, /^[0-9a-f]{64}$/);
+  assert.equal(existsSync(join(fakeHome, ".kxmd", "browser-bridge.token")), true);
 });
 
 test("kxmd doctor --offline exposes additive v2State and browserBridge strictly read-only", async (t) => {

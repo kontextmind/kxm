@@ -17117,7 +17117,7 @@ var HubHttpError = class extends Error {
 
 // plugins/kxmd/src/browser-bridge.ts
 import { createHash as createHash4, randomBytes, randomUUID as randomUUID2, timingSafeEqual } from "node:crypto";
-import { chmodSync as chmodSync2, existsSync as existsSync5, mkdirSync as mkdirSync3, readFileSync as readFileSync3, unlinkSync, writeFileSync as writeFileSync2 } from "node:fs";
+import { chmodSync as chmodSync2, existsSync as existsSync5, lstatSync as lstatSync3, mkdirSync as mkdirSync3, readFileSync as readFileSync3, unlinkSync, writeFileSync as writeFileSync2 } from "node:fs";
 import { createServer } from "node:http";
 import { connect as netConnect } from "node:net";
 import { dirname as dirname5, join as join5, resolve as resolve4 } from "node:path";
@@ -17569,9 +17569,12 @@ function getOrCreateBrowserBridgeToken(env = process.env) {
   if (!env.KXMD_BROWSER_BRIDGE_TOKEN_PATH?.trim() && isKxmdV2HomeActive({ env })) {
     const legacyBase = env.XDG_CONFIG_HOME?.trim() ? resolve4(env.XDG_CONFIG_HOME.trim()) : join5(resolveBaseHome({ env }), ".config");
     const legacyTokenPath = join5(legacyBase, "kxmd", "browser-bridge.token");
-    if (legacyTokenPath !== tokenPath && existsSync5(legacyTokenPath)) {
-      const legacyToken = readFileSync3(legacyTokenPath, "utf8").trim();
-      if (legacyToken) return legacyToken;
+    if (legacyTokenPath !== tokenPath) {
+      const legacyStat = lstatSync3(legacyTokenPath, { throwIfNoEntry: false });
+      if (legacyStat && !legacyStat.isSymbolicLink() && legacyStat.isFile()) {
+        const legacyToken = readFileSync3(legacyTokenPath, "utf8").trim();
+        if (legacyToken) return legacyToken;
+      }
     }
   }
   mkdirSync3(dirname5(tokenPath), { recursive: true, mode: 448 });
@@ -21267,7 +21270,7 @@ import {
   chmodSync as chmodSync3,
   copyFileSync as copyFileSync2,
   existsSync as existsSync9,
-  lstatSync as lstatSync3,
+  lstatSync as lstatSync4,
   mkdirSync as mkdirSync7,
   readdirSync as readdirSync5,
   readFileSync as readFileSync6,
@@ -21282,7 +21285,7 @@ function databaseError(code, file, message) {
 function checkedParent(path, description) {
   const parent = dirname8(path);
   if (!existsSync9(parent)) mkdirSync7(parent, { recursive: true, mode: 448 });
-  const stat = lstatSync3(parent, { throwIfNoEntry: false });
+  const stat = lstatSync4(parent, { throwIfNoEntry: false });
   if (!stat || stat.isSymbolicLink() || !stat.isDirectory()) {
     throw databaseError("runtime_path_invalid", description, `${description} parent must be a regular directory, not a link`);
   }
@@ -21339,14 +21342,14 @@ function ensureWalJournalMode(database, file, description, timeoutMs = 5e3) {
 }
 function assertDatabaseFile(file, description) {
   checkedParent(file, description);
-  const stat = lstatSync3(file, { throwIfNoEntry: false });
+  const stat = lstatSync4(file, { throwIfNoEntry: false });
   if (stat) {
     if (stat.isSymbolicLink() || !stat.isFile()) {
       throw databaseError("runtime_path_invalid", description, `${description} must be a regular file, not a link or directory`);
     }
   }
   for (const sidecar of [`${file}-wal`, `${file}-shm`]) {
-    const info = lstatSync3(sidecar, { throwIfNoEntry: false });
+    const info = lstatSync4(sidecar, { throwIfNoEntry: false });
     if (info?.isSymbolicLink()) {
       throw databaseError("runtime_path_invalid", description, `${description} sidecar must not be a link`);
     }
@@ -22678,6 +22681,20 @@ function createMeshHub(options = {}) {
     const expected = expectedProjectToken(project);
     if (!expected) return;
     if (!safeTokenEqual2(bearerToken(request), expected)) {
+      throw new ProtocolError(401, "invalid project authentication token", "invalid_auth", {
+        operation: "other",
+        nextAction: "check_project_token"
+      });
+    }
+  }
+  function requireAnyProjectToken(request) {
+    const configured = [
+      ...authToken2 ? [authToken2] : [],
+      ...Object.values(projectTokens2).filter(Boolean)
+    ];
+    if (configured.length === 0) return;
+    const provided = bearerToken(request);
+    if (!configured.some((expected) => safeTokenEqual2(provided, expected))) {
       throw new ProtocolError(401, "invalid project authentication token", "invalid_auth", {
         operation: "other",
         nextAction: "check_project_token"
@@ -24745,7 +24762,11 @@ data: ${JSON.stringify({ agent: publicAgent(current, staleAfterMs) })}
         const agentHeader = request.headers["x-kxmd-agent-id"];
         const hasAgent = typeof agentHeader === "string" && agentHeader.trim().length > 0;
         const receiver = hasAgent ? requireAgent(request) : void 0;
-        if (receiver) requireProjectAuth(request, receiver.project);
+        if (receiver) {
+          requireProjectAuth(request, receiver.project);
+        } else {
+          requireAnyProjectToken(request);
+        }
         await readJson(request);
         expireMessages();
         expireWorkflowWaits();
@@ -24783,7 +24804,11 @@ data: ${JSON.stringify({ agent: publicAgent(current, staleAfterMs) })}
         const agentHeader = request.headers["x-kxmd-agent-id"];
         const hasAgent = typeof agentHeader === "string" && agentHeader.trim().length > 0;
         const receiver = hasAgent ? requireAgent(request) : void 0;
-        if (receiver) requireProjectAuth(request, receiver.project);
+        if (receiver) {
+          requireProjectAuth(request, receiver.project);
+        } else {
+          requireAnyProjectToken(request);
+        }
         const body = await readJson(request);
         expireMessages();
         const message = messages.get(decodeURIComponent(replyMatch[1]));

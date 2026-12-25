@@ -14267,7 +14267,7 @@ var init_hub_env = __esm({
 
 // plugins/kxmd/src/browser-bridge.ts
 import { createHash as createHash5, randomBytes, randomUUID as randomUUID2, timingSafeEqual } from "node:crypto";
-import { chmodSync as chmodSync2, existsSync as existsSync9, mkdirSync as mkdirSync6, readFileSync as readFileSync6, unlinkSync, writeFileSync as writeFileSync5 } from "node:fs";
+import { chmodSync as chmodSync2, existsSync as existsSync9, lstatSync as lstatSync2, mkdirSync as mkdirSync6, readFileSync as readFileSync6, unlinkSync, writeFileSync as writeFileSync5 } from "node:fs";
 import { createServer } from "node:http";
 import { connect as netConnect } from "node:net";
 import { dirname as dirname7, join as join8, resolve as resolve7 } from "node:path";
@@ -14289,9 +14289,12 @@ function getOrCreateBrowserBridgeToken(env = process.env) {
   if (!env.KXMD_BROWSER_BRIDGE_TOKEN_PATH?.trim() && isKxmdV2HomeActive({ env })) {
     const legacyBase = env.XDG_CONFIG_HOME?.trim() ? resolve7(env.XDG_CONFIG_HOME.trim()) : join8(resolveBaseHome({ env }), ".config");
     const legacyTokenPath = join8(legacyBase, "kxmd", "browser-bridge.token");
-    if (legacyTokenPath !== tokenPath && existsSync9(legacyTokenPath)) {
-      const legacyToken = readFileSync6(legacyTokenPath, "utf8").trim();
-      if (legacyToken) return legacyToken;
+    if (legacyTokenPath !== tokenPath) {
+      const legacyStat = lstatSync2(legacyTokenPath, { throwIfNoEntry: false });
+      if (legacyStat && !legacyStat.isSymbolicLink() && legacyStat.isFile()) {
+        const legacyToken = readFileSync6(legacyTokenPath, "utf8").trim();
+        if (legacyToken) return legacyToken;
+      }
     }
   }
   mkdirSync6(dirname7(tokenPath), { recursive: true, mode: 448 });
@@ -26476,7 +26479,7 @@ var init_harness = __esm({
 // plugins/kxmd/src/project-config.ts
 import { spawnSync as spawnSync5 } from "node:child_process";
 import { createHash as createHash9 } from "node:crypto";
-import { existsSync as existsSync13, lstatSync as lstatSync2, readFileSync as readFileSync9, readdirSync as readdirSync3, realpathSync } from "node:fs";
+import { existsSync as existsSync13, lstatSync as lstatSync3, readFileSync as readFileSync9, readdirSync as readdirSync3, realpathSync } from "node:fs";
 import { basename as basename2, dirname as dirname9, extname, isAbsolute as isAbsolute4, join as join11, relative as relative2, resolve as resolve9, sep } from "node:path";
 import { pathToFileURL as pathToFileURL2 } from "node:url";
 function defaultKxmdSchemaDir() {
@@ -26615,7 +26618,7 @@ function portableBindingIssue(root, pathHint, repositoryId) {
   for (const segment of pathHint === "." ? [] : pathHint.split("/")) {
     current = join11(current, segment);
     if (!existsSync13(current)) break;
-    const stat = lstatSync2(current);
+    const stat = lstatSync3(current);
     if (stat.isSymbolicLink()) {
       return issue3("path", "repository_binding_path_link", ".kxmd/project.yaml", `portable pathHint for ${repositoryId} traverses a symbolic link or junction`);
     }
@@ -26653,7 +26656,7 @@ function readResource(registry, root, file, logicalPath, kind, id, containmentRo
   const label = displayPath(root, file);
   let stat;
   try {
-    stat = lstatSync2(file);
+    stat = lstatSync3(file);
   } catch {
     fail2("discovery", "resource_missing", label, "resource does not exist");
   }
@@ -26664,7 +26667,7 @@ function readResource(registry, root, file, logicalPath, kind, id, containmentRo
     if (parent === dirname9(parent)) fail2("path", "resource_outside_project", label, "resource escapes the project root");
     let parentStat;
     try {
-      parentStat = lstatSync2(parent);
+      parentStat = lstatSync3(parent);
     } catch {
       fail2("discovery", "resource_parent_missing", label, "resource parent does not exist");
     }
@@ -26684,14 +26687,14 @@ function readTemplateProvenance(registry, root) {
   const file = join11(root, ".kxmd", "template-provenance.yaml");
   if (!existsSync13(file)) return void 0;
   const label = ".kxmd/template-provenance.yaml";
-  const stat = lstatSync2(file);
+  const stat = lstatSync3(file);
   if (stat.isSymbolicLink() || !stat.isFile()) {
     fail2("path", "resource_not_file", label, "template provenance must be a regular file, not a link or directory");
   }
   const configRoot = join11(root, ".kxmd");
   let parent = dirname9(file);
   while (parent !== root) {
-    const parentStat = lstatSync2(parent);
+    const parentStat = lstatSync3(parent);
     if (parentStat.isSymbolicLink() || !parentStat.isDirectory()) {
       fail2("path", "resource_parent_symlink", label, "template provenance parents must be regular directories");
     }
@@ -26730,7 +26733,7 @@ function readTemplateProvenance(registry, root) {
 function listNamedResources(registry, root, directory, logicalDirectory, kind, replacedId, collected) {
   const resources = /* @__PURE__ */ new Map();
   if (!existsSync13(directory)) return resources;
-  const stat = lstatSync2(directory);
+  const stat = lstatSync3(directory);
   if (stat.isSymbolicLink() || !stat.isDirectory()) {
     fail2("path", "resource_directory_invalid", displayPath(root, directory), "resource directory must be a regular directory");
   }
@@ -27493,7 +27496,7 @@ function gitEnvironment() {
 }
 function discoverGitRoot(start = process.cwd()) {
   let current = resolve9(start);
-  if (existsSync13(current) && !lstatSync2(current).isDirectory()) current = dirname9(current);
+  if (existsSync13(current) && !lstatSync3(current).isDirectory()) current = dirname9(current);
   const result = spawnSync5("git", ["-C", current, "rev-parse", "--show-toplevel"], {
     encoding: "utf8",
     env: gitEnvironment(),
@@ -27502,7 +27505,7 @@ function discoverGitRoot(start = process.cwd()) {
   });
   if (result.status !== 0 || result.error || !result.stdout.trim()) return void 0;
   const root = resolve9(result.stdout.trim());
-  return existsSync13(root) && lstatSync2(root).isDirectory() ? root : void 0;
+  return existsSync13(root) && lstatSync3(root).isDirectory() ? root : void 0;
 }
 function discoverKxmdProjectRoot(start = process.cwd()) {
   const gitRoot = discoverGitRoot(start);
@@ -27656,7 +27659,7 @@ function loadProjectBundle(projectRoot, options, candidate) {
       if (required2 || hasLocalBinding) loadIssues.push(issue3("discovery", "repository_binding_unavailable", ".kxmd/project.yaml", `${hasLocalBinding ? "explicit" : "required"} repository binding ${repositoryId} is unavailable`));
       continue;
     }
-    const bindingStat = lstatSync2(binding);
+    const bindingStat = lstatSync3(binding);
     if (bindingStat.isSymbolicLink() || !bindingStat.isDirectory()) {
       loadIssues.push(issue3("path", "repository_binding_invalid", ".kxmd/project.yaml", `repository binding ${repositoryId} must be a regular directory`));
       continue;
@@ -27748,14 +27751,14 @@ function legacyConfigFilesAt(root) {
   const files = [];
   for (const component of [".kxmd", ".kxmd/config"]) {
     const absolute = join11(root, ...component.split("/"));
-    if (existsSync13(absolute) && lstatSync2(absolute).isSymbolicLink()) return [component];
+    if (existsSync13(absolute) && lstatSync3(absolute).isSymbolicLink()) return [component];
   }
   for (const candidate of LEGACY_CONFIG_FILES) {
     if (existsSync13(join11(root, ...candidate.split("/")))) files.push(candidate);
   }
   const workflowsDir = join11(root, ".kxmd", "config", "workflows");
   if (existsSync13(workflowsDir)) {
-    const stat = lstatSync2(workflowsDir);
+    const stat = lstatSync3(workflowsDir);
     if (stat.isSymbolicLink()) {
       files.push(".kxmd/config/workflows");
       return files;
@@ -27770,7 +27773,7 @@ function legacyConfigFilesAt(root) {
 }
 function discoverLegacyRoot(start) {
   let initial = resolve9(start);
-  if (existsSync13(initial) && !lstatSync2(initial).isDirectory()) initial = dirname9(initial);
+  if (existsSync13(initial) && !lstatSync3(initial).isDirectory()) initial = dirname9(initial);
   const candidate = discoverGitRoot(initial) ?? initial;
   const inputs = legacyInputsAt(candidate);
   return inputs.length > 0 ? { root: candidate, inputs } : void 0;
@@ -28897,7 +28900,7 @@ import {
   closeSync,
   existsSync as existsSync14,
   fsyncSync,
-  lstatSync as lstatSync3,
+  lstatSync as lstatSync4,
   mkdirSync as mkdirSync8,
   openSync,
   readFileSync as readFileSync11,
@@ -28963,7 +28966,7 @@ function kxmdLocalBindingFile(projectRoot, options = {}) {
 }
 function checkedDirectory(path4, description) {
   if (!existsSync14(path4)) return false;
-  const stat = lstatSync3(path4);
+  const stat = lstatSync4(path4);
   if (stat.isSymbolicLink() || !stat.isDirectory()) {
     bindingError("path", "local_binding_directory_invalid", `${description} must be a regular directory, not a link or file`);
   }
@@ -28998,7 +29001,7 @@ function readKxmdLocalBindings(projectRoot, options = {}) {
   const stateRoot = kxmdUserStateRoot(options);
   const file = kxmdLocalBindingFile(root, options);
   if (!existingBindingDirectory(file, stateRoot) || !existsSync14(file)) return void 0;
-  const stat = lstatSync3(file);
+  const stat = lstatSync4(file);
   if (stat.isSymbolicLink() || !stat.isFile()) {
     bindingError("path", "local_binding_file_invalid", "binding record must be a regular file, not a link or directory");
   }
@@ -29087,7 +29090,7 @@ function assertNoLinkedDirectoryComponents(path4, description) {
   const remainder = relative3(filesystemRoot, absolute);
   for (const segment of remainder.split(sep2).filter(Boolean)) {
     current = join13(current, segment);
-    const stat = lstatSync3(current);
+    const stat = lstatSync4(current);
     if (stat.isSymbolicLink() || !stat.isDirectory()) {
       bindingError("path", "project_operation_lock_parent_invalid", `${description} contains a linked or non-directory component`);
     }
@@ -29109,13 +29112,13 @@ function projectOperationLockFile(projectRoot) {
   }
   const gitDirectory = resolve11(result.stdout.trim());
   assertNoLinkedDirectoryComponents(gitDirectory, "authoritative Git metadata path");
-  const gitStat = lstatSync3(gitDirectory);
+  const gitStat = lstatSync4(gitDirectory);
   if (gitStat.isSymbolicLink() || !gitStat.isDirectory()) {
     bindingError("path", "project_operation_lock_parent_invalid", "authoritative Git metadata must resolve to a regular directory");
   }
   const lockDirectory = join13(gitDirectory, "kxmd");
   if (existsSync14(lockDirectory)) {
-    const stat = lstatSync3(lockDirectory);
+    const stat = lstatSync4(lockDirectory);
     if (stat.isSymbolicLink() || !stat.isDirectory()) {
       bindingError("path", "project_operation_lock_parent_invalid", "Git-local KXMD lock directory must be regular, not a link or file");
     }
@@ -29129,7 +29132,7 @@ function withKxmdLocalBindingLock(projectRoot, options, callback) {
   const root = resolve11(projectRoot);
   const file = projectOperationLockFile(root);
   if (existsSync14(file)) {
-    const stat = lstatSync3(file);
+    const stat = lstatSync4(file);
     if (stat.isSymbolicLink() || !stat.isFile()) {
       bindingError("path", "local_binding_lock_invalid", "project-operation lock must be a regular file, not a link or directory");
     }
@@ -29569,7 +29572,7 @@ import {
   chmodSync as chmodSync5,
   copyFileSync as copyFileSync2,
   existsSync as existsSync15,
-  lstatSync as lstatSync4,
+  lstatSync as lstatSync5,
   mkdirSync as mkdirSync9,
   readdirSync as readdirSync4,
   readFileSync as readFileSync12,
@@ -29584,7 +29587,7 @@ function databaseError(code, file, message) {
 function checkedParent(path4, description) {
   const parent = dirname11(path4);
   if (!existsSync15(parent)) mkdirSync9(parent, { recursive: true, mode: 448 });
-  const stat = lstatSync4(parent, { throwIfNoEntry: false });
+  const stat = lstatSync5(parent, { throwIfNoEntry: false });
   if (!stat || stat.isSymbolicLink() || !stat.isDirectory()) {
     throw databaseError("runtime_path_invalid", description, `${description} parent must be a regular directory, not a link`);
   }
@@ -29641,14 +29644,14 @@ function ensureWalJournalMode(database, file, description, timeoutMs = 5e3) {
 }
 function assertDatabaseFile(file, description) {
   checkedParent(file, description);
-  const stat = lstatSync4(file, { throwIfNoEntry: false });
+  const stat = lstatSync5(file, { throwIfNoEntry: false });
   if (stat) {
     if (stat.isSymbolicLink() || !stat.isFile()) {
       throw databaseError("runtime_path_invalid", description, `${description} must be a regular file, not a link or directory`);
     }
   }
   for (const sidecar of [`${file}-wal`, `${file}-shm`]) {
-    const info = lstatSync4(sidecar, { throwIfNoEntry: false });
+    const info = lstatSync5(sidecar, { throwIfNoEntry: false });
     if (info?.isSymbolicLink()) {
       throw databaseError("runtime_path_invalid", description, `${description} sidecar must not be a link`);
     }
@@ -29803,7 +29806,7 @@ function fileSha256(filePath) {
 function backupDatabaseFile(sourcePath2, targetPath, storeId) {
   const resolvedSource = resolve13(sourcePath2);
   const resolvedTarget = resolve13(targetPath);
-  const sourceStat = lstatSync4(resolvedSource, { throwIfNoEntry: false });
+  const sourceStat = lstatSync5(resolvedSource, { throwIfNoEntry: false });
   if (!sourceStat || !sourceStat.isFile() || sourceStat.isSymbolicLink()) {
     throw databaseError("runtime_path_invalid", resolvedSource, `source database ${resolvedSource} must be a regular file, not a link or directory`);
   }
@@ -29840,7 +29843,7 @@ function backupDatabaseFile(sourcePath2, targetPath, storeId) {
   } catch {
   }
   const sha256 = fileSha256(resolvedTarget);
-  const bytes = lstatSync4(resolvedTarget).size;
+  const bytes = lstatSync5(resolvedTarget).size;
   return {
     storeId,
     sourcePath: resolvedSource,
@@ -29854,7 +29857,7 @@ function backupDatabaseFile(sourcePath2, targetPath, storeId) {
 function restoreDatabaseFile(backupPath, targetPath, storeId, expectedSchemaVersion, maxSupportedVersion) {
   const resolvedBackup = resolve13(backupPath);
   const resolvedTarget = resolve13(targetPath);
-  const backupStat = lstatSync4(resolvedBackup, { throwIfNoEntry: false });
+  const backupStat = lstatSync5(resolvedBackup, { throwIfNoEntry: false });
   if (!backupStat || !backupStat.isFile() || backupStat.isSymbolicLink()) {
     throw databaseError("runtime_path_invalid", resolvedBackup, `backup database ${resolvedBackup} must be a regular file, not a link or directory`);
   }
@@ -29992,7 +29995,7 @@ function discoverBackupSources(projectRoot, options = {}) {
 }
 function backupPlainFile(sourcePath2, targetPath, id) {
   const resolvedSource = resolve13(sourcePath2);
-  const sourceStat = lstatSync4(resolvedSource, { throwIfNoEntry: false });
+  const sourceStat = lstatSync5(resolvedSource, { throwIfNoEntry: false });
   if (!sourceStat || !sourceStat.isFile() || sourceStat.isSymbolicLink()) {
     throw databaseError("runtime_path_invalid", resolvedSource, `backup file ${resolvedSource} must be a regular file, not a link or directory`);
   }
@@ -30184,7 +30187,7 @@ function restoreTarget(manifest, sourcePath2, id, options, currentStateRoot, rec
 }
 function planRestore(manifestPathOrDir, options = {}) {
   let manifestPath = resolve13(manifestPathOrDir);
-  const stat = lstatSync4(manifestPath, { throwIfNoEntry: false });
+  const stat = lstatSync5(manifestPath, { throwIfNoEntry: false });
   if (!stat) {
     throw databaseError("runtime_path_invalid", manifestPath, `manifest path ${manifestPath} does not exist`);
   }
@@ -30313,7 +30316,7 @@ var init_database = __esm({
 // plugins/kxmd/src/runtime-store.ts
 import { spawnSync as spawnSync7 } from "node:child_process";
 import { createHash as createHash14, randomUUID as randomUUID5 } from "node:crypto";
-import { existsSync as existsSync16, lstatSync as lstatSync5, mkdirSync as mkdirSync10, readFileSync as readFileSync13, realpathSync as realpathSync4, statSync as statSync3, writeFileSync as writeFileSync9 } from "node:fs";
+import { existsSync as existsSync16, lstatSync as lstatSync6, mkdirSync as mkdirSync10, readFileSync as readFileSync13, realpathSync as realpathSync4, statSync as statSync3, writeFileSync as writeFileSync9 } from "node:fs";
 import { dirname as dirname12, isAbsolute as isAbsolute7, resolve as resolve14 } from "node:path";
 function runtimeIssue(phase, code, file, message) {
   return { phase, code, file, message };
@@ -30382,7 +30385,7 @@ function isPrimaryWorktree(projectRoot, commonDir) {
   return canonical2 === commonDir;
 }
 function migrateRegistryLanes(file) {
-  const stat = lstatSync5(file, { throwIfNoEntry: false });
+  const stat = lstatSync6(file, { throwIfNoEntry: false });
   if (!stat) return;
   assertDatabaseFile(file, "runtime registry");
   const database = new DatabaseSync(file);
@@ -35201,7 +35204,7 @@ var init_modes = __esm({
 });
 
 // plugins/kxmd/src/artifacts-exist.ts
-import { lstatSync as lstatSync6, realpathSync as realpathSync5, statSync as statSync6 } from "node:fs";
+import { lstatSync as lstatSync7, realpathSync as realpathSync5, statSync as statSync6 } from "node:fs";
 import { isAbsolute as isAbsolute8, relative as relative5, resolve as resolve16 } from "node:path";
 function staysUnder(root, candidate) {
   const child = relative5(root, candidate);
@@ -35229,7 +35232,7 @@ function verifyArtifactExists(rootInput, pathInput) {
     return { ok: false, error: "artifact_outside_workspace_assets", path: lexicalPath };
   }
   try {
-    const link = lstatSync6(lexicalPath);
+    const link = lstatSync7(lexicalPath);
     if (link.isSymbolicLink()) {
       return { ok: false, error: "artifact_outside_workspace_assets", path: lexicalPath };
     }
@@ -37299,14 +37302,14 @@ var init_logger = __esm({
 // plugins/kxmd/src/runtime-supervisor.ts
 import { spawn as spawn2 } from "node:child_process";
 import { createHash as createHash20, createHmac as createHmac2, randomBytes as randomBytes3, timingSafeEqual as timingSafeEqual3 } from "node:crypto";
-import { chmodSync as chmodSync6, existsSync as existsSync24, lstatSync as lstatSync7, mkdirSync as mkdirSync15, readFileSync as readFileSync21, renameSync as renameSync5, rmSync as rmSync6, writeFileSync as writeFileSync15 } from "node:fs";
+import { chmodSync as chmodSync6, existsSync as existsSync24, lstatSync as lstatSync8, mkdirSync as mkdirSync15, readFileSync as readFileSync21, renameSync as renameSync5, rmSync as rmSync6, writeFileSync as writeFileSync15 } from "node:fs";
 import { dirname as dirname15, isAbsolute as isAbsolute9, join as join25 } from "node:path";
 function kxmdSupervisorTokenFile(paths) {
   return join25(paths.runtimeDir, "supervisor.token");
 }
 function readKxmdSupervisorToken(paths) {
   const file = kxmdSupervisorTokenFile(paths);
-  const stat = lstatSync7(file, { throwIfNoEntry: false });
+  const stat = lstatSync8(file, { throwIfNoEntry: false });
   if (!stat) return void 0;
   if (stat.isSymbolicLink() || !stat.isFile()) {
     throw runtimeError("runtime_path_invalid", file, "supervisor token file must be a regular file, not a link");
@@ -37331,7 +37334,7 @@ function clearSupervisorError(paths) {
 }
 function readRecentSupervisorError(paths) {
   const file = supervisorErrorFile(paths);
-  const stat = lstatSync7(file, { throwIfNoEntry: false });
+  const stat = lstatSync8(file, { throwIfNoEntry: false });
   if (!stat) return void 0;
   const ageMs = Date.now() - stat.mtimeMs;
   if (ageMs > SUPERVISOR_ERROR_MAX_AGE_MS) return void 0;
@@ -37559,7 +37562,7 @@ var init_workspace_uid = __esm({
 
 // plugins/kxmd/src/native-bridge.ts
 import { spawnSync as spawnSync9 } from "node:child_process";
-import { chmodSync as chmodSync8, lstatSync as lstatSync8, mkdirSync as mkdirSync17, writeFileSync as writeFileSync17 } from "node:fs";
+import { chmodSync as chmodSync8, lstatSync as lstatSync9, mkdirSync as mkdirSync17, writeFileSync as writeFileSync17 } from "node:fs";
 import { createConnection } from "node:net";
 import { homedir as homedir6 } from "node:os";
 import { dirname as dirname16, isAbsolute as isAbsolute10, posix as posixPath, resolve as resolve18, win32 as win32Path2 } from "node:path";
@@ -37643,7 +37646,7 @@ function registerWindowsNativeMessagingHost(manifestPath) {
 function assertNotSymlinkTarget(targetPath) {
   let info;
   try {
-    info = lstatSync8(targetPath);
+    info = lstatSync9(targetPath);
   } catch (err) {
     if (err.code === "ENOENT") return;
     throw err;
@@ -42064,7 +42067,7 @@ var init_model_inventory = __esm({
 // plugins/kxmd/src/route-canary.ts
 import { randomBytes as randomBytes4 } from "node:crypto";
 import { spawnSync as spawnSync10 } from "node:child_process";
-import { existsSync as existsSync32, lstatSync as lstatSync9, mkdirSync as mkdirSync25, mkdtempSync, readFileSync as readFileSync30, readdirSync as readdirSync13, rmSync as rmSync8, writeFileSync as writeFileSync23 } from "node:fs";
+import { existsSync as existsSync32, lstatSync as lstatSync10, mkdirSync as mkdirSync25, mkdtempSync, readFileSync as readFileSync30, readdirSync as readdirSync13, rmSync as rmSync8, writeFileSync as writeFileSync23 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
 import { join as join37 } from "node:path";
 function publicText(value, nonce) {
@@ -42082,7 +42085,7 @@ function nonceEquals(text, nonce) {
 function readCanary(dir, nonce) {
   const path4 = join37(dir, CANARY_FILE);
   if (!existsSync32(path4)) return { present: false, matches: false };
-  const info = lstatSync9(path4);
+  const info = lstatSync10(path4);
   if (!info.isFile() || info.isSymbolicLink() || info.size > 1024) return { present: true, matches: false };
   return { present: true, matches: nonceEquals(readFileSync30(path4, "utf8"), nonce) };
 }
@@ -43138,7 +43141,7 @@ import {
   existsSync as existsSync35,
   fsyncSync as fsyncSync2,
   linkSync,
-  lstatSync as lstatSync10,
+  lstatSync as lstatSync11,
   mkdirSync as mkdirSync27,
   openSync as openSync3,
   readFileSync as readFileSync32,
@@ -43237,7 +43240,7 @@ function portableManagedPath(path4) {
   return path4.startsWith(".kxmd/") && path4 !== KXMD_TEMPLATE_PROVENANCE_PATH && path4.length <= 1024 && !path4.includes("\\") && !isAbsolute11(path4) && PORTABLE_PATH.test(path4) && !/[<>:"|?*]/.test(path4);
 }
 function readRegularBounded(file, label) {
-  const stat = lstatSync10(file);
+  const stat = lstatSync11(file);
   if (stat.isSymbolicLink() || !stat.isFile()) fail4("repair_file_invalid", label, "managed file must be a regular file, not a link or directory", "path");
   if (stat.size > MAX_MANAGED_FILE_BYTES) fail4("repair_file_too_large", label, `managed file exceeds ${MAX_MANAGED_FILE_BYTES} bytes`, "parse");
   return readFileSync32(file);
@@ -43248,7 +43251,7 @@ function readOptionalManaged(projectRoot, path4) {
   let parent = dirname19(file);
   const boundary = resolve26(projectRoot);
   while (parent !== boundary) {
-    const stat = lstatSync10(parent);
+    const stat = lstatSync11(parent);
     if (stat.isSymbolicLink() || !stat.isDirectory()) fail4("repair_parent_invalid", path4, "managed file parents must be regular directories", "path");
     parent = dirname19(parent);
   }
@@ -43439,7 +43442,7 @@ function updatePhase(projectRoot, operation, phase) {
 function readOperation(projectRoot, schemasDir) {
   const root = transactionRoot(projectRoot);
   if (!existsSync35(root)) return void 0;
-  const stat = lstatSync10(root);
+  const stat = lstatSync11(root);
   if (stat.isSymbolicLink() || !stat.isDirectory()) fail4("init_transaction_invalid", TRANSACTION_NAME, "initialization transaction must be a regular directory", "path");
   const file = operationFile(projectRoot);
   if (!existsSync35(file)) {
@@ -43551,7 +43554,7 @@ function sourceConfigFiles(projectRoot) {
   for (const directory of ["agents", "models", "workflows"]) {
     const absolute = join39(projectRoot, ".kxmd", directory);
     if (!existsSync35(absolute)) continue;
-    const stat = lstatSync10(absolute);
+    const stat = lstatSync11(absolute);
     if (stat.isSymbolicLink() || !stat.isDirectory()) fail4("repair_directory_invalid", `.kxmd/${directory}`, "configuration directory must be regular", "path");
     for (const entry of readdirSync14(absolute, { withFileTypes: true })) {
       if (entry.isDirectory()) fail4("repair_nested_directory", `.kxmd/${directory}/${entry.name}`, "nested configuration directories are not repairable", "path");
@@ -43589,7 +43592,7 @@ function prepareShadow(projectRoot, operation, options) {
       const source = join39(projectRoot, ...path4.split("/"));
       const destination = join39(shadow, ...path4.split("/"));
       mkdirSync27(dirname19(destination), { recursive: true, mode: 448 });
-      writeDurableNew(destination, bytes, lstatSync10(source).mode & 511);
+      writeDurableNew(destination, bytes, lstatSync11(source).mode & 511);
       if (total > MAX_MANAGED_TOTAL_BYTES) fail4("repair_snapshot_too_large", ".kxmd", `configuration snapshot exceeds ${MAX_MANAGED_TOTAL_BYTES} bytes`, "parse");
     }
   }
@@ -43598,7 +43601,7 @@ function prepareShadow(projectRoot, operation, options) {
     if (!bytes) fail4("init_transaction_target_missing", entry.path, "pinned target artifact is missing");
     const destination = join39(shadow, ...entry.path.split("/"));
     mkdirSync27(dirname19(destination), { recursive: true, mode: 448 });
-    const mode = existsSync35(destination) ? lstatSync10(destination).mode & 511 : 420;
+    const mode = existsSync35(destination) ? lstatSync11(destination).mode & 511 : 420;
     writeDurable(destination, bytes, mode);
   }
   const project = parseRestrictedYaml2(readFileSync32(join39(shadow, ".kxmd", "project.yaml")), ".kxmd/project.yaml");
@@ -43667,7 +43670,7 @@ function ensureDestinationParents(projectRoot, path4) {
   for (const segment of segments) {
     current = join39(current, segment);
     if (!existsSync35(current)) mkdirSync27(current, { mode: 448 });
-    const stat = lstatSync10(current);
+    const stat = lstatSync11(current);
     if (stat.isSymbolicLink() || !stat.isDirectory()) fail4("repair_destination_parent_invalid", path4, "destination parent must be a regular directory", "path");
   }
 }
@@ -43701,7 +43704,7 @@ function atomicInstallTarget(projectRoot, operation, entry) {
   const pathKey = kxmdContentSha256(entry.path).slice("sha256:".length, "sha256:".length + 16);
   const displaced = join39(directory, `${temporaryPrefix}${pathKey}.preimage`);
   if (existsSync35(displaced)) {
-    const stat = lstatSync10(displaced);
+    const stat = lstatSync11(displaced);
     if (stat.isSymbolicLink() || !stat.isFile()) fail4("repair_preimage_temporary_invalid", entry.path, "stale displaced preimage is not a regular file", "path");
     if (entry.observedSha256 === null || kxmdContentSha256(readFileSync32(displaced)) !== entry.observedSha256) {
       fail4("repair_preimage_temporary_mismatch", entry.path, "stale displaced preimage does not match the pinned operation");
@@ -43732,7 +43735,7 @@ function atomicInstallTarget(projectRoot, operation, entry) {
   const bytes = readTarget(projectRoot, entry.path);
   if (!bytes) fail4("init_transaction_target_missing", entry.path, "pinned target artifact is missing");
   const temporary = join39(directory, `${temporaryPrefix}${randomUUID13()}.tmp`);
-  const mode = existsSync35(destination) ? lstatSync10(destination).mode & 511 : 420;
+  const mode = existsSync35(destination) ? lstatSync11(destination).mode & 511 : 420;
   try {
     writeDurableNew(temporary, bytes, mode);
     if (entry.observedSha256 !== null) {
@@ -43813,7 +43816,7 @@ function rebuildCreateShadow(projectRoot, operation, options) {
   const shadow = shadowRoot(projectRoot);
   rmSync10(shadow, { recursive: true, force: true });
   prepareShadow(projectRoot, operation, options);
-  const stat = lstatSync10(shadow);
+  const stat = lstatSync11(shadow);
   if (stat.isSymbolicLink() || !stat.isDirectory() || !installedCreateMatches(shadow, operation)) {
     fail4("create_shadow_invalid", TRANSACTION_NAME, "reconstructed create shadow does not exactly match pinned target files", "path");
   }
@@ -46621,7 +46624,7 @@ var init_plugins = __esm({
 });
 
 // plugins/kxmd/src/skill-audit.ts
-import { lstatSync as lstatSync11, readFileSync as readFileSync36, readdirSync as readdirSync16, realpathSync as realpathSync6, statSync as statSync9 } from "node:fs";
+import { lstatSync as lstatSync12, readFileSync as readFileSync36, readdirSync as readdirSync16, realpathSync as realpathSync6, statSync as statSync9 } from "node:fs";
 import { basename as basename9, dirname as dirname21, join as join45, resolve as resolve30, sep as sep5 } from "node:path";
 function finding(rule, severity, path4, line) {
   const created = {
@@ -46737,7 +46740,7 @@ function walkSkill(skillDir) {
       const full = join45(directory, child.name);
       let info;
       try {
-        info = lstatSync11(full);
+        info = lstatSync12(full);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         throw new SkillAuditError("skill_audit_unreadable", message);
@@ -46942,7 +46945,7 @@ function auditOneSkill(skillDir) {
   let frontmatter = null;
   const skillStat = (() => {
     try {
-      return lstatSync11(join45(skillDir, "SKILL.md"));
+      return lstatSync12(join45(skillDir, "SKILL.md"));
     } catch {
       return void 0;
     }
@@ -47034,7 +47037,7 @@ function auditOneSkill(skillDir) {
 function assertAuditRoot(root) {
   let info;
   try {
-    info = lstatSync11(root);
+    info = lstatSync12(root);
   } catch {
     throw new SkillAuditError("skill_audit_not_found", `skill directory not found: ${root}`);
   }
@@ -47070,7 +47073,7 @@ function auditSkills(root) {
       const full = join45(resolved, child.name);
       let info;
       try {
-        info = lstatSync11(full);
+        info = lstatSync12(full);
       } catch {
         continue;
       }
@@ -47087,7 +47090,7 @@ function auditSkills(root) {
   const skills = targets.map((target) => {
     let info;
     try {
-      info = lstatSync11(target);
+      info = lstatSync12(target);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new SkillAuditError("skill_audit_unreadable", message);
@@ -62964,7 +62967,7 @@ var init_improve = __esm({
 });
 
 // plugins/kxmd/src/improve-sources.ts
-import { existsSync as existsSync50, lstatSync as lstatSync12 } from "node:fs";
+import { existsSync as existsSync50, lstatSync as lstatSync13 } from "node:fs";
 import { join as join63, resolve as resolve37 } from "node:path";
 function parsePayload(text) {
   try {
@@ -63109,11 +63112,11 @@ function discoverProjectEventStores(projectRoot, env) {
   const paths = kxmdRuntimePaths({ env });
   const ownStore = join63(paths.projectsDir, projectRuntimeKey(projectRoot), "run-events.db");
   const registryDb = paths.registryDb;
-  const info = lstatSync12(registryDb, { throwIfNoEntry: false });
+  const info = lstatSync13(registryDb, { throwIfNoEntry: false });
   if (!info) return [ownStore];
   if (!info.isFile()) throw registryUnreadable(registryDb, "runtime registry must be a regular database file");
   for (const suffix of ["-wal", "-shm"]) {
-    const sidecar = lstatSync12(`${registryDb}${suffix}`, { throwIfNoEntry: false });
+    const sidecar = lstatSync13(`${registryDb}${suffix}`, { throwIfNoEntry: false });
     if (sidecar?.isSymbolicLink()) throw registryUnreadable(registryDb, "runtime registry sidecar must not be a link");
   }
   let database;
