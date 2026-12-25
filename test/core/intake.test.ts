@@ -11,7 +11,7 @@ import { isTransactionContention, TRANSACTION_BUSY_BACKOFF_MS, withDatabaseTrans
 import { DatabaseSync as KxmDatabaseSync } from "../../plugins/kxmd/src/sqlite.ts";
 import type { KxmdRuntimeContext } from "../../plugins/kxmd/src/runtime-service.ts";
 import { createMeshHub } from "../../plugins/kxmd/src/hub.ts";
-import { HubClient, RuntimeHubClient } from "../../plugins/kxmd/src/client.ts";
+import { HubClient, HubHttpError, RuntimeHubClient } from "../../plugins/kxmd/src/client.ts";
 import {
   MAX_INTAKE_CONTENT_BYTES,
   acceptKxmdIntakeMessage,
@@ -1389,7 +1389,11 @@ test("a hub-queued request for a coordinator slot enters intake once under its m
     await senderClient.start(() => {});
     await assert.rejects(
       () => senderClient!.send({ target: "role:coordinator", content: "must fail online-only" }),
-      /role_target_requires_offline/,
+      (error: unknown) =>
+        error instanceof HubHttpError
+        && error.statusCode === 400
+        && error.code === "role_target_requires_offline"
+        && /allowOffline/.test(error.message),
     );
 
     const queued = await senderClient.send({
