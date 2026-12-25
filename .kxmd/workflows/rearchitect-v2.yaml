@@ -1,3 +1,5 @@
+# Two-Tier Swarm Gate: background workers run sandboxed only (BypassSandbox: false);
+# external push, PR, and live deploy commands run serially in the foreground gate.
 schema: kxmd.workflow.v1
 description: Four-stage clean-slate V2 architecture delivery workflow (unified state, privilege split, immutable Firecracker + /32 TAP + SSH CA, zero-reload edge wake, native TS SDK bundle, and tenant shared services isolation)
 coordinator: planner

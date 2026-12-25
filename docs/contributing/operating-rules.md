@@ -2,7 +2,7 @@
 title: "Operating rules"
 description: "Standing instructions from the operator that every agent session on this repository follows, with the date each was given. Read before planning, dispatching, landing, or editing the roadmap."
 audience: "agents and maintainers"
-updated: "2026-09-27"
+updated: "2026-12-24"
 ---
 
 # Operating rules
@@ -122,6 +122,18 @@ refusals, and the two roadmap skills. (2026-09-26.)
   `plans/kxmd-roadmap/supervisor-prompt.md`; a tick that finds the schedule
   missing or expiring recreates it from that file in the same chat session,
   never a new one, so the loop continues under the same task. (2026-09-26.)
+
+## Two-Tier Swarm Gate
+
+- **Parallel background workers run sandboxed only (`BypassSandbox: false`),
+  unsandboxed external commands run serially in the foreground gate, and
+  repeatable live ops live in checked-in secret-scrubbed CLIs under
+  `kxmd-infra/ops/platform-api/` rather than UUID scratch scripts.**
+  Unsandboxed `git`, `gh`, and Python ops calls must invoke the target binary
+  directly without `rtk`, shell chains, variable expansions, or backticks;
+  use `--body-file /tmp/kxmd-pr-<repo>.md` for `gh pr create` with a plain
+  ASCII `--title`, and never inspect raw container `.Config.Env` or pass
+  secrets in CLI argv. (2026-12-24.)
 
 ## Where the same rules live for agents
 
