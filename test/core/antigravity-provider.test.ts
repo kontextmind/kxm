@@ -107,6 +107,12 @@ test("recorded catalog fixture maps thinking variants and drops image/internal m
     routing: { ...ANTIGRAVITY_ROUTING },
   });
   assert.ok(catalog.models.some((model) => model.id === "gemini-3.8-flash"));
+  assert.ok(ANTIGRAVITY_MODELS.some((model) => model.id === "gemini-4-neon"));
+  assert.ok(ANTIGRAVITY_MODELS.some((model) => model.id === "gemini-4-carbon"));
+  assert.ok(ANTIGRAVITY_MODELS.some((model) => model.id === "gemini-helium"));
+  assert.ok(ANTIGRAVITY_MODELS.some((model) => model.id === "claude-opus-5-5"));
+  assert.ok(ANTIGRAVITY_MODELS.some((model) => model.id === "claude-sonnet-5-5"));
+  assert.equal(ANTIGRAVITY_ROUTING["gemini-4-neon"]?.routing?.xhigh, "gemini-4-neon-xhigh");
   assert.equal(catalog.routing["gemini-3.8-flash"]?.routing?.medium, "gemini-3.8-flash-medium");
   assert.equal(catalog.models.some((model) => model.id === "chat_hidden"), false);
   assert.equal(catalog.models.some((model) => model.id === "gemini-3-pro-image"), false);
@@ -116,6 +122,38 @@ test("recorded catalog fixture maps thinking variants and drops image/internal m
   } finally {
     resetAntigravityCatalogForTests();
   }
+});
+
+test("buildAntigravityCatalog groups Wave 16 Gemini 4 xhigh variants and ranks ahead of legacy models", () => {
+  const wave16Raw: Record<string, ModelInfoRaw> = {
+    "gemini-3.8-flash-medium": { displayName: "Gemini 3.8 Flash (Medium)", supportsThinking: true },
+    "gemini-4-neon-low": { displayName: "Gemini 4 Neon (Low)", supportsThinking: true },
+    "gemini-4-neon-medium": { displayName: "Gemini 4 Neon (Medium)", supportsThinking: true },
+    "gemini-4-neon-high": { displayName: "Gemini 4 Neon (High)", supportsThinking: true },
+    "gemini-4-neon-xhigh": { displayName: "Gemini 4 Neon (XHigh)", supportsThinking: true },
+    "gemini-4-carbon-high": { displayName: "Gemini 4 Carbon (High)", supportsThinking: true },
+    "gemini-helium-xhigh": { displayName: "Gemini Helium (XHigh)", supportsThinking: true },
+    "claude-opus-4-6-high": { displayName: "Claude Opus 4.6 (High)", supportsThinking: true },
+    "claude-opus-5-5-high": { displayName: "Claude Opus 5.5 (High)", supportsThinking: true },
+    "claude-sonnet-5-5-high": { displayName: "Claude Sonnet 5.5 (High)", supportsThinking: true },
+  };
+  const catalog = buildAntigravityCatalog(wave16Raw, {
+    models: ANTIGRAVITY_MODELS,
+    routing: { ...ANTIGRAVITY_ROUTING },
+  });
+  const ids = catalog.models.map((model) => model.id);
+  assert.ok(ids.indexOf("gemini-4-neon") < ids.indexOf("gemini-3.8-flash"));
+  assert.ok(ids.indexOf("gemini-4-carbon") < ids.indexOf("gemini-3.8-flash"));
+  assert.ok(ids.indexOf("gemini-helium") < ids.indexOf("gemini-3.8-flash"));
+  assert.ok(ids.indexOf("claude-opus-5-5") < ids.indexOf("claude-opus-4-6"));
+  assert.ok(ids.indexOf("claude-sonnet-5-5") < ids.indexOf("claude-opus-4-6"));
+  assert.equal(catalog.routing["gemini-4-neon"]?.routing?.xhigh, "gemini-4-neon-xhigh");
+  assert.equal(catalog.routing["gemini-4-neon"]?.routing?.high, "gemini-4-neon-high");
+  assert.equal(catalog.routing["gemini-4-neon"]?.routing?.medium, "gemini-4-neon-medium");
+  assert.equal(catalog.routing["gemini-4-neon"]?.routing?.low, "gemini-4-neon-low");
+  assert.equal(catalog.routing["gemini-helium"]?.routing?.xhigh, "gemini-helium-xhigh");
+  assert.equal(catalog.models.find((model) => model.id === "gemini-4-neon")?.name, "Gemini 4 Neon (Antigravity)");
+  assert.equal(catalog.models.find((model) => model.id === "gemini-helium")?.name, "Gemini Helium (Antigravity)");
 });
 
 test("OAuth URL uses PKCE S256, loopback callback, and Google scopes", () => {

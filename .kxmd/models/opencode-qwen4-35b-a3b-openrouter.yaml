@@ -1,0 +1,11 @@
+schema: kxmd.model.v2
+id: opencode-qwen4-35b-a3b-openrouter
+harness: opencode
+model: openrouter/qwen/qwen4-35b-a3b
+vendor: alibaba
+status: admitted
+permissions:
+  - edit
+origin:
+  source: plans/evidence/route-opencode-qwen4-35b-a3b-openrouter.md
+  sha256: 9b09343acaef1f72a5e2eaf088f80e71cf6b7074a1296de5dc6658c1ff147128

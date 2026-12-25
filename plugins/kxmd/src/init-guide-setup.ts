@@ -61,12 +61,17 @@ export interface GuideWorkflow {
 const ADMITTED_GUIDE_BINDINGS: Readonly<Record<string, AgentBinding>> = Object.freeze({
   "anthropic/claude-fable-5.1": { harness: "claude", provider: "anthropic", model: "fable" },
   "anthropic/fable": { harness: "claude", provider: "anthropic", model: "fable" },
+  "anthropic/claude-sonnet-5.6": { harness: "claude", provider: "anthropic", model: "claude-sonnet-5.6" },
+  "openai/gpt-6.2-sol": { harness: "codex", provider: "openai", model: "gpt-6.2-sol" },
+  "openai/gpt-6.3-astra": { harness: "codex", provider: "openai", model: "gpt-6.3-astra" },
   "openai/gpt-6.1-sol": { harness: "codex", provider: "openai", model: "gpt-6.1-sol" },
   "openai/gpt-5.6-sol": { harness: "codex", provider: "openai", model: "gpt-5.6-sol" },
   "openai/gpt-6.1-terra": { harness: "codex", provider: "openai", model: "gpt-6.1-terra" },
   "x-ai/grok-4.7": { harness: "grok", provider: "xai", model: "grok-4.7" },
   "xai/grok-4.7": { harness: "grok", provider: "xai", model: "grok-4.7" },
+  "qwen/qwen4-35b-a3b": { harness: "opencode", provider: "openrouter", model: "qwen/qwen4-35b-a3b" },
   "qwen/qwen3.7-plus": { harness: "opencode", provider: "openrouter", model: "qwen/qwen3.7-plus" },
+  "z-ai/glm-5.4": { harness: "opencode", provider: "openrouter", model: "z-ai/glm-5.4" },
 });
 
 /** Guide candidates are ordered by preference; the first eligible wins. */

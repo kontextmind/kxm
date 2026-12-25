@@ -29889,7 +29889,7 @@ var DEFAULT_MODES_CONFIG = Object.freeze({
       skills: ["kxmd-query", "kxmd-insights", "kxmd-skill-lifecycle"],
       contextFiles: ["SECURITY.md"],
       thinkingLevel: "high",
-      model: "codex/gpt-5.6-sol"
+      model: "codex/gpt-6.2-sol"
     },
     browser: {
       description: "Web application exploration, screenshotting, and UI testing",

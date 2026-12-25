@@ -23,6 +23,7 @@ type RuntimeGroup = {
 const THINKING_SUFFIXES: Array<{ suffix: string; level: ThinkingLevel }> = [
   { suffix: "extra-low", level: ThinkingEffort.Low },
   { suffix: "extra-high", level: ThinkingEffort.Xhigh },
+  { suffix: "xhigh", level: ThinkingEffort.Xhigh },
   { suffix: "thinking", level: ThinkingEffort.High },
   { suffix: "minimal", level: ThinkingEffort.Minimal },
   { suffix: "medium", level: ThinkingEffort.Medium },
@@ -33,6 +34,7 @@ const THINKING_SUFFIXES: Array<{ suffix: string; level: ThinkingLevel }> = [
 const DISPLAY_LEVELS: Array<{ pattern: RegExp; level: ThinkingLevel }> = [
   { pattern: /\(\s*extra\s*low\s*\)/i, level: ThinkingEffort.Low },
   { pattern: /\(\s*extra\s*high\s*\)/i, level: ThinkingEffort.Xhigh },
+  { pattern: /\(\s*xhigh\s*\)/i, level: ThinkingEffort.Xhigh },
   { pattern: /\(\s*thinking\s*\)/i, level: ThinkingEffort.High },
   { pattern: /\(\s*minimal\s*\)/i, level: ThinkingEffort.Minimal },
   { pattern: /\(\s*medium\s*\)/i, level: ThinkingEffort.Medium },
@@ -216,7 +218,7 @@ function modelDisplayName(info: ModelInfoRaw | undefined): string | undefined {
 function displayFamily(displayName: string | undefined): string | undefined {
   if (!displayName) return undefined;
   return displayName
-    .replace(/\s*\((?:extra\s*low|extra\s*high|low|medium|high|minimal|thinking)\)\s*$/i, "")
+    .replace(/\s*\((?:extra\s*low|extra\s*high|xhigh|low|medium|high|minimal|thinking)\)\s*$/i, "")
     .trim()
     .toLowerCase();
 }
@@ -336,6 +338,13 @@ function familyTemplate(
   publicId: string,
   fallbackModels: ProviderModelConfig[],
 ): ProviderModelConfig | undefined {
+  if (/^gemini-4-(?:neon|carbon|hydrogen|argon)/i.test(publicId)) {
+    return fallbackModels.find((model) => model.id.startsWith("gemini-4-"));
+  }
+  if (/^gemini-helium/i.test(publicId)) {
+    return fallbackModels.find((model) => model.id === "gemini-helium")
+      ?? fallbackModels.find((model) => /^gemini-.*-flash/i.test(model.id));
+  }
   if (/^gemini-.*-flash/i.test(publicId)) {
     return fallbackModels.find((model) => /^gemini-.*-flash/i.test(model.id));
   }
@@ -414,12 +423,21 @@ function comparePublicModels(a: ProviderModelConfig, b: ProviderModelConfig): nu
 
 function modelRank(id: string): [number, number] {
   const version = parseGeminiVersion(id);
-  if (/^gemini-.*flash/i.test(id) && !/pro/i.test(id)) return [0, -version];
-  if (id.startsWith("claude-opus")) return [1, 0];
-  if (id.startsWith("claude-sonnet")) return [2, 0];
-  if (id.startsWith("claude-")) return [3, 0];
-  if (/^gemini-.*pro/i.test(id)) return [4, -version];
-  if (id.startsWith("gemini-")) return [5, -version];
-  if (id.startsWith("gpt-oss")) return [6, 0];
-  return [7, 0];
+  if (id === "gemini-4-neon") return [0, 0];
+  if (id === "gemini-4-carbon") return [0, 1];
+  if (id === "gemini-helium") return [0, 2];
+  if (id === "gemini-4-hydrogen") return [0, 3];
+  if (id === "gemini-4-argon") return [0, 4];
+  if (id === "gemini-pro-orchestrator-neon") return [0, 5];
+  if (id === "gemini-pro-orchestrator") return [0, 6];
+  if (id.startsWith("claude-opus-5-5")) return [1, 0];
+  if (id.startsWith("claude-sonnet-5-5")) return [1, 1];
+  if (/^gemini-.*flash/i.test(id) && !/pro/i.test(id)) return [2, -version];
+  if (id.startsWith("claude-opus")) return [3, 0];
+  if (id.startsWith("claude-sonnet")) return [4, 0];
+  if (id.startsWith("claude-")) return [5, 0];
+  if (/^gemini-.*pro/i.test(id)) return [6, -version];
+  if (id.startsWith("gemini-")) return [7, -version];
+  if (id.startsWith("gpt-oss")) return [8, 0];
+  return [9, 0];
 }

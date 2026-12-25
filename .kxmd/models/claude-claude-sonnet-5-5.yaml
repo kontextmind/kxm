@@ -3,6 +3,6 @@ id: claude-claude-sonnet-5-5
 harness: claude
 model: claude-sonnet-5.5
 vendor: anthropic
-status: admitted
+status: retired
 permissions:
   - read-only

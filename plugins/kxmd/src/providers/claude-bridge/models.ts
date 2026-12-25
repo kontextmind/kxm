@@ -8,6 +8,13 @@ export const PROVIDER_NAME = "Claude Bridge";
 export const CLAUDE_BRIDGE_API = "claude-bridge";
 
 export const MODEL_IDS_IN_ORDER = [
+  "claude-mythos-5-2",
+  "claude-fable-5-2",
+  "claude-opus-5-6",
+  "claude-opus-5-5",
+  "claude-sonnet-5-6",
+  "claude-sonnet-5-5",
+  "claude-haiku-5-5",
   "claude-fable-5-1",
   "claude-fable-5",
   "claude-opus-5",
@@ -22,6 +29,13 @@ export const MODEL_IDS_IN_ORDER = [
 export type ClaudeBridgeModelId = (typeof MODEL_IDS_IN_ORDER)[number];
 
 const DISPLAY_NAMES: Record<ClaudeBridgeModelId, string> = {
+  "claude-mythos-5-2": "Claude Mythos 5.2",
+  "claude-fable-5-2": "Claude Fable 5.2",
+  "claude-opus-5-6": "Claude Opus 5.6",
+  "claude-opus-5-5": "Claude Opus 5.5",
+  "claude-sonnet-5-6": "Claude Sonnet 5.6",
+  "claude-sonnet-5-5": "Claude Sonnet 5.5",
+  "claude-haiku-5-5": "Claude Haiku 5.5",
   "claude-fable-5-1": "Claude Fable 5.1",
   "claude-fable-5": "Claude Fable 5",
   "claude-opus-5": "Claude Opus 5",
@@ -33,8 +47,12 @@ const DISPLAY_NAMES: Record<ClaudeBridgeModelId, string> = {
   "claude-haiku-4-5": "Claude Haiku 4.5",
 };
 
-/** Per-model effort overrides (pi-ai 0.72+ shipped these for later Opus). */
+/** Per-model effort overrides (pi-ai 0.72+ shipped these for later Opus/Mythos/Fable). */
 const THINKING_LEVEL_MAPS: Partial<Record<ClaudeBridgeModelId, ThinkingLevelMap>> = {
+  "claude-mythos-5-2": { xhigh: "xhigh", max: "max" },
+  "claude-fable-5-2": { xhigh: "xhigh", max: "max" },
+  "claude-opus-5-6": { xhigh: "xhigh", max: "max" },
+  "claude-opus-5-5": { xhigh: "xhigh", max: "max" },
   "claude-opus-4-8": { xhigh: "xhigh", max: "max" },
   "claude-opus-4-7": { xhigh: "xhigh", max: "max" },
   "claude-opus-5": { xhigh: "xhigh", max: "max" },
@@ -84,6 +102,20 @@ export function resolveClaudeCodeRuntimeModel(
   settings: LongContextSettings,
 ): ClaudeCodeRuntimeModel {
   switch (modelId) {
+    case "claude-mythos-5-2":
+      return { cliModelId: "claude-mythos-5-2[1m]", contextWindow: ONE_M_CONTEXT };
+    case "claude-fable-5-2":
+      return { cliModelId: "claude-fable-5-2[1m]", contextWindow: ONE_M_CONTEXT };
+    case "claude-opus-5-6":
+      return { cliModelId: "claude-opus-5-6[1m]", contextWindow: ONE_M_CONTEXT };
+    case "claude-opus-5-5":
+      return { cliModelId: "claude-opus-5-5[1m]", contextWindow: ONE_M_CONTEXT };
+    case "claude-sonnet-5-6":
+      return { cliModelId: "claude-sonnet-5-6[1m]", contextWindow: ONE_M_CONTEXT };
+    case "claude-sonnet-5-5":
+      return { cliModelId: "claude-sonnet-5-5[1m]", contextWindow: ONE_M_CONTEXT };
+    case "claude-haiku-5-5":
+      return { cliModelId: "claude-haiku-5-5[1m]", contextWindow: ONE_M_CONTEXT };
     case "claude-opus-5":
       return { cliModelId: "claude-opus-5[1m]", contextWindow: ONE_M_CONTEXT };
     case "claude-opus-4-8":

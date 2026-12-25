@@ -19546,6 +19546,105 @@ var StopReason = {
 var PROVIDER_ID = "antigravity";
 var PROVIDER_NAME = "Antigravity";
 var ANTIGRAVITY_ROUTING = {
+  "gemini-4-neon": {
+    off: "gemini-4-neon-low",
+    routing: {
+      minimal: "gemini-4-neon-low",
+      low: "gemini-4-neon-low",
+      medium: "gemini-4-neon-medium",
+      high: "gemini-4-neon-high",
+      xhigh: "gemini-4-neon-xhigh"
+    },
+    defaultRequestId: "gemini-4-neon-low"
+  },
+  "gemini-4-carbon": {
+    off: "gemini-4-carbon-low",
+    routing: {
+      minimal: "gemini-4-carbon-low",
+      low: "gemini-4-carbon-low",
+      medium: "gemini-4-carbon-medium",
+      high: "gemini-4-carbon-high",
+      xhigh: "gemini-4-carbon-high"
+    },
+    defaultRequestId: "gemini-4-carbon-low"
+  },
+  "gemini-helium": {
+    off: "gemini-helium-low",
+    routing: {
+      minimal: "gemini-helium-low",
+      low: "gemini-helium-low",
+      medium: "gemini-helium-medium",
+      high: "gemini-helium-high",
+      xhigh: "gemini-helium-xhigh"
+    },
+    defaultRequestId: "gemini-helium-low"
+  },
+  "gemini-4-hydrogen": {
+    off: "gemini-4-hydrogen-low",
+    routing: {
+      minimal: "gemini-4-hydrogen-low",
+      low: "gemini-4-hydrogen-low",
+      medium: "gemini-4-hydrogen-medium",
+      high: "gemini-4-hydrogen-high",
+      xhigh: "gemini-4-hydrogen-xhigh"
+    },
+    defaultRequestId: "gemini-4-hydrogen-low"
+  },
+  "gemini-4-argon": {
+    off: "gemini-4-argon-low",
+    routing: {
+      minimal: "gemini-4-argon-low",
+      low: "gemini-4-argon-low",
+      medium: "gemini-4-argon-medium",
+      high: "gemini-4-argon-high",
+      xhigh: "gemini-4-argon-high"
+    },
+    defaultRequestId: "gemini-4-argon-low"
+  },
+  "gemini-pro-orchestrator": {
+    off: "gemini-pro-orchestrator",
+    routing: {
+      minimal: "gemini-pro-orchestrator",
+      low: "gemini-pro-orchestrator",
+      medium: "gemini-pro-orchestrator",
+      high: "gemini-pro-orchestrator",
+      xhigh: "gemini-pro-orchestrator"
+    },
+    defaultRequestId: "gemini-pro-orchestrator"
+  },
+  "gemini-pro-orchestrator-neon": {
+    off: "gemini-pro-orchestrator-neon",
+    routing: {
+      minimal: "gemini-pro-orchestrator-neon",
+      low: "gemini-pro-orchestrator-neon",
+      medium: "gemini-pro-orchestrator-neon",
+      high: "gemini-pro-orchestrator-neon",
+      xhigh: "gemini-pro-orchestrator-neon"
+    },
+    defaultRequestId: "gemini-pro-orchestrator-neon"
+  },
+  "claude-opus-5-5": {
+    off: "claude-opus-5-5-low",
+    routing: {
+      minimal: "claude-opus-5-5-low",
+      low: "claude-opus-5-5-low",
+      medium: "claude-opus-5-5-medium",
+      high: "claude-opus-5-5-high",
+      xhigh: "claude-opus-5-5-high"
+    },
+    defaultRequestId: "claude-opus-5-5-low"
+  },
+  "claude-sonnet-5-5": {
+    off: "claude-sonnet-5-5-low",
+    routing: {
+      minimal: "claude-sonnet-5-5-low",
+      low: "claude-sonnet-5-5-low",
+      medium: "claude-sonnet-5-5-medium",
+      high: "claude-sonnet-5-5-high",
+      xhigh: "claude-sonnet-5-5-high"
+    },
+    defaultRequestId: "claude-sonnet-5-5-low"
+  },
   "claude-opus-4-6": {
     routing: {
       minimal: "claude-opus-4-6-thinking",
@@ -19637,6 +19736,39 @@ var ANTIGRAVITY_ROUTING = {
   }
 };
 var RUNTIME_MAX_OUTPUT_TOKENS = {
+  "gemini-4-neon": 262144,
+  "gemini-4-neon-low": 262144,
+  "gemini-4-neon-medium": 262144,
+  "gemini-4-neon-high": 262144,
+  "gemini-4-neon-xhigh": 262144,
+  "gemini-4-carbon": 262144,
+  "gemini-4-carbon-low": 262144,
+  "gemini-4-carbon-medium": 262144,
+  "gemini-4-carbon-high": 262144,
+  "gemini-helium": 65536,
+  "gemini-helium-low": 65536,
+  "gemini-helium-medium": 65536,
+  "gemini-helium-high": 65536,
+  "gemini-helium-xhigh": 65536,
+  "gemini-4-hydrogen": 262144,
+  "gemini-4-hydrogen-low": 262144,
+  "gemini-4-hydrogen-medium": 262144,
+  "gemini-4-hydrogen-high": 262144,
+  "gemini-4-hydrogen-xhigh": 262144,
+  "gemini-4-argon": 65536,
+  "gemini-4-argon-low": 65536,
+  "gemini-4-argon-medium": 65536,
+  "gemini-4-argon-high": 65536,
+  "gemini-pro-orchestrator": 262144,
+  "gemini-pro-orchestrator-neon": 262144,
+  "claude-opus-5-5": 128e3,
+  "claude-opus-5-5-low": 128e3,
+  "claude-opus-5-5-medium": 128e3,
+  "claude-opus-5-5-high": 128e3,
+  "claude-sonnet-5-5": 128e3,
+  "claude-sonnet-5-5-low": 128e3,
+  "claude-sonnet-5-5-medium": 128e3,
+  "claude-sonnet-5-5-high": 128e3,
   "gemini-3.8-flash": 65536,
   "gemini-3.8-flash-low": 65536,
   "gemini-3.8-flash-medium": 65536,
@@ -19687,6 +19819,15 @@ var claudeSonnetCost = { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 
 var claudeOpusCost = { input: 15, output: 75, cacheRead: 1.5, cacheWrite: 18.75 };
 var gptOssCost = { input: 0.6, output: 2.4, cacheRead: 0.15, cacheWrite: 0.6 };
 var thinkingLevelMaps = {
+  lowMediumHighXhigh: {
+    off: null,
+    minimal: null,
+    low: "low",
+    medium: "medium",
+    high: "high",
+    xhigh: "xhigh",
+    max: null
+  },
   lowMediumHigh: {
     off: null,
     minimal: null,
@@ -19725,6 +19866,96 @@ var thinkingLevelMaps = {
   }
 };
 var ANTIGRAVITY_MODELS = [
+  {
+    id: "gemini-4-neon",
+    name: "Gemini 4 Neon (Antigravity)",
+    reasoning: true,
+    thinkingLevelMap: thinkingLevelMaps.lowMediumHighXhigh,
+    input: ["text", "image"],
+    cost: { input: 3, output: 15, cacheRead: 0.15, cacheWrite: 0 },
+    contextWindow: 1048576,
+    maxTokens: 262144
+  },
+  {
+    id: "gemini-4-carbon",
+    name: "Gemini 4 Carbon (Antigravity)",
+    reasoning: true,
+    thinkingLevelMap: thinkingLevelMaps.lowMediumHigh,
+    input: ["text", "image"],
+    cost: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 0 },
+    contextWindow: 1048576,
+    maxTokens: 262144
+  },
+  {
+    id: "gemini-helium",
+    name: "Gemini Helium (Antigravity)",
+    reasoning: true,
+    thinkingLevelMap: thinkingLevelMaps.lowMediumHighXhigh,
+    input: ["text", "image"],
+    cost: { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 0 },
+    contextWindow: 1048576,
+    maxTokens: 65536
+  },
+  {
+    id: "gemini-4-hydrogen",
+    name: "Gemini 4 Hydrogen (Antigravity)",
+    reasoning: true,
+    thinkingLevelMap: thinkingLevelMaps.lowMediumHighXhigh,
+    input: ["text", "image"],
+    cost: { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 0 },
+    contextWindow: 1048576,
+    maxTokens: 262144
+  },
+  {
+    id: "gemini-4-argon",
+    name: "Gemini 4 Argon (Antigravity)",
+    reasoning: true,
+    thinkingLevelMap: thinkingLevelMaps.lowMediumHigh,
+    input: ["text", "image"],
+    cost: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 0 },
+    contextWindow: 1048576,
+    maxTokens: 65536
+  },
+  {
+    id: "gemini-pro-orchestrator",
+    name: "Orchestrator Carbon (Antigravity)",
+    reasoning: true,
+    thinkingLevelMap: thinkingLevelMaps.thinking,
+    input: ["text", "image"],
+    cost: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 0 },
+    contextWindow: 1048576,
+    maxTokens: 262144
+  },
+  {
+    id: "gemini-pro-orchestrator-neon",
+    name: "Orchestrator Neon (Antigravity)",
+    reasoning: true,
+    thinkingLevelMap: thinkingLevelMaps.thinking,
+    input: ["text", "image"],
+    cost: { input: 3, output: 15, cacheRead: 0.15, cacheWrite: 0 },
+    contextWindow: 1048576,
+    maxTokens: 262144
+  },
+  {
+    id: "claude-opus-5-5",
+    name: "Claude Opus 5.5 (Antigravity)",
+    reasoning: true,
+    thinkingLevelMap: thinkingLevelMaps.lowMediumHigh,
+    input: ["text", "image"],
+    cost: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+    contextWindow: 1e6,
+    maxTokens: 128e3
+  },
+  {
+    id: "claude-sonnet-5-5",
+    name: "Claude Sonnet 5.5 (Antigravity)",
+    reasoning: true,
+    thinkingLevelMap: thinkingLevelMaps.lowMediumHigh,
+    input: ["text", "image"],
+    cost: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+    contextWindow: 1e6,
+    maxTokens: 128e3
+  },
   {
     id: "gemini-3.8-flash",
     name: "Gemini 3.8 Flash (Antigravity)",
@@ -20900,6 +21131,7 @@ function getApiKey(credentials) {
 var THINKING_SUFFIXES = [
   { suffix: "extra-low", level: ThinkingEffort.Low },
   { suffix: "extra-high", level: ThinkingEffort.Xhigh },
+  { suffix: "xhigh", level: ThinkingEffort.Xhigh },
   { suffix: "thinking", level: ThinkingEffort.High },
   { suffix: "minimal", level: ThinkingEffort.Minimal },
   { suffix: "medium", level: ThinkingEffort.Medium },
@@ -20909,6 +21141,7 @@ var THINKING_SUFFIXES = [
 var DISPLAY_LEVELS = [
   { pattern: /\(\s*extra\s*low\s*\)/i, level: ThinkingEffort.Low },
   { pattern: /\(\s*extra\s*high\s*\)/i, level: ThinkingEffort.Xhigh },
+  { pattern: /\(\s*xhigh\s*\)/i, level: ThinkingEffort.Xhigh },
   { pattern: /\(\s*thinking\s*\)/i, level: ThinkingEffort.High },
   { pattern: /\(\s*minimal\s*\)/i, level: ThinkingEffort.Minimal },
   { pattern: /\(\s*medium\s*\)/i, level: ThinkingEffort.Medium },
@@ -21052,7 +21285,7 @@ function modelDisplayName(info) {
 }
 function displayFamily(displayName) {
   if (!displayName) return void 0;
-  return displayName.replace(/\s*\((?:extra\s*low|extra\s*high|low|medium|high|minimal|thinking)\)\s*$/i, "").trim().toLowerCase();
+  return displayName.replace(/\s*\((?:extra\s*low|extra\s*high|xhigh|low|medium|high|minimal|thinking)\)\s*$/i, "").trim().toLowerCase();
 }
 function synthesizeModel(group, fallbackModels) {
   const template = familyTemplate(group.publicId, fallbackModels);
@@ -21143,6 +21376,12 @@ function thinkingLevelMapFromLevels(levels) {
   return map;
 }
 function familyTemplate(publicId, fallbackModels) {
+  if (/^gemini-4-(?:neon|carbon|hydrogen|argon)/i.test(publicId)) {
+    return fallbackModels.find((model) => model.id.startsWith("gemini-4-"));
+  }
+  if (/^gemini-helium/i.test(publicId)) {
+    return fallbackModels.find((model) => model.id === "gemini-helium") ?? fallbackModels.find((model) => /^gemini-.*-flash/i.test(model.id));
+  }
   if (/^gemini-.*-flash/i.test(publicId)) {
     return fallbackModels.find((model) => /^gemini-.*-flash/i.test(model.id));
   }
@@ -21212,14 +21451,23 @@ function comparePublicModels(a, b2) {
 }
 function modelRank(id) {
   const version2 = parseGeminiVersion(id);
-  if (/^gemini-.*flash/i.test(id) && !/pro/i.test(id)) return [0, -version2];
-  if (id.startsWith("claude-opus")) return [1, 0];
-  if (id.startsWith("claude-sonnet")) return [2, 0];
-  if (id.startsWith("claude-")) return [3, 0];
-  if (/^gemini-.*pro/i.test(id)) return [4, -version2];
-  if (id.startsWith("gemini-")) return [5, -version2];
-  if (id.startsWith("gpt-oss")) return [6, 0];
-  return [7, 0];
+  if (id === "gemini-4-neon") return [0, 0];
+  if (id === "gemini-4-carbon") return [0, 1];
+  if (id === "gemini-helium") return [0, 2];
+  if (id === "gemini-4-hydrogen") return [0, 3];
+  if (id === "gemini-4-argon") return [0, 4];
+  if (id === "gemini-pro-orchestrator-neon") return [0, 5];
+  if (id === "gemini-pro-orchestrator") return [0, 6];
+  if (id.startsWith("claude-opus-5-5")) return [1, 0];
+  if (id.startsWith("claude-sonnet-5-5")) return [1, 1];
+  if (/^gemini-.*flash/i.test(id) && !/pro/i.test(id)) return [2, -version2];
+  if (id.startsWith("claude-opus")) return [3, 0];
+  if (id.startsWith("claude-sonnet")) return [4, 0];
+  if (id.startsWith("claude-")) return [5, 0];
+  if (/^gemini-.*pro/i.test(id)) return [6, -version2];
+  if (id.startsWith("gemini-")) return [7, -version2];
+  if (id.startsWith("gpt-oss")) return [8, 0];
+  return [9, 0];
 }
 
 // plugins/kxmd/src/providers/antigravity/types/types.ts
@@ -22552,6 +22800,13 @@ var PROVIDER_ID2 = "claude-bridge";
 var PROVIDER_NAME2 = "Claude Bridge";
 var CLAUDE_BRIDGE_API = "claude-bridge";
 var MODEL_IDS_IN_ORDER = [
+  "claude-mythos-5-2",
+  "claude-fable-5-2",
+  "claude-opus-5-6",
+  "claude-opus-5-5",
+  "claude-sonnet-5-6",
+  "claude-sonnet-5-5",
+  "claude-haiku-5-5",
   "claude-fable-5-1",
   "claude-fable-5",
   "claude-opus-5",
@@ -22563,6 +22818,13 @@ var MODEL_IDS_IN_ORDER = [
   "claude-haiku-4-5"
 ];
 var DISPLAY_NAMES = {
+  "claude-mythos-5-2": "Claude Mythos 5.2",
+  "claude-fable-5-2": "Claude Fable 5.2",
+  "claude-opus-5-6": "Claude Opus 5.6",
+  "claude-opus-5-5": "Claude Opus 5.5",
+  "claude-sonnet-5-6": "Claude Sonnet 5.6",
+  "claude-sonnet-5-5": "Claude Sonnet 5.5",
+  "claude-haiku-5-5": "Claude Haiku 5.5",
   "claude-fable-5-1": "Claude Fable 5.1",
   "claude-fable-5": "Claude Fable 5",
   "claude-opus-5": "Claude Opus 5",
@@ -22574,6 +22836,10 @@ var DISPLAY_NAMES = {
   "claude-haiku-4-5": "Claude Haiku 4.5"
 };
 var THINKING_LEVEL_MAPS = {
+  "claude-mythos-5-2": { xhigh: "xhigh", max: "max" },
+  "claude-fable-5-2": { xhigh: "xhigh", max: "max" },
+  "claude-opus-5-6": { xhigh: "xhigh", max: "max" },
+  "claude-opus-5-5": { xhigh: "xhigh", max: "max" },
   "claude-opus-4-8": { xhigh: "xhigh", max: "max" },
   "claude-opus-4-7": { xhigh: "xhigh", max: "max" },
   "claude-opus-5": { xhigh: "xhigh", max: "max" }
@@ -22600,6 +22866,20 @@ function resolveEffort(reasoning, thinkingLevelMap) {
 }
 function resolveClaudeCodeRuntimeModel(modelId, settings) {
   switch (modelId) {
+    case "claude-mythos-5-2":
+      return { cliModelId: "claude-mythos-5-2[1m]", contextWindow: ONE_M_CONTEXT };
+    case "claude-fable-5-2":
+      return { cliModelId: "claude-fable-5-2[1m]", contextWindow: ONE_M_CONTEXT };
+    case "claude-opus-5-6":
+      return { cliModelId: "claude-opus-5-6[1m]", contextWindow: ONE_M_CONTEXT };
+    case "claude-opus-5-5":
+      return { cliModelId: "claude-opus-5-5[1m]", contextWindow: ONE_M_CONTEXT };
+    case "claude-sonnet-5-6":
+      return { cliModelId: "claude-sonnet-5-6[1m]", contextWindow: ONE_M_CONTEXT };
+    case "claude-sonnet-5-5":
+      return { cliModelId: "claude-sonnet-5-5[1m]", contextWindow: ONE_M_CONTEXT };
+    case "claude-haiku-5-5":
+      return { cliModelId: "claude-haiku-5-5[1m]", contextWindow: ONE_M_CONTEXT };
     case "claude-opus-5":
       return { cliModelId: "claude-opus-5[1m]", contextWindow: ONE_M_CONTEXT };
     case "claude-opus-4-8":
