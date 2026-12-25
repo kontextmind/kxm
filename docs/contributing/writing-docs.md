@@ -1,6 +1,6 @@
-# Write KXM documentation
+# Write KXMD documentation
 
-Write a docs page that matches the rest of the KXM documentation and passes the
+Write a docs page that matches the rest of the KXMD documentation and passes the
 doc gates on the first try. This guide covers where a page goes, the page
 template, the style rules, diagrams, and the checks that run on every pull
 request.
@@ -11,7 +11,7 @@ request.
   [Canonical terminology](../contracts/terminology.md).
 - Run `npm ci` in your checkout so `markdownlint-cli2` is installed.
 - Confirm every command you document against the code. Run
-  `node scripts/kxm.mjs <group> <command> --help` and check that the `Usage:`
+  `node scripts/kxmd.mjs <group> <command> --help` and check that the `Usage:`
   line names the full command path: an unknown subcommand prints the group's
   help instead.
 
@@ -22,7 +22,7 @@ request.
 | `docs/start/` | Install and first-run tutorials | Tutorial |
 | `docs/guides/` | Task-focused guides for one feature | How-to |
 | `docs/reference/` | Commands, tools, endpoints, configuration | Reference |
-| `docs/concepts/` | How KXM works and why | Explanation |
+| `docs/concepts/` | How KXMD works and why | Explanation |
 | `docs/operations/` | Deploy, monitor, back up, upgrade, troubleshoot | How-to; the troubleshooting page is reference |
 | `docs/contributing/` | Development, CI, tests, this guide | How-to or reference |
 | `docs/contracts/` | Normative target contracts | Reference |
@@ -45,7 +45,7 @@ Each page is one type. When a page needs two, split it.
 
 ## Start from the page template
 
-Copy this skeleton for human-facing pages. The `kxm.doc.v1` files in
+Copy this skeleton for human-facing pages. The `kxmd.doc.v1` files in
 `docs/templates/` are for machine-consumed artifacts, not for docs pages.
 
 ````markdown
@@ -56,8 +56,8 @@ and the outcome. Link the key concept on first mention, for example [hub](../glo
 
 ## Before you begin
 
-- <Installed tools and minimum versions, for example the `kxm` CLI>
-- <Running services, for example a hub started with `kxm hub start`>
+- <Installed tools and minimum versions, for example the `kxmd` CLI>
+- <Running services, for example a hub started with `kxmd hub start`>
 - <Credentials or permissions, for example the project token, never the admin token>
 
 ## <Step or topic 1: imperative verb for how-tos>
@@ -65,14 +65,14 @@ and the outcome. Link the key concept on first mention, for example [hub](../glo
 <Short explanation, at most 80 words per paragraph.>
 
 ```bash
-kxm <command> --flag value
+kxmd <command> --flag value
 ```
 
 <details><summary>PowerShell</summary>
 
 ```powershell
-$env:KXM_EXAMPLE = "value"
-kxm <command> --flag value
+$env:KXMD_EXAMPLE = "value"
+kxmd <command> --flag value
 ```
 
 </details>
@@ -135,12 +135,12 @@ Expected output:
 - Write one command per line with no `$` prompt. Use `#` comments for context.
 - Write placeholders as `<lower-kebab>`. Write secrets as `replace-with-…`, and
   never pass a secret as a command-line argument.
-- Show `kxm …` in user docs. Show `node scripts/kxm.mjs …` only in contributing
+- Show `kxmd …` in user docs. Show `node scripts/kxmd.mjs …` only in contributing
   docs.
 - Put chat and slash commands in a `text` fence introduced by "In Claude Code:"
   or "In Pi:".
 - Name a configuration file on the line above its block, for example
-  "`.kxm/workflows/review.yaml`:".
+  "`.kxmd/workflows/review.yaml`:".
 
 ### Tables, lists and length
 
@@ -182,7 +182,7 @@ Use GitHub alerts only, at most one per screen, never stacked:
   `> [!IMPORTANT]` and the word "Planned:".
 - Cite a schema version only in a reference page that names the constant it
   comes from.
-- Say what is not guaranteed wherever a reader could over-read a feature: KXM
+- Say what is not guaranteed wherever a reader could over-read a feature: KXMD
   is single-node and at-least-once, is not a sandbox, and a quorum proves who
   answered, not that the answer is true.
 
@@ -190,7 +190,7 @@ Use GitHub alerts only, at most one per screen, never stacked:
 
 Follow the [glossary](../glossary.md). The rules that come up most:
 
-- The product is **KXM**. KontextMind is the organization and the separate
+- The product is **KXMD**. KontextMind is the organization and the separate
   knowledge plane. Retired product names fail a test (see
   [Retired names](#retired-names)).
 - Put tool, command, file and field names in code font.
@@ -203,7 +203,7 @@ Follow the [glossary](../glossary.md). The rules that come up most:
 
 ### Frontmatter
 
-Only pages in `kb/`, `prompts/`, `templates/` and `adr/` carry `kxm.doc.v1`
+Only pages in `kb/`, `prompts/`, `templates/` and `adr/` carry `kxmd.doc.v1`
 YAML frontmatter. Human-facing guides have none. `schemas/doc.schema.json`
 validates those fields. Status is `draft`, `in_review`, `approved`, `blocked`,
 `superseded`, or `archived`. An architecture decision record may also use
@@ -254,7 +254,7 @@ npm run lint:docs
 npx --no-install markdownlint-cli2 docs/guides/my-page.md
 ```
 
-`.markdownlint-cli2.jsonc` covers the root `*.md` files, `docs/`, `.kxm/`,
+`.markdownlint-cli2.jsonc` covers the root `*.md` files, `docs/`, `.kxmd/`,
 `plans/`, `plugins/` and `.github/`. It turns off line length (MD013), table
 column style (MD060), single H1 (MD025, because frontmatter carries a `title`)
 and inline HTML (MD033). The linter does not catch a table split by a blank
@@ -269,7 +269,7 @@ the old packaging. The exact list is the `FORBIDDEN` array in that test.
 It scans `README.md`, `AGENTS.md`, `CLAUDE.md`, everything under `docs/` and
 `.claude/`, every `README.md` under `plugins/`, and every Markdown file a bundled
 skill ships. It does not scan `CONTRIBUTING.md`, `SECURITY.md` or the READMEs
-under `.kxm/`, so take extra care there.
+under `.kxmd/`, so take extra care there.
 
 ### Pinned paths
 
@@ -281,14 +281,14 @@ same pull request.
 |---|---|---|
 | `docs/guides/provenance-gates.md` | `test/core/examples.test.ts` | The file exists and keeps the project-token JSON and the three `--name … --project provenance-demo` commands |
 | `docs/contributing/assignment-runner.md`, `docs/contracts/routing.md`, `docs/operations/troubleshooting.md`, `docs/reference/workflow-catalog.md` | `test/core/harness-run.test.ts` | Each file exists, and every `just <verb>` it shows is a recipe in `justfile` |
-| `docs/guides/browser-automation.md` | `plugins/kxm/src/modes.ts` | The `browser` mode loads it as a context file at run time; a rename drops it silently |
-| `docs/reference/workflow-catalog.md` | `plugins/kxm/src/init-guide-setup.ts`, `plugins/kxm/src/cli/system.ts` | Interactive `kxm init` prints this path; the code transcribes its catalog |
+| `docs/guides/browser-automation.md` | `plugins/kxmd/src/modes.ts` | The `browser` mode loads it as a context file at run time; a rename drops it silently |
+| `docs/reference/workflow-catalog.md` | `plugins/kxmd/src/init-guide-setup.ts`, `plugins/kxmd/src/cli/system.ts` | Interactive `kxmd init` prints this path; the code transcribes its catalog |
 | `docs/contributing/tui-components.md` | `packages/core/tui/README.md` | The package README links it |
 | `docs/contracts/validation.md` | `schemas/README.md` | The schemas README links it |
-| `docs/contracts/synchronization.md` | `plugins/kxm/src/sync-transform.ts` | A code comment cites it |
-| `plugins/kxm/README.md` | `test/core/claude-plugin-docs.test.ts` | Its tool table lists every tool the MCP server publishes |
+| `docs/contracts/synchronization.md` | `plugins/kxmd/src/sync-transform.ts` | A code comment cites it |
+| `plugins/kxmd/README.md` | `test/core/claude-plugin-docs.test.ts` | Its tool table lists every tool the MCP server publishes |
 | `README.md` | `test/core/docs-copy.test.ts`, the npm `files` list | Stays at the repository root |
-| `AGENTS.md`, `SECURITY.md` | `plugins/kxm/src/modes.ts` | Mode context files; they stay at the repository root |
+| `AGENTS.md`, `SECURITY.md` | `plugins/kxmd/src/modes.ts` | Mode context files; they stay at the repository root |
 
 ### Documented `just` recipes
 
@@ -304,7 +304,7 @@ then `scripts/check-doc-schema.mjs`. The link script checks every Markdown
 link under `plans/`. A relative target has to exist. A `#heading` on a
 Markdown file has to match a heading in that file. `related` entries in plan
 front matter are checked the same way, relative to the file. The schema
-script checks every `kxm.doc.v1` frontmatter, including status `blocked`.
+script checks every `kxmd.doc.v1` frontmatter, including status `blocked`.
 Docs lint runs both on every pull request.
 
 For a page outside `plans/`, run this check on the files you changed. It
@@ -335,7 +335,7 @@ follow each anchor link once.
 
 1. The page has one H1, an opening paragraph, "Before you begin" where it
    applies, and ends with "Next steps" or "Related".
-2. Every command was run, or checked with `node scripts/kxm.mjs <group> <command> --help`.
+2. Every command was run, or checked with `node scripts/kxmd.mjs <group> <command> --help`.
 3. Every code fence has a language, and Bash comes before PowerShell.
 4. No table has a blank line inside it, and no cell runs past 25 words.
 5. The page is in [the docs index](../README.md), and pages that should point
@@ -346,6 +346,6 @@ follow each anchor link once.
 
 ## Next steps
 
-- Set up a checkout and run the full gate: [Develop KXM](development.md)
+- Set up a checkout and run the full gate: [Develop KXMD](development.md)
 - See which CI jobs run on a docs-only change: [CI and release](ci-and-release.md)
 - Look up a term: [Glossary](../glossary.md)

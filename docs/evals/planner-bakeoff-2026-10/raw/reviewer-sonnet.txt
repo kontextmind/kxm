@@ -10,9 +10,9 @@
 - GPT-6.1 Sol does not go onto `reviewer-arch`.
 
 ## Files
-- Model inventory entry for `gpt-6.1-sol` (schema `kxm.model.v2`). It must exist before admission, and the selector is `openai/gpt-6.1-sol`.
-- `.kxm/routes.yaml` (schema `kxm.routes.v2`): admit the `codex-gpt-6-1-sol` route using `kxm routes admit`. Don't hand-edit if the command can do it.
-- `.kxm/prices.yaml`:
+- Model inventory entry for `gpt-6.1-sol` (schema `kxmd.model.v2`). It must exist before admission, and the selector is `openai/gpt-6.1-sol`.
+- `.kxmd/routes.yaml` (schema `kxmd.routes.v2`): admit the `codex-gpt-6-1-sol` route using `kxmd routes admit`. Don't hand-edit if the command can do it.
+- `.kxmd/prices.yaml`:
   - Add the price row for `gpt-6.1-sol`.
   - Use the list prices from the packet: $2 input and $10 output per 1M tokens through 272000 prompt tokens, then $4 and $15. Cache read is $0.10 and cache write is $2.50 on both tiers.
   - Alias the pro id on the same row. Do not add a second model.
@@ -31,7 +31,7 @@
   - `codex-gpt-5-6-sol` is still admitted as the last fallback.
 - Test that `reviewer-arch` contains no `gpt-6.1-sol` route, and that `claude-fable` is still its primary.
 - Admission brakes:
-  - `kxm routes admit` is refused when the model is absent from inventory.
+  - `kxmd routes admit` is refused when the model is absent from inventory.
   - `openai-codex` Pi provider routes and `openrouter/openai/gpt-6.1-sol` are refused by the native-vendor brake.
   - The pro mode is not accepted as a role effort value.
 - Prices:
@@ -71,7 +71,7 @@ Wording must keep the rule that both critics are required for acceptance and a s
 ## Sequence
 1. Confirm `gpt-6.1-sol` is in inventory. If it isn't, refresh the inventory through the supported updater.
 2. Add the price row and alias, then re-pin the hash.
-3. Run `kxm routes admit` for the new route.
+3. Run `kxmd routes admit` for the new route.
 4. Reorder the reviewer-cli roster.
 5. Update scripts that hardcode the critic.
 6. Write the tests first or alongside, and confirm they fail against the old roster.

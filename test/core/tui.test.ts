@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import type { Terminal } from "@earendil-works/pi-tui";
-import { runCli as runCliImplementation, type CliIo } from "../../plugins/kxm/src/cli.ts";
+import { runCli as runCliImplementation, type CliIo } from "../../plugins/kxmd/src/cli.ts";
 import {
   applyMeshTuiKey,
   defaultMeshTuiView,
@@ -15,12 +15,12 @@ import {
   runMeshTui,
   spawnDegradeWorktree,
   type MeshTuiSnapshot,
-} from "../../plugins/kxm/src/tui.ts";
+} from "../../plugins/kxmd/src/tui.ts";
 
 async function runCli(argv: string[], env: NodeJS.ProcessEnv, io: CliIo, cwd = process.cwd()): Promise<number> {
   const isolatedState = mkdtempSync(join(tmpdir(), "tui-state-"));
   try {
-    return await runCliImplementation(argv, { KXM_STATE_HOME: isolatedState, ...env }, io, cwd);
+    return await runCliImplementation(argv, { KXMD_STATE_HOME: isolatedState, ...env }, io, cwd);
   } finally {
     rmSync(isolatedState, { recursive: true, force: true });
   }
@@ -40,7 +40,7 @@ function capture() {
   };
 }
 
-test("kxm dash dry-run does not open SSE", async () => {
+test("kxmd dash dry-run does not open SSE", async () => {
   const io = capture();
   assert.equal(await runCli(["dash", "--json", "--dry-run"], {}, io), 0);
   const payload = JSON.parse(io.read().stdout) as { command: string; dryRun: boolean; transport: string };
@@ -109,7 +109,7 @@ test("non-TTY dashboard prefers the authenticated metadata-only ops snapshot", a
       now: () => new Date("2026-08-27T14:00:00.000Z"),
     });
     assert.equal(code, 0);
-    assert.match(output, /kxm dash/);
+    assert.match(output, /kxmd dash/);
     assert.match(output, /worker/);
     assert.match(output, /reviewer/);
     assert.match(output, /sender → worker/);
@@ -232,7 +232,7 @@ test("interactive dashboard registers a legacy observer when ops access is lost 
         start(controller) {
           controller.enqueue(encoder.encode(": heartbeat\n\n"));
         },
-      }), { headers: { "content-type": "text/event-stream", "x-kxm-events-mode": "presence" } });
+      }), { headers: { "content-type": "text/event-stream", "x-kxmd-events-mode": "presence" } });
     }
     if (url.includes("/v1/agents/agt_transition_observer") && init?.method === "DELETE") return new Response(null, { status: 204 });
     throw new Error(`unexpected request: ${url}`);
@@ -293,7 +293,7 @@ const snapshot: MeshTuiSnapshot = {
     purpose: "critic",
     project: "payk12",
     model: "claude-fable-5-1",
-    host: "kxm-dev-svr",
+    host: "kxmd-dev-svr",
     connectedAt: "2026-08-27T13:00:00.000Z",
     lastSeenAt: "2026-08-27T13:59:50.000Z",
     online: true,
@@ -332,10 +332,10 @@ test("renderMeshTui omits message bodies, hides observer identities, and shows a
       presence: "online",
     }],
   });
-  assert.match(frame, /kxm dash/);
+  assert.match(frame, /kxmd dash/);
   assert.match(frame, /fable/);
   assert.match(frame, /fable\s+online/, "the agents tab reports hub-clocked presence");
-  assert.match(frame, /host kxm-dev-svr/, "the agents tab reports the declared host label");
+  assert.match(frame, /host kxmd-dev-svr/, "the agents tab reports the declared host label");
   assert.match(frame, /live/);
   assert.doesNotMatch(frame, /secret body|password/i);
   assert.doesNotMatch(frame, /msg content/);
@@ -391,7 +391,7 @@ test("interactive dashboard uses the shared key reducer", () => {
 
 test("SQLite snapshot projects message metadata without retaining bodies", () => {
   const root = mkdtempSync(join(tmpdir(), "tui-privacy-"));
-  const dataPath = join(root, "kxm.db");
+  const dataPath = join(root, "kxmd.db");
   const stateDir = join(root, "state");
   const database = new DatabaseSync(dataPath);
   try {
@@ -462,7 +462,7 @@ test("dashboard supports interactive access control plane actions (a/r/d/s/c)", 
 });
 
 test("spawnDegradeWorktree creates isolated worktree branch and copies path (Decision Q1)", () => {
-  const tempDir = mkdtempSync(join(tmpdir(), "kxm-degrade-"));
+  const tempDir = mkdtempSync(join(tmpdir(), "kxmd-degrade-"));
   try {
     const executed: Array<{ cmd: string; args: string[] }> = [];
     let copiedText: string | undefined;
@@ -484,9 +484,9 @@ test("spawnDegradeWorktree creates isolated worktree branch and copies path (Dec
     });
 
     assert.equal(res.ok, true);
-    assert.equal(res.branchName, "kxm/run-test123-fix-failing-tests");
-    assert.match(res.worktreePath, /\.kxm[/\\]worktrees[/\\]run-test123-fix-failing-tests/);
-    assert.match(res.jumpCommand, /cd ".*\.kxm[/\\]worktrees[/\\]run-test123-fix-failing-tests"/);
+    assert.equal(res.branchName, "kxmd/run-test123-fix-failing-tests");
+    assert.match(res.worktreePath, /\.kxmd[/\\]worktrees[/\\]run-test123-fix-failing-tests/);
+    assert.match(res.jumpCommand, /cd ".*\.kxmd[/\\]worktrees[/\\]run-test123-fix-failing-tests"/);
     assert.equal(res.copiedToClipboard, true);
     assert.equal(copiedText, res.worktreePath);
 

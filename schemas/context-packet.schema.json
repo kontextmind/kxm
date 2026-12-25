@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/context-packet.schema.json",
-  "title": "KXM formal context packet v2",
+  "$id": "https://schemas.kxmd.dev/context-packet.schema.json",
+  "title": "KXMD formal context packet v2",
   "type": "object",
   "required": [
     "schema",
@@ -18,7 +18,7 @@
   ],
   "properties": {
     "schema": {
-      "const": "kxm.context-packet.v2"
+      "const": "kxmd.context-packet.v2"
     },
     "packetId": {
       "type": "string",

@@ -6,8 +6,8 @@
  *   node scripts/obscura.mjs --ensure   exit 0 once CDP /json/version answers
  *   node scripts/obscura.mjs --stop     stop the process recorded in the pidfile
  *
- * Binaries land in `.kxm/bin/` (gitignored) and stay side by side.
- * The pidfile and log live in `.kxm/run/`. Playwright browser downloads
+ * Binaries land in `.kxmd/bin/` (gitignored) and stay side by side.
+ * The pidfile and log live in `.kxmd/run/`. Playwright browser downloads
  * stay out of this script.
  */
 
@@ -50,8 +50,8 @@ const ASSETS = {
 };
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
-const binDir = join(repoRoot, ".kxm", "bin");
-const runDir = join(repoRoot, ".kxm", "run");
+const binDir = join(repoRoot, ".kxmd", "bin");
+const runDir = join(repoRoot, ".kxmd", "run");
 const pidPath = join(runDir, "obscura.pid");
 const logPath = join(runDir, "obscura.log");
 const stampPath = join(binDir, "obscura-release");
@@ -141,7 +141,7 @@ async function sha256File(path) {
 async function download(url, dest) {
   const response = await fetch(url, {
     redirect: "follow",
-    headers: { "user-agent": "kxm-obscura-launcher" },
+    headers: { "user-agent": "kxmd-obscura-launcher" },
     signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
   });
   if (!response.ok || !response.body) {

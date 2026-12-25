@@ -1,5 +1,5 @@
 /**
- * Keyboard input helpers for KXM terminal surfaces.
+ * Keyboard input helpers for KXMD terminal surfaces.
  *
  * The panel reducer must be testable without a terminal, so decoding lives here
  * as pure functions instead of being scattered through `handleInput`. Paste and
@@ -9,7 +9,7 @@
 
 import { decodeKittyPrintable, parseKey } from "@earendil-works/pi-tui";
 
-export type KxmTuiInputKind =
+export type KxmdTuiInputKind =
   | "up"
   | "down"
   | "left"
@@ -27,18 +27,18 @@ export type KxmTuiInputKind =
   | "text"
   | "ignored";
 
-export interface KxmTuiInput {
-  readonly kind: KxmTuiInputKind;
+export interface KxmdTuiInput {
+  readonly kind: KxmdTuiInputKind;
   /** Printable payload for `kind: "text"`. */
   readonly text?: string;
 }
 
 /** Printable maximum for one committed value; longer input is truncated. */
-export const KXM_TUI_INPUT_MAX_LENGTH = 4096;
+export const KXMD_TUI_INPUT_MAX_LENGTH = 4096;
 
 const CONTROL_BYTES = /[\u0000-\u0008\u000a-\u001f\u007f\u0080-\u009f]/u;
 
-const NAMED_KEYS: Readonly<Record<string, KxmTuiInputKind>> = Object.freeze({
+const NAMED_KEYS: Readonly<Record<string, KxmdTuiInputKind>> = Object.freeze({
   up: "up",
   down: "down",
   left: "left",
@@ -60,7 +60,7 @@ const CONTROL_BYTES_GLOBAL = /[\u0000-\u0008\u000a-\u001f\u007f\u0080-\u009f]/gu
 
 /** Strip control bytes, collapse newlines, and bound the result. */
 export function normalizeInputText(value: string): string {
-  return value.replace(CONTROL_BYTES_GLOBAL, " ").replace(/ {2,}/gu, " ").trim().slice(0, KXM_TUI_INPUT_MAX_LENGTH);
+  return value.replace(CONTROL_BYTES_GLOBAL, " ").replace(/ {2,}/gu, " ").trim().slice(0, KXMD_TUI_INPUT_MAX_LENGTH);
 }
 
 /** True when the buffer carries no printable text (pure escape/control input). */
@@ -79,7 +79,7 @@ export function isControlInput(data: string): boolean {
  * modifyOtherKeys, and legacy SS3/CSI forms. A multi-character buffer that is
  * not a key sequence is treated as pasted text.
  */
-export function decodeKxmTuiInput(data: string | undefined): KxmTuiInput {
+export function decodeKxmdTuiInput(data: string | undefined): KxmdTuiInput {
   if (typeof data !== "string" || data.length === 0) return { kind: "ignored" };
   const named = parseKey(data);
   if (named === "ctrl+c") return { kind: "ctrlC" };
@@ -119,7 +119,7 @@ export function insertAt(
   text: string,
   caret: number,
   insert: string,
-  maxLength = KXM_TUI_INPUT_MAX_LENGTH,
+  maxLength = KXMD_TUI_INPUT_MAX_LENGTH,
 ): { text: string; caret: number } {
   const units = Array.from(text);
   const at = Math.max(0, Math.min(caret, units.length));

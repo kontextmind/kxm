@@ -6,12 +6,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
 import { NATIVE_PI_BRAKE_PROVIDERS, PI_ALLOWED_PROVIDERS, PI_ANTIGRAVITY_MODEL_ID, PI_NATIVE_VENDOR_PROVIDERS, ROUTES } from './harness-run.mjs';
-import { lookupById } from '../plugins/kxm/src/workforce-names.mjs';
+import { lookupById } from '../plugins/kxmd/src/workforce-names.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MODEL_DIR = '.kxm/models';
-const ROLE_DIR = '.kxm/roles';
-const RETIRED_ROSTER_FILES = ['.kxm/roster.json', '.kxm/roster.yaml'];
+const MODEL_DIR = '.kxmd/models';
+const ROLE_DIR = '.kxmd/roles';
+const RETIRED_ROSTER_FILES = ['.kxmd/roster.json', '.kxmd/roster.yaml'];
 const TRUSTED = 'refs/remotes/origin/main';
 const SKIP_MODELS = new Set(['inventory.yaml']);
 const ROLES = ['writer', 'planner', 'reviewer-arch', 'reviewer-cli', 'experiment'];
@@ -119,7 +119,7 @@ export function validateRosterDocument(policy, readBlob) {
     const ceiling = ROUTES[route.harness];
     list(route.roles, ceiling.roles, 'roles'); list(route.permissions, ceiling.permissions, 'permissions');
     if (!['admitted', 'retired'].includes(route.status)) refuse('unsupported status');
-    if (route.harness === 'pi') {
+    if (route.harness === 'opencode') {
       const parts = route.model.split('/');
       const provider = parts[0];
       const owned = Object.hasOwn(PI_NATIVE_VENDOR_PROVIDERS, provider)
@@ -133,19 +133,19 @@ export function validateRosterDocument(policy, readBlob) {
         || !PI_ALLOWED_PROVIDERS.includes(provider)
         || parts.some(part => !part)
         || (owned && !PI_ANTIGRAVITY_MODEL_ID.test(parts[1]))
-      ) refuse('unsupported Pi provider/model');
+      ) refuse('unsupported OpenCode provider/model');
       const vendor = canonical(route.vendor.toLowerCase());
       if (owned) {
-        if (owned !== vendor) refuse('native vendor cannot use Pi');
+        if (owned !== vendor) refuse('native vendor cannot use OpenCode');
       } else {
         const prefix = canonical(parts[1].toLowerCase());
-        if (NATIVE_PI_BRAKE_PROVIDERS.includes(prefix) || NATIVE_PI_BRAKE_PROVIDERS.includes(vendor)) refuse('native vendor cannot use Pi');
+        if (NATIVE_PI_BRAKE_PROVIDERS.includes(prefix) || NATIVE_PI_BRAKE_PROVIDERS.includes(vendor)) refuse('native vendor cannot use OpenCode');
       }
       if (!own(policy.model_origins, route.model)) refuse('missing exact model origin');
       const origin = policy.model_origins[route.model];
       if (canonical(origin.vendor.toLowerCase()) !== vendor || PI_ALLOWED_PROVIDERS.includes(vendor)) refuse('model origin/vendor mismatch');
-      if (route.roles.includes('writer') && (route.permissions.length !== 1 || route.permissions[0] !== 'edit')) refuse('Pi writer requires edit permission only');
-      if (route.permissions.includes('edit') && route.roles.some(role => !['writer', 'experiment'].includes(role))) refuse('Pi critic/planner cannot edit');
+      if (route.roles.includes('writer') && (route.permissions.length !== 1 || route.permissions[0] !== 'edit')) refuse('OpenCode writer requires edit permission only');
+      if (route.permissions.includes('edit') && route.roles.some(role => !['writer', 'experiment'].includes(role))) refuse('OpenCode critic/planner cannot edit');
     } else if (canonical(route.vendor.toLowerCase()) !== ceiling.provider || route.model.includes('/')) refuse('native route vendor/model mismatch');
   }
   for (const [role, ids] of Object.entries(policy.lineup)) {
@@ -197,20 +197,41 @@ export function assembleRosterPolicy(models, roles) {
   if (!Array.isArray(models) || !Array.isArray(roles)) refuse('invalid policy YAML');
   const lineup = {};
   const rolesByRoute = {};
-  for (const role of [...roles].sort((left, right) => String(left?.id).localeCompare(String(right?.id)))) {
+  const rolesById = new Map();
+  for (const role of roles) {
     record(role, 'role');
     text(role.id, 'role id');
-    if (!Array.isArray(role.roster)) refuse('lineup contains unsupported or duplicate values');
+    rolesById.set(role.id, role);
+  }
+  const modelRecords = models
+    .filter((doc) => doc && typeof doc.id === 'string')
+    .map((doc) => ({ id: doc.id, aliases: Array.isArray(doc.aliases) ? doc.aliases : [] }));
+  const resolveRoleRoster = (role) => {
+    const out = [];
+    const seenRoles = new Set();
+    let cursor = role;
+    while (cursor) {
+      if (seenRoles.has(cursor.id)) refuse(`role_extends_cycle: ${cursor.id}`);
+      seenRoles.add(cursor.id);
+      if (!Array.isArray(cursor.roster)) refuse('lineup contains unsupported or duplicate values');
+      for (const entry of cursor.roster) {
+        record(entry, 'roster entry');
+        text(entry.route, 'roster route');
+        if (!out.some((existing) => existing.route === entry.route)) out.push(entry);
+      }
+      if (cursor.extends === undefined) break;
+      const parent = rolesById.get(cursor.extends);
+      if (!parent) refuse(`role_extends_unknown: ${cursor.extends}`);
+      cursor = parent;
+    }
+    return out;
+  };
+  for (const role of [...roles].sort((left, right) => String(left?.id).localeCompare(String(right?.id)))) {
     const ids = [];
-    const modelRecords = models
-      .filter((doc) => doc && typeof doc.id === 'string')
-      .map((doc) => ({ id: doc.id, aliases: Array.isArray(doc.aliases) ? doc.aliases : [] }));
-    for (const entry of role.roster) {
-      record(entry, 'roster entry');
-      text(entry.route, 'roster route');
+    for (const entry of resolveRoleRoster(role)) {
       const resolved = lookupById(modelRecords, entry.route, 'route');
       const routeId = resolved?.record.id ?? entry.route;
-      ids.push(routeId);
+      if (!ids.includes(routeId)) ids.push(routeId);
       if (!rolesByRoute[routeId]) rolesByRoute[routeId] = [];
       if (!rolesByRoute[routeId].includes(role.id)) rolesByRoute[routeId].push(role.id);
     }

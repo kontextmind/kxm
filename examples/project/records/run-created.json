@@ -1,5 +1,5 @@
 {
-  "schema": "kxm.run-event.v1",
+  "schema": "kxmd.run-event.v1",
   "eventId": "evt_01JEVENT000000000000000000",
   "eventType": "run.created",
   "projectId": "prj_01JPROJECT00000000000000000",

@@ -3,23 +3,23 @@
  *
  * The reference surface mirrors a real harness settings file — model selector,
  * provider, thinking level, numeric limits, boolean modes — so the contract,
- * the reducer, and the renderer are exercised against shapes an actual KXM
+ * the reducer, and the renderer are exercised against shapes an actual KXMD
  * configuration panel must draw.
  */
 
 import { stripTerminalSequences } from "@earendil-works/pi-tui";
 import {
-  KXM_TUI_CLEAR_ACTION,
-  KXM_TUI_SET_ACTION,
-  type KxmTuiSectionView,
+  KXMD_TUI_CLEAR_ACTION,
+  KXMD_TUI_SET_ACTION,
+  type KxmdTuiSectionView,
 } from "../../src/types/surface.ts";
 import {
-  initialKxmTuiPanelState,
-  reduceKxmTuiInput,
-  type KxmTuiPanelState,
+  initialKxmdTuiPanelState,
+  reduceKxmdTuiInput,
+  type KxmdTuiPanelState,
 } from "../../src/tui/panel.ts";
 
-export { initialKxmTuiPanelState };
+export { initialKxmdTuiPanelState };
 export { stripTerminalSequences };
 
 export const KEYS = {
@@ -40,20 +40,20 @@ export const KEYS = {
 };
 
 export const MODEL_CHOICES = [
-  { id: "inherit", label: "inherit (Pi)", detail: "Leaves the setting unset.", action: KXM_TUI_CLEAR_ACTION },
-  { id: "xai/grok-4.6", label: "grok-4.6", group: "xai", detail: "$2/M in", status: "ready" as const, action: KXM_TUI_SET_ACTION },
-  { id: "anthropic/fable", label: "fable", group: "anthropic", detail: "$10/M in", status: "available" as const, action: KXM_TUI_SET_ACTION },
-  { id: "nous-portal/tencent/hy4-preview", label: "hy4-preview", group: "nous-portal", detail: "unknown", status: "blocked" as const, statusText: "Portal not logged in", action: KXM_TUI_SET_ACTION },
+  { id: "inherit", label: "inherit (Pi)", detail: "Leaves the setting unset.", action: KXMD_TUI_CLEAR_ACTION },
+  { id: "xai/grok-4.6", label: "grok-4.6", group: "xai", detail: "$2/M in", status: "ready" as const, action: KXMD_TUI_SET_ACTION },
+  { id: "anthropic/fable", label: "fable", group: "anthropic", detail: "$10/M in", status: "available" as const, action: KXMD_TUI_SET_ACTION },
+  { id: "nous-portal/tencent/hy4-preview", label: "hy4-preview", group: "nous-portal", detail: "unknown", status: "blocked" as const, statusText: "Portal not logged in", action: KXMD_TUI_SET_ACTION },
 ];
 
-export function referenceSurface(model: string = "xai/grok-4.6"): KxmTuiSectionView[] {
+export function referenceSurface(model: string = "xai/grok-4.6"): KxmdTuiSectionView[] {
   return [
     {
-      source: "kxm/config",
+      source: "kxmd/config",
       id: "config",
       title: "configuration",
       order: 20,
-      detail: "kxm.config.v1 · user scope",
+      detail: "kxmd.config.v1 · user scope",
       fields: [
         { id: "header", label: "harness", kind: "info", value: "pi (default)" },
         {
@@ -72,9 +72,9 @@ export function referenceSurface(model: string = "xai/grok-4.6"): KxmTuiSectionV
           keyPath: "provider",
           value: "xai",
           choices: [
-            { id: "xai", label: "xai", action: KXM_TUI_SET_ACTION },
-            { id: "anthropic", label: "anthropic", action: KXM_TUI_SET_ACTION },
-            { id: "openrouter", label: "openrouter", action: KXM_TUI_SET_ACTION },
+            { id: "xai", label: "xai", action: KXMD_TUI_SET_ACTION },
+            { id: "anthropic", label: "anthropic", action: KXMD_TUI_SET_ACTION },
+            { id: "openrouter", label: "openrouter", action: KXMD_TUI_SET_ACTION },
           ],
         },
         {
@@ -84,9 +84,9 @@ export function referenceSurface(model: string = "xai/grok-4.6"): KxmTuiSectionV
           keyPath: "reasoningEffort",
           value: "high",
           choices: [
-            { id: "low", label: "low", action: KXM_TUI_SET_ACTION },
-            { id: "medium", label: "medium", action: KXM_TUI_SET_ACTION },
-            { id: "high", label: "high", action: KXM_TUI_SET_ACTION },
+            { id: "low", label: "low", action: KXMD_TUI_SET_ACTION },
+            { id: "medium", label: "medium", action: KXMD_TUI_SET_ACTION },
+            { id: "high", label: "high", action: KXMD_TUI_SET_ACTION },
           ],
         },
         { id: "max-turns", label: "max turns", kind: "text", keyPath: "maxTurns", value: "30", detail: "Integer 1 to 200." },
@@ -95,7 +95,7 @@ export function referenceSurface(model: string = "xai/grok-4.6"): KxmTuiSectionV
       ],
     },
     {
-      source: "kxm/gates",
+      source: "kxmd/gates",
       id: "gates",
       title: "gates",
       order: 40,
@@ -112,11 +112,11 @@ export function visibleColumns(line: string): number {
 }
 
 export function effect(
-  state: KxmTuiPanelState,
-  sections: readonly KxmTuiSectionView[],
+  state: KxmdTuiPanelState,
+  sections: readonly KxmdTuiSectionView[],
   input: string,
 ) {
-  return reduceKxmTuiInput(state, sections, input);
+  return reduceKxmdTuiInput(state, sections, input);
 }
 
 export function invokes(step: ReturnType<typeof effect>): string[] {
@@ -125,7 +125,7 @@ export function invokes(step: ReturnType<typeof effect>): string[] {
     .map((entry) => `${entry.invocation.fieldId}:${entry.invocation.action}:${entry.invocation.value ?? "-"}`);
 }
 
-export function drive(state: KxmTuiPanelState, inputs: readonly string[], sections: readonly KxmTuiSectionView[] = referenceSurface()): KxmTuiPanelState {
-  return inputs.reduce<KxmTuiPanelState>((current, input) => effect(current, sections, input).state, state);
+export function drive(state: KxmdTuiPanelState, inputs: readonly string[], sections: readonly KxmdTuiSectionView[] = referenceSurface()): KxmdTuiPanelState {
+  return inputs.reduce<KxmdTuiPanelState>((current, input) => effect(current, sections, input).state, state);
 }
 

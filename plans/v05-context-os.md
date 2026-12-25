@@ -1,11 +1,11 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "ARCH-V05-CONTEXT-OS-STUB"
 type: "architecture"
-title: "KXM v0.5 context operating system (superseded stub)"
-project: "kxm"
+title: "KXMD v0.5 context operating system (superseded stub)"
+project: "kxmd"
 status: "superseded"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-08-31"
 updated: "2026-09-11"
 authority: "instruction"
@@ -23,7 +23,7 @@ details:
   superseded_by: "implementation-plan.md"
 ---
 
-# KXM v0.5 context operating system (superseded)
+# KXMD v0.5 context operating system (superseded)
 
 This superseded design record lives at
 [`plans/history/v05-context-os.md`](history/v05-context-os.md).

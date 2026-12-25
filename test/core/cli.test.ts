@@ -6,25 +6,25 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import { runCli as runCliImplementation, type CliIo } from "../../plugins/kxm/src/cli.ts";
-import { writeHubEnvRecord } from "../../plugins/kxm/src/hub-env.ts";
-import { kxmAssignCliSeams } from "../../plugins/kxm/src/cli/assign.ts";
-import { cmdKxmRunStatus, kxmDriveCliSeams } from "../../plugins/kxm/src/cli/project.ts";
-import type { Runtime } from "../../plugins/kxm/src/cli/types.ts";
-import { kxmLocalBindingFile } from "../../plugins/kxm/src/bindings.ts";
-import { hubBindingScope } from "../../plugins/kxm/src/hub-binding.ts";
-import { formatHubBindHealth } from "../../plugins/kxm/src/cli/hub.ts";
-import { initializeKxmProject } from "../../plugins/kxm/src/init.ts";
-import { KxmRunEventStore, KxmRuntimeRegistry, kxmProjectRunEventsPath, kxmRuntimePaths } from "../../plugins/kxm/src/runtime-store.ts";
-import { kxmRuntimeRequest, startKxmRuntimeSupervisor } from "../../plugins/kxm/src/runtime-supervisor.ts";
+import { runCli as runCliImplementation, type CliIo } from "../../plugins/kxmd/src/cli.ts";
+import { writeHubEnvRecord } from "../../plugins/kxmd/src/hub-env.ts";
+import { kxmdAssignCliSeams } from "../../plugins/kxmd/src/cli/assign.ts";
+import { cmdKxmdRunStatus, kxmDriveCliSeams } from "../../plugins/kxmd/src/cli/project.ts";
+import type { Runtime } from "../../plugins/kxmd/src/cli/types.ts";
+import { kxmdLocalBindingFile } from "../../plugins/kxmd/src/bindings.ts";
+import { hubBindingScope } from "../../plugins/kxmd/src/hub-binding.ts";
+import { formatHubBindHealth } from "../../plugins/kxmd/src/cli/hub.ts";
+import { initializeKxmdProject } from "../../plugins/kxmd/src/init.ts";
+import { KxmdRunEventStore, KxmdRuntimeRegistry, kxmdProjectRunEventsPath, kxmdRuntimePaths } from "../../plugins/kxmd/src/runtime-store.ts";
+import { kxmdRuntimeRequest, startKxmdRuntimeSupervisor } from "../../plugins/kxmd/src/runtime-supervisor.ts";
 import { parse, stringify } from "yaml";
-import { createTask, getTask, taskFilePath } from "../../plugins/kxm/src/task-manager.ts";
+import { createTask, getTask, taskFilePath } from "../../plugins/kxmd/src/task-manager.ts";
 import { createTestMesh } from "../helpers.ts";
 
 async function runCli(argv: string[], env: NodeJS.ProcessEnv, io: CliIo, cwd = process.cwd()): Promise<number> {
-  const isolatedLogs = mkdtempSync(join(tmpdir(), "kxm-cli-telemetry-"));
+  const isolatedLogs = mkdtempSync(join(tmpdir(), "kxmd-cli-telemetry-"));
   try {
-    return await runCliImplementation(argv, { KXM_LOGS_DIR: isolatedLogs, KXM_STATE_HOME: isolatedLogs, ...env }, io, cwd);
+    return await runCliImplementation(argv, { KXMD_LOGS_DIR: isolatedLogs, KXMD_STATE_HOME: isolatedLogs, ...env }, io, cwd);
   } finally {
     rmSync(isolatedLogs, { recursive: true, force: true });
   }
@@ -49,10 +49,10 @@ function capture() {
   };
 }
 
-test("kxm routes agent, session, workflow, and gate tooling", async () => {
+test("kxmd routes agent, session, workflow, and gate tooling", async () => {
   const help = capture();
   assert.equal(await runCli(["help"], {}, help), 0);
-  assert.match(help.read().stdout, /Usage: kxm/);
+  assert.match(help.read().stdout, /Usage: kxmd/);
   assert.match(help.read().stdout, /\bagent\b/);
   assert.match(help.read().stdout, /\bsession\b/);
   assert.match(help.read().stdout, /\bworkflow\b/);
@@ -61,14 +61,14 @@ test("kxm routes agent, session, workflow, and gate tooling", async () => {
   assert.match(help.read().stdout, /\bexplain\b/);
   const agentHelp = capture();
   assert.equal(await runCli(["agent", "help"], {}, agentHelp), 0);
-  assert.match(agentHelp.read().stdout, /Usage: kxm agent/);
+  assert.match(agentHelp.read().stdout, /Usage: kxmd agent/);
   const sessionHelp = capture();
   assert.equal(await runCli(["session", "help"], {}, sessionHelp), 0);
-  assert.match(sessionHelp.read().stdout, /Usage: kxm session/);
+  assert.match(sessionHelp.read().stdout, /Usage: kxmd session/);
   assert.match(sessionHelp.read().stdout, /brief/);
   const roleHelp = capture();
   assert.equal(await runCli(["role", "help"], {}, roleHelp), 0);
-  assert.match(roleHelp.read().stdout, /Usage: kxm role/);
+  assert.match(roleHelp.read().stdout, /Usage: kxmd role/);
 
   const unknownTool = capture();
   assert.equal(await runCli(["nope"], {}, unknownTool), 2);
@@ -76,13 +76,13 @@ test("kxm routes agent, session, workflow, and gate tooling", async () => {
   assert.equal(await runCli(["agent", "nope"], {}, unknownCommand), 2);
 });
 
-test("kxm mesh fails closed without side effects, including JSON and subcommands", async () => {
+test("kxmd mesh fails closed without side effects, including JSON and subcommands", async () => {
   const help = capture();
   assert.equal(await runCli(["help"], {}, help), 0);
   assert.doesNotMatch(help.read().stdout, /\bmesh\b/);
   assert.doesNotMatch(help.read().stderr, /\bmesh\b/);
 
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-mesh-brake-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-mesh-brake-"));
   try {
     const cases = [
       ["mesh"],
@@ -105,21 +105,21 @@ test("kxm mesh fails closed without side effects, including JSON and subcommands
         assert.equal(payload.ok, false);
         assert.equal(payload.command, "mesh");
         assert.equal(payload.error, "removed_command");
-        assert.equal(payload.schema, "kxm.cli-result.v1");
+        assert.equal(payload.schema, "kxmd.cli-result.v1");
       } else {
-        assert.match(io.read().stderr, /kxm mesh was removed/);
-        assert.match(io.read().stderr, /kxm init/);
-        assert.match(io.read().stderr, /kxm hub/);
+        assert.match(io.read().stderr, /kxmd mesh was removed/);
+        assert.match(io.read().stderr, /kxmd init/);
+        assert.match(io.read().stderr, /kxmd hub/);
         assert.match(io.read().stderr, /scripts\/smoke-multi-pi\.mjs/);
       }
     }
-    assert.equal(existsSync(join(cwd, ".kxm")), false);
+    assert.equal(existsSync(join(cwd, ".kxmd")), false);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
 });
 
-test("kxm mesh brake defers to Commander for version, help, and invalid options", async () => {
+test("kxmd mesh brake defers to Commander for version, help, and invalid options", async () => {
   const pkg = JSON.parse(readFileSync(resolve("package.json"), "utf8")) as { version: string };
 
   const version = capture();
@@ -130,13 +130,13 @@ test("kxm mesh brake defers to Commander for version, help, and invalid options"
 
   const help = capture();
   assert.equal(await runCli(["--help", "mesh"], {}, help), 0);
-  assert.match(help.read().stdout, /Usage: kxm/);
-  assert.doesNotMatch(help.read().stdout + help.read().stderr, /kxm mesh was removed/);
+  assert.match(help.read().stdout, /Usage: kxmd/);
+  assert.doesNotMatch(help.read().stdout + help.read().stderr, /kxmd mesh was removed/);
 
   const bogus = capture();
   assert.equal(await runCli(["--bogus", "mesh"], {}, bogus), 2);
   assert.match(bogus.read().stderr, /unknown option '--bogus'/);
-  assert.doesNotMatch(bogus.read().stderr, /kxm mesh was removed/);
+  assert.doesNotMatch(bogus.read().stderr, /kxmd mesh was removed/);
 
   const jsonMesh = capture();
   assert.equal(await runCli(["--json", "mesh"], {}, jsonMesh), 2);
@@ -145,14 +145,14 @@ test("kxm mesh brake defers to Commander for version, help, and invalid options"
   assert.equal(payload.ok, false);
   assert.equal(payload.command, "mesh");
   assert.equal(payload.error, "removed_command");
-  assert.equal(payload.schema, "kxm.cli-result.v1");
+  assert.equal(payload.schema, "kxmd.cli-result.v1");
 
   const subcommand = capture();
   assert.equal(await runCli(["mesh", "init"], {}, subcommand), 2);
-  assert.match(subcommand.read().stderr, /kxm mesh was removed/);
+  assert.match(subcommand.read().stderr, /kxmd mesh was removed/);
 });
 
-test("kxm --version prints the package version", async () => {
+test("kxmd --version prints the package version", async () => {
   const pkg = JSON.parse(readFileSync(resolve("package.json"), "utf8")) as { version: string };
   const io = capture();
   await runCli(["--version"], {}, io);
@@ -165,7 +165,7 @@ test("error payloads carry a schema and land on stderr in JSON and text modes", 
   assert.equal(await runCli(["run", "--json"], {}, json), 2);
   assert.equal(json.read().stdout, "");
   const payload = JSON.parse(json.read().stderr) as { schema: string; ok: boolean; command: string; error: string };
-  assert.equal(payload.schema, "kxm.cli-result.v1");
+  assert.equal(payload.schema, "kxmd.cli-result.v1");
   assert.equal(payload.ok, false);
   assert.equal(payload.command, "run");
   assert.equal(payload.error, "workflow_required");
@@ -173,27 +173,27 @@ test("error payloads carry a schema and land on stderr in JSON and text modes", 
   const text = capture();
   assert.equal(await runCli(["run"], {}, text), 2);
   assert.equal(text.read().stdout, "");
-  assert.match(text.read().stderr, /usage: kxm run <workflow>/);
+  assert.match(text.read().stderr, /usage: kxmd run <workflow>/);
 
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-cli-envelope-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-cli-envelope-"));
   try {
     const ok = capture();
     assert.equal(await runCli(["harness", "list", "--json"], { PATH: cwd, APPDATA: cwd, USERPROFILE: cwd }, ok, cwd), 0);
     assert.equal(ok.read().stderr, "");
-    assert.equal(JSON.parse(ok.read().stdout).schema, "kxm.cli-result.v1");
+    assert.equal(JSON.parse(ok.read().stdout).schema, "kxmd.cli-result.v1");
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
 });
 
-test("kxm docs build and serve dry-run print the command", async () => {
+test("kxmd docs build and serve dry-run print the command", async () => {
   const build = capture();
   assert.equal(await runCli(["docs", "build", "--dry-run", "--json"], {}, build), 0);
   const buildPayload = JSON.parse(build.read().stdout) as { ok: boolean; command: string; dryRun: boolean; detail: string };
   assert.equal(buildPayload.ok, true);
   assert.equal(buildPayload.command, "docs build");
   assert.equal(buildPayload.dryRun, true);
-  assert.equal(buildPayload.detail, "node plans/kxm-roadmap/update-dashboard.mjs");
+  assert.equal(buildPayload.detail, "node plans/kxmd-roadmap/update-dashboard.mjs");
   assert.equal(build.read().stderr, "");
 
   const serve = capture();
@@ -217,8 +217,8 @@ test("agent and gate CLI results share the worker envelope", async () => {
     command: string;
     outcome: string;
   };
-  assert.equal(agent.schema, "kxm.worker-result.v1");
-  assert.equal(agent.worker.schema, "kxm.worker.v1");
+  assert.equal(agent.schema, "kxmd.worker-result.v1");
+  assert.equal(agent.worker.schema, "kxmd.worker.v1");
   assert.equal(agent.worker.kind, "agent");
   assert.equal(agent.worker.driver, "ai");
   assert.equal(agent.command, "worker");
@@ -226,7 +226,7 @@ test("agent and gate CLI results share the worker envelope", async () => {
 
   const gateIo = capture();
   assert.equal(await runCli([
-    "gate", "--json", "validate", "--file", join(tmpdir(), "kxm-missing-workflow.json"),
+    "gate", "--json", "validate", "--file", join(tmpdir(), "kxmd-missing-workflow.json"),
   ], {}, gateIo), 1);
   const gate = JSON.parse(gateIo.read().stderr) as {
     schema: string;
@@ -234,8 +234,8 @@ test("agent and gate CLI results share the worker envelope", async () => {
     command: string;
     outcome: string;
   };
-  assert.equal(gate.schema, "kxm.worker-result.v1");
-  assert.equal(gate.worker.schema, "kxm.worker.v1");
+  assert.equal(gate.schema, "kxmd.worker-result.v1");
+  assert.equal(gate.worker.schema, "kxmd.worker.v1");
   assert.equal(gate.worker.kind, "gate");
   assert.equal(gate.worker.driver, "code");
   assert.equal(gate.command, "validate");
@@ -258,14 +258,14 @@ test("init rejects --hub and --hub-url as unknown options", async () => {
 });
 
 test("hub bind writes the host binding and reports unknown for a blackholed URL", async () => {
-  const tmp = mkdtempSync(join(tmpdir(), "kxm-hub-bind-"));
-  // Bind records the non-secret hub endpoint in the checkout's .kxm/config.yaml.
+  const tmp = mkdtempSync(join(tmpdir(), "kxmd-hub-bind-"));
+  // Bind records the non-secret hub endpoint in the checkout's .kxmd/config.yaml.
   // A temp project keeps that write off this repository, which already has a project id.
-  const project = mkdtempSync(join(tmpdir(), "kxm-hub-bind-project-"));
+  const project = mkdtempSync(join(tmpdir(), "kxmd-hub-bind-project-"));
   // This URL is beyond loopback, and a remote binding now requires a resolvable
   // credential (see the refusal test below), so the probe behaviour under test here is
   // exercised with one present rather than by loosening the rule.
-  const env = { KXM_STATE_HOME: tmp, KXM_AUTH_TOKEN: "bind-probe-token" };
+  const env = { KXMD_STATE_HOME: tmp, KXMD_AUTH_TOKEN: "bind-probe-token" };
   const url = "http://10.255.255.1:7331";
   const bindingPath = join(tmp, "hub-binding.json");
   const abortingFetch: NonNullable<CliIo["fetchImpl"]> = (_input, init) => new Promise((_resolve, reject) => {
@@ -292,7 +292,7 @@ test("hub bind writes the host binding and reports unknown for a blackholed URL"
     assert.ok((payload.probeMs ?? Number.POSITIVE_INFINITY) < 1_000, `probeMs ${payload.probeMs}`);
     assert.match(formatHubBindHealth("unknown"), /health=unknown \(no reply within 300 ms\)/);
     const record = JSON.parse(readFileSync(bindingPath, "utf8")) as { schema: string; url: string; boundAt: string };
-    assert.equal(record.schema, "kxm.hub-binding.v1");
+    assert.equal(record.schema, "kxmd.hub-binding.v1");
     assert.equal(record.url, url);
     assert.equal(record.boundAt, new Date(record.boundAt).toISOString());
     assert.deepEqual(Object.keys(record).sort(), ["boundAt", "schema", "url"]);
@@ -357,7 +357,7 @@ test("hub bind writes the host binding and reports unknown for a blackholed URL"
 test("hub bind refuses a remote hub with no credential and labels the binding scope", async () => {
   // Each case gets its own machine state root: a shared one makes the assertions about
   // "was anything written" depend on the case that ran before it.
-  const fresh = () => ({ dir: mkdtempSync(join(tmpdir(), "kxm-hub-bind-")), env: {} as NodeJS.ProcessEnv });
+  const fresh = () => ({ dir: mkdtempSync(join(tmpdir(), "kxmd-hub-bind-")), env: {} as NodeJS.ProcessEnv });
   const replyingFetch: NonNullable<CliIo["fetchImpl"]> = async (input) => {
     const url = String(input);
     if (url.endsWith("/ready")) {
@@ -384,14 +384,14 @@ test("hub bind refuses a remote hub with no credential and labels the binding sc
     // 0b. A damaged host credential record is a remote concern **for bind**. A loopback
     //     URL puts no bearer on a wire, so it must keep binding — the first cut of the
     //     guard read the record before checking scope and cost local operators their start.
-    const brokenLocal = mkdtempSync(join(tmpdir(), "kxm-hub-bind-broken-local-"));
+    const brokenLocal = mkdtempSync(join(tmpdir(), "kxmd-hub-bind-broken-local-"));
     cleanup.push(brokenLocal);
     writeFileSync(join(brokenLocal, "hub-env.json"), "{malformed");
     const brokenLocalIo = capture();
-    const brokenLocalProject = mkdtempSync(join(tmpdir(), "kxm-hub-bind-broken-local-project-"));
+    const brokenLocalProject = mkdtempSync(join(tmpdir(), "kxmd-hub-bind-broken-local-project-"));
     cleanup.push(brokenLocalProject);
     assert.equal(await runCli(["hub", "bind", "http://127.0.0.1:7331"],
-      { KXM_STATE_HOME: brokenLocal }, { ...brokenLocalIo, fetchImpl: replyingFetch }, brokenLocalProject), 0);
+      { KXMD_STATE_HOME: brokenLocal }, { ...brokenLocalIo, fetchImpl: replyingFetch }, brokenLocalProject), 0);
     assert.match(brokenLocalIo.read().stdout, /loopback · health=on/);
     assert.equal(existsSync(join(brokenLocal, "hub-binding.json")), true);
 
@@ -399,14 +399,14 @@ test("hub bind refuses a remote hub with no credential and labels the binding sc
     //    project that needs a token, and nothing is persisted.
     const refused = fresh();
     cleanup.push(refused.dir);
-    refused.env = { KXM_STATE_HOME: refused.dir };
+    refused.env = { KXMD_STATE_HOME: refused.dir };
     const refusedIo = capture();
     assert.equal(await runCli(["hub", "--json", "bind", "http://10.255.255.1:7331"], refused.env,
       { ...refusedIo, fetchImpl: replyingFetch }), 2);
     const refusedText = `${refusedIo.read().stderr}${refusedIo.read().stdout}`;
     assert.match(refusedText, /hub_bind_unauthenticated/);
-    assert.match(refusedText, /"nextAction":"export_kxm_auth_token"/);
-    assert.match(refusedText, /KXM_AUTH_TOKEN/);
+    assert.match(refusedText, /"nextAction":"export_kxmd_auth_token"/);
+    assert.match(refusedText, /KXMD_AUTH_TOKEN/);
     assert.match(refusedText, /"project":/);
     assert.equal(existsSync(join(refused.dir, "hub-binding.json")), false);
 
@@ -414,9 +414,9 @@ test("hub bind refuses a remote hub with no credential and labels the binding sc
     const local = fresh();
     cleanup.push(local.dir);
     const localIo = capture();
-    const localProject = mkdtempSync(join(tmpdir(), "kxm-hub-bind-local-project-"));
+    const localProject = mkdtempSync(join(tmpdir(), "kxmd-hub-bind-local-project-"));
     cleanup.push(localProject);
-    assert.equal(await runCli(["hub", "bind", "http://127.0.0.1:7331"], { KXM_STATE_HOME: local.dir },
+    assert.equal(await runCli(["hub", "bind", "http://127.0.0.1:7331"], { KXMD_STATE_HOME: local.dir },
       { ...localIo, fetchImpl: replyingFetch }, localProject), 0);
     assert.match(localIo.read().stdout, /loopback · health=on/);
     assert.doesNotMatch(localIo.read().stdout, /token leaves this machine/);
@@ -425,10 +425,10 @@ test("hub bind refuses a remote hub with no credential and labels the binding sc
     const credentialed = fresh();
     cleanup.push(credentialed.dir);
     const credIo = capture();
-    const credentialedProject = mkdtempSync(join(tmpdir(), "kxm-hub-bind-cred-project-"));
+    const credentialedProject = mkdtempSync(join(tmpdir(), "kxmd-hub-bind-cred-project-"));
     cleanup.push(credentialedProject);
     assert.equal(await runCli(["hub", "bind", "http://10.255.255.1:7331"],
-      { KXM_STATE_HOME: credentialed.dir, KXM_PROJECT: "acme", KXM_AUTH_TOKEN: "tenant-token" },
+      { KXMD_STATE_HOME: credentialed.dir, KXMD_PROJECT: "acme", KXMD_AUTH_TOKEN: "tenant-token" },
       { ...credIo, fetchImpl: replyingFetch }, credentialedProject), 0);
     assert.match(credIo.read().stdout, /remote · health=on · token leaves this machine/);
 
@@ -436,13 +436,13 @@ test("hub bind refuses a remote hub with no credential and labels the binding sc
     const wrongProject = fresh();
     cleanup.push(wrongProject.dir);
     writeFileSync(join(wrongProject.dir, "hub-env.json"), JSON.stringify({
-      schema: "kxm.hub-env.v1",
+      schema: "kxmd.hub-env.v1",
       createdAt: "2026-09-20T00:00:00.000Z",
       projectTokens: { other: "test-project-secret" },
     }));
     const wrongIo = capture();
     assert.equal(await runCli(["hub", "--json", "bind", "http://10.255.255.1:7331"],
-      { KXM_STATE_HOME: wrongProject.dir, KXM_PROJECT: "acme" },
+      { KXMD_STATE_HOME: wrongProject.dir, KXMD_PROJECT: "acme" },
       { ...wrongIo, fetchImpl: replyingFetch }), 2);
     assert.match(`${wrongIo.read().stderr}${wrongIo.read().stdout}`, /hub_bind_unauthenticated/);
     assert.equal(existsSync(join(wrongProject.dir, "hub-binding.json")), false);
@@ -453,23 +453,23 @@ test("hub bind refuses a remote hub with no credential and labels the binding sc
     writeFileSync(join(broken.dir, "hub-env.json"), "{malformed");
     const brokenIo = capture();
     assert.equal(await runCli(["hub", "--json", "bind", "http://10.255.255.1:7331"],
-      { KXM_STATE_HOME: broken.dir }, { ...brokenIo, fetchImpl: replyingFetch }), 2);
+      { KXMD_STATE_HOME: broken.dir }, { ...brokenIo, fetchImpl: replyingFetch }), 2);
     const brokenText = `${brokenIo.read().stderr}${brokenIo.read().stdout}`;
     assert.match(brokenText, /hub_credential_unreadable/);
     assert.match(brokenText, /no binding was written/);
 
-    // 6. Scope is the URL actually contacted. `KXM_SERVER_URL` overrides the stored
+    // 6. Scope is the URL actually contacted. `KXMD_SERVER_URL` overrides the stored
     //    binding, so a loopback binding plus a remote override reports `remote`.
     const override = fresh();
     cleanup.push(override.dir);
     const bindIo = capture();
-    const overrideProject = mkdtempSync(join(tmpdir(), "kxm-hub-bind-override-project-"));
+    const overrideProject = mkdtempSync(join(tmpdir(), "kxmd-hub-bind-override-project-"));
     cleanup.push(overrideProject);
-    assert.equal(await runCli(["hub", "bind", "http://127.0.0.1:7331"], { KXM_STATE_HOME: override.dir },
+    assert.equal(await runCli(["hub", "bind", "http://127.0.0.1:7331"], { KXMD_STATE_HOME: override.dir },
       { ...bindIo, fetchImpl: replyingFetch }, overrideProject), 0);
     const viewIo = capture();
     assert.equal(await runCli(["hub", "--json", "view"],
-      { KXM_STATE_HOME: override.dir, KXM_SERVER_URL: "http://10.255.255.1:7331" },
+      { KXMD_STATE_HOME: override.dir, KXMD_SERVER_URL: "http://10.255.255.1:7331" },
       { ...viewIo, fetchImpl: replyingFetch }), 0);
     const target = (JSON.parse(viewIo.read().stdout) as {
       target?: { url?: string; scope?: string; source?: string };
@@ -482,11 +482,11 @@ test("hub bind refuses a remote hub with no credential and labels the binding sc
     //    distinction nobody reads.
     const remoteBrief = capture();
     assert.equal(await runCli(["session", "brief", "--status"],
-      { KXM_STATE_HOME: override.dir, KXM_SERVER_URL: "http://10.255.255.1:7331" },
+      { KXMD_STATE_HOME: override.dir, KXMD_SERVER_URL: "http://10.255.255.1:7331" },
       { ...remoteBrief, fetchImpl: replyingFetch }), 0);
     assert.match(remoteBrief.read().stdout, /hub:remote/);
     const localBrief = capture();
-    assert.equal(await runCli(["session", "brief", "--status"], { KXM_STATE_HOME: override.dir },
+    assert.equal(await runCli(["session", "brief", "--status"], { KXMD_STATE_HOME: override.dir },
       { ...localBrief, fetchImpl: replyingFetch }), 0);
     assert.doesNotMatch(localBrief.read().stdout, /hub:/);
   } finally {
@@ -495,11 +495,11 @@ test("hub bind refuses a remote hub with no credential and labels the binding sc
 });
 
 test("hub unbind removes a binding whose boundAt is not an ISO timestamp", async () => {
-  const tmp = mkdtempSync(join(tmpdir(), "kxm-hub-unbind-garbage-"));
-  const env = { KXM_STATE_HOME: tmp };
+  const tmp = mkdtempSync(join(tmpdir(), "kxmd-hub-unbind-garbage-"));
+  const env = { KXMD_STATE_HOME: tmp };
   const bindingPath = join(tmp, "hub-binding.json");
   writeFileSync(bindingPath, `${JSON.stringify({
-    schema: "kxm.hub-binding.v1",
+    schema: "kxmd.hub-binding.v1",
     url: "http://127.0.0.1:7331",
     boundAt: "garbage",
   }, null, 2)}\n`);
@@ -513,36 +513,36 @@ test("hub unbind removes a binding whose boundAt is not an ISO timestamp", async
   }
 });
 
-test("KXM init creates and revalidates project configuration without legacy environment overrides", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-cli-init-"));
-  const dryCwd = mkdtempSync(join(tmpdir(), "kxm-cli-dry-"));
-  const legacyCwd = mkdtempSync(join(tmpdir(), "kxm-cli-legacy-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-cli-init-state-"));
-  const stateEnv = { KXM_STATE_HOME: stateRoot };
+test("KXMD init creates and revalidates project configuration without legacy environment overrides", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-cli-init-"));
+  const dryCwd = mkdtempSync(join(tmpdir(), "kxmd-cli-dry-"));
+  const legacyCwd = mkdtempSync(join(tmpdir(), "kxmd-cli-legacy-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-cli-init-state-"));
+  const stateEnv = { KXMD_STATE_HOME: stateRoot };
   try {
     makeGitRoot(cwd);
     makeGitRoot(dryCwd);
     const unsupportedWorkspace = capture();
     assert.equal(await runCli(["--workspace", join(cwd, "wrong"), "init", "--json"], {}, unsupportedWorkspace, cwd), 2);
     assert.match(unsupportedWorkspace.read().stderr, /"error":"workspace_option_unsupported"/);
-    assert.equal(existsSync(join(cwd, ".kxm")), false);
+    assert.equal(existsSync(join(cwd, ".kxmd")), false);
 
     const createdIo = capture();
     assert.equal(await runCli([
       "init", "--json", "--name", "CLI Project", "--project-id", "prj_01JCLIPROJECT0000000000000",
     ], {
       ...stateEnv,
-      KXM_WORKDIR: join(cwd, "must-not-use"),
-      KXM_CONFIG_DIR: join(cwd, "also-must-not-use"),
+      KXMD_WORKDIR: join(cwd, "must-not-use"),
+      KXMD_CONFIG_DIR: join(cwd, "also-must-not-use"),
     }, createdIo, cwd), 0);
     const created = JSON.parse(createdIo.read().stdout) as { action: string; mode: string; configRevision: string; files: string[] };
     assert.equal(created.action, "created");
     assert.equal(created.mode, "ready");
     assert.match(created.configRevision, /^sha256:[a-f0-9]{64}$/);
     assert.equal(created.files.length, 12);
-    assert(created.files.includes(".kxm/gates.yaml"));
-    assert(created.files.includes(".kxm/routes.yaml"));
-    assert.equal(existsSync(join(cwd, ".kxm", "project.yaml")), true);
+    assert(created.files.includes(".kxmd/gates.yaml"));
+    assert(created.files.includes(".kxmd/routes.yaml"));
+    assert.equal(existsSync(join(cwd, ".kxmd", "project.yaml")), true);
     assert.equal(existsSync(join(cwd, "must-not-use")), false);
 
     const repeatedIo = capture();
@@ -554,20 +554,20 @@ test("KXM init creates and revalidates project configuration without legacy envi
     const dryIo = capture();
     assert.equal(await runCli(["init", "--json", "--dry-run"], stateEnv, dryIo, dryCwd), 0);
     assert.match(dryIo.read().stdout, /"action":"planned"/);
-    assert.equal(existsSync(join(dryCwd, ".kxm")), false);
+    assert.equal(existsSync(join(dryCwd, ".kxmd")), false);
     const invalidIo = capture();
     assert.equal(await runCli(["init", "--json", "--dry-run", "--project-id", "not-a-project-id"], stateEnv, invalidIo, dryCwd), 1);
     assert.match(invalidIo.read().stderr, /"error":"initialization_failed"/);
-    assert.equal(existsSync(join(dryCwd, ".kxm")), false);
+    assert.equal(existsSync(join(dryCwd, ".kxmd")), false);
 
     const noGitIo = capture();
     assert.equal(await runCli(["init", "--json", "--dry-run"], stateEnv, noGitIo, legacyCwd), 1);
     assert.match(noGitIo.read().stderr, /git_root_required/);
-    assert.match(noGitIo.read().stderr, /Run git init in this directory, then run kxm init again/);
+    assert.match(noGitIo.read().stderr, /Run git init in this directory, then run kxmd init again/);
 
     makeGitRoot(legacyCwd);
-    mkdirSync(join(legacyCwd, ".kxm", "config"), { recursive: true });
-    writeFileSync(join(legacyCwd, ".kxm", "config", "agents.json"), "[]\n");
+    mkdirSync(join(legacyCwd, ".kxmd", "config"), { recursive: true });
+    writeFileSync(join(legacyCwd, ".kxmd", "config", "agents.json"), "[]\n");
     const invalidMigrationIo = capture();
     assert.equal(await runCli(["init", "--json", "--dry-run", "--project-id", "invalid"], stateEnv, invalidMigrationIo, legacyCwd), 1);
     assert.match(invalidMigrationIo.read().stderr, /project_id_invalid/);
@@ -575,20 +575,20 @@ test("KXM init creates and revalidates project configuration without legacy envi
     assert.equal(await runCli(["init", "--json"], stateEnv, legacyIo, legacyCwd), 1);
     assert.match(legacyIo.read().stderr, /"mode":"legacy"/);
     assert.match(legacyIo.read().stderr, /legacy_state_unsupported/);
-    assert.match(legacyIo.read().stderr, /\.kxm\/config\/agents\.json/);
+    assert.match(legacyIo.read().stderr, /\.kxmd\/config\/agents\.json/);
     assert.match(legacyIo.read().stderr, /"plannedOnly":true/);
   } finally {
     for (const root of [cwd, dryCwd, legacyCwd, stateRoot]) rmSync(root, { recursive: true, force: true });
   }
 });
 
-test("KXM init CLI resumes a pinned interrupted create", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-cli-resume-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-cli-resume-state-"));
+test("KXMD init CLI resumes a pinned interrupted create", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-cli-resume-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-cli-resume-state-"));
   try {
     makeGitRoot(cwd);
     assert.throws(
-      () => initializeKxmProject(cwd, {
+      () => initializeKxmdProject(cwd, {
         projectId: "prj_01JCLIRESUME0000000000000",
         projectName: "CLI Resume",
         localStateRoot: stateRoot,
@@ -597,7 +597,7 @@ test("KXM init CLI resumes a pinned interrupted create", async () => {
       /injected init fault/,
     );
     const output = capture();
-    assert.equal(await runCli(["init", "--json"], { KXM_STATE_HOME: stateRoot }, output, cwd), 0);
+    assert.equal(await runCli(["init", "--json"], { KXMD_STATE_HOME: stateRoot }, output, cwd), 0);
     const resumed = JSON.parse(output.read().stdout) as { action: string; transactionKind: string; plannedOnly: boolean };
     assert.equal(resumed.action, "resumed");
     assert.equal(resumed.transactionKind, "create");
@@ -608,19 +608,19 @@ test("KXM init CLI resumes a pinned interrupted create", async () => {
   }
 });
 
-test("KXM init joins with repeated CLI member bindings stored outside Git", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-cli-join-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-cli-state-"));
+test("KXMD init joins with repeated CLI member bindings stored outside Git", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-cli-join-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-cli-state-"));
   try {
     cpSync(resolve("examples/project"), cwd, { recursive: true });
     makeGitRoot(cwd);
     makeGitRoot(join(cwd, "repositories", "api"));
     makeGitRoot(join(cwd, "repositories", "web"));
-    const projectFile = join(cwd, ".kxm", "project.yaml");
+    const projectFile = join(cwd, ".kxmd", "project.yaml");
     const project = readFileSync(projectFile, "utf8").replace("    pathHint: repositories/api\n", "");
     writeFileSync(projectFile, project);
     const api = join(cwd, "repositories", "api");
-    const env = { KXM_STATE_HOME: stateRoot };
+    const env = { KXMD_STATE_HOME: stateRoot };
 
     const malformed = capture();
     assert.equal(await runCli(["init", "--json", "--repository", "api"], env, malformed, cwd), 1);
@@ -641,7 +641,7 @@ test("KXM init joins with repeated CLI member bindings stored outside Git", asyn
     assert.equal(joined.action, "joined");
     assert.equal(joined.bindingsChanged, true);
     assert.match(joined.localBindingFile, /repository-bindings\.json$/);
-    assert.equal(existsSync(kxmLocalBindingFile(cwd, { stateRoot })), true);
+    assert.equal(existsSync(kxmdLocalBindingFile(cwd, { stateRoot })), true);
     assert.equal(readFileSync(projectFile, "utf8"), project, "join must not rewrite Git configuration");
 
     const repeatedIo = capture();
@@ -655,17 +655,17 @@ test("KXM init joins with repeated CLI member bindings stored outside Git", asyn
   }
 });
 
-test("kxm role add --file refuses a roster route that is not a file under .kxm/models", async () => {
-  const cwd = realpathSync(mkdtempSync(join(tmpdir(), "kxm-role-add-file-route-")));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-role-add-file-route-state-"));
+test("kxmd role add --file refuses a roster route that is not a file under .kxmd/models", async () => {
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(), "kxmd-role-add-file-route-")));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-role-add-file-route-state-"));
   try {
     makeGitRoot(cwd);
-    initializeKxmProject(cwd, { projectId: "prj_01JROLEADDFILE000000000000", projectName: "Role file route" });
+    initializeKxmdProject(cwd, { projectId: "prj_01JROLEADDFILE000000000000", projectName: "Role file route" });
     const userConfig = join(stateRoot, "user-config");
-    const env = { KXM_STATE_HOME: stateRoot, KXM_USER_CONFIG_DIR: userConfig };
+    const env = { KXMD_STATE_HOME: stateRoot, KXMD_USER_CONFIG_DIR: userConfig };
     const file = join(cwd, "unknown-role.yaml");
     writeFileSync(file, [
-      "schema: kxm.role.v2",
+      "schema: kxmd.role.v2",
       "id: reviewer",
       "purpose: experiment",
       "permission: read-only",
@@ -678,9 +678,9 @@ test("kxm role add --file refuses a roster route that is not a file under .kxm/m
       const io = capture();
       const code = await runCli(["role", "add", "reviewer", "--file", file, "--scope", scope], env, io, cwd);
       assert.equal(code, 1, scope);
-      assert.match(io.read().stderr, /kxm: route 'missing-route' is not a file under \.kxm\/models\//);
+      assert.match(io.read().stderr, /kxmd: route 'missing-route' is not a file under \.kxmd\/models\//);
     }
-    assert.equal(existsSync(join(cwd, ".kxm", "roles", "reviewer.yaml")), false);
+    assert.equal(existsSync(join(cwd, ".kxmd", "roles", "reviewer.yaml")), false);
     assert.equal(existsSync(join(userConfig, "roles", "reviewer.yaml")), false);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
@@ -688,52 +688,52 @@ test("kxm role add --file refuses a roster route that is not a file under .kxm/m
   }
 });
 
-test("kxm role add refuses a --route that is not a file under .kxm/models", async () => {
-  const cwd = realpathSync(mkdtempSync(join(tmpdir(), "kxm-role-add-route-")));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-role-add-route-state-"));
+test("kxmd role add refuses a --route that is not a file under .kxmd/models", async () => {
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(), "kxmd-role-add-route-")));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-role-add-route-state-"));
   try {
     makeGitRoot(cwd);
-    initializeKxmProject(cwd, { projectId: "prj_01JROLEADDROUTE000000000", projectName: "Role route" });
-    const env = { KXM_STATE_HOME: stateRoot, KXM_USER_CONFIG_DIR: join(stateRoot, "user-config") };
+    initializeKxmdProject(cwd, { projectId: "prj_01JROLEADDROUTE000000000", projectName: "Role route" });
+    const env = { KXMD_STATE_HOME: stateRoot, KXMD_USER_CONFIG_DIR: join(stateRoot, "user-config") };
     const io = capture();
     const code = await runCli(["role", "add", "reviewer", "--route", "missing-route", "--description", "Reviewer"], env, io, cwd);
     assert.equal(code, 1);
-    assert.match(io.read().stderr, /kxm: route 'missing-route' is not a file under \.kxm\/models\//);
-    assert.equal(existsSync(join(cwd, ".kxm", "roles", "reviewer.yaml")), false);
+    assert.match(io.read().stderr, /kxmd: route 'missing-route' is not a file under \.kxmd\/models\//);
+    assert.equal(existsSync(join(cwd, ".kxmd", "roles", "reviewer.yaml")), false);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
     rmSync(stateRoot, { recursive: true, force: true });
   }
 });
 
-test("the deleted kxm migrate surface stays deleted: unknown command, not a silent no-op", async () => {
+test("the deleted kxmd migrate surface stays deleted: unknown command, not a silent no-op", async () => {
   const io = capture();
   const code = await runCli(["migrate", "plan", "--json"], {}, io, process.cwd());
   const out = io.read();
-  assert.notEqual(code, 0, "kxm migrate must not succeed now that the conversion path is gone");
+  assert.notEqual(code, 0, "kxmd migrate must not succeed now that the conversion path is gone");
   assert.match(`${out.stdout}${out.stderr}`, /unknown command/i);
   assert.doesNotMatch(`${out.stdout}${out.stderr}`, /"action":"applied"|migration-plan/, "no migration payload may still be produced");
 });
 
-test("kxm tenant status reports each source independently and never starts a supervisor", async () => {
+test("kxmd tenant status reports each source independently and never starts a supervisor", async () => {
   // CLI-level matrix for the portal read: the module test proves composition; this one
   // proves the command itself — its exit codes, its reasons through the real credential and
   // attach paths, and that the labelling is applied by the CLI mapping rather than supplied
   // by a fixture. The supervisor assertion is the attach-only rule: `runtime_supervisor_not_running`
   // can only come from attach refusing, because the ensure path would have started one.
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-tenant-cli-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-tenant-cli-state-"));
-  const elsewhere = mkdtempSync(join(tmpdir(), "kxm-tenant-elsewhere-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-tenant-cli-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-tenant-cli-state-"));
+  const elsewhere = mkdtempSync(join(tmpdir(), "kxmd-tenant-elsewhere-"));
   let credRoot: string | undefined;
   try {
     makeGitRoot(cwd);
-    initializeKxmProject(cwd, { projectId: "prj_01JTENANTCLITEST000000000", projectName: "Tenant CLI" });
+    initializeKxmdProject(cwd, { projectId: "prj_01JTENANTCLITEST000000000", projectName: "Tenant CLI" });
 
     const noProjectIo = capture();
     assert.equal(await runCli(["tenant", "status", "--json"], {}, noProjectIo, elsewhere), 1);
     assert.match(noProjectIo.read().stderr, /project_required/);
 
-    const env = { KXM_STATE_HOME: stateRoot, KXM_SERVER_URL: "http://127.0.0.1:9" };
+    const env = { KXMD_STATE_HOME: stateRoot, KXMD_SERVER_URL: "http://127.0.0.1:9" };
     const downIo = capture();
     assert.equal(await runCli(["tenant", "status", "--json"], env, downIo, cwd), 1, "neither source readable must exit non-zero");
     const down = JSON.parse(downIo.read().stderr) as {
@@ -748,13 +748,13 @@ test("kxm tenant status reports each source independently and never starts a sup
     // Admin-only resolution, pinned: a persisted record holds both an admin and a project
     // token, and the snapshot route is admin-scoped — the request must carry the admin
     // token. Restoring project-first resolution fails the assertion below.
-    credRoot = mkdtempSync(join(tmpdir(), "kxm-tenant-cred-"));
+    credRoot = mkdtempSync(join(tmpdir(), "kxmd-tenant-cred-"));
     writeHubEnvRecord(
-      { schema: "kxm.hub-env.v1", createdAt: "2026-09-20T00:00:00.000Z", authToken: "kxm_admin_test", projectTokens: { prj_01JTENANTCLITEST000000000: "kxm_proj_test" } },
-      { KXM_STATE_HOME: credRoot },
+      { schema: "kxmd.hub-env.v1", createdAt: "2026-09-20T00:00:00.000Z", authToken: "kxmd_admin_test", projectTokens: { prj_01JTENANTCLITEST000000000: "kxmd_proj_test" } },
+      { KXMD_STATE_HOME: credRoot },
     );
     let sentAuthorization: string | undefined;
-    const adminEnv = { KXM_STATE_HOME: credRoot, KXM_SERVER_URL: "http://127.0.0.1:7331" };
+    const adminEnv = { KXMD_STATE_HOME: credRoot, KXMD_SERVER_URL: "http://127.0.0.1:7331" };
 
     const snapshot = {
       project: "prj_01JTENANTCLITEST000000000",
@@ -777,7 +777,7 @@ test("kxm tenant status reports each source independently and never starts a sup
       0,
       "a partial read is a successful read of what was seen",
     );
-    assert.equal(sentAuthorization, "Bearer kxm_admin_test", "the snapshot read carries the admin token, never the project token");
+    assert.equal(sentAuthorization, "Bearer kxmd_admin_test", "the snapshot read carries the admin token, never the project token");
     const partial = JSON.parse(partialIo.read().stdout) as {
       ok: boolean;
       hub: { state: string; value: { runs: Array<{ source: string }> } };
@@ -795,13 +795,13 @@ test("kxm tenant status reports each source independently and never starts a sup
   }
 });
 
-test("kxm run creates, lists, shows, and cancels a run offline with an auto-started supervisor", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-run-cli-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-run-cli-state-"));
-  const env = { KXM_STATE_HOME: stateRoot };
+test("kxmd run creates, lists, shows, and cancels a run offline with an auto-started supervisor", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-run-cli-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-run-cli-state-"));
+  const env = { KXMD_STATE_HOME: stateRoot };
   try {
     makeGitRoot(cwd);
-    initializeKxmProject(cwd, { projectId: "prj_01JRUNCLI000000000000000", projectName: "Run CLI" });
+    initializeKxmdProject(cwd, { projectId: "prj_01JRUNCLI000000000000000", projectName: "Run CLI" });
     spawnSync("git", ["-C", cwd, "add", "-A"], { windowsHide: true });
     spawnSync("git", ["-C", cwd, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--quiet", "-m", "init"], { windowsHide: true });
 
@@ -825,8 +825,8 @@ test("kxm run creates, lists, shows, and cancels a run offline with an auto-star
     assert.equal(created.supervisor.started, true);
     assert.equal(created.execution.status, "not_started");
     assert(created.execution.prerequisites.some((item) => item.field === "gates.test.argv"));
-    assert.equal(created.execution.nextSteps.drive, `kxm runs drive ${created.run.runId} --wait`);
-    assert.equal(created.execution.nextSteps.receipt, `kxm runs receipt ${created.run.runId} --json`);
+    assert.equal(created.execution.nextSteps.drive, `kxmd runs drive ${created.run.runId} --wait`);
+    assert.equal(created.execution.nextSteps.receipt, `kxmd runs receipt ${created.run.runId} --json`);
     assert(!runIo.read().stdout.includes("flaky gate"), "prompt content never appears in output");
 
     const listIo = capture();
@@ -876,18 +876,18 @@ test("kxm run creates, lists, shows, and cancels a run offline with an auto-star
   }
 });
 
-test("kxm runs drive requires driveId, poll, and accepted before printing success", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-run-drive-cli-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-run-drive-cli-state-"));
+test("kxmd runs drive requires driveId, poll, and accepted before printing success", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-run-drive-cli-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-run-drive-cli-state-"));
   try {
     makeGitRoot(cwd);
-    initializeKxmProject(cwd, { projectId: "prj_01JDRIVECLi0000000000000", projectName: "Drive CLI" });
+    initializeKxmdProject(cwd, { projectId: "prj_01JDRIVECLi0000000000000", projectName: "Drive CLI" });
     spawnSync("git", ["-C", cwd, "add", "-A"], { windowsHide: true });
     spawnSync("git", ["-C", cwd, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--quiet", "-m", "init"], { windowsHide: true });
 
     const handle = { runtimeId: "rtm_drivecli", port: 9, token: "tok", started: true as const };
     kxmDriveCliSeams.ensureSupervisor = async () => handle;
-    const env = { KXM_STATE_HOME: stateRoot };
+    const env = { KXMD_STATE_HOME: stateRoot };
     const accepted = {
       ok: true,
       status: "accepted",
@@ -945,30 +945,30 @@ test("kxm runs drive requires driveId, poll, and accepted before printing succes
 });
 
 
-test("kxm top-level help names the product KXM", async () => {
+test("kxmd top-level help names the product KXMD", async () => {
   const help = capture();
   assert.equal(await runCli(["--help"], {}, help), 0);
-  assert.match(help.read().stdout, /KXM local-first orchestration CLI/);
+  assert.match(help.read().stdout, /KXMD local-first orchestration CLI/);
   assert.doesNotMatch(help.read().stdout, /KontextMind/);
 });
 
 test("task run refuses unavailable live work before mutation and honors an executable project default", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-task-prerequisites-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-task-prerequisites-state-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-task-prerequisites-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-task-prerequisites-state-"));
   try {
     makeGitRoot(cwd);
-    initializeKxmProject(cwd, { projectId: "prj_01JTASKRUN0000000000000", projectName: "Task route" });
-    const projectFile = join(cwd, ".kxm", "project.yaml");
-    writeFileSync(projectFile, readFileSync(projectFile, "utf8").replace("defaultHarness: pi", "defaultHarness: claude"));
+    initializeKxmdProject(cwd, { projectId: "prj_01JTASKRUN0000000000000", projectName: "Task route" });
+    const projectFile = join(cwd, ".kxmd", "project.yaml");
+    writeFileSync(projectFile, readFileSync(projectFile, "utf8").replace("defaultHarness: opencode", "defaultHarness: claude"));
     for (const agentId of ["planner", "writer"]) {
-      const agentPath = join(cwd, ".kxm", "agents", `${agentId}.yaml`);
+      const agentPath = join(cwd, ".kxmd", "agents", `${agentId}.yaml`);
       const agent = parse(readFileSync(agentPath, "utf8"));
       delete agent.harness;
       writeFileSync(agentPath, stringify(agent));
     }
     const task = createTask(cwd, { title: "Inspect the bug", objective: "Inspect the bug without changing files" });
     const taskBefore = readFileSync(taskFilePath(cwd, task.id), "utf8");
-    const env = { KXM_STATE_HOME: stateRoot };
+    const env = { KXMD_STATE_HOME: stateRoot };
     let supervisorStarts = 0;
     kxmDriveCliSeams.ensureSupervisor = async () => {
       supervisorStarts += 1;
@@ -983,32 +983,32 @@ test("task run refuses unavailable live work before mutation and honors an execu
       assert.equal(failure.error, "run_execution_unavailable");
       assert.equal(failure.defaultHarness, "claude");
       assert.equal(failure.execution.status, "not_started");
-      assert(failure.execution.prerequisites.some((item) => item.field === "gates.test.argv" && item.detail.includes(".kxm/gates.yaml")));
-      assert(failure.execution.prerequisites.some((item) => item.field === "gates.test.argv" && item.detail.includes(".kxm/gates.yaml")));
+      assert(failure.execution.prerequisites.some((item) => item.field === "gates.test.argv" && item.detail.includes(".kxmd/gates.yaml")));
+      assert(failure.execution.prerequisites.some((item) => item.field === "gates.test.argv" && item.detail.includes(".kxmd/gates.yaml")));
       assert.equal(readFileSync(taskFilePath(cwd, task.id), "utf8"), taskBefore);
     }
     assert.equal(supervisorStarts, 0);
 
     // An unassigned task uses the configured project default, not a hard-coded "default".
     writeFileSync(projectFile, readFileSync(projectFile, "utf8").replace("defaultWorkflow: default", "defaultWorkflow: inspect"));
-    writeFileSync(join(cwd, ".kxm", "workflows", "inspect.yaml"), stringify({
-      schema: "kxm.workflow.v1", coordinator: "coordinator",
+    writeFileSync(join(cwd, ".kxmd", "workflows", "inspect.yaml"), stringify({
+      schema: "kxmd.workflow.v1", coordinator: "coordinator",
       steps: [{
         id: "inspect", kind: "agent", agent: "implementer", repositories: { control: "read" },
         on: { passed: { target: "$terminal", terminalStatus: "completed" }, failed: { target: "$terminal", terminalStatus: "failed" } },
       }],
     }));
-    writeFileSync(join(cwd, ".kxm", "models", "inspect-route.yaml"), stringify({
-      schema: "kxm.model.v2", id: "inspect-route", harness: "claude", model: "claude-sonnet-4-6", vendor: "anthropic", status: "admitted", permissions: ["read-only"],
+    writeFileSync(join(cwd, ".kxmd", "models", "inspect-route.yaml"), stringify({
+      schema: "kxmd.model.v2", id: "inspect-route", harness: "claude", model: "claude-sonnet-4-6", vendor: "anthropic", status: "admitted", permissions: ["read-only"],
     }));
-    writeFileSync(join(cwd, ".kxm", "roles", "writer.yaml"), stringify({
-      schema: "kxm.role.v2", id: "writer", purpose: "writer", permission: "edit", description: "Inspect route.", roster: [{ route: "inspect-route" }],
+    writeFileSync(join(cwd, ".kxmd", "roles", "writer.yaml"), stringify({
+      schema: "kxmd.role.v2", id: "writer", purpose: "writer", permission: "edit", description: "Inspect route.", roster: [{ route: "inspect-route" }],
     }));
-    writeFileSync(join(cwd, ".kxm", "agents", "implementer.yaml"), stringify({
-      schema: "kxm.agent.v1", purpose: "Inspect the issue", role: "writer", repositories: { control: "write" },
+    writeFileSync(join(cwd, ".kxmd", "agents", "implementer.yaml"), stringify({
+      schema: "kxmd.agent.v1", purpose: "Inspect the issue", role: "writer", repositories: { control: "write" },
     }));
-    writeFileSync(join(cwd, ".kxm", "routes.yaml"), stringify({
-      schema: "kxm.routes.v2", admitted: ["anthropic/claude-sonnet-4-6"], disabled: [], roles: {},
+    writeFileSync(join(cwd, ".kxmd", "routes.yaml"), stringify({
+      schema: "kxmd.routes.v2", admitted: ["anthropic/claude-sonnet-4-6"], disabled: [], roles: {},
     }));
     const dryRun = capture();
     assert.equal(await runCli(["task", "run", task.id, "--json", "--dry-run"], env, dryRun, cwd), 0);
@@ -1028,7 +1028,7 @@ test("task run refuses unavailable live work before mutation and honors an execu
     assert.equal(result.execution.status, "not_started");
     assert.equal(result.execution.defaultHarness, "claude");
     assert.deepEqual(result.execution.prerequisites, []);
-    assert.equal(result.execution.nextSteps.drive, "kxm runs drive run_taskroute --wait");
+    assert.equal(result.execution.nextSteps.drive, "kxmd runs drive run_taskroute --wait");
     assert.deepEqual(requests, ["POST /v1/runs"], "creation does not silently launch a paid harness");
     assert.equal(getTask(cwd, task.id)?.status, "todo", "created is not in progress");
   } finally {
@@ -1040,12 +1040,12 @@ test("task run refuses unavailable live work before mutation and honors an execu
 });
 
 test("harness list reports the current project default rather than the global fallback", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-harness-project-default-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-harness-project-default-"));
   try {
     makeGitRoot(cwd);
-    initializeKxmProject(cwd, { projectId: "prj_01JHARNESSDEFAULT0000000", projectName: "Harness default" });
-    const projectFile = join(cwd, ".kxm", "project.yaml");
-    writeFileSync(projectFile, readFileSync(projectFile, "utf8").replace("defaultHarness: pi", "defaultHarness: claude"));
+    initializeKxmdProject(cwd, { projectId: "prj_01JHARNESSDEFAULT0000000", projectName: "Harness default" });
+    const projectFile = join(cwd, ".kxmd", "project.yaml");
+    writeFileSync(projectFile, readFileSync(projectFile, "utf8").replace("defaultHarness: opencode", "defaultHarness: claude"));
     const output = capture();
     assert.equal(await runCli(["harness", "list", "--json"], { PATH: cwd, APPDATA: cwd, USERPROFILE: cwd }, output, cwd), 0);
     const inventory = JSON.parse(output.read().stdout) as { defaultHarness: string; harnesses: Array<{ id: string; default: boolean }> };
@@ -1057,25 +1057,25 @@ test("harness list reports the current project default rather than the global fa
     assert.equal(refused.read().stdout, "");
     const failure = JSON.parse(refused.read().stderr);
     assert.equal(failure.error, "harness_list_failed");
-    assert(failure.issues.some((issue: { file: string }) => issue.file === ".kxm/project.yaml"));
+    assert(failure.issues.some((issue: { file: string }) => issue.file === ".kxmd/project.yaml"));
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
 });
 
-test("kxm runs status prints a drive line and passes the receipt through JSON", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-run-status-cli-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-run-status-cli-state-"));
+test("kxmd runs status prints a drive line and passes the receipt through JSON", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-run-status-cli-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-run-status-cli-state-"));
   try {
     makeGitRoot(cwd);
-    initializeKxmProject(cwd, { projectId: "prj_01JSTATUSCLI000000000000", projectName: "Status CLI" });
+    initializeKxmdProject(cwd, { projectId: "prj_01JSTATUSCLI000000000000", projectName: "Status CLI" });
     spawnSync("git", ["-C", cwd, "add", "-A"], { windowsHide: true });
     spawnSync("git", ["-C", cwd, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--quiet", "-m", "init"], { windowsHide: true });
 
     const handle = { runtimeId: "rtm_statuscli", port: 9, token: "tok", started: true as const };
     kxmDriveCliSeams.ensureSupervisor = async () => handle;
     const receipt = {
-      schema: "kxm.drive-receipt.v1",
+      schema: "kxmd.drive-receipt.v1",
       driveId: "drv_0123456789abcdef01234567",
       runId: "run_statuscli",
       settlement: { kind: "terminal", status: "completed", reason: "" },
@@ -1100,7 +1100,7 @@ test("kxm runs status prints a drive line and passes the receipt through JSON", 
     };
     kxmDriveCliSeams.runtimeRequest = async () => body;
     const driveRuntime = (json: boolean, io: CliIo): Runtime => ({
-      env: { ...process.env, KXM_STATE_HOME: stateRoot },
+      env: { ...process.env, KXMD_STATE_HOME: stateRoot },
       io,
       cwd,
       json,
@@ -1108,28 +1108,28 @@ test("kxm runs status prints a drive line and passes the receipt through JSON", 
       dirs: {
         workdir: cwd,
         workspace: cwd,
-        config: join(cwd, ".kxm"),
-        logs: join(cwd, ".kxm", "logs"),
-        assets: join(cwd, ".kxm", "assets"),
+        config: join(cwd, ".kxmd"),
+        logs: join(cwd, ".kxmd", "logs"),
+        assets: join(cwd, ".kxmd", "assets"),
         state: stateRoot,
       },
       serverUrl: "http://127.0.0.1",
       fetchImpl: fetch,
     });
     const jsonOk = capture();
-    assert.equal(await cmdKxmRunStatus(driveRuntime(true, jsonOk), "run_statuscli"), 0);
+    assert.equal(await cmdKxmdRunStatus(driveRuntime(true, jsonOk), "run_statuscli"), 0);
     const jsonPayload = JSON.parse(jsonOk.read().stdout) as { ok: boolean; drive: { receipt: unknown; verified: boolean } };
     assert.equal(jsonPayload.ok, true);
     assert.deepEqual(jsonPayload.drive.receipt, receipt);
     assert.equal(jsonPayload.drive.verified, true);
     const textOk = capture();
-    assert.equal(await cmdKxmRunStatus(driveRuntime(false, textOk), "run_statuscli"), 0);
+    assert.equal(await cmdKxmdRunStatus(driveRuntime(false, textOk), "run_statuscli"), 0);
     assert.match(textOk.read().stdout, /drive drv_0123456789abcdef01234567: completed \(receipt verified\)/);
 
     const cancelledReasons = ["budget_run_duration", "operator_cancel", "runtime_shutdown"] as const;
     for (const reason of cancelledReasons) {
       const cancelledReceipt = {
-        schema: "kxm.drive-receipt.v1",
+        schema: "kxmd.drive-receipt.v1",
         driveId: "drv_0123456789abcdef01234567",
         runId: "run_statuscli",
         settlement: { kind: "terminal", status: "cancelled", reason },
@@ -1144,12 +1144,12 @@ test("kxm runs status prints a drive line and passes the receipt through JSON", 
       };
       kxmDriveCliSeams.runtimeRequest = async () => cancelledBody;
       const jsonCancelled = capture();
-      assert.equal(await cmdKxmRunStatus(driveRuntime(true, jsonCancelled), "run_statuscli"), 0);
+      assert.equal(await cmdKxmdRunStatus(driveRuntime(true, jsonCancelled), "run_statuscli"), 0);
       const jsonCancelledPayload = JSON.parse(jsonCancelled.read().stdout) as { ok: boolean; drive: { receipt: unknown } };
       assert.equal(jsonCancelledPayload.ok, true);
       assert.deepEqual(jsonCancelledPayload.drive.receipt, cancelledReceipt);
       const textCancelled = capture();
-      assert.equal(await cmdKxmRunStatus(driveRuntime(false, textCancelled), "run_statuscli"), 0);
+      assert.equal(await cmdKxmdRunStatus(driveRuntime(false, textCancelled), "run_statuscli"), 0);
       const cancelledText = textCancelled.read().stdout;
       assert.match(cancelledText, new RegExp(`run run_statuscli: cancelled \\(${reason}\\)`));
       assert.match(cancelledText, new RegExp(`drive drv_0123456789abcdef01234567: cancelled \\(${reason}\\)`));
@@ -1175,7 +1175,7 @@ test("kxm runs status prints a drive line and passes the receipt through JSON", 
     };
     kxmDriveCliSeams.runtimeRequest = async () => cancellingBody;
     const textCancelling = capture();
-    assert.equal(await cmdKxmRunStatus(driveRuntime(false, textCancelling), "run_statuscli"), 0);
+    assert.equal(await cmdKxmdRunStatus(driveRuntime(false, textCancelling), "run_statuscli"), 0);
     assert.match(textCancelling.read().stdout, /run run_statuscli: cancelling \(attempt att_0123456789abcdef0123456789abcdef, attempt_unreconciled\)/);
   } finally {
     delete kxmDriveCliSeams.ensureSupervisor;
@@ -1185,18 +1185,18 @@ test("kxm runs status prints a drive line and passes the receipt through JSON", 
   }
 });
 
-test("kxm runs receipt prints the newest settlement and lists with --all", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-run-receipt-cli-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-run-receipt-cli-state-"));
+test("kxmd runs receipt prints the newest settlement and lists with --all", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-run-receipt-cli-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-run-receipt-cli-state-"));
   try {
     makeGitRoot(cwd);
-    initializeKxmProject(cwd, { projectId: "prj_01JRECEIPTCLI00000000000", projectName: "Receipt CLI" });
+    initializeKxmdProject(cwd, { projectId: "prj_01JRECEIPTCLI00000000000", projectName: "Receipt CLI" });
     spawnSync("git", ["-C", cwd, "add", "-A"], { windowsHide: true });
     spawnSync("git", ["-C", cwd, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--quiet", "-m", "init"], { windowsHide: true });
 
     const handle = { runtimeId: "rtm_receiptcli", port: 9, token: "tok", started: true as const };
     kxmDriveCliSeams.ensureSupervisor = async () => handle;
-    const env = { KXM_STATE_HOME: stateRoot };
+    const env = { KXMD_STATE_HOME: stateRoot };
     const newest = {
       driveId: "drv_bbbbbbbbbbbbbbbbbbbbbbbb",
       settlement: { kind: "terminal", status: "completed", reason: "" },
@@ -1245,18 +1245,18 @@ test("kxm runs receipt prints the newest settlement and lists with --all", async
   }
 });
 
-test("kxm runs drive --wait exits 0 only for a verified completed receipt", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-run-drive-wait-cli-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-run-drive-wait-cli-state-"));
+test("kxmd runs drive --wait exits 0 only for a verified completed receipt", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-run-drive-wait-cli-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-run-drive-wait-cli-state-"));
   try {
     makeGitRoot(cwd);
-    initializeKxmProject(cwd, { projectId: "prj_01JDRIVEWAITCLI000000000", projectName: "Drive Wait CLI" });
+    initializeKxmdProject(cwd, { projectId: "prj_01JDRIVEWAITCLI000000000", projectName: "Drive Wait CLI" });
     spawnSync("git", ["-C", cwd, "add", "-A"], { windowsHide: true });
     spawnSync("git", ["-C", cwd, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--quiet", "-m", "init"], { windowsHide: true });
 
     const handle = { runtimeId: "rtm_drivewaitcli", port: 9, token: "tok", started: true as const };
     kxmDriveCliSeams.ensureSupervisor = async () => handle;
-    const env = { KXM_STATE_HOME: stateRoot };
+    const env = { KXMD_STATE_HOME: stateRoot };
     const accepted = {
       ok: true,
       status: "accepted",
@@ -1318,11 +1318,11 @@ test("kxm runs drive --wait exits 0 only for a verified completed receipt", asyn
   }
 });
 
-test("kxm run and runtime commands cover workspace, project, and dry-run branches", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-run-cli-branches-"));
-  const noProject = mkdtempSync(join(tmpdir(), "kxm-run-cli-noproject-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-run-cli-branches-state-"));
-  const env = { KXM_STATE_HOME: stateRoot };
+test("kxmd run and runtime commands cover workspace, project, and dry-run branches", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-run-cli-branches-"));
+  const noProject = mkdtempSync(join(tmpdir(), "kxmd-run-cli-noproject-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-run-cli-branches-state-"));
+  const env = { KXMD_STATE_HOME: stateRoot };
   try {
     makeGitRoot(noProject);
     const workspaceIo = capture();
@@ -1341,7 +1341,7 @@ test("kxm run and runtime commands cover workspace, project, and dry-run branche
     }
 
     makeGitRoot(cwd);
-    initializeKxmProject(cwd, { projectId: "prj_01JRUNBRANCH000000000000", projectName: "Run Branches" });
+    initializeKxmdProject(cwd, { projectId: "prj_01JRUNBRANCH000000000000", projectName: "Run Branches" });
     spawnSync("git", ["-C", cwd, "add", "-A"], { windowsHide: true });
     spawnSync("git", ["-C", cwd, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--quiet", "-m", "init"], { windowsHide: true });
 
@@ -1367,7 +1367,7 @@ test("kxm run and runtime commands cover workspace, project, and dry-run branche
     assert.equal(await runCli(["runtime", "stop", "--json"], env, stopNotRunningIo, cwd), 0);
     assert.match(stopNotRunningIo.read().stdout, /"stopped":false/);
 
-    // Exercise the KxmConfigError catch branches on each run command.
+    // Exercise the KxmdConfigError catch branches on each run command.
     const missingRunIo = capture();
     assert.equal(await runCli(["runs", "cancel", "run_00000000000000000000000000000000", "--json"], env, missingRunIo, cwd), 1);
     assert.match(missingRunIo.read().stderr, /run_unknown|run_cancel_failed/);
@@ -1376,9 +1376,9 @@ test("kxm run and runtime commands cover workspace, project, and dry-run branche
     assert.equal(await runCli(["runs", "status", "run_00000000000000000000000000000000", "--json"], env, missingStatusIo, cwd), 1);
     assert.match(missingStatusIo.read().stderr, /run_unknown|run_status_failed/);
 
-    const projectFile = join(cwd, ".kxm", "project.yaml");
+    const projectFile = join(cwd, ".kxmd", "project.yaml");
     const projectYaml = readFileSync(projectFile, "utf8");
-    writeFileSync(projectFile, "schema: kxm.project.v1\n", "utf8");
+    writeFileSync(projectFile, "schema: kxmd.project.v1\n", "utf8");
     const brokenRunIo = capture();
     assert.equal(await runCli(["run", "default", "--json"], env, brokenRunIo, cwd), 1);
     assert.match(brokenRunIo.read().stderr, /run_failed|schema_/);
@@ -1395,13 +1395,13 @@ test("kxm run and runtime commands cover workspace, project, and dry-run branche
   }
 });
 
-import { kxmSupervisorStatus } from "../../plugins/kxm/src/runtime-supervisor.ts";
+import { kxmdSupervisorStatus } from "../../plugins/kxmd/src/runtime-supervisor.ts";
 
 async function waitForSupervisorExit(env: NodeJS.ProcessEnv): Promise<void> {
-  const paths = kxmRuntimePaths({ env });
+  const paths = kxmdRuntimePaths({ env });
   const deadline = Date.now() + 15_000;
   while (Date.now() < deadline) {
-    const status = kxmSupervisorStatus(paths);
+    const status = kxmdSupervisorStatus(paths);
     const pid = status.pid;
     const pidAlive = pid !== undefined && (() => {
       try { process.kill(pid, 0); return true; } catch { return false; }
@@ -1424,13 +1424,13 @@ function rmWithRetry(path: string): void {
   }
 }
 
-test("kxm trust diff and check classify expansions against HEAD", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-trust-cli-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-trust-cli-state-"));
-  const env = { KXM_STATE_HOME: stateRoot };
+test("kxmd trust diff and check classify expansions against HEAD", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-trust-cli-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-trust-cli-state-"));
+  const env = { KXMD_STATE_HOME: stateRoot };
   try {
     makeGitRoot(cwd);
-    initializeKxmProject(cwd, { projectId: "prj_01JTRUSTCLI00000000000000", projectName: "Trust CLI" });
+    initializeKxmdProject(cwd, { projectId: "prj_01JTRUSTCLI00000000000000", projectName: "Trust CLI" });
     spawnSync("git", ["-C", cwd, "add", "-A"], { windowsHide: true });
     const commit = spawnSync("git", ["-C", cwd, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--quiet", "-m", "init"], { windowsHide: true });
     assert.equal(commit.status, 0, commit.stderr as unknown as string);
@@ -1449,7 +1449,7 @@ test("kxm trust diff and check classify expansions against HEAD", async () => {
     assert.equal(await runCli(["trust", "diff", "--json"], env, cleanDiffIo, cwd), 0);
     assert.equal((JSON.parse(cleanDiffIo.read().stdout) as { changes: unknown[] }).changes.length, 0);
 
-    const agentFile = join(cwd, ".kxm", "agents", "planner.yaml");
+    const agentFile = join(cwd, ".kxmd", "agents", "planner.yaml");
     writeFileSync(agentFile, readFileSync(agentFile, "utf8").replace("network: provider-only", "network: host"), "utf8");
     const expandedIo = capture();
     assert.equal(await runCli(["trust", "check", "--json"], env, expandedIo, cwd), 1);
@@ -1460,7 +1460,7 @@ test("kxm trust diff and check classify expansions against HEAD", async () => {
     };
     assert.equal(expanded.ok, false);
     assert.equal(expanded.requiresReview, true);
-    assert(expanded.changes.some((change) => change.field === "network" && change.direction === "expansion" && change.resource === ".kxm/agents/planner.yaml"));
+    assert(expanded.changes.some((change) => change.field === "network" && change.direction === "expansion" && change.resource === ".kxmd/agents/planner.yaml"));
 
     const expandedTextIo = capture();
     assert.equal(await runCli(["trust", "check"], env, expandedTextIo, cwd), 1);
@@ -1486,15 +1486,15 @@ test("init and validate work in an isolated workspace", async () => {
     assert.equal(existsSync(join(isolated, "config", "agents.json")), false, "consumer workspace must not copy the package dogfood roster");
 
     writeFileSync(join(isolated, "config", "agents.json"), JSON.stringify({
-      schema: "kxm.agents.v1",
+      schema: "kxmd.agents.v1",
       agents: [{ name: "planner", kind: "agent", driver: "ai", purpose: "plans" }],
     }));
     writeFileSync(join(isolated, "config", "gates.json"), JSON.stringify({
-      schema: "kxm.gates.v1",
+      schema: "kxmd.gates.v1",
       gates: [{ name: "validate", kind: "gate", driver: "code", purpose: "validates" }],
     }));
     mkdirSync(join(isolated, "state"), { recursive: true });
-    const database = new DatabaseSync(join(isolated, "state", "kxm.db"));
+    const database = new DatabaseSync(join(isolated, "state", "kxmd.db"));
     try {
       database.exec("CREATE TABLE agents (record TEXT NOT NULL); CREATE TABLE messages (record TEXT NOT NULL); CREATE TABLE workflow_runs (record TEXT NOT NULL); CREATE TABLE workflow_journal (category TEXT, record TEXT NOT NULL);");
       database.prepare("INSERT INTO workflow_runs(record) VALUES (?)").run(JSON.stringify({
@@ -1537,7 +1537,7 @@ test("init and validate work in an isolated workspace", async () => {
     const briefIo = capture();
     assert.equal(await runCli(["session", "--json", "--workspace", isolated, "brief"], {}, briefIo, cwd), 0);
     const briefOut = briefIo.read().stdout;
-    assert.match(briefOut, /"schema":"kxm\.session-brief\.v1"/);
+    assert.match(briefOut, /"schema":"kxmd\.session-brief\.v1"/);
     assert.match(briefOut, /run_brief1/);
     assert.match(briefOut, /Hub local session brief/);
     assert.doesNotMatch(briefOut, /SECRET BODY MUST NOT LOAD/);
@@ -1549,7 +1549,7 @@ test("init and validate work in an isolated workspace", async () => {
     const briefTextStatus = capture();
     assert.equal(await runCli(["session", "--workspace", isolated, "brief", "--status"], {}, briefTextStatus, cwd), 0);
     const statusText = briefTextStatus.read().stdout.trim();
-    assert.match(statusText, /^kxm · hub:off/);
+    assert.match(statusText, /^kxmd · hub:off/);
     assert.ok(statusText.length <= 80);
 
     const tokenIo = capture();
@@ -1559,14 +1559,14 @@ test("init and validate work in an isolated workspace", async () => {
       schema: string;
       toolPolicy?: { preset?: string };
     };
-    assert.equal(tokenPayload.schema, "kxm.session-token.v1");
+    assert.equal(tokenPayload.schema, "kxmd.session-token.v1");
     assert.equal(tokenPayload.toolPolicy?.preset, "operator");
 
     const sessionIo = capture();
     assert.equal(await runCli([
       "session", "--json", "--workspace", isolated, "start", "--id", "review-1", "--mix", "planner,validate",
     ], {}, sessionIo, cwd), 0);
-    assert.match(sessionIo.read().stdout, /"schema":"kxm.session.v1"/);
+    assert.match(sessionIo.read().stdout, /"schema":"kxmd.session.v1"/);
     assert.equal(existsSync(join(isolated, "assets", "sessions", "review-1", "session.json")), true);
 
   } finally {
@@ -1606,7 +1606,7 @@ test("hub and worker dry-run do not spawn, and live hub uses the injected spawne
     "vendor/secondary,vendor/tertiary",
     "--fresh-start",
     "--tools",
-    "read,grep,kxm_fanout",
+    "read,grep,kxmd_fanout",
     "--session-isolation",
     "workflow",
   ], {}, {
@@ -1616,23 +1616,23 @@ test("hub and worker dry-run do not spawn, and live hub uses the injected spawne
       return 0;
     },
   }), 0);
-  assert.equal(workerEnv?.KXM_WORKER_MODEL, "vendor/primary");
-  assert.equal(workerEnv?.KXM_WORKER_FALLBACK_MODELS, "vendor/secondary,vendor/tertiary");
-  assert.equal(workerEnv?.KXM_WORKER_INITIAL_CONTINUE, "false");
-  assert.equal(workerEnv?.KXM_WORKER_TOOLS, "read,grep,kxm_fanout");
-  assert.equal(workerEnv?.KXM_WORKER_SESSION_ISOLATION, "workflow");
+  assert.equal(workerEnv?.KXMD_WORKER_MODEL, "vendor/primary");
+  assert.equal(workerEnv?.KXMD_WORKER_FALLBACK_MODELS, "vendor/secondary,vendor/tertiary");
+  assert.equal(workerEnv?.KXMD_WORKER_INITIAL_CONTINUE, "false");
+  assert.equal(workerEnv?.KXMD_WORKER_TOOLS, "read,grep,kxmd_fanout");
+  assert.equal(workerEnv?.KXMD_WORKER_SESSION_ISOLATION, "workflow");
 
   let compatibilityEnv: NodeJS.ProcessEnv | undefined;
   assert.equal(await runCli([
     "agent", "worker", "--name", "legacy", "--project", "product",
-  ], { KXM_WORKER_SESSION_ISOLATION: "off" }, {
+  ], { KXMD_WORKER_SESSION_ISOLATION: "off" }, {
     ...capture(),
     spawnWorker: (environment) => {
       compatibilityEnv = environment;
       return 0;
     },
   }), 0);
-  assert.equal(compatibilityEnv?.KXM_WORKER_SESSION_ISOLATION, "off");
+  assert.equal(compatibilityEnv?.KXMD_WORKER_SESSION_ISOLATION, "off");
 
   let defaultEnv: NodeJS.ProcessEnv | undefined;
   assert.equal(await runCli([
@@ -1644,7 +1644,7 @@ test("hub and worker dry-run do not spawn, and live hub uses the injected spawne
       return 0;
     },
   }), 0);
-  assert.equal(defaultEnv?.KXM_WORKER_SESSION_ISOLATION, "off");
+  assert.equal(defaultEnv?.KXMD_WORKER_SESSION_ISOLATION, "off");
 
   const invalidIsolation = capture();
   assert.equal(await runCli([
@@ -1653,7 +1653,7 @@ test("hub and worker dry-run do not spawn, and live hub uses the injected spawne
   assert.match(invalidIsolation.read().stderr, /must be workflow or off/);
 });
 
-test("kxm dash defaults to the current project instead of a vendor-specific project", async () => {
+test("kxmd dash defaults to the current project instead of a vendor-specific project", async () => {
   const cwd = mkdtempSync(join(tmpdir(), "generic-product-"));
   const requested: string[] = [];
   try {
@@ -1692,7 +1692,7 @@ test("stop, signal, status, and help cover the remaining command contract", asyn
     const stopDry = capture();
     assert.equal(await runCli(["hub", "--json", "--dry-run", "stop"], {}, stopDry, cwd), 0);
     const improve = capture();
-    assert.equal(await runCli(["improve", "--json", "--workspace", cwd], { KXM_USER_CONFIG_DIR: cwd, KXM_STATE_HOME: cwd }, improve, cwd), 0);
+    assert.equal(await runCli(["improve", "--json", "--workspace", cwd], { KXMD_USER_CONFIG_DIR: cwd, KXMD_STATE_HOME: cwd }, improve, cwd), 0);
     const improveResult = JSON.parse(improve.read().stdout) as { command: string; path: string; events: number };
     assert.equal(improveResult.command, "improve");
     assert.equal(improveResult.events, 0);
@@ -1741,7 +1741,7 @@ test("stop, signal, status, and help cover the remaining command contract", asyn
     const signalDry = capture();
     assert.equal(await runCli(
       ["gate", "--json", "--dry-run", "signal", "run_1", "key", "passed", "ok"],
-      { KXM_WORKFLOW_ID: "wf", KXM_WORKFLOW_SIGNAL_SECRET: "signal-secret-16chars" },
+      { KXMD_WORKFLOW_ID: "wf", KXMD_WORKFLOW_SIGNAL_SECRET: "signal-secret-16chars" },
       signalDry,
       cwd,
     ), 0);
@@ -1750,12 +1750,12 @@ test("stop, signal, status, and help cover the remaining command contract", asyn
     const signalDeliveryIds: string[] = [];
     assert.equal(await runCli(
       ["gate", "--json", "signal", "run_1", "key", "passed", "ok", " Local   Review =artifact.md", "GitHub.Check:CI=https://ci.example/1"],
-      { KXM_WORKFLOW_ID: "wf", KXM_WORKFLOW_SIGNAL_SECRET: "signal-secret-16chars" },
+      { KXMD_WORKFLOW_ID: "wf", KXMD_WORKFLOW_SIGNAL_SECRET: "signal-secret-16chars" },
       {
         ...signalLive,
         fetchImpl: async (_input, init) => {
           signalBody = String(init?.body ?? "");
-          signalDeliveryIds.push(new Headers(init?.headers).get("x-kxm-delivery-id") ?? "");
+          signalDeliveryIds.push(new Headers(init?.headers).get("x-kxmd-delivery-id") ?? "");
           return new Response(JSON.stringify({ duplicate: false }), { status: 202 });
         },
       },
@@ -1767,11 +1767,11 @@ test("stop, signal, status, and help cover the remaining command contract", asyn
     });
     assert.equal(await runCli(
       ["gate", "--json", "signal", "run_1", "key", "failed", "retry required"],
-      { KXM_WORKFLOW_ID: "wf", KXM_WORKFLOW_SIGNAL_SECRET: "signal-secret-16chars" },
+      { KXMD_WORKFLOW_ID: "wf", KXMD_WORKFLOW_SIGNAL_SECRET: "signal-secret-16chars" },
       {
         ...capture(),
         fetchImpl: async (_input, init) => {
-          signalDeliveryIds.push(new Headers(init?.headers).get("x-kxm-delivery-id") ?? "");
+          signalDeliveryIds.push(new Headers(init?.headers).get("x-kxmd-delivery-id") ?? "");
           return new Response(JSON.stringify({ duplicate: false }), { status: 202 });
         },
       },
@@ -1790,11 +1790,11 @@ test("live workflow start is signed and smoke skips without opt-in", async () =>
   const start = capture();
   let signature = "";
   assert.equal(await runCli(["workflow", "--json", "start", "wf", "--payload", "{\"task\":\"TASK-1\"}", "--delivery-id", "cli-1"], {
-    KXM_WORKFLOW_SECRET: "workflow-secret-16chars",
+    KXMD_WORKFLOW_SECRET: "workflow-secret-16chars",
   }, {
     ...start,
     fetchImpl: async (_input, init) => {
-      signature = new Headers(init?.headers).get("x-kxm-signature") ?? "";
+      signature = new Headers(init?.headers).get("x-kxmd-signature") ?? "";
       return new Response(JSON.stringify({ run: { id: "run_cli" }, runId: "run_cli", duplicate: false }), { status: 202 });
     },
   }), 0);
@@ -1803,7 +1803,7 @@ test("live workflow start is signed and smoke skips without opt-in", async () =>
 });
 
 test("release workflow retries reuse one explicit delivery identifier", () => {
-  const launcher = readFileSync(resolve(".kxm/assets/run-provenance-workflow.ps1"), "utf8");
+  const launcher = readFileSync(resolve(".kxmd/assets/run-provenance-workflow.ps1"), "utf8");
   assert.match(launcher, /\$startDeliveryId\s*=\s*"provenance-release-\$\(\[Guid\]::NewGuid\(\)\.ToString\('N'\)\)"/);
   assert.match(launcher, /workflow start provenance-review[\s\S]*?--delivery-id \$startDeliveryId/);
   assert.equal((launcher.match(/--delivery-id \$startDeliveryId/g) ?? []).length, 1);
@@ -1816,28 +1816,28 @@ test("release workflow retries reuse one explicit delivery identifier", () => {
   assert.match(review.instructions, /timeoutMs to 120000/);
   assert.match(review.instructions, /provenance-review:<runId>:review:<attempt>/);
   assert.match(review.instructions, /Treat every returned messageId as the durable handle/);
-  assert.match(review.instructions, /kxm_get to verify each stored message has the exact run, stage, requirement, and attempt binding/);
-  assert.match(review.instructions, /kxm_await with that messageId and timeoutMs 60000 \(its maximum\)/);
+  assert.match(review.instructions, /kxmd_get to verify each stored message has the exact run, stage, requirement, and attempt binding/);
+  assert.match(review.instructions, /kxmd_await with that messageId and timeoutMs 60000 \(its maximum\)/);
   assert.match(review.instructions, /repeat the exact fanout parameters/);
   assert.match(launcher, /toolTimeoutMs = 180000/);
   assert.match(launcher, /fanoutTimeoutMs = 120000/);
 });
 
 test("cli hub commands fall back to the persisted hub env project token", async () => {
-  const stateHome = mkdtempSync(join(tmpdir(), "kxm-cli-auth-project-"));
+  const stateHome = mkdtempSync(join(tmpdir(), "kxmd-cli-auth-project-"));
   try {
     writeFileSync(join(stateHome, "hub-env.json"), JSON.stringify({
-      schema: "kxm.hub-env.v1",
+      schema: "kxmd.hub-env.v1",
       createdAt: "2026-09-16T00:00:00.000Z",
       authToken: "persisted-admin-token",
-      projectTokens: { kxm: "persisted-project-token" },
+      projectTokens: { kxmd: "persisted-project-token" },
     }));
     const io = capture();
     const authorizations: string[] = [];
     const code = await runCli(["peer", "inbox", "--json"], {
-      KXM_PROJECT: "kxm",
-      KXM_STATE_HOME: stateHome,
-      KXM_SERVER_URL: "http://127.0.0.1:7331",
+      KXMD_PROJECT: "kxmd",
+      KXMD_STATE_HOME: stateHome,
+      KXMD_SERVER_URL: "http://127.0.0.1:7331",
     }, {
       ...io,
       fetchImpl: async (input, init) => {
@@ -1858,13 +1858,13 @@ test("cli hub commands fall back to the persisted hub env project token", async 
   }
 });
 
-test("kxm peer inbox lists a request queued for a durable CLI agent name", async (context) => {
+test("kxmd peer inbox lists a request queued for a durable CLI agent name", async (context) => {
   const mesh = await createTestMesh(context);
   const env = {
-    KXM_SERVER_URL: mesh.address.url,
-    KXM_AUTH_TOKEN: mesh.token,
-    KXM_PROJECT: "test-project",
-    KXM_AGENT_NAME: "codex",
+    KXMD_SERVER_URL: mesh.address.url,
+    KXMD_AUTH_TOKEN: mesh.token,
+    KXMD_PROJECT: "test-project",
+    KXMD_AGENT_NAME: "codex",
   };
   const inbox = async () => {
     const io = capture();
@@ -1892,10 +1892,10 @@ test("kxm peer inbox lists a request queued for a durable CLI agent name", async
 });
 
 test("cli agent commands never register with the persisted admin token", async () => {
-  const stateHome = mkdtempSync(join(tmpdir(), "kxm-cli-auth-admin-"));
+  const stateHome = mkdtempSync(join(tmpdir(), "kxmd-cli-auth-admin-"));
   try {
     writeFileSync(join(stateHome, "hub-env.json"), JSON.stringify({
-      schema: "kxm.hub-env.v1",
+      schema: "kxmd.hub-env.v1",
       createdAt: "2026-09-16T00:00:00.000Z",
       authToken: "persisted-admin-token",
       projectTokens: { "other-project": "other-project-token" },
@@ -1903,9 +1903,9 @@ test("cli agent commands never register with the persisted admin token", async (
     const io = capture();
     const requests: string[] = [];
     const code = await runCli(["peer", "list", "--json"], {
-      KXM_PROJECT: "kxm",
-      KXM_STATE_HOME: stateHome,
-      KXM_SERVER_URL: "http://127.0.0.1:7331",
+      KXMD_PROJECT: "kxmd",
+      KXMD_STATE_HOME: stateHome,
+      KXMD_SERVER_URL: "http://127.0.0.1:7331",
     }, {
       ...io,
       fetchImpl: async (input) => {
@@ -1917,10 +1917,10 @@ test("cli agent commands never register with the persisted admin token", async (
     assert.equal(code, 2, `${out.stderr}\n${out.stdout}`);
     const refusal = JSON.parse(out.stderr) as Record<string, unknown>;
     assert.equal(refusal.error, "project_token_missing");
-    assert.equal(refusal.project, "kxm");
+    assert.equal(refusal.project, "kxmd");
     assert.equal(refusal.nextAction, "configure_hub_project");
     assert.equal(refusal.projectSource, "env");
-    assert.match(String(refusal.detail), /no project token for project kxm/);
+    assert.match(String(refusal.detail), /no project token for project kxmd/);
     assert.doesNotMatch(`${out.stdout}${out.stderr}`, /persisted-admin-token|other-project-token/);
     assert.deepEqual(requests, [], "no hub request may carry a borrowed credential");
   } finally {
@@ -1944,8 +1944,8 @@ test("workflow degradation approval is an explicit admin command", async () => {
     "--reason",
     "one configured peer is unavailable",
   ], {
-    KXM_AUTH_TOKEN: "admin-secret-token",
-    KXM_SERVER_URL: "http://127.0.0.1:7331",
+    KXMD_AUTH_TOKEN: "admin-secret-token",
+    KXMD_SERVER_URL: "http://127.0.0.1:7331",
   }, {
     ...io,
     fetchImpl: async (input, init) => {
@@ -1975,8 +1975,8 @@ test("github watch dry-run does not leak tokens", async () => {
   const code = await runCli(
     ["gate", "--json", "--dry-run", "github", "watch", "--run-id", "run_1", "--stage-id", "review", "--signal-key", "k", "--repo", "acme/app", "--pr", "1"],
     {
-      KXM_WORKFLOW_ID: "wf",
-      KXM_WORKFLOW_SIGNAL_SECRET: "signal-secret-16chars",
+      KXMD_WORKFLOW_ID: "wf",
+      KXMD_WORKFLOW_SIGNAL_SECRET: "signal-secret-16chars",
       GITHUB_TOKEN: "ghs_should_not_appear",
     },
     {
@@ -2026,7 +2026,7 @@ test("retrospective export writes proposed artifacts", async () => {
     const input = join(cwd, "snapshot.json");
     writeFileSync(input, JSON.stringify(snapshot));
     const io = capture();
-    const workspace = join(cwd, ".kxm");
+    const workspace = join(cwd, ".kxmd");
     const code = await runCli(["workflow", "--json", "--workspace", workspace, "export", "run_cli", "--input", input, "--out-dir", join(workspace, "assets", "retrospectives")], {}, io, cwd);
     assert.equal(code, 0, io.read().stdout);
     assert.match(io.read().stdout, /"reviewDecision":"proposed"/);
@@ -2040,8 +2040,8 @@ test("retrospective export writes proposed artifacts", async () => {
 
 test("workflow list/get use local SQLite state and redact configured secret values", async () => {
   const cwd = mkdtempSync(join(tmpdir(), "pi-mesh-cli-state-"));
-  const stateDir = join(cwd, ".kxm", "state");
-  const dataPath = join(stateDir, "kxm.db");
+  const stateDir = join(cwd, ".kxmd", "state");
+  const dataPath = join(stateDir, "kxmd.db");
   try {
     mkdirSync(stateDir, { recursive: true });
     const database = new DatabaseSync(dataPath);
@@ -2061,7 +2061,7 @@ test("workflow list/get use local SQLite state and redact configured secret valu
     }));
     database.prepare("INSERT INTO workflow_journal (run_id, record) VALUES (?, ?)").run("run_local", JSON.stringify({ id: "journal_1", runId: "run_local", summary: "safe evidence" }));
     database.close();
-    const env = { KXM_DATA_PATH: dataPath, KXM_TEST_SECRET: "exact-secret-value" };
+    const env = { KXMD_DATA_PATH: dataPath, KXMD_TEST_SECRET: "exact-secret-value" };
     const list = capture();
     assert.equal(await runCli(["workflow", "--json", "list"], env, list, cwd), 0);
     assert.match(list.read().stdout, /run_local/);
@@ -2090,14 +2090,14 @@ test("invalid and unavailable operator commands fail safely with stable exit cod
     assert.equal(await runCli(["hub", "--json", "stop"], {}, capture(), cwd), 1);
     assert.equal(await runCli(["workflow", "--json", "get"], {}, capture(), cwd), 2);
     assert.equal(await runCli(["gate", "--json", "degrade", "run_1", "review"], {}, capture(), cwd), 2);
-    assert.equal(await runCli(["workflow", "--json", "start", "wf", "--payload", "[]"], { KXM_WORKFLOW_SECRET: "workflow-secret-16chars" }, capture(), cwd), 2);
-    assert.equal(await runCli(["workflow", "--json", "--dry-run", "start", "wf", "--payload", "{}"], { KXM_WORKFLOW_SECRET: "workflow-secret-16chars" }, capture(), cwd), 0);
+    assert.equal(await runCli(["workflow", "--json", "start", "wf", "--payload", "[]"], { KXMD_WORKFLOW_SECRET: "workflow-secret-16chars" }, capture(), cwd), 2);
+    assert.equal(await runCli(["workflow", "--json", "--dry-run", "start", "wf", "--payload", "{}"], { KXMD_WORKFLOW_SECRET: "workflow-secret-16chars" }, capture(), cwd), 0);
     assert.equal(await runCli(["gate", "--json", "signal"], {}, capture(), cwd), 2);
     assert.equal(await runCli(["gate", "--json", "signal", "run_1", "key", "invalid", "summary"], {}, capture(), cwd), 2);
     assert.equal(await runCli(["gate", "--json", "signal", "run_1", "key", "passed", "summary"], {}, capture(), cwd), 2);
     assert.equal(await runCli(
       ["gate", "--json", "signal", "run_1", "key", "passed", "summary", "Review=one", " review =two"],
-      { KXM_WORKFLOW_ID: "wf", KXM_WORKFLOW_SIGNAL_SECRET: "signal-secret-16chars" },
+      { KXMD_WORKFLOW_ID: "wf", KXMD_WORKFLOW_SIGNAL_SECRET: "signal-secret-16chars" },
       capture(),
       cwd,
     ), 2);
@@ -2113,7 +2113,7 @@ test("invalid and unavailable operator commands fail safely with stable exit cod
 });
 
 test("hub stop recovers an orphaned hub server whose wrapper died", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-cli-orphan-stop-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-cli-orphan-stop-"));
   const stateDir = join(cwd, "state");
   mkdirSync(stateDir, { recursive: true });
   // A real long-lived process stands in for the orphaned hub server child.
@@ -2157,10 +2157,10 @@ test("hub stop recovers an orphaned hub server whose wrapper died", async () => 
   }
 });
 
-test("kxm explain inspects prompt context footprint and projected cost", async () => {
+test("kxmd explain inspects prompt context footprint and projected cost", async () => {
   const io = capture();
   assert.equal(await runCli(["explain", "--mode", "coder", "--domains", "git,database", "--model", "grok/grok-4.6"], {}, io), 0);
-  assert.match(io.read().stdout, /KXM PRE-FLIGHT CONTEXT EXPLAIN/);
+  assert.match(io.read().stdout, /KXMD PRE-FLIGHT CONTEXT EXPLAIN/);
   assert.match(io.read().stdout, /Major Mode:\s+coder/);
   assert.match(io.read().stdout, /git, database/);
 
@@ -2172,7 +2172,7 @@ test("kxm explain inspects prompt context footprint and projected cost", async (
   assert.equal(parsed.majorMode, "planner");
 });
 
-/** Probe-visible stub. Release runners have no omp/claude/pi, so this test must not read the host PATH. */
+/** Probe-visible stub. Release runners have no opencode/claude, so this test must not read the host PATH. */
 function installPluginHarnessStub(bin: string, name: string): void {
   mkdirSync(bin, { recursive: true });
   if (process.platform === "win32") {
@@ -2192,15 +2192,15 @@ function isPluginHarnessCommand(command: string | undefined, id: string): boolea
   return command === id || command?.toLowerCase() === `${id}.cmd` || command?.toLowerCase() === `${id}.exe`;
 }
 
-test("kxm plugin install installs for discovered harnesses and honors flags in dry-run and live modes", async () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-plugin-install-"));
+test("kxmd plugin install installs for discovered harnesses and honors flags in dry-run and live modes", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kxmd-plugin-install-"));
   const allBin = join(root, "all");
   const partialBin = join(root, "partial");
   const emptyBin = join(root, "empty");
   try {
     mkdirSync(emptyBin, { recursive: true });
-    for (const name of ["pi", "omp", "claude"]) installPluginHarnessStub(allBin, name);
-    for (const name of ["pi", "claude"]) installPluginHarnessStub(partialBin, name);
+    for (const name of ["opencode", "claude"]) installPluginHarnessStub(allBin, name);
+    for (const name of ["claude"]) installPluginHarnessStub(partialBin, name);
     const allEnv = pluginInstallProbeEnv(allBin);
 
     const dryRunAll = capture();
@@ -2214,71 +2214,39 @@ test("kxm plugin install installs for discovered harnesses and honors flags in d
     assert.equal(allParsed.ok, true);
     assert.equal(allParsed.command, "plugin install");
     assert.equal(allParsed.dryRun, true);
-    assert.deepEqual(allParsed.results.map((r) => r.harness), ["pi", "omp", "claude"]);
+    assert.deepEqual(allParsed.results.map((r) => r.harness), ["opencode", "claude"]);
     assert.ok(allParsed.results.every((r) => r.status === "would" && isPluginHarnessCommand(r.command, r.harness)));
 
-    const dryRunOmp = capture();
-    assert.equal(await runCli(["plugin", "install", "--omp", "--dry-run", "--json"], allEnv, dryRunOmp), 0);
-    const ompParsed = JSON.parse(dryRunOmp.read().stdout) as {
+    const dryRunOpencode = capture();
+    assert.equal(await runCli(["plugin", "install", "--opencode", "--dry-run", "--json"], allEnv, dryRunOpencode), 0);
+    const opencodeParsed = JSON.parse(dryRunOpencode.read().stdout) as {
       ok: boolean;
       results: Array<{ harness: string; status: string; command?: string; args?: string[] }>;
     };
-    assert.equal(ompParsed.ok, true);
-    assert.equal(ompParsed.results.length, 1);
-    assert.equal(ompParsed.results[0]?.harness, "omp");
-    assert.equal(ompParsed.results[0]?.status, "would");
-    assert.equal(isPluginHarnessCommand(ompParsed.results[0]?.command, "omp"), true);
-    assert.deepEqual(ompParsed.results[0]?.args?.slice(0, 2), ["plugin", "install"]);
-
-    const dryRunStatusBand = capture();
-    assert.equal(await runCli(["plugin", "install", "--omp", "--status-band", "--dry-run", "--json"], allEnv, dryRunStatusBand), 0);
-    const statusBandPlan = JSON.parse(dryRunStatusBand.read().stdout) as {
-      results: Array<{ detail?: string }>;
-    };
-    assert.match(statusBandPlan.results[0]?.detail ?? "", /subscription status band/);
-
-    const invalidStatusBand = capture();
-    assert.equal(await runCli(["plugin", "install", "--pi", "--status-band", "--json"], allEnv, invalidStatusBand), 1);
-    const invalidStatusBandPayload = JSON.parse(invalidStatusBand.read().stderr) as { error: string };
-    assert.equal(
-      invalidStatusBandPayload.error,
-      "omp_status_band_requires_omp",
-    );
+    assert.equal(opencodeParsed.ok, true);
+    assert.equal(opencodeParsed.results.length, 1);
+    assert.equal(opencodeParsed.results[0]?.harness, "opencode");
+    assert.equal(opencodeParsed.results[0]?.status, "would");
+    assert.equal(isPluginHarnessCommand(opencodeParsed.results[0]?.command, "opencode"), true);
+    assert.deepEqual(opencodeParsed.results[0]?.args?.slice(0, 2), ["plugin", "add"]);
 
     const dryRunClaude = capture();
     assert.equal(await runCli(["plugin", "install", "--claude", "--dry-run"], allEnv, dryRunClaude), 0);
     assert.match(dryRunClaude.read().stdout, /claude: would/);
 
-    const dryRunPi = capture();
-    assert.equal(await runCli(["plugin", "install", "--pi", "--dry-run"], allEnv, dryRunPi), 0);
-    assert.match(dryRunPi.read().stdout, /pi: would/);
-
     // A flag for a harness that is not on this PATH is a failure, including --dry-run.
-    const missingOmp = capture();
-    assert.equal(await runCli(["plugin", "install", "--omp", "--dry-run", "--json"], pluginInstallProbeEnv(partialBin), missingOmp), 1);
-    assert.equal(missingOmp.read().stdout, "");
-    const missingParsed = JSON.parse(missingOmp.read().stderr) as {
+    const missingOpencode = capture();
+    assert.equal(await runCli(["plugin", "install", "--opencode", "--dry-run", "--json"], pluginInstallProbeEnv(partialBin), missingOpencode), 1);
+    assert.equal(missingOpencode.read().stdout, "");
+    const missingParsed = JSON.parse(missingOpencode.read().stderr) as {
       ok: boolean;
       results: Array<{ harness: string; status: string; error?: string }>;
     };
     assert.equal(missingParsed.ok, false);
     assert.equal(missingParsed.results.length, 1);
-    assert.equal(missingParsed.results[0]?.harness, "omp");
+    assert.equal(missingParsed.results[0]?.harness, "opencode");
     assert.equal(missingParsed.results[0]?.status, "failed");
     assert.equal(missingParsed.results[0]?.error, "harness_not_detected");
-
-    const implicitMissingOmp = capture();
-    assert.equal(
-      await runCli(["plugin", "install", "--status-band", "--dry-run", "--json"], pluginInstallProbeEnv(partialBin), implicitMissingOmp),
-      1,
-    );
-    const implicitMissingOmpPayload = JSON.parse(implicitMissingOmp.read().stderr) as {
-      results: Array<{ harness: string; error?: string }>;
-    };
-    assert.equal(
-      implicitMissingOmpPayload.results.some((result) => result.harness === "omp" && result.error === "harness_not_detected"),
-      true,
-    );
 
     const none = capture();
     assert.equal(await runCli(["plugin", "install", "--dry-run", "--json"], pluginInstallProbeEnv(emptyBin), none), 1);
@@ -2288,231 +2256,43 @@ test("kxm plugin install installs for discovered harnesses and honors flags in d
     assert.deepEqual(noneParsed.results, []);
 
     // Mock spawnSync to test execution paths. Detection still uses the stub PATH.
-    const ompConfigDir = join(root, "omp-agent");
-    mkdirSync(ompConfigDir, { recursive: true });
-    writeFileSync(
-      join(ompConfigDir, "config.yaml"),
-      "statusLine:\n  leftSegments:\n    - cwd\n    - git\n  rightSegments: null\n  preset: default\n",
-    );
     const spawned: Array<{ command: string; args: readonly string[] }> = [];
-    const config: Record<string, unknown> = {
-      "statusLine.leftSegments": ["cwd", "git"],
-      "statusLine.rightSegments": ["context_pct"],
-      "statusLine.preset": "default",
-    };
     const mockIo: CliIo = {
       stdout: () => {},
       stderr: () => {},
       spawnSync: (command, args) => {
         spawned.push({ command, args });
-        if (args[0] === "config" && args[1] === "path") {
-          return { status: 0, stdout: `${ompConfigDir}\n`, stderr: "" };
-        }
-        if (args[0] === "config" && args[1] === "get") {
-          return { status: 0, stdout: JSON.stringify({ key: args[2], value: config[args[2] ?? ""] }), stderr: "" };
-        }
-        if (args[0] === "config" && args[1] === "set") {
-          const value = args[3] ?? "";
-          config[args[2] ?? ""] = value.startsWith("[") ? JSON.parse(value) : value;
-          return { status: 0, stdout: JSON.stringify({ key: args[2], value: config[args[2] ?? ""] }), stderr: "" };
-        }
         return { status: 0, stdout: "ok", stderr: "" };
       },
     };
-    const executed = await runCli(["plugin", "install", "--omp"], allEnv, mockIo);
+    const executed = await runCli(["plugin", "install", "--opencode"], allEnv, mockIo);
     assert.equal(executed, 0);
-    assert.ok(spawned.some((s) => isPluginHarnessCommand(s.command, "omp") && s.args[0] === "plugin" && s.args[1] === "install"));
+    assert.ok(spawned.some((s) => isPluginHarnessCommand(s.command, "opencode") && s.args[0] === "plugin" && s.args[1] === "add"));
 
-    spawned.length = 0;
-    assert.equal(await runCli(["plugin", "install", "--omp", "--status-band"], allEnv, mockIo), 0);
-    assert.equal(spawned.length, 8);
-    assert.deepEqual(spawned[0]?.args.slice(0, 2), ["plugin", "install"]);
-    assert.equal(typeof spawned[0]?.args[2], "string");
-    assert.deepEqual(spawned[1]?.args, ["config", "path"]);
-    assert.deepEqual(spawned.slice(2, 5).map(({ args }) => args), [
-      ["config", "set", "statusLine.leftSegments", "[\"model\",\"mode\",\"git\",\"pr\",\"subagents\"]", "--json"],
-      ["config", "set", "statusLine.rightSegments", "[\"usage\",\"cost\",\"context_pct\"]", "--json"],
-      ["config", "set", "statusLine.preset", "custom", "--json"],
-    ]);
-    assert.deepEqual(spawned.slice(5).map(({ args }) => args), [
-      ["config", "get", "statusLine.leftSegments", "--json"],
-      ["config", "get", "statusLine.rightSegments", "--json"],
-      ["config", "get", "statusLine.preset", "--json"],
-    ]);
-    assert.deepEqual(config, {
-      "statusLine.leftSegments": ["model", "mode", "git", "pr", "subagents"],
-      "statusLine.rightSegments": ["usage", "cost", "context_pct"],
-      "statusLine.preset": "custom",
-    });
-
-    const priorConfig: Record<string, unknown> = {
-      "statusLine.leftSegments": ["cwd", "git"],
-      "statusLine.rightSegments": ["context_pct"],
-      "statusLine.preset": "default",
+    const failedOutput = capture();
+    const failedIo: CliIo = {
+      ...failedOutput,
+      spawnSync: () => ({ status: 1, stdout: "", stderr: "plugin add failed" }),
     };
-    let invocation = 0;
-    const failedSpawned: string[][] = [];
-    const failedConfigOutput = capture();
-    const failedConfigIo: CliIo = {
-      ...failedConfigOutput,
-      spawnSync: (_command, args) => {
-        invocation++;
-        failedSpawned.push([...args]);
-        if (args[0] === "config" && args[1] === "path") {
-          return { status: 0, stdout: `${ompConfigDir}\n`, stderr: "" };
-        }
-        if (args[0] === "config" && args[1] === "get") {
-          return { status: 0, stdout: JSON.stringify({ key: args[2], value: priorConfig[args[2] ?? ""] }), stderr: "" };
-        }
-        if (args[0] === "config" && args[1] === "set") {
-          if (invocation === 4) return { status: null, stdout: "", stderr: "configuration interrupted" };
-          const value = args[3] ?? "";
-          priorConfig[args[2] ?? ""] = value.startsWith("[") ? JSON.parse(value) : value;
-          return { status: 0, stdout: JSON.stringify({ key: args[2], value: priorConfig[args[2] ?? ""] }), stderr: "" };
-        }
-        if (args[0] === "config" && args[1] === "reset") {
-          priorConfig[args[2] ?? ""] = ["context_pct"];
-          return { status: 0, stdout: JSON.stringify({ key: args[2], value: priorConfig[args[2] ?? ""] }), stderr: "" };
-        }
-        return { status: 0, stdout: "ok", stderr: "" };
-      },
+    assert.equal(await runCli(["plugin", "install", "--opencode", "--json"], allEnv, failedIo), 1);
+    const failedPayload = JSON.parse(failedOutput.read().stderr) as {
+      ok: boolean;
+      results: Array<{ harness: string; status: string; detail?: string }>;
     };
-    assert.equal(await runCli(["plugin", "install", "--omp", "--status-band", "--json"], allEnv, failedConfigIo), 1);
-    const failedConfig = JSON.parse(failedConfigOutput.read().stderr) as {
-      results: Array<{ status: string; error?: string; args?: string[]; detail?: string }>;
-    };
-    assert.equal(failedConfig.results[0]?.status, "failed");
-    assert.equal(failedConfig.results[0]?.error, "status_band_config_failed");
-    assert.deepEqual(failedConfig.results[0]?.args?.slice(0, 3), ["config", "set", "statusLine.rightSegments"]);
-    assert.match(failedConfig.results[0]?.detail ?? "", /configuration interrupted; previous settings restored/);
-    assert.equal(
-      failedSpawned.some((args) => args[0] === "config" && args[1] === "reset" && args[2] === "statusLine.rightSegments"),
-      true,
-    );
-    assert.deepEqual(priorConfig, {
-      "statusLine.leftSegments": ["cwd", "git"],
-      "statusLine.rightSegments": ["context_pct"],
-      "statusLine.preset": "default",
-    });
-
-    const shadowedConfig: Record<string, unknown> = {
-      "statusLine.leftSegments": ["cwd", "git"],
-      "statusLine.rightSegments": ["context_pct"],
-      "statusLine.preset": "default",
-    };
-    let shadowRight = true;
-    const shadowedOutput = capture();
-    const shadowedIo: CliIo = {
-      ...shadowedOutput,
-      spawnSync: (_command, args) => {
-        if (args[0] === "config" && args[1] === "path") {
-          return { status: 0, stdout: `${ompConfigDir}\n`, stderr: "" };
-        }
-        if (args[0] === "config" && args[1] === "get") {
-          return { status: 0, stdout: JSON.stringify({ key: args[2], value: shadowedConfig[args[2] ?? ""] }), stderr: "" };
-        }
-        if (args[0] === "config" && args[1] === "set") {
-          const key = args[2] ?? "";
-          const value = args[3] ?? "";
-          if (key !== "statusLine.rightSegments" || !shadowRight) {
-            shadowedConfig[key] = value.startsWith("[") ? JSON.parse(value) : value;
-          }
-          if (key === "statusLine.rightSegments" && value === "[\"context_pct\"]") shadowRight = false;
-          return { status: 0, stdout: JSON.stringify({ key, value: shadowedConfig[key] }), stderr: "" };
-        }
-        if (args[0] === "config" && args[1] === "reset") {
-          shadowRight = false;
-          shadowedConfig[args[2] ?? ""] = ["context_pct"];
-          return { status: 0, stdout: JSON.stringify({ key: args[2], value: shadowedConfig[args[2] ?? ""] }), stderr: "" };
-        }
-        return { status: 0, stdout: "ok", stderr: "" };
-      },
-    };
-    assert.equal(await runCli(["plugin", "install", "--omp", "--status-band", "--json"], allEnv, shadowedIo), 1);
-    const shadowed = JSON.parse(shadowedOutput.read().stderr) as {
-      results: Array<{ args?: string[]; detail?: string }>;
-    };
-    assert.deepEqual(shadowed.results[0]?.args, ["config", "get", "statusLine.rightSegments", "--json"]);
-    assert.match(shadowed.results[0]?.detail ?? "", /shadowed or did not persist; previous settings restored/);
-    assert.deepEqual(shadowedConfig, {
-      "statusLine.leftSegments": ["cwd", "git"],
-      "statusLine.rightSegments": ["context_pct"],
-      "statusLine.preset": "default",
-    });
-
-    const rollbackFailureOutput = capture();
-    let rollbackFailureInvocation = 0;
-    const rollbackFailureIo: CliIo = {
-      ...rollbackFailureOutput,
-      spawnSync: (_command, args) => {
-        rollbackFailureInvocation++;
-        if (args[0] === "config" && args[1] === "path") {
-          return { status: 0, stdout: `${ompConfigDir}\n`, stderr: "" };
-        }
-        if (args[0] === "config" && args[1] === "set" && rollbackFailureInvocation === 4) {
-          return { status: null, stdout: "", stderr: "configuration interrupted" };
-        }
-        if (args[0] === "config" && args[1] === "reset") {
-          return { status: 1, stdout: "", stderr: "reset denied" };
-        }
-        return { status: 0, stdout: "{}", stderr: "" };
-      },
-    };
-    assert.equal(await runCli(["plugin", "install", "--omp", "--status-band", "--json"], allEnv, rollbackFailureIo), 1);
-    const rollbackFailure = JSON.parse(rollbackFailureOutput.read().stderr) as {
-      results: Array<{ detail?: string }>;
-    };
-    assert.match(rollbackFailure.results[0]?.detail ?? "", /previous settings could not be fully restored/);
-
-    const pathFailureSpawn = (_command: string, args: readonly string[]) =>
-      args[0] === "config" && args[1] === "path"
-        ? { status: 1, stdout: "", stderr: "config path unavailable" }
-        : { status: 0, stdout: "ok", stderr: "" };
-    const pathFailureOutput = capture();
-    assert.equal(
-      await runCli(
-        ["plugin", "install", "--omp", "--status-band", "--json"],
-        allEnv,
-        { ...pathFailureOutput, spawnSync: pathFailureSpawn },
-      ),
-      1,
-    );
-    const pathFailure = JSON.parse(pathFailureOutput.read().stderr) as {
-      results: Array<{ detail?: string }>;
-    };
-    assert.match(pathFailure.results[0]?.detail ?? "", /config path unavailable$/);
-
-    const textSuccessOutput = capture();
-    assert.equal(
-      await runCli(
-        ["plugin", "install", "--omp", "--status-band"],
-        allEnv,
-        { ...textSuccessOutput, spawnSync: mockIo.spawnSync! },
-      ),
-      0,
-    );
-    assert.match(textSuccessOutput.read().stdout, /omp: passed.*focused subscription status band/);
-
-    const textFailureOutput = capture();
-    assert.equal(
-      await runCli(
-        ["plugin", "install", "--omp", "--status-band"],
-        allEnv,
-        { ...textFailureOutput, spawnSync: pathFailureSpawn },
-      ),
-      1,
-    );
-    assert.match(textFailureOutput.read().stderr, /omp: failed.*config path unavailable/);
+    assert.equal(failedPayload.ok, false);
+    assert.equal(failedPayload.results[0]?.harness, "opencode");
+    assert.equal(failedPayload.results[0]?.status, "failed");
+    assert.match(failedPayload.results[0]?.detail ?? "", /plugin add failed/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
 function makeLaneCheckout(): { root: string; origin: string } {
-  const root = mkdtempSync(join(tmpdir(), "kxm-lane-"));
-  const origin = mkdtempSync(join(tmpdir(), "kxm-lane-origin-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-lane-"));
+  const origin = mkdtempSync(join(tmpdir(), "kxmd-lane-origin-"));
   makeGitRoot(root);
-  initializeKxmProject(root, { projectId: "prj_01JLANECLI00000000000000", projectName: "Lane CLI" });
+  initializeKxmdProject(root, { projectId: "prj_01JLANECLI00000000000000", projectName: "Lane CLI" });
   const git = (args: string[]) => {
     const result = spawnSync("git", ["-C", root, ...args], { encoding: "utf8", windowsHide: true });
     assert.equal(result.status, 0, `${args.join(" ")}\n${result.stderr}`);
@@ -2547,11 +2327,11 @@ test("lane create records the resolved base sha and a project worktree", async (
     assert.equal(payload.lane.branch, unit);
     // realpathSync keeps the 8.3 temp prefix on one side and the long name on the other.
     assert.equal(realpathSync.native(payload.lane.path), realpathSync.native(resolve(dirname(root), `${basename(root)}-${unit}`)));
-    assert.equal(existsSync(join(payload.lane.path, ".kxm", "project.yaml")), true);
-    const recordPath = join(root, ".kxm", "state", "lanes.json");
+    assert.equal(existsSync(join(payload.lane.path, ".kxmd", "project.yaml")), true);
+    const recordPath = join(root, ".kxmd", "state", "lanes.json");
     if (process.platform !== "win32") assert.equal(statSync(recordPath).mode & 0o777, 0o600);
     const record = JSON.parse(readFileSync(recordPath, "utf8")) as { schema: string; lanes: Record<string, { baseSha: string }> };
-    assert.equal(record.schema, "kxm.lanes.v1");
+    assert.equal(record.schema, "kxmd.lanes.v1");
     assert.equal(record.lanes[unit]?.baseSha, expectedSha);
     assert.match(payload.lane.createdAt, /^\d{4}-\d{2}-\d{2}T/);
   } finally {
@@ -2601,15 +2381,15 @@ test("lane drop refuses a dirty worktree unless forced, and keeps the branch", a
     const dirty = capture();
     assert.equal(await runCli(["lane", "drop", unit, "--json"], {}, dirty, root), 1);
     assert.equal((JSON.parse(dirty.read().stderr) as { error: string }).error, "lane_dirty");
-    assert.equal(existsSync(join(lanePath, ".kxm", "project.yaml")), true);
+    assert.equal(existsSync(join(lanePath, ".kxmd", "project.yaml")), true);
     const forced = capture();
     assert.equal(await runCli(["lane", "drop", unit, "--force", "--json"], {}, forced, root), 0, forced.read().stderr);
     const payload = JSON.parse(forced.read().stdout) as { branchDeleted: boolean; branch: string };
     assert.equal(payload.branchDeleted, false);
     assert.equal(payload.branch, unit);
     assert.equal(existsSync(lanePath), false);
-    assert.equal(existsSync(join(root, ".kxm", "state", "lanes.json")), true);
-    const record = JSON.parse(readFileSync(join(root, ".kxm", "state", "lanes.json"), "utf8")) as { lanes: Record<string, unknown> };
+    assert.equal(existsSync(join(root, ".kxmd", "state", "lanes.json")), true);
+    const record = JSON.parse(readFileSync(join(root, ".kxmd", "state", "lanes.json"), "utf8")) as { lanes: Record<string, unknown> };
     assert.equal(record.lanes[unit], undefined);
     const branch = spawnSync("git", ["-C", root, "rev-parse", "--verify", `refs/heads/${unit}`], { encoding: "utf8", windowsHide: true });
     assert.equal(branch.status, 0, branch.stderr);
@@ -2620,33 +2400,33 @@ test("lane drop refuses a dirty worktree unless forced, and keeps the branch", a
 
 test("lane drop unregisters the lane root while the runtime is running and when it is stopped", async () => {
   const { root, origin } = makeLaneCheckout();
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-lane-drop-state-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-lane-drop-state-"));
   const runningUnit = "slice";
   const stoppedUnit = "other";
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
     const created = capture();
     assert.equal(await runCli(["lane", "create", runningUnit, "--json"], {}, created, root), 0, created.read().stderr);
     const lanePath = (JSON.parse(created.read().stdout) as { lane: { path: string } }).lane.path;
     const projectId = "prj_01JLANECLI00000000000000";
-    const registry = new KxmRuntimeRegistry(kxmRuntimePaths({ stateRoot }).registryDb);
+    const registry = new KxmdRuntimeRegistry(kxmdRuntimePaths({ stateRoot }).registryDb);
     const now = "2026-09-26T00:00:00.000Z";
     registry.registerProject({ projectId, projectRoot: root, homeRuntimeId: "rtm_lane", now });
     registry.registerProject({ projectId, projectRoot: lanePath, homeRuntimeId: "rtm_lane", now });
     assert.ok(registry.projectByRoot(lanePath)?.laneOf);
     registry.close();
 
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
     const unregisterCalls: string[] = [];
     kxmDriveCliSeams.runtimeRequest = async (handle, method, path, body) => {
       unregisterCalls.push(`${method} ${path}`);
-      return kxmRuntimeRequest(handle, method, path, body);
+      return kxmdRuntimeRequest(handle, method, path, body);
     };
     const dropped = capture();
-    assert.equal(await runCli(["lane", "drop", runningUnit, "--json"], { KXM_STATE_HOME: stateRoot }, dropped, root), 0, dropped.read().stderr);
+    assert.equal(await runCli(["lane", "drop", runningUnit, "--json"], { KXMD_STATE_HOME: stateRoot }, dropped, root), 0, dropped.read().stderr);
     assert.ok(unregisterCalls.includes("POST /v1/projects/unregister"));
     delete kxmDriveCliSeams.runtimeRequest;
-    const afterRun = new KxmRuntimeRegistry(kxmRuntimePaths({ stateRoot }).registryDb);
+    const afterRun = new KxmdRuntimeRegistry(kxmdRuntimePaths({ stateRoot }).registryDb);
     try {
       assert.equal(afterRun.projectByRoot(lanePath), undefined);
       assert.ok(afterRun.projectByRoot(root));
@@ -2659,13 +2439,13 @@ test("lane drop unregisters the lane root while the runtime is running and when 
     const createdAgain = capture();
     assert.equal(await runCli(["lane", "create", stoppedUnit, "--json"], {}, createdAgain, root), 0, createdAgain.read().stderr);
     const stoppedPath = (JSON.parse(createdAgain.read().stdout) as { lane: { path: string } }).lane.path;
-    const stoppedRegistry = new KxmRuntimeRegistry(kxmRuntimePaths({ stateRoot }).registryDb);
+    const stoppedRegistry = new KxmdRuntimeRegistry(kxmdRuntimePaths({ stateRoot }).registryDb);
     stoppedRegistry.registerProject({ projectId, projectRoot: stoppedPath, homeRuntimeId: "rtm_lane", now });
     assert.ok(stoppedRegistry.projectByRoot(stoppedPath)?.laneOf);
     stoppedRegistry.close();
     const droppedStopped = capture();
-    assert.equal(await runCli(["lane", "drop", stoppedUnit, "--json"], { KXM_STATE_HOME: stateRoot }, droppedStopped, root), 0, droppedStopped.read().stderr);
-    const afterStop = new KxmRuntimeRegistry(kxmRuntimePaths({ stateRoot }).registryDb);
+    assert.equal(await runCli(["lane", "drop", stoppedUnit, "--json"], { KXMD_STATE_HOME: stateRoot }, droppedStopped, root), 0, droppedStopped.read().stderr);
+    const afterStop = new KxmdRuntimeRegistry(kxmdRuntimePaths({ stateRoot }).registryDb);
     try {
       assert.equal(afterStop.projectByRoot(stoppedPath), undefined);
       assert.ok(afterStop.projectByRoot(root));
@@ -2682,7 +2462,7 @@ test("lane drop unregisters the lane root while the runtime is running and when 
 
 test("lane drop refuses an older open run when a newer run is settled", async () => {
   const { root, origin } = makeLaneCheckout();
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-lane-open-state-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-lane-open-state-"));
   const unit = "slice";
   const older = "run_0123456789abcdef0123456789abcdef";
   const newer = "run_fedcba9876543210fedcba9876543210";
@@ -2690,8 +2470,8 @@ test("lane drop refuses an older open run when a newer run is settled", async ()
     const created = capture();
     assert.equal(await runCli(["lane", "create", unit, "--json"], {}, created, root), 0, created.read().stderr);
     const lanePath = (JSON.parse(created.read().stdout) as { lane: { path: string } }).lane.path;
-    const env = { KXM_STATE_HOME: stateRoot };
-    const store = new KxmRunEventStore(kxmProjectRunEventsPath(lanePath, env));
+    const env = { KXMD_STATE_HOME: stateRoot };
+    const store = new KxmdRunEventStore(kxmdProjectRunEventsPath(lanePath, env));
     try {
       const shared = {
         projectId: "prj_01JLANECLI00000000000000",
@@ -2713,7 +2493,7 @@ test("lane drop refuses an older open run when a newer run is settled", async ()
     const payload = JSON.parse(refused.read().stderr) as { error?: string; runIds?: string[] };
     assert.equal(payload.error, "lane_run_open");
     assert.deepEqual(payload.runIds, [older]);
-    assert.equal(existsSync(join(lanePath, ".kxm", "project.yaml")), true);
+    assert.equal(existsSync(join(lanePath, ".kxmd", "project.yaml")), true);
     const forced = capture();
     assert.equal(await runCli(["lane", "drop", unit, "--force", "--json"], env, forced, root), 0, forced.read().stderr);
     assert.equal(existsSync(lanePath), false);
@@ -2761,7 +2541,7 @@ test("run --brief --lane posts the lane project root and the trimmed brief", asy
 });
 
 test("run refuses --brief together with a positional prompt", async () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-brief-both-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-brief-both-"));
   try {
     writeFileSync(join(root, "brief.md"), "from the file\n");
     const io = capture();
@@ -2806,7 +2586,7 @@ test("lane run records lastRunId and refuses a second call while that run is ope
     };
     const first = capture();
     assert.equal(await runCli(["lane", "run", unit, "--brief", "brief.md", "--json"], {}, first, root), 0, `${first.read().stderr}\n${first.read().stdout}`);
-    const record = JSON.parse(readFileSync(join(root, ".kxm", "state", "lanes.json"), "utf8")) as { lanes: Record<string, { lastRunId?: string }> };
+    const record = JSON.parse(readFileSync(join(root, ".kxmd", "state", "lanes.json"), "utf8")) as { lanes: Record<string, { lastRunId?: string }> };
     assert.equal(record.lanes[unit]?.lastRunId, runId);
     assert.equal(posts, 1);
     const second = capture();
@@ -2825,7 +2605,7 @@ test("lane run --json without --brief prints a usage_error envelope and exits 2"
   const io = capture();
   assert.equal(await runCli(["lane", "run", "probe", "--json"], {}, io), 2);
   const parsed = JSON.parse(io.read().stdout) as { schema?: string; ok?: boolean; command?: string; error?: string; detail?: string };
-  assert.equal(parsed.schema, "kxm.cli-result.v1");
+  assert.equal(parsed.schema, "kxmd.cli-result.v1");
   assert.equal(parsed.ok, false);
   assert.equal(parsed.command, "lane run");
   assert.equal(parsed.error, "usage_error");
@@ -2837,7 +2617,7 @@ test("lane run --json without --brief prints a usage_error envelope and exits 2"
   assert.equal(text.read().stderr, "error: required option '--brief <file>' not specified\n");
 });
 
-test("kxm land dry-run prints the verify plan", async () => {
+test("kxmd land dry-run prints the verify plan", async () => {
   const io = capture();
   const code = await runCli(["land", "--stage", "verify", "--dry-run", "--json"], {}, io);
   assert.equal(code, 0, `${io.read().stderr}\n${io.read().stdout}`);
@@ -2847,7 +2627,7 @@ test("kxm land dry-run prints the verify plan", async () => {
   assert.match(stdout, /npm run verify/);
 });
 
-test("kxm assign help lists the seven runner verbs", async () => {
+test("kxmd assign help lists the seven runner verbs", async () => {
   const help = capture();
   assert.equal(await runCli(["assign", "--help"], {}, help), 0);
   const text = help.read().stdout;
@@ -2856,8 +2636,8 @@ test("kxm assign help lists the seven runner verbs", async () => {
   }
 });
 
-test("kxm assign accept --dry-run --json prints the runner argv and exits 0", async () => {
-  kxmAssignCliSeams.spawn = () => {
+test("kxmd assign accept --dry-run --json prints the runner argv and exits 0", async () => {
+  kxmdAssignCliSeams.spawn = () => {
     throw new Error("dry-run spawned");
   };
   try {
@@ -2886,19 +2666,19 @@ test("kxm assign accept --dry-run --json prints the runner argv and exits 0", as
       "--critic", "/b",
     ]);
   } finally {
-    delete kxmAssignCliSeams.spawn;
+    delete kxmdAssignCliSeams.spawn;
   }
 });
 
-test("kxm assign run spawns the runner and returns the child exit code", async () => {
+test("kxmd assign run spawns the runner and returns the child exit code", async () => {
   let seen: { command: string; args: readonly string[]; cwd: string; stdio: string; env: NodeJS.ProcessEnv } | undefined;
-  kxmAssignCliSeams.spawn = (command, args, options) => {
+  kxmdAssignCliSeams.spawn = (command, args, options) => {
     seen = { command, args, cwd: options.cwd, stdio: options.stdio, env: options.env };
     return { status: 7 };
   };
   try {
     const io = capture();
-    const code = await runCli(["assign", "run", "--manifest", "/m"], { KXM_ASSIGN_SENTINEL: "kept" }, io);
+    const code = await runCli(["assign", "run", "--manifest", "/m"], { KXMD_ASSIGN_SENTINEL: "kept" }, io);
     assert.equal(code, 7);
     assert.equal(io.read().stdout, "");
     assert.ok(seen);
@@ -2906,14 +2686,14 @@ test("kxm assign run spawns the runner and returns the child exit code", async (
     assert.deepEqual(seen.args, ["scripts/assignment-run.mjs", "run", "--manifest", "/m"]);
     assert.equal(seen.stdio, "inherit");
     assert.equal(seen.cwd, process.cwd());
-    assert.equal(seen.env.KXM_ASSIGN_SENTINEL, "kept");
+    assert.equal(seen.env.KXMD_ASSIGN_SENTINEL, "kept");
   } finally {
-    delete kxmAssignCliSeams.spawn;
+    delete kxmdAssignCliSeams.spawn;
   }
 });
 
-test("kxm assign accept forwards observed ids after the two critics", async () => {
-  kxmAssignCliSeams.spawn = () => {
+test("kxmd assign accept forwards observed ids after the two critics", async () => {
+  kxmdAssignCliSeams.spawn = () => {
     throw new Error("dry-run spawned");
   };
   try {
@@ -2944,18 +2724,18 @@ test("kxm assign accept forwards observed ids after the two critics", async () =
       "--observed-ci", "ci-1",
     ]);
   } finally {
-    delete kxmAssignCliSeams.spawn;
+    delete kxmdAssignCliSeams.spawn;
   }
 });
 
-test("kxm assign witness without --record-dir exits 2 with a usage error", async () => {
+test("kxmd assign witness without --record-dir exits 2 with a usage error", async () => {
   const io = capture();
   assert.equal(await runCli(["assign", "witness"], {}, io), 2);
   assert.match(`${io.read().stdout}${io.read().stderr}`, /record-dir|usage|required option/i);
 });
 
-test("kxm assign outside a project refuses project_required", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-assign-noproject-"));
+test("kxmd assign outside a project refuses project_required", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-assign-noproject-"));
   try {
     const io = capture();
     assert.equal(await runCli(["assign", "run", "--manifest", "/m", "--json"], {}, io, cwd), 1);
@@ -2967,12 +2747,12 @@ test("kxm assign outside a project refuses project_required", async () => {
   }
 });
 
-test("kxm assign refuses assign_runner_missing when the runner script is absent", async () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-assign-norunner-"));
+test("kxmd assign refuses assign_runner_missing when the runner script is absent", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kxmd-assign-norunner-"));
   try {
     makeGitRoot(root);
-    mkdirSync(join(root, ".kxm"), { recursive: true });
-    writeFileSync(join(root, ".kxm", "project.yaml"), "schema: kxm.project.v1\n");
+    mkdirSync(join(root, ".kxmd"), { recursive: true });
+    writeFileSync(join(root, ".kxmd", "project.yaml"), "schema: kxmd.project.v1\n");
     const io = capture();
     assert.equal(await runCli(["assign", "change-report", "--task-dir", "/t", "--json"], {}, io, root), 1);
     const payload = JSON.parse(io.read().stderr) as { ok: boolean; error: string };
@@ -2983,15 +2763,15 @@ test("kxm assign refuses assign_runner_missing when the runner script is absent"
   }
 });
 
-test("kxm run implement-only --dry-run plans with no prerequisites", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-impl-only-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-impl-only-state-"));
-  const env = { KXM_STATE_HOME: stateRoot };
+test("kxmd run implement-only --dry-run plans with no prerequisites", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-impl-only-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-impl-only-state-"));
+  const env = { KXMD_STATE_HOME: stateRoot };
   try {
     makeGitRoot(cwd);
-    initializeKxmProject(cwd, { projectId: "prj_01JIMPLONLY0000000000000", projectName: "Implement Only" });
-    const source = join(dirname(fileURLToPath(import.meta.url)), "../../.kxm/workflows/writer-only.yaml");
-    cpSync(source, join(cwd, ".kxm", "workflows", "writer-only.yaml"));
+    initializeKxmdProject(cwd, { projectId: "prj_01JIMPLONLY0000000000000", projectName: "Implement Only" });
+    const source = join(dirname(fileURLToPath(import.meta.url)), "../../.kxmd/workflows/writer-only.yaml");
+    cpSync(source, join(cwd, ".kxmd", "workflows", "writer-only.yaml"));
     spawnSync("git", ["-C", cwd, "add", "-A"], { windowsHide: true });
     spawnSync("git", ["-C", cwd, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--quiet", "-m", "init"], { windowsHide: true });
     const dryIo = capture();
@@ -3006,15 +2786,15 @@ test("kxm run implement-only --dry-run plans with no prerequisites", async () =>
 });
 
 test("a second runs drive after a handoff receipt is admitted", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-drive-again-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-drive-again-state-"));
-  const env = { KXM_STATE_HOME: stateRoot };
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-drive-again-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-drive-again-state-"));
+  const env = { KXMD_STATE_HOME: stateRoot };
   try {
     makeGitRoot(cwd);
-    initializeKxmProject(cwd, { projectId: "prj_01JDRIVEAGAIN00000000000", projectName: "Drive Again" });
+    initializeKxmdProject(cwd, { projectId: "prj_01JDRIVEAGAIN00000000000", projectName: "Drive Again" });
     cpSync(
       join(dirname(fileURLToPath(import.meta.url)), "../fixtures/engine/unsupported-gate.yaml"),
-      join(cwd, ".kxm", "workflows", "unsupported-gate.yaml"),
+      join(cwd, ".kxmd", "workflows", "unsupported-gate.yaml"),
     );
     spawnSync("git", ["-C", cwd, "add", "-A"], { windowsHide: true });
     spawnSync("git", ["-C", cwd, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--quiet", "-m", "init"], { windowsHide: true });
@@ -3045,5 +2825,142 @@ test("a second runs drive after a handoff receipt is admitted", async () => {
     await waitForSupervisorExit(env);
     rmWithRetry(cwd);
     rmWithRetry(stateRoot);
+  }
+});
+
+test("kxmd doctor --json is read-only and reports harnesses, project, hub scope, and onboarding state", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-doctor-cli-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-doctor-state-"));
+  const cfgDir = mkdtempSync(join(tmpdir(), "kxmd-doctor-cfg-"));
+  try {
+    const io = capture();
+    const code = await runCli(["doctor", "--offline", "--json"], { KXMD_STATE_HOME: stateRoot, KXMD_USER_CONFIG_DIR: cfgDir }, io, cwd);
+    assert.equal(code, 0, io.read().stderr);
+    const body = JSON.parse(io.read().stdout) as {
+      ok: boolean;
+      command: string;
+      harnesses: Array<{ id: string }>;
+      project: { present: boolean };
+      hub: { scope: string; hubEnvPresent: boolean };
+      onboarding: { present: boolean };
+    };
+    assert.equal(body.ok, true);
+    assert.equal(body.command, "doctor");
+    assert.ok(body.harnesses.some((h) => h.id === "opencode"));
+    assert.equal(body.harnesses.some((h) => h.id === "deepseek"), false);
+    assert.equal(body.project.present, false);
+    assert.equal(body.hub.scope, "unbound");
+    assert.equal(body.onboarding.present, false);
+    assert.equal(existsSync(join(cwd, ".kxmd")), false, "doctor must write nothing");
+    assert.equal(existsSync(join(cfgDir, "onboarding.json")), false, "doctor must write nothing");
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+    rmSync(stateRoot, { recursive: true, force: true });
+    rmSync(cfgDir, { recursive: true, force: true });
+  }
+});
+
+test("bare kxmd on interactive TTY launches kxmd dash with OpenCode readiness banner and writes non-secret onboarding marker", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-bare-tty-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-bare-tty-state-"));
+  const cfgDir = mkdtempSync(join(tmpdir(), "kxmd-bare-tty-cfg-"));
+  try {
+    let capturedBanner: string | undefined;
+    const base = capture();
+    const io = {
+      ...base,
+      isTty: true,
+      launchDash: async (_runtime: unknown, options: { initialStatusMessage?: string }) => {
+        capturedBanner = options.initialStatusMessage;
+        return 0;
+      },
+    };
+    const code = await runCli([], { KXMD_STATE_HOME: stateRoot, KXMD_USER_CONFIG_DIR: cfgDir }, io, cwd);
+    assert.equal(code, 0, base.read().stderr);
+    assert.ok(capturedBanner && capturedBanner.includes("First run"), `expected first-run banner, got: ${capturedBanner}`);
+    const markerPath = join(cfgDir, "onboarding.json");
+    assert.equal(existsSync(markerPath), true);
+    const marker = JSON.parse(readFileSync(markerPath, "utf8")) as {
+      schema: string;
+      setupVersion: number;
+      detectedHarnesses: string[];
+      authenticatedHarnesses: string[];
+    };
+    assert.equal(marker.schema, "kxmd.onboarding.v1");
+    assert.equal(marker.setupVersion, 1);
+    assert.ok(Array.isArray(marker.detectedHarnesses));
+    assert.ok(Array.isArray(marker.authenticatedHarnesses));
+    assert.equal(existsSync(join(cwd, ".kxmd")), false, "TTY onboarding must not write into .kxmd");
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+    rmSync(stateRoot, { recursive: true, force: true });
+    rmSync(cfgDir, { recursive: true, force: true });
+  }
+});
+
+test("bare kxmd on non-TTY and --json still exit 2 with usage_error", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-bare-nontty-"));
+  try {
+    const plain = capture();
+    assert.equal(await runCli([], {}, plain, cwd), 2);
+    const jsonIo = capture();
+    assert.equal(await runCli(["--json"], {}, jsonIo, cwd), 2);
+    const envelope = JSON.parse(jsonIo.read().stdout) as { ok: boolean; error: string };
+    assert.equal(envelope.ok, false);
+    assert.equal(envelope.error, "usage_error");
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test("kxmd --yes initializes .kxmd in a Git worktree, writes zero secrets, and reports auth readiness", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-bare-yes-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-bare-yes-state-"));
+  const cfgDir = mkdtempSync(join(tmpdir(), "kxmd-bare-yes-cfg-"));
+  try {
+    const gitInit = spawnSync("git", ["init", "-q"], { cwd, encoding: "utf8" });
+    assert.equal(gitInit.status, 0);
+
+    const offlineIo = capture();
+    const offlineCode = await runCli(
+      ["--yes", "--offline", "--json"],
+      { KXMD_STATE_HOME: stateRoot, KXMD_USER_CONFIG_DIR: cfgDir },
+      offlineIo,
+      cwd,
+    );
+    assert.equal(offlineCode, 0, offlineIo.read().stderr);
+    const offlineBody = JSON.parse(offlineIo.read().stdout) as {
+      ok: boolean;
+      command: string;
+      nonInteractive: boolean;
+      projectInitialized: boolean;
+      onboardingPath: string;
+    };
+    assert.equal(offlineBody.ok, true);
+    assert.equal(offlineBody.command, "onboard");
+    assert.equal(offlineBody.nonInteractive, true);
+    assert.equal(offlineBody.projectInitialized, true);
+    assert.equal(existsSync(join(cwd, ".kxmd", "project.yaml")), true);
+    assert.equal(existsSync(join(cfgDir, "onboarding.json")), true);
+    const projectYaml = readFileSync(join(cwd, ".kxmd", "project.yaml"), "utf8");
+    assert.doesNotMatch(projectYaml, /op:\/\/|api[_-]?key|token|secret/i);
+    const markerRaw = readFileSync(join(cfgDir, "onboarding.json"), "utf8");
+    assert.doesNotMatch(markerRaw, /op:\/\/|api[_-]?key|token|secret/i);
+
+    const dryIo = capture();
+    const dryCode = await runCli(
+      ["--yes", "--dry-run", "--json"],
+      { KXMD_STATE_HOME: stateRoot, KXMD_USER_CONFIG_DIR: cfgDir },
+      dryIo,
+      cwd,
+    );
+    assert.equal(dryCode, 0, dryIo.read().stderr);
+    const dryBody = JSON.parse(dryIo.read().stdout) as { ok: boolean; dryRun: boolean };
+    assert.equal(dryBody.ok, true);
+    assert.equal(dryBody.dryRun, true);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+    rmSync(stateRoot, { recursive: true, force: true });
+    rmSync(cfgDir, { recursive: true, force: true });
   }
 });

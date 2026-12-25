@@ -15,14 +15,14 @@ import {
   executeSshRun,
   MAX_SSH_OUTPUT_BYTES,
   MAX_SSH_OUTPUT_LINES,
-} from "../../plugins/kxm/src/ssh-remote.ts";
-import { runCli } from "../../plugins/kxm/src/cli.ts";
+} from "../../plugins/kxmd/src/ssh-remote.ts";
+import { runCli } from "../../plugins/kxmd/src/cli.ts";
 
 describe("ssh-remote execution & multiplexing", () => {
   let tempDir: string;
 
   beforeEach(() => {
-    tempDir = mkdtempSync(join(tmpdir(), "kxm-ssh-test-"));
+    tempDir = mkdtempSync(join(tmpdir(), "kxmd-ssh-test-"));
   });
 
   afterEach(() => {
@@ -41,14 +41,14 @@ describe("ssh-remote execution & multiplexing", () => {
       const large = "A".repeat(MAX_SSH_OUTPUT_BYTES + 500);
       const res = truncateSshOutput(large);
       assert.equal(res.truncated, true);
-      assert.ok(res.text.includes("[kxm: ssh output truncated"));
+      assert.ok(res.text.includes("[kxmd: ssh output truncated"));
     });
 
     test("truncates output exceeding line limit", () => {
       const manyLines = Array.from({ length: MAX_SSH_OUTPUT_LINES + 50 }, (_, i) => `line ${i}`).join("\n");
       const res = truncateSshOutput(manyLines);
       assert.equal(res.truncated, true);
-      assert.ok(res.text.includes("[kxm: ssh output truncated"));
+      assert.ok(res.text.includes("[kxmd: ssh output truncated"));
     });
   });
 
@@ -226,7 +226,7 @@ Host db-replica
         command: "rm -rf /var/log/*",
       });
       assert.equal(receipt.ok, false);
-      assert.ok(receipt.error?.includes("Command blocked by KXM safety seatbelt"));
+      assert.ok(receipt.error?.includes("Command blocked by KXMD safety seatbelt"));
     });
 
     test("executes remote command successfully with mock execFn", () => {
@@ -369,8 +369,8 @@ Host db-replica
     });
   });
 
-  describe("CLI kxm ssh commands", () => {
-    test("runs 'kxm ssh info' in text and json mode", async () => {
+  describe("CLI kxmd ssh commands", () => {
+    test("runs 'kxmd ssh info' in text and json mode", async () => {
       let stdout = "";
       let stderr = "";
       const jsonCode = await runCli(
@@ -393,7 +393,7 @@ Host db-replica
       assert.equal(textCode, 0);
     });
 
-    test("runs 'kxm ssh close <host>' in text and json mode", async () => {
+    test("runs 'kxmd ssh close <host>' in text and json mode", async () => {
       let stdout = "";
       let stderr = "";
       const jsonCode = await runCli(

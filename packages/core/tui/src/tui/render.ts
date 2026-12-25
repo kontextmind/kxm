@@ -1,10 +1,10 @@
 /**
- * Pure renderer for KXM panel surfaces.
+ * Pure renderer for KXMD panel surfaces.
  *
  * Rendering is a function of (sections, state, width) returning lines, exactly
- * like `renderMeshTui` for `kxm dash`. That is what makes a config surface
+ * like `renderMeshTui` for `kxmd dash`. That is what makes a config surface
  * testable in CI without a PTY and lets the same rows appear inside the Pi TUI,
- * inside `kxm dash`, and in a plain-text audit dump.
+ * inside `kxmd dash`, and in a plain-text audit dump.
  *
  * Every emitted line is fitted to `width`: one over-wide row corrupts the whole
  * frame, so fitting happens here rather than in each caller. The edit caret is
@@ -13,17 +13,17 @@
  */
 
 import {
-  groupedKxmTuiChoices,
-  type KxmTuiChoice,
-  type KxmTuiField,
-  type KxmTuiSectionView,
-  type KxmTuiStatus,
-  type KxmTuiStep,
+  groupedKxmdTuiChoices,
+  type KxmdTuiChoice,
+  type KxmdTuiField,
+  type KxmdTuiSectionView,
+  type KxmdTuiStatus,
+  type KxmdTuiStep,
 } from "../types/surface.ts";
 import { stripTerminalSequences } from "@earendil-works/pi-tui";
-import { KXM_TUI_MARKS, alignRight, fitText, formatAge, padRight, progressBar, wrapPlain } from "./layout.ts";
-import { pendingKey, visibleChoices, type KxmTuiPanelState, type KxmTuiPane } from "./panel.ts";
-import { createPlainKxmTuiTheme, type KxmTuiTheme } from "./theme.ts";
+import { KXMD_TUI_MARKS, alignRight, fitText, formatAge, padRight, progressBar, wrapPlain } from "./layout.ts";
+import { pendingKey, visibleChoices, type KxmdTuiPanelState, type KxmdTuiPane } from "./panel.ts";
+import { createPlainKxmdTuiTheme, type KxmdTuiTheme } from "./theme.ts";
 
 const SECTION_PANE_RATIO = 1 / 3;
 const MIN_PANE_WIDTH = 16;
@@ -32,7 +32,7 @@ const OUTPUT_TAIL = 6;
 /** Below this, both panes would be unreadable, so only the focused one draws. */
 const SPLIT_MIN_WIDTH = 76;
 
-export interface KxmTuiRenderOptions {
+export interface KxmdTuiRenderOptions {
   readonly title: string;
   readonly breadcrumb?: string;
   readonly footer?: string;
@@ -40,21 +40,21 @@ export interface KxmTuiRenderOptions {
   readonly nowMs?: number;
 }
 
-function statusMark(status: KxmTuiStatus | undefined, theme: KxmTuiTheme, fallback: string): string {
+function statusMark(status: KxmdTuiStatus | undefined, theme: KxmdTuiTheme, fallback: string): string {
   switch (status) {
     case "ready":
-      return theme.fg("success", KXM_TUI_MARKS.ready);
+      return theme.fg("success", KXMD_TUI_MARKS.ready);
     case "available":
-      return theme.fg("accent", KXM_TUI_MARKS.available);
+      return theme.fg("accent", KXMD_TUI_MARKS.available);
     case "blocked":
-      return theme.fg("error", KXM_TUI_MARKS.blocked);
+      return theme.fg("error", KXMD_TUI_MARKS.blocked);
     default:
       return theme.dim(fallback);
   }
 }
 
-function cursorMark(active: boolean, theme: KxmTuiTheme): string {
-  return active ? theme.cursor(KXM_TUI_MARKS.cursor) : KXM_TUI_MARKS.blankCursor;
+function cursorMark(active: boolean, theme: KxmdTuiTheme): string {
+  return active ? theme.cursor(KXMD_TUI_MARKS.cursor) : KXMD_TUI_MARKS.blankCursor;
 }
 
 function paneSplit(width: number): { sections: number; fields: number } {
@@ -63,15 +63,15 @@ function paneSplit(width: number): { sections: number; fields: number } {
   return { sections, fields: Math.max(MIN_PANE_WIDTH, width - sections - 1) };
 }
 
-function fieldIsPending(state: KxmTuiPanelState, section: KxmTuiSectionView, field: KxmTuiField): boolean {
+function fieldIsPending(state: KxmdTuiPanelState, section: KxmdTuiSectionView, field: KxmdTuiField): boolean {
   return state.pending.includes(pendingKey({ source: section.source, sectionId: section.id, fieldId: field.id }));
 }
 
 function sectionRow(
-  section: KxmTuiSectionView,
+  section: KxmdTuiSectionView,
   focused: boolean,
-  pane: KxmTuiPane,
-  theme: KxmTuiTheme,
+  pane: KxmdTuiPane,
+  theme: KxmdTuiTheme,
   width: number,
 ): string {
   const cursor = cursorMark(focused && pane === "sections", theme);
@@ -82,14 +82,14 @@ function sectionRow(
   return fitText(alignRight(`${cursor} ${flag} ${section.title}`, right, width), width);
 }
 
-function choiceSuffix(choice: KxmTuiChoice): string {
+function choiceSuffix(choice: KxmdTuiChoice): string {
   const parts: string[] = [];
   if (choice.detail) parts.push(choice.detail);
   if (choice.statusText) parts.push(choice.statusText);
   return parts.join(" · ");
 }
 
-function choiceRows(field: KxmTuiField, state: KxmTuiPanelState, theme: KxmTuiTheme, width: number): string[] {
+function choiceRows(field: KxmdTuiField, state: KxmdTuiPanelState, theme: KxmdTuiTheme, width: number): string[] {
   const shown = visibleChoices(field, state.filter);
   const lines: string[] = [];
   if (state.filtering) {
@@ -100,7 +100,7 @@ function choiceRows(field: KxmTuiField, state: KxmTuiPanelState, theme: KxmTuiTh
     return lines;
   }
   let position = -1;
-  for (const group of groupedKxmTuiChoices(field)) {
+  for (const group of groupedKxmdTuiChoices(field)) {
     const filtered = shown.filter((choice) => (choice.group ?? "") === group.group);
     if (filtered.length === 0) continue;
     if (group.group) lines.push(fitText(`   ${theme.key(group.group.toUpperCase())}`, width));
@@ -109,7 +109,7 @@ function choiceRows(field: KxmTuiField, state: KxmTuiPanelState, theme: KxmTuiTh
       lines.push(
         fitText(
           alignRight(
-            `${cursorMark(position === state.choiceIndex, theme)} ${statusMark(choice.status, theme, KXM_TUI_MARKS.pending)} ${choice.label}`,
+            `${cursorMark(position === state.choiceIndex, theme)} ${statusMark(choice.status, theme, KXMD_TUI_MARKS.pending)} ${choice.label}`,
             choiceSuffix(choice),
             width,
           ),
@@ -121,15 +121,15 @@ function choiceRows(field: KxmTuiField, state: KxmTuiPanelState, theme: KxmTuiTh
   return lines;
 }
 
-const STEP_MARKS: Record<KxmTuiStep["state"], string> = {
+const STEP_MARKS: Record<KxmdTuiStep["state"], string> = {
   pending: "·",
-  satisfied: KXM_TUI_MARKS.passed,
-  running: KXM_TUI_MARKS.active,
-  done: KXM_TUI_MARKS.passed,
-  failed: KXM_TUI_MARKS.failed,
+  satisfied: KXMD_TUI_MARKS.passed,
+  running: KXMD_TUI_MARKS.active,
+  done: KXMD_TUI_MARKS.passed,
+  failed: KXMD_TUI_MARKS.failed,
 };
 
-function stepColor(state: KxmTuiStep["state"], theme: KxmTuiTheme): (text: string) => string {
+function stepColor(state: KxmdTuiStep["state"], theme: KxmdTuiTheme): (text: string) => string {
   switch (state) {
     case "running":
       return (text) => theme.fg("accent", text);
@@ -142,14 +142,14 @@ function stepColor(state: KxmTuiStep["state"], theme: KxmTuiTheme): (text: strin
   }
 }
 
-function stepRows(steps: readonly KxmTuiStep[], theme: KxmTuiTheme, width: number): string[] {
+function stepRows(steps: readonly KxmdTuiStep[], theme: KxmdTuiTheme, width: number): string[] {
   return steps.map((step) => {
     const paint = stepColor(step.state, theme);
     return fitText(alignRight(`   ${paint(STEP_MARKS[step.state])} ${step.label}`, step.detail ?? "", width), width);
   });
 }
 
-function progressRow(field: KxmTuiField, theme: KxmTuiTheme, width: number): string {
+function progressRow(field: KxmdTuiField, theme: KxmdTuiTheme, width: number): string {
   const progress = field.progress;
   if (!progress) return "";
   const ratio = progress.ratio;
@@ -158,9 +158,9 @@ function progressRow(field: KxmTuiField, theme: KxmTuiTheme, width: number): str
 }
 
 function focusedFieldDetail(
-  field: KxmTuiField,
-  state: KxmTuiPanelState,
-  theme: KxmTuiTheme,
+  field: KxmdTuiField,
+  state: KxmdTuiPanelState,
+  theme: KxmdTuiTheme,
   width: number,
 ): string[] {
   const lines: string[] = [];
@@ -189,9 +189,9 @@ function focusedFieldDetail(
 }
 
 function fieldRows(
-  section: KxmTuiSectionView,
-  state: KxmTuiPanelState,
-  theme: KxmTuiTheme,
+  section: KxmdTuiSectionView,
+  state: KxmdTuiPanelState,
+  theme: KxmdTuiTheme,
   width: number,
   nowMs: number,
 ): string[] {
@@ -203,7 +203,7 @@ function fieldRows(
       return;
     }
     const pending = fieldIsPending(state, section, field);
-    const mark = statusMark(field.status, theme, pending ? "◌" : KXM_TUI_MARKS.pending);
+    const mark = statusMark(field.status, theme, pending ? "◌" : KXMD_TUI_MARKS.pending);
     const value = pending && field.value === undefined ? theme.dim("saving…") : field.value;
     const shown = value ?? theme.dim(field.placeholder ?? "not set");
     const age = field.updatedAt ? theme.dim(` (${formatAge(field.updatedAt, nowMs)})`) : "";
@@ -213,16 +213,16 @@ function fieldRows(
   return lines;
 }
 
-function noticeRows(section: KxmTuiSectionView | undefined, theme: KxmTuiTheme, width: number): string[] {
+function noticeRows(section: KxmdTuiSectionView | undefined, theme: KxmdTuiTheme, width: number): string[] {
   if (!section?.notice) return [];
   const token = section.noticeLevel === "error" ? "error" : "warning";
   return wrapPlain(section.notice, width - 2).map((line) => fitText(theme.fg(token, line), width));
 }
 
 function singlePaneLines(
-  sections: readonly KxmTuiSectionView[],
-  state: KxmTuiPanelState,
-  theme: KxmTuiTheme,
+  sections: readonly KxmdTuiSectionView[],
+  state: KxmdTuiPanelState,
+  theme: KxmdTuiTheme,
   width: number,
   nowMs: number,
 ): string[] {
@@ -241,9 +241,9 @@ function singlePaneLines(
 }
 
 function twoPaneLines(
-  sections: readonly KxmTuiSectionView[],
-  state: KxmTuiPanelState,
-  theme: KxmTuiTheme,
+  sections: readonly KxmdTuiSectionView[],
+  state: KxmdTuiPanelState,
+  theme: KxmdTuiTheme,
   width: number,
   nowMs: number,
 ): string[] {
@@ -275,11 +275,11 @@ function twoPaneLines(
  * Narrow terminals collapse to the focused pane instead of shrinking both, which
  * keeps a field label legible at 48 columns.
  */
-export function renderKxmTuiPanel(
-  sections: readonly KxmTuiSectionView[],
-  state: KxmTuiPanelState,
-  theme: KxmTuiTheme,
-  options: KxmTuiRenderOptions,
+export function renderKxmdTuiPanel(
+  sections: readonly KxmdTuiSectionView[],
+  state: KxmdTuiPanelState,
+  theme: KxmdTuiTheme,
+  options: KxmdTuiRenderOptions,
   width = 120,
 ): string[] {
   const nowMs = options.nowMs ?? Date.now();
@@ -297,13 +297,13 @@ export function renderKxmTuiPanel(
 }
 
 /** Render a frame to plain text, with all styling removed. */
-export function renderKxmTuiPanelText(
-  sections: readonly KxmTuiSectionView[],
-  state: KxmTuiPanelState,
-  options: KxmTuiRenderOptions,
+export function renderKxmdTuiPanelText(
+  sections: readonly KxmdTuiSectionView[],
+  state: KxmdTuiPanelState,
+  options: KxmdTuiRenderOptions,
   width = 120,
 ): string {
-  return `${renderKxmTuiPanel(sections, state, createPlainKxmTuiTheme(), options, width)
+  return `${renderKxmdTuiPanel(sections, state, createPlainKxmdTuiTheme(), options, width)
     .map((line) => stripTerminalSequences(line))
     .join("\n")}\n`;
 }

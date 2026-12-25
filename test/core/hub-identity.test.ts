@@ -3,25 +3,25 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import test from "node:test";
-import { KxmHubConfigError, loadKxmConfig } from "../../plugins/kxm/src/config.ts";
+import { KxmdHubConfigError, loadKxmdConfig } from "../../plugins/kxmd/src/config.ts";
 import {
   describeHubConnection,
   resolveConfiguredHubProjectTokens,
   resolveKeyReference,
   resolveProjectIdentity,
   selectHubProjectTokenMap,
-} from "../../plugins/kxm/src/hub-identity.ts";
-import { writeHubBinding } from "../../plugins/kxm/src/hub-binding.ts";
-import { defaultProjectName } from "../../plugins/kxm/src/project-name.ts";
+} from "../../plugins/kxmd/src/hub-identity.ts";
+import { writeHubBinding } from "../../plugins/kxmd/src/hub-binding.ts";
+import { defaultProjectName } from "../../plugins/kxmd/src/project-name.ts";
 
-const OP = "op://Private/kxm/local-project-token";
+const OP = "op://Private/kxmd/local-project-token";
 const SECRET = "resolved-token-value";
 
 function fixture(): { dir: string; home: string; env: NodeJS.ProcessEnv } {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-hub-identity-"));
-  const home = mkdtempSync(join(tmpdir(), "kxm-hub-identity-home-"));
-  mkdirSync(join(dir, ".kxm"), { recursive: true });
-  return { dir, home, env: { KXM_USER_CONFIG_DIR: home } };
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-hub-identity-"));
+  const home = mkdtempSync(join(tmpdir(), "kxmd-hub-identity-home-"));
+  mkdirSync(join(dir, ".kxmd"), { recursive: true });
+  return { dir, home, env: { KXMD_USER_CONFIG_DIR: home } };
 }
 
 function cleanup(paths: string[]): void {
@@ -40,14 +40,14 @@ test("project id resolution order is flag, env, config, project.yaml, package, d
     assert.equal(resolveProjectIdentity(dir, env).source, "package.json");
     assert.equal(defaultProjectName(dir, env), "@acme/legacy");
 
-    writeFileSync(join(dir, ".kxm", "project.yaml"), "schema: kxm.project.v1\nid: prj_yamlidentity0001\n");
+    writeFileSync(join(dir, ".kxmd", "project.yaml"), "schema: kxmd.project.v1\nid: prj_yamlidentity0001\n");
     assert.deepEqual(resolveProjectIdentity(dir, env), {
       project: "prj_yamlidentity0001",
       source: "project.yaml",
-      sourceLabel: ".kxm/project.yaml id",
+      sourceLabel: ".kxmd/project.yaml id",
     });
 
-    writeFileSync(join(dir, ".kxm", "config.yaml"), [
+    writeFileSync(join(dir, ".kxmd", "config.yaml"), [
       "hub:",
       "  mode: local",
       "  local:",
@@ -59,9 +59,9 @@ test("project id resolution order is flag, env, config, project.yaml, package, d
     assert.deepEqual(resolveProjectIdentity(dir, env), {
       project: "prj_configidentity01",
       source: "config",
-      sourceLabel: ".kxm/config.yaml hub.local.project",
+      sourceLabel: ".kxmd/config.yaml hub.local.project",
     });
-    writeFileSync(join(dir, ".kxm", "config.yaml"), [
+    writeFileSync(join(dir, ".kxmd", "config.yaml"), [
       "hub:",
       "  mode: cloud",
       "  local:",
@@ -71,11 +71,11 @@ test("project id resolution order is flag, env, config, project.yaml, package, d
       "",
     ].join("\n"));
     assert.equal(resolveProjectIdentity(dir, env).project, "prj_cloudidentity001");
-    assert.equal(resolveProjectIdentity(dir, env).sourceLabel, ".kxm/config.yaml hub.cloud.project");
+    assert.equal(resolveProjectIdentity(dir, env).sourceLabel, ".kxmd/config.yaml hub.cloud.project");
 
-    assert.equal(resolveProjectIdentity(dir, { ...env, KXM_PROJECT: "env-id" }).source, "env");
+    assert.equal(resolveProjectIdentity(dir, { ...env, KXMD_PROJECT: "env-id" }).source, "env");
     assert.equal(resolveProjectIdentity(dir, env, "flag-id").source, "flag");
-    assert.equal(defaultProjectName(dir, { ...env, KXM_PROJECT: "env-id" }, "flag-id"), "flag-id");
+    assert.equal(defaultProjectName(dir, { ...env, KXMD_PROJECT: "env-id" }, "flag-id"), "flag-id");
   } finally {
     cleanup([dir, home]);
   }
@@ -93,15 +93,15 @@ test("hub config rejects a literal token and accepts op and env references", () 
       "hub:\n  mode: sideways\n",
     ];
     for (const yaml of cases) {
-      writeFileSync(join(dir, ".kxm", "config.yaml"), yaml);
-      assert.throws(() => loadKxmConfig(dir, { userConfigDir: home }), KxmHubConfigError);
+      writeFileSync(join(dir, ".kxmd", "config.yaml"), yaml);
+      assert.throws(() => loadKxmdConfig(dir, { userConfigDir: home }), KxmdHubConfigError);
     }
-    writeFileSync(join(dir, ".kxm", "config.yaml"), "hub:\n  local:\n    key: literal-token-value\n");
+    writeFileSync(join(dir, ".kxmd", "config.yaml"), "hub:\n  local:\n    key: literal-token-value\n");
     assert.throws(
-      () => loadKxmConfig(dir, { userConfigDir: home }),
+      () => loadKxmdConfig(dir, { userConfigDir: home }),
       /refusing literal hub token at hub\.local\.key: store an op:\/\/ reference \(key\.op\) or an environment variable name \(key\.env\), never the token/,
     );
-    writeFileSync(join(dir, ".kxm", "config.yaml"), [
+    writeFileSync(join(dir, ".kxmd", "config.yaml"), [
       "hub:",
       "  mode: local",
       "  local:",
@@ -109,16 +109,16 @@ test("hub config rejects a literal token and accepts op and env references", () 
       "    project: prj_example",
       "    key:",
       `      op: ${OP}`,
-      "      env: KXM_LOCAL_PROJECT_TOKEN",
+      "      env: KXMD_LOCAL_PROJECT_TOKEN",
       "  projects:",
       "    prj_example:",
       `      op: ${OP}`,
-      "      env: KXM_LOCAL_PROJECT_TOKEN",
+      "      env: KXMD_LOCAL_PROJECT_TOKEN",
       "",
     ].join("\n"));
-    const hub = loadKxmConfig(dir, { userConfigDir: home }).hub;
+    const hub = loadKxmdConfig(dir, { userConfigDir: home }).hub;
     assert.equal(hub.local?.key?.op, OP);
-    assert.equal(hub.local?.key?.env, "KXM_LOCAL_PROJECT_TOKEN");
+    assert.equal(hub.local?.key?.env, "KXMD_LOCAL_PROJECT_TOKEN");
     assert.equal(hub.projects?.prj_example?.op, OP);
     assert.equal(JSON.stringify(hub).includes(SECRET), false);
   } finally {
@@ -136,31 +136,31 @@ test("op references resolve at use time and a non-empty env var wins", () => {
       return `${SECRET}\n`;
     };
     const fromEnv = resolveKeyReference(
-      { op: OP, env: "KXM_LOCAL_PROJECT_TOKEN" },
-      { ...env, KXM_LOCAL_PROJECT_TOKEN: SECRET },
+      { op: OP, env: "KXMD_LOCAL_PROJECT_TOKEN" },
+      { ...env, KXMD_LOCAL_PROJECT_TOKEN: SECRET },
       () => {
         throw new Error("op read must not run when the env var is set");
       },
     );
-    assert.deepEqual(fromEnv, { value: SECRET, source: "env:KXM_LOCAL_PROJECT_TOKEN" });
+    assert.deepEqual(fromEnv, { value: SECRET, source: "env:KXMD_LOCAL_PROJECT_TOKEN" });
 
-    const fromOp = resolveKeyReference({ op: OP, env: "KXM_LOCAL_PROJECT_TOKEN" }, env, opRead);
+    const fromOp = resolveKeyReference({ op: OP, env: "KXMD_LOCAL_PROJECT_TOKEN" }, env, opRead);
     assert.deepEqual(fromOp, { value: SECRET, source: `op:${OP}` });
     assert.equal(reads, 1);
 
-    writeFileSync(join(dir, ".kxm", "config.yaml"), [
+    writeFileSync(join(dir, ".kxmd", "config.yaml"), [
       "hub:",
       "  projects:",
       "    prj_example:",
       `      op: ${OP}`,
       "    \"@acme/legacy\":",
-      "      env: KXM_LEGACY_PROJECT_TOKEN",
+      "      env: KXMD_LEGACY_PROJECT_TOKEN",
       "",
     ].join("\n"));
-    const before = readFileSync(join(dir, ".kxm", "config.yaml"), "utf8");
-    const tokens = resolveConfiguredHubProjectTokens(dir, { ...env, KXM_LEGACY_PROJECT_TOKEN: "legacy-token-value" }, opRead);
+    const before = readFileSync(join(dir, ".kxmd", "config.yaml"), "utf8");
+    const tokens = resolveConfiguredHubProjectTokens(dir, { ...env, KXMD_LEGACY_PROJECT_TOKEN: "legacy-token-value" }, opRead);
     assert.deepEqual(tokens, { prj_example: SECRET, "@acme/legacy": "legacy-token-value" });
-    assert.equal(readFileSync(join(dir, ".kxm", "config.yaml"), "utf8"), before);
+    assert.equal(readFileSync(join(dir, ".kxmd", "config.yaml"), "utf8"), before);
     assert.equal(before.includes(SECRET), false);
     assert.equal(before.includes("legacy-token-value"), false);
   } finally {
@@ -194,8 +194,8 @@ test("hub project token map prefers an explicit env map, then config, then the f
 test("describeHubConnection names the key source and treats cloud mode as remote", () => {
   const { dir, home, env } = fixture();
   try {
-    writeFileSync(join(dir, ".kxm", "project.yaml"), "id: prj_yamlidentity0001\n");
-    writeFileSync(join(dir, ".kxm", "config.yaml"), [
+    writeFileSync(join(dir, ".kxmd", "project.yaml"), "id: prj_yamlidentity0001\n");
+    writeFileSync(join(dir, ".kxmd", "config.yaml"), [
       "hub:",
       "  mode: cloud",
       "  cloud:",
@@ -216,18 +216,18 @@ test("describeHubConnection names the key source and treats cloud mode as remote
 
     const override = describeHubConnection(dir, {
       ...env,
-      KXM_SERVER_URL: "http://127.0.0.1:7331",
+      KXMD_SERVER_URL: "http://127.0.0.1:7331",
       KXMD_HUB_TOKEN: SECRET,
     });
     assert.equal(override.url, "http://127.0.0.1:7331");
     assert.equal(override.scope, "loopback");
     assert.equal(override.urlSource, "env");
 
-    const state = mkdtempSync(join(tmpdir(), "kxm-hub-identity-state-"));
-    const empty = mkdtempSync(join(tmpdir(), "kxm-hub-identity-empty-"));
+    const state = mkdtempSync(join(tmpdir(), "kxmd-hub-identity-state-"));
+    const empty = mkdtempSync(join(tmpdir(), "kxmd-hub-identity-empty-"));
     try {
-      const commandEnv: NodeJS.ProcessEnv = { ...env, KXM_STATE_HOME: state };
-      writeFileSync(join(dir, ".kxm", "config.yaml"), [
+      const commandEnv: NodeJS.ProcessEnv = { ...env, KXMD_STATE_HOME: state };
+      writeFileSync(join(dir, ".kxmd", "config.yaml"), [
         "hub:",
         "  mode: cloud",
         "  cloud:",
@@ -238,7 +238,7 @@ test("describeHubConnection names the key source and treats cloud mode as remote
         "",
       ].join("\n"));
       writeHubBinding({
-        schema: "kxm.hub-binding.v1",
+        schema: "kxmd.hub-binding.v1",
         url: "http://127.0.0.1:17331",
         boundAt: "2026-09-28T00:00:00.000Z",
         cloud: true,
@@ -248,7 +248,7 @@ test("describeHubConnection names the key source and treats cloud mode as remote
       const fromCommand = describeHubConnection(dir, commandEnv);
       assert.equal(fromCommand.keySource, "token-command");
 
-      const missing = describeHubConnection(dir, { ...commandEnv, KXM_STATE_HOME: empty });
+      const missing = describeHubConnection(dir, { ...commandEnv, KXMD_STATE_HOME: empty });
       assert.equal(missing.keySource, "missing");
     } finally {
       cleanup([state, empty]);

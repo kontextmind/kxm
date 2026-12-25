@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "RES-PI-QWEN3-8-FLASH-OPENROUTER"
 type: "research"
 title: "Research: pi-qwen3-8-flash-openrouter fallback admission"
-project: "kxm"
+project: "kxmd"
 status: "approved"
 owner: "@operator"
 created: "2026-09-27"

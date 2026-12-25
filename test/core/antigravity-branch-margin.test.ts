@@ -6,30 +6,30 @@ import {
   jsonOrTextError,
   parseApiKey,
   resolveProjectId,
-} from "../../plugins/kxm/src/providers/antigravity/client/index.ts";
+} from "../../plugins/kxmd/src/providers/antigravity/client/index.ts";
 import {
   buildAntigravityCatalog,
   getCurrentAntigravityCatalog,
   getMaxOutputTokens,
   getThinkingConfig,
   resetAntigravityCatalogForTests,
-} from "../../plugins/kxm/src/providers/antigravity/models/index.ts";
+} from "../../plugins/kxmd/src/providers/antigravity/models/index.ts";
 import {
   calculateCost,
   createAssistantMessageEventStream,
   type Context,
   type Model,
-} from "../../plugins/kxm/src/providers/antigravity/pi-compat.ts";
+} from "../../plugins/kxmd/src/providers/antigravity/pi-compat.ts";
 import {
   buildRequest,
   convertMessages,
   convertTools,
   friendlyAntigravityError,
   mapStopReason,
-} from "../../plugins/kxm/src/providers/antigravity/stream/index.ts";
-import { formatModelsList, formatUsageSummary } from "../../plugins/kxm/src/providers/antigravity/usage/index.ts";
-import { nowRequestId } from "../../plugins/kxm/src/providers/antigravity/utils/util.ts";
-import type { AccountUsage } from "../../plugins/kxm/src/providers/antigravity/types/types.ts";
+} from "../../plugins/kxmd/src/providers/antigravity/stream/index.ts";
+import { formatModelsList, formatUsageSummary } from "../../plugins/kxmd/src/providers/antigravity/usage/index.ts";
+import { nowRequestId } from "../../plugins/kxmd/src/providers/antigravity/utils/util.ts";
+import type { AccountUsage } from "../../plugins/kxmd/src/providers/antigravity/types/types.ts";
 
 test.afterEach(() => {
   resetAntigravityCatalogForTests();

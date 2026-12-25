@@ -8,27 +8,27 @@ import { engineProject } from "../helpers/project.ts";
 import {
   DEFAULT_RUNTIME_STOP_GRACE_MS,
   MAX_RUNTIME_STOP_GRACE_MS,
-  readKxmSupervisorToken,
+  readKxmdSupervisorToken,
   runtimeStopGraceMs,
-  startKxmRuntimeSupervisor,
-  kxmRuntimeRequest,
-} from "../../plugins/kxm/src/runtime-supervisor.ts";
+  startKxmdRuntimeSupervisor,
+  kxmdRuntimeRequest,
+} from "../../plugins/kxmd/src/runtime-supervisor.ts";
 import { DatabaseSync } from "node:sqlite";
-import { kxmRuntimePaths, type KxmDriveReceipt } from "../../plugins/kxm/src/runtime-store.ts";
-import { KxmRunScheduler, kxmPanelDispatchSeams } from "../../plugins/kxm/src/engine.ts";
-import { kxmAdmittedToken } from "../../plugins/kxm/src/runtime-owner.ts";
-import { closeKxmRuntimeContext, openKxmRuntimeContext } from "../../plugins/kxm/src/runtime-service.ts";
-import { KxmConfigError } from "../../plugins/kxm/src/project-config.ts";
+import { kxmdRuntimePaths, type KxmDriveReceipt } from "../../plugins/kxmd/src/runtime-store.ts";
+import { KxmdRunScheduler, kxmdPanelDispatchSeams } from "../../plugins/kxmd/src/engine.ts";
+import { kxmdAdmittedToken } from "../../plugins/kxmd/src/runtime-owner.ts";
+import { closeKxmdRuntimeContext, openKxmdRuntimeContext } from "../../plugins/kxmd/src/runtime-service.ts";
+import { KxmdConfigError } from "../../plugins/kxmd/src/project-config.ts";
 
 test("supervisor /drive returns 202 with poll link and completes asynchronously", async () => {
-  const { root, stateRoot } = engineProject("kxm-supervisor-drive-202-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-drive-202-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
 
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "one-step",
       prompt: "test async drive",
@@ -58,7 +58,7 @@ test("supervisor /drive returns 202 with poll link and completes asynchronously"
     const startTime = Date.now();
     let currentStatus = "running";
     while (Date.now() - startTime < 10000) {
-      const statusRes = await kxmRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
+      const statusRes = await kxmdRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
       currentStatus = (statusRes.run as { status: string }).status;
       if (currentStatus === "completed") break;
       await new Promise((r) => setTimeout(r, 50));
@@ -71,19 +71,19 @@ test("supervisor /drive returns 202 with poll link and completes asynchronously"
 });
 
 test("supervisor /drive rejects duplicate concurrent drive with 409", async () => {
-  const { root, stateRoot } = engineProject("kxm-supervisor-drive-409-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-drive-409-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   const unhandled: string[] = [];
   const onUnhandled = (reason: unknown) => {
     unhandled.push(String(reason));
   };
   process.on("unhandledRejection", onUnhandled);
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
 
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "one-step",
       prompt: "test concurrent drive",
@@ -122,16 +122,16 @@ test("supervisor /drive rejects duplicate concurrent drive with 409", async () =
 });
 
 test("supervisor post-202 drive rejection is handled and cleanup still runs", async () => {
-  const { root, stateRoot } = engineProject("kxm-supervisor-drive-reject-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
-  const originalOpen = KxmRunScheduler.prototype.openDriveSession;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-drive-reject-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
+  const originalOpen = KxmdRunScheduler.prototype.openDriveSession;
   const unhandled: string[] = [];
   const onUnhandled = (reason: unknown) => {
     unhandled.push(String(reason));
   };
   process.on("unhandledRejection", onUnhandled);
   try {
-    KxmRunScheduler.prototype.openDriveSession = async function () {
+    KxmdRunScheduler.prototype.openDriveSession = async function () {
       return {
         driveId: "drv_testunhandledrejection00",
         settled: new Promise((_, reject) => {
@@ -142,11 +142,11 @@ test("supervisor post-202 drive rejection is handled and cleanup still runs", as
       };
     };
 
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
 
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "one-step",
       prompt: "test post-202 rejection",
@@ -183,31 +183,31 @@ test("supervisor post-202 drive rejection is handled and cleanup still runs", as
     assert.equal(unhandled.length, 0, `unhandledRejection after stop: ${unhandled.join("; ")}`);
   } finally {
     process.removeListener("unhandledRejection", onUnhandled);
-    KxmRunScheduler.prototype.openDriveSession = originalOpen;
+    KxmdRunScheduler.prototype.openDriveSession = originalOpen;
     if (supervisor) await supervisor.stop();
     removeTempDir(root, stateRoot);
   }
 });
 
 test("supervisor synchronous scheduler throw is handled without unhandledRejection and returns 409", async () => {
-  const { root, stateRoot } = engineProject("kxm-supervisor-drive-sync-throw-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
-  const originalFor = KxmRunScheduler.for;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-drive-sync-throw-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
+  const originalFor = KxmdRunScheduler.for;
   const unhandled: string[] = [];
   const onUnhandled = (reason: unknown) => {
     unhandled.push(String(reason));
   };
   process.on("unhandledRejection", onUnhandled);
   try {
-    KxmRunScheduler.for = () => {
+    KxmdRunScheduler.for = () => {
       throw new Error("scheduler_policy_conflict: queued or admitted work still uses the previous scheduler policy");
     };
 
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
 
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "one-step",
       prompt: "test synchronous scheduler throw",
@@ -229,7 +229,7 @@ test("supervisor synchronous scheduler throw is handled without unhandledRejecti
     await new Promise<void>((resolve) => setImmediate(resolve));
     assert.equal(unhandled.length, 0, `unhandledRejection: ${unhandled.join("; ")}`);
 
-    KxmRunScheduler.for = originalFor;
+    KxmdRunScheduler.for = originalFor;
     const secondRes = await fetch(`http://127.0.0.1:${supervisor.port}/v1/runs/${runId}/drive?projectRoot=${encodeURIComponent(root)}`, {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
@@ -243,21 +243,21 @@ test("supervisor synchronous scheduler throw is handled without unhandledRejecti
     assert.equal(unhandled.length, 0, `unhandledRejection after stop: ${unhandled.join("; ")}`);
   } finally {
     process.removeListener("unhandledRejection", onUnhandled);
-    KxmRunScheduler.for = originalFor;
+    KxmdRunScheduler.for = originalFor;
     if (supervisor) await supervisor.stop();
     removeTempDir(root, stateRoot);
   }
 });
 
 test("supervisor graceful shutdown waits for active drive", async () => {
-  const { root, stateRoot } = engineProject("kxm-supervisor-drive-stop-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-drive-stop-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
 
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "one-step",
       prompt: "test shutdown wait",
@@ -276,12 +276,12 @@ test("supervisor graceful shutdown waits for active drive", async () => {
     supervisor = undefined;
 
     // After shutdown, open context directly to verify run settled cleanly
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
     try {
       const run = context.eventStore.run(runId);
       assert.notEqual(run?.status, "executing");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     if (supervisor) await supervisor.stop();
@@ -290,17 +290,17 @@ test("supervisor graceful shutdown waits for active drive", async () => {
 });
 
 function resetSupervisorPanelSeams(): void {
-  kxmPanelDispatchSeams.afterBirth = undefined;
-  kxmPanelDispatchSeams.beforeAppendExecuting = undefined;
-  kxmPanelDispatchSeams.failAppendExecuting = undefined;
-  kxmPanelDispatchSeams.beforeInvoke = undefined;
-  kxmPanelDispatchSeams.failSettleMember = undefined;
-  kxmPanelDispatchSeams.skipDispatch = undefined;
+  kxmdPanelDispatchSeams.afterBirth = undefined;
+  kxmdPanelDispatchSeams.beforeAppendExecuting = undefined;
+  kxmdPanelDispatchSeams.failAppendExecuting = undefined;
+  kxmdPanelDispatchSeams.beforeInvoke = undefined;
+  kxmdPanelDispatchSeams.failSettleMember = undefined;
+  kxmdPanelDispatchSeams.skipDispatch = undefined;
 }
 
 test("post-202 engine throw leaves failed or attempt_unreconciled, never bare running", async () => {
-  const { root, stateRoot } = engineProject("kxm-supervisor-drive-throw-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-drive-throw-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   const unhandled: string[] = [];
   const onUnhandled = (reason: unknown) => {
     unhandled.push(String(reason));
@@ -308,11 +308,11 @@ test("post-202 engine throw leaves failed or attempt_unreconciled, never bare ru
   process.on("unhandledRejection", onUnhandled);
   resetSupervisorPanelSeams();
   try {
-    kxmPanelDispatchSeams.skipDispatch = () => true;
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    kxmdPanelDispatchSeams.skipDispatch = () => true;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "one-step",
       prompt: "post-202 engine throw",
@@ -328,7 +328,7 @@ test("post-202 engine throw leaves failed or attempt_unreconciled, never bare ru
     let status = "running";
     let recorded = false;
     while (Date.now() - startTime < 5000) {
-      const peek = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+      const peek = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
       try {
         status = peek.eventStore.run(runId)?.status ?? "missing";
         const events = peek.eventStore.events(runId, 0, 200);
@@ -338,7 +338,7 @@ test("post-202 engine throw leaves failed or attempt_unreconciled, never bare ru
         );
         if (status !== "running") break;
       } finally {
-        closeKxmRuntimeContext(peek);
+        closeKxmdRuntimeContext(peek);
       }
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
@@ -355,13 +355,13 @@ test("post-202 engine throw leaves failed or attempt_unreconciled, never bare ru
 });
 
 test("shutdown with a slow simulated producer records cancel_requested runtime_shutdown within grace", async () => {
-  const { root, stateRoot } = engineProject("kxm-supervisor-drive-shutdown-cancel-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-drive-shutdown-cancel-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "one-step",
       prompt: "shutdown cancel",
@@ -375,23 +375,23 @@ test("shutdown with a slow simulated producer records cancel_requested runtime_s
     assert.equal(driveRes.status, 202);
     const startedAt = Date.now();
     while (Date.now() - startedAt < 1000) {
-      const peek = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+      const peek = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
       try {
         if (peek.eventStore.run(runId)?.status === "running") break;
       } finally {
-        closeKxmRuntimeContext(peek);
+        closeKxmdRuntimeContext(peek);
       }
       await new Promise((resolve) => setTimeout(resolve, 15));
     }
     await supervisor.stop();
     supervisor = undefined;
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
     try {
       const events = context.eventStore.events(runId, 0, 200);
       const cancel = events.find((event) => event.eventType === "run.cancel_requested");
       assert.equal(cancel?.payload.reason, "runtime_shutdown");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     if (supervisor) await supervisor.stop();
@@ -400,10 +400,10 @@ test("shutdown with a slow simulated producer records cancel_requested runtime_s
 });
 
 test("budget cancel and shutdown cancel racing yield one cancel_requested", async () => {
-  const { root, stateRoot } = engineProject("kxm-supervisor-drive-budget-race-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-drive-budget-race-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    writeFileSync(join(root, ".kxm", "workflows", "tiny-duration.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "tiny-duration.yaml"), `schema: kxmd.workflow.v1
 coordinator: coordinator
 limits:
   maxTransitions: 2
@@ -420,10 +420,10 @@ steps:
         target: $terminal
         terminalStatus: failed
 `);
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "tiny-duration",
       prompt: "budget race",
@@ -437,24 +437,24 @@ steps:
     assert.equal(driveRes.status, 202);
     const startedAt = Date.now();
     while (Date.now() - startedAt < 1000) {
-      const peek = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+      const peek = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
       try {
         if (peek.eventStore.run(runId)?.status === "running") break;
       } finally {
-        closeKxmRuntimeContext(peek);
+        closeKxmdRuntimeContext(peek);
       }
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
     await new Promise((resolve) => setTimeout(resolve, 20));
     await supervisor.stop();
     supervisor = undefined;
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
     try {
       const cancels = context.eventStore.events(runId, 0, 200).filter((event) => event.eventType === "run.cancel_requested");
       assert.equal(cancels.length, 1);
       assert.ok(cancels[0]!.payload.reason === "budget_run_duration" || cancels[0]!.payload.reason === "runtime_shutdown");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     if (supervisor) await supervisor.stop();
@@ -463,13 +463,13 @@ steps:
 });
 
 test("supervisor /drive returns 409 for still-unsupported maxAgentTimeMs", async () => {
-  const { root, stateRoot } = engineProject("kxm-supervisor-drive-agent-time-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-drive-agent-time-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
-    writeFileSync(join(root, ".kxm", "workflows", "agent-time.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "agent-time.yaml"), `schema: kxmd.workflow.v1
 coordinator: coordinator
 limits:
   maxTransitions: 2
@@ -486,7 +486,7 @@ steps:
         target: $terminal
         terminalStatus: failed
 `);
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "agent-time",
       prompt: "unsupported agent time",
@@ -509,19 +509,19 @@ steps:
 });
 
 test("runs drive surfaces handoff field and detail on run_handoff_required", async () => {
-  const { root, stateRoot } = engineProject("kxm-supervisor-drive-handoff-text-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-drive-handoff-text-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   const stub = createServer((_request, response) => {
     response.writeHead(409, { "content-type": "application/json" });
     response.end(JSON.stringify({ ok: false, error: "run_handoff_required", handoff: { reason: "r".repeat(300), field: "f".repeat(300), detail: "d".repeat(300) } }));
   });
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
-    // The `kxm init` template no longer declares an agent-time limit, so the
+    // The `kxmd init` template no longer declares an agent-time limit, so the
     // workflow that needs a handoff declares its own.
-    writeFileSync(join(root, ".kxm", "workflows", "agent-time.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "agent-time.yaml"), `schema: kxmd.workflow.v1
 coordinator: coordinator
 limits:
   maxTransitions: 2
@@ -538,13 +538,13 @@ steps:
         target: $terminal
         terminalStatus: failed
 `);
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", { projectRoot: root, workflowId: "agent-time", prompt: "handoff text" });
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", { projectRoot: root, workflowId: "agent-time", prompt: "handoff text" });
     const runId = (acceptance.run as { runId: string }).runId;
-    // The same request `kxm runs drive` makes; its refusal text is what the CLI prints.
+    // The same request `kxmd runs drive` makes; its refusal text is what the CLI prints.
     await assert.rejects(
-      kxmRuntimeRequest(handle, "POST", `/v1/runs/${runId}/drive?projectRoot=${encodeURIComponent(root)}`, { mode: "simulated" }),
+      kxmdRuntimeRequest(handle, "POST", `/v1/runs/${runId}/drive?projectRoot=${encodeURIComponent(root)}`, { mode: "simulated" }),
       (error: unknown) => {
-        assert(error instanceof KxmConfigError);
+        assert(error instanceof KxmdConfigError);
         assert.equal(error.issues[0]?.code, "run_handoff_required");
         assert.match(error.message, /runtime request failed with HTTP 409 \(handoff reason limit_unsupported; field limits\.maxAgentTimeMs; detail agent-time budget enforcement is not available in this slice\)$/);
         return true;
@@ -554,9 +554,9 @@ steps:
     await new Promise<void>((resolveListen) => stub.listen(0, "127.0.0.1", resolveListen));
     const port = (stub.address() as { port: number }).port;
     await assert.rejects(
-      kxmRuntimeRequest({ runtimeId: "rtm_stub", port, token: "tok", started: false }, "POST", "/v1/runs/run_x/drive", { mode: "simulated" }),
+      kxmdRuntimeRequest({ runtimeId: "rtm_stub", port, token: "tok", started: false }, "POST", "/v1/runs/run_x/drive", { mode: "simulated" }),
       (error: unknown) => {
-        assert(error instanceof KxmConfigError);
+        assert(error instanceof KxmdConfigError);
         assert.match(error.message, new RegExp(`\\(handoff reason r{200}; field f{200}; detail d{200}\\)$`), "each handoff part is capped at 200 characters");
         return true;
       },
@@ -569,20 +569,20 @@ steps:
 });
 
 test("abort-ignoring producer returns after grace with attempt unreconciled", async () => {
-  const { root, stateRoot } = engineProject("kxm-supervisor-drive-grace-unrec-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
-  const previousGrace = process.env.KXM_RUNTIME_STOP_GRACE_MS;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-drive-grace-unrec-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
+  const previousGrace = process.env.KXMD_RUNTIME_STOP_GRACE_MS;
   const unhandled: string[] = [];
   const onUnhandled = (reason: unknown) => {
     unhandled.push(String(reason));
   };
   process.on("unhandledRejection", onUnhandled);
-  process.env.KXM_RUNTIME_STOP_GRACE_MS = "120";
+  process.env.KXMD_RUNTIME_STOP_GRACE_MS = "120";
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "one-step",
       prompt: "abort ignoring",
@@ -596,11 +596,11 @@ test("abort-ignoring producer returns after grace with attempt unreconciled", as
     assert.equal(driveRes.status, 202);
     const startedAt = Date.now();
     while (Date.now() - startedAt < 1000) {
-      const peek = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+      const peek = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
       try {
         if (peek.eventStore.run(runId)?.status === "running") break;
       } finally {
-        closeKxmRuntimeContext(peek);
+        closeKxmdRuntimeContext(peek);
       }
       await new Promise((resolve) => setTimeout(resolve, 15));
     }
@@ -610,7 +610,7 @@ test("abort-ignoring producer returns after grace with attempt unreconciled", as
     const stopMs = Date.now() - stopStarted;
     supervisor = undefined;
     assert.ok(stopMs < 1500, `stop waited ${stopMs}ms, expected grace expiry`);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
     try {
       const run = context.eventStore.run(runId);
       assert.ok(run, "run must still exist");
@@ -627,27 +627,27 @@ test("abort-ignoring producer returns after grace with attempt unreconciled", as
       assert.equal(shutdownReceipt.settlement.kind, "unsettled");
       assert.equal(shutdownReceipt.settlement.reason, "runtime_shutdown_grace_expired");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(unhandled.length, 0, `unhandledRejection: ${unhandled.join("; ")}`);
   } finally {
     process.removeListener("unhandledRejection", onUnhandled);
-    if (previousGrace === undefined) delete process.env.KXM_RUNTIME_STOP_GRACE_MS;
-    else process.env.KXM_RUNTIME_STOP_GRACE_MS = previousGrace;
+    if (previousGrace === undefined) delete process.env.KXMD_RUNTIME_STOP_GRACE_MS;
+    else process.env.KXMD_RUNTIME_STOP_GRACE_MS = previousGrace;
     if (supervisor) await supervisor.stop();
     removeTempDir(root, stateRoot);
   }
 });
 
 test("socket destroyed before 202 leaves no admission or full admission, never started-unadmitted", async () => {
-  const { root, stateRoot } = engineProject("kxm-supervisor-drive-disconnect-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-drive-disconnect-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "one-step",
       prompt: "pre-202 disconnect",
@@ -663,16 +663,16 @@ test("socket destroyed before 202 leaves no admission or full admission, never s
     ac.abort();
     await pending.catch(() => undefined);
     await new Promise((resolve) => setTimeout(resolve, 250));
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
     try {
       const run = context.eventStore.run(runId);
-      const admitted = kxmAdmittedToken(context.eventStore.path, runId);
+      const admitted = kxmdAdmittedToken(context.eventStore.path, runId);
       const status = run?.status ?? "missing";
       if (status === "preparing" || status === "running") {
         assert.ok(admitted, `started-unadmitted: status=${status} token=${String(admitted)}`);
       }
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     if (supervisor) await supervisor.stop();
@@ -681,10 +681,10 @@ test("socket destroyed before 202 leaves no admission or full admission, never s
 });
 
 test("supervisor GET run returns a verified drive receipt after settle", async () => {
-  const { root, stateRoot } = engineProject("kxm-supervisor-drive-receipt-get-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-drive-receipt-get-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    writeFileSync(join(root, ".kxm", "workflows", "one-step.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "one-step.yaml"), `schema: kxmd.workflow.v1
 description: Single agent step used for scheduler admission tests.
 coordinator: coordinator
 limits:
@@ -702,10 +702,10 @@ steps:
         target: $terminal
         terminalStatus: failed
 `);
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "one-step",
       prompt: "verified receipt",
@@ -721,7 +721,7 @@ steps:
     const startTime = Date.now();
     let payload: Record<string, unknown> | undefined;
     while (Date.now() - startTime < 10_000) {
-      payload = await kxmRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
+      payload = await kxmdRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
       if ((payload.run as { status: string }).status === "completed") break;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
@@ -760,13 +760,13 @@ steps:
 });
 
 test("supervisor GET reports verified false for a tampered logHash without 500", async () => {
-  const { root, stateRoot } = engineProject("kxm-supervisor-drive-receipt-tamper-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-drive-receipt-tamper-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "one-step",
       prompt: "tamper receipt",
@@ -780,11 +780,11 @@ test("supervisor GET reports verified false for a tampered logHash without 500",
     assert.equal(driveRes.status, 202);
     const startTime = Date.now();
     while (Date.now() - startTime < 10_000) {
-      const statusRes = await kxmRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
+      const statusRes = await kxmdRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
       if ((statusRes.run as { status: string }).status === "completed") break;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    const peek = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+    const peek = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
     let driveId: string;
     try {
       const receipts = peek.eventStore.driveReceiptsForRun(runId);
@@ -797,9 +797,9 @@ test("supervisor GET reports verified false for a tampered logHash without 500",
       db.prepare("UPDATE drive_receipts SET receipt = ? WHERE drive_id = ?").run(JSON.stringify(parsed), driveId);
       db.close();
     } finally {
-      closeKxmRuntimeContext(peek);
+      closeKxmdRuntimeContext(peek);
     }
-    const tampered = await kxmRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
+    const tampered = await kxmdRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
     const drive = tampered.drive as { verified: boolean; divergence?: string; receipt: { logHash: string } };
     assert.equal(drive.verified, false);
     assert.match(String(drive.divergence), /logHash mismatch/);
@@ -811,13 +811,13 @@ test("supervisor GET reports verified false for a tampered logHash without 500",
 });
 
 test("supervisor GET reports receipt unreadable for a corrupt row without 500", async () => {
-  const { root, stateRoot } = engineProject("kxm-supervisor-drive-receipt-corrupt-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-drive-receipt-corrupt-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "one-step",
       prompt: "corrupt receipt",
@@ -831,11 +831,11 @@ test("supervisor GET reports receipt unreadable for a corrupt row without 500", 
     assert.equal(driveRes.status, 202);
     const startTime = Date.now();
     while (Date.now() - startTime < 10_000) {
-      const statusRes = await kxmRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
+      const statusRes = await kxmdRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
       if ((statusRes.run as { status: string }).status === "completed") break;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    const peek = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+    const peek = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
     try {
       const receipts = peek.eventStore.driveReceiptsForRun(runId);
       assert.equal(receipts.length, 1);
@@ -844,7 +844,7 @@ test("supervisor GET reports receipt unreadable for a corrupt row without 500", 
       db.prepare("UPDATE drive_receipts SET receipt = ? WHERE drive_id = ?").run("this is not json {", driveId);
       db.close();
     } finally {
-      closeKxmRuntimeContext(peek);
+      closeKxmdRuntimeContext(peek);
     }
     const corruptRes = await fetch(`http://127.0.0.1:${supervisor.port}/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`, {
       headers: { authorization: `Bearer ${token}` },
@@ -865,13 +865,13 @@ test("supervisor GET reports receipt unreadable for a corrupt row without 500", 
 });
 
 test("supervisor GET /drive returns an open session summary then newest-first receipts capped at 20", async () => {
-  const { root, stateRoot } = engineProject("kxm-supervisor-drive-get-list-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-drive-get-list-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "one-step",
       prompt: "drive list",
@@ -905,11 +905,11 @@ test("supervisor GET /drive returns an open session summary then newest-first re
     assert.equal("producerId" in openPayload.session, false);
     const startTime = Date.now();
     while (Date.now() - startTime < 10_000) {
-      const statusRes = await kxmRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
+      const statusRes = await kxmdRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
       if ((statusRes.run as { status: string }).status === "completed") break;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    const peek = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+    const peek = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
     try {
       const existing = peek.eventStore.driveReceiptsForRun(runId);
       assert.equal(existing.length, 1);
@@ -925,9 +925,9 @@ test("supervisor GET /drive returns an open session summary then newest-first re
         assert.equal(peek.eventStore.insertDriveReceipt(clone).inserted, true);
       }
     } finally {
-      closeKxmRuntimeContext(peek);
+      closeKxmdRuntimeContext(peek);
     }
-    const listed = await kxmRuntimeRequest(handle, "GET", `/v1/runs/${runId}/drive?projectRoot=${encodeURIComponent(root)}`);
+    const listed = await kxmdRuntimeRequest(handle, "GET", `/v1/runs/${runId}/drive?projectRoot=${encodeURIComponent(root)}`);
     assert.equal(listed.session, null);
     const receipts = listed.receipts as Array<{ driveId: string }>;
     assert.equal(receipts.length, 20);
@@ -944,13 +944,13 @@ test("supervisor GET /drive returns an open session summary then newest-first re
 });
 
 test("supervisor GET /drive reports receipt divergence for a corrupt row without 500", async () => {
-  const { root, stateRoot } = engineProject("kxm-supervisor-drive-get-corrupt-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-drive-get-corrupt-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "one-step",
       prompt: "drive get corrupt",
@@ -964,11 +964,11 @@ test("supervisor GET /drive reports receipt divergence for a corrupt row without
     assert.equal(driveRes.status, 202);
     const startTime = Date.now();
     while (Date.now() - startTime < 10_000) {
-      const statusRes = await kxmRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
+      const statusRes = await kxmdRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
       if ((statusRes.run as { status: string }).status === "completed") break;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    const peek = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+    const peek = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
     let driveId: string;
     try {
       const receipts = peek.eventStore.driveReceiptsForRun(runId);
@@ -978,7 +978,7 @@ test("supervisor GET /drive reports receipt divergence for a corrupt row without
       db.prepare("UPDATE drive_receipts SET receipt = ? WHERE drive_id = ?").run("this is not json {", driveId);
       db.close();
     } finally {
-      closeKxmRuntimeContext(peek);
+      closeKxmdRuntimeContext(peek);
     }
     const corruptRes = await fetch(`http://127.0.0.1:${supervisor.port}/v1/runs/${runId}/drive?projectRoot=${encodeURIComponent(root)}`, {
       headers: { authorization: `Bearer ${token}` },
@@ -999,11 +999,11 @@ test("supervisor GET /drive reports receipt divergence for a corrupt row without
 });
 
 test("supervisor GET /v1/drives/:id returns verified receipts and never 500 on tamper or missing", async () => {
-  const { root, stateRoot } = engineProject("kxm-supervisor-drive-by-id-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-drive-by-id-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
     const missing = await fetch(`http://127.0.0.1:${supervisor.port}/v1/drives/drv_missing0000000000000000?projectRoot=${encodeURIComponent(root)}`, {
       headers: { authorization: `Bearer ${token}` },
@@ -1016,7 +1016,7 @@ test("supervisor GET /v1/drives/:id returns verified receipts and never 500 on t
       headers: { authorization: `Bearer ${token}` },
     });
     assert.equal(noRoot.status, 400);
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "one-step",
       prompt: "drive by id",
@@ -1031,22 +1031,22 @@ test("supervisor GET /v1/drives/:id returns verified receipts and never 500 on t
     const driveBody = await driveRes.json() as { driveId: string };
     const startTime = Date.now();
     while (Date.now() - startTime < 10_000) {
-      const statusRes = await kxmRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
+      const statusRes = await kxmdRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
       if ((statusRes.run as { status: string }).status === "completed") break;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    const verified = await kxmRuntimeRequest(handle, "GET", `/v1/drives/${driveBody.driveId}?projectRoot=${encodeURIComponent(root)}`);
+    const verified = await kxmdRuntimeRequest(handle, "GET", `/v1/drives/${driveBody.driveId}?projectRoot=${encodeURIComponent(root)}`);
     assert.equal(verified.ok, true);
     assert.equal(verified.verified, true);
     assert.equal(verified.divergence, undefined);
     assert.equal((verified.receipt as { driveId: string }).driveId, driveBody.driveId);
-    const peekReadOnly = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+    const peekReadOnly = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
     try {
       const db = new DatabaseSync(peekReadOnly.eventStore.path);
       db.prepare("DELETE FROM run_state WHERE run_id = ?").run(runId);
       const runBefore = db.prepare("SELECT status, updated_at FROM runs WHERE run_id = ?").get(runId) as { status: string; updated_at: string };
       db.close();
-      const afterDelete = await kxmRuntimeRequest(handle, "GET", `/v1/drives/${driveBody.driveId}?projectRoot=${encodeURIComponent(root)}`);
+      const afterDelete = await kxmdRuntimeRequest(handle, "GET", `/v1/drives/${driveBody.driveId}?projectRoot=${encodeURIComponent(root)}`);
       assert.equal(afterDelete.ok, true);
       assert.equal(afterDelete.verified, true);
       const dbAfter = new DatabaseSync(peekReadOnly.eventStore.path);
@@ -1056,9 +1056,9 @@ test("supervisor GET /v1/drives/:id returns verified receipts and never 500 on t
       assert.equal(stateAfter, undefined, "GET /v1/drives must not persist run_state");
       assert.deepEqual(runAfter, runBefore, "GET /v1/drives must not update runs");
     } finally {
-      closeKxmRuntimeContext(peekReadOnly);
+      closeKxmdRuntimeContext(peekReadOnly);
     }
-    const peek = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+    const peek = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
     try {
       const db = new DatabaseSync(peek.eventStore.path);
       const row = db.prepare("SELECT receipt FROM drive_receipts WHERE drive_id = ?").get(driveBody.driveId) as { receipt: string };
@@ -1067,19 +1067,19 @@ test("supervisor GET /v1/drives/:id returns verified receipts and never 500 on t
       db.prepare("UPDATE drive_receipts SET receipt = ? WHERE drive_id = ?").run(JSON.stringify(parsed), driveBody.driveId);
       db.close();
     } finally {
-      closeKxmRuntimeContext(peek);
+      closeKxmdRuntimeContext(peek);
     }
-    const tampered = await kxmRuntimeRequest(handle, "GET", `/v1/drives/${driveBody.driveId}?projectRoot=${encodeURIComponent(root)}`);
+    const tampered = await kxmdRuntimeRequest(handle, "GET", `/v1/drives/${driveBody.driveId}?projectRoot=${encodeURIComponent(root)}`);
     assert.equal(tampered.ok, true);
     assert.equal(tampered.verified, false);
     assert.match(String(tampered.divergence), /logHash mismatch/);
-    const peekCorrupt = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+    const peekCorrupt = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
     try {
       const db = new DatabaseSync(peekCorrupt.eventStore.path);
       db.prepare("UPDATE drive_receipts SET receipt = ? WHERE drive_id = ?").run("this is not json {", driveBody.driveId);
       db.close();
     } finally {
-      closeKxmRuntimeContext(peekCorrupt);
+      closeKxmdRuntimeContext(peekCorrupt);
     }
     const corruptRes = await fetch(`http://127.0.0.1:${supervisor.port}/v1/drives/${driveBody.driveId}?projectRoot=${encodeURIComponent(root)}`, {
       headers: { authorization: `Bearer ${token}` },
@@ -1097,13 +1097,13 @@ test("supervisor GET /v1/drives/:id returns verified receipts and never 500 on t
 });
 
 test("supervisor GET run is read-only: no run_state persistence, no runs update, no divergence 400", async () => {
-  const { root, stateRoot } = engineProject("kxm-supervisor-run-get-readonly-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-run-get-readonly-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "one-step",
       prompt: "read-only get",
@@ -1117,14 +1117,14 @@ test("supervisor GET run is read-only: no run_state persistence, no runs update,
     assert.equal(driveRes.status, 202);
     const startTime = Date.now();
     while (Date.now() - startTime < 10_000) {
-      const statusRes = await kxmRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
+      const statusRes = await kxmdRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
       if ((statusRes.run as { status: string }).status === "completed") break;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
 
     // Missing run_state: GET must return the folded truth without recreating
     // the projection row or touching the runs row.
-    const peek = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+    const peek = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
     let runBefore: { status: string; updated_at: string };
     try {
       const db = new DatabaseSync(peek.eventStore.path);
@@ -1132,12 +1132,12 @@ test("supervisor GET run is read-only: no run_state persistence, no runs update,
       runBefore = db.prepare("SELECT status, updated_at FROM runs WHERE run_id = ?").get(runId) as { status: string; updated_at: string };
       db.close();
     } finally {
-      closeKxmRuntimeContext(peek);
+      closeKxmdRuntimeContext(peek);
     }
-    const afterDelete = await kxmRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
+    const afterDelete = await kxmdRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
     assert.equal(afterDelete.ok, true);
     assert.equal((afterDelete.run as { status: string }).status, "completed");
-    const peekAfterDelete = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+    const peekAfterDelete = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
     try {
       const db = new DatabaseSync(peekAfterDelete.eventStore.path);
       const stateAfter = db.prepare("SELECT run_id FROM run_state WHERE run_id = ?").get(runId);
@@ -1146,30 +1146,30 @@ test("supervisor GET run is read-only: no run_state persistence, no runs update,
       assert.equal(stateAfter, undefined, "GET /v1/runs must not persist run_state");
       assert.deepEqual(runAfter, runBefore, "GET /v1/runs must not update runs");
     } finally {
-      closeKxmRuntimeContext(peekAfterDelete);
+      closeKxmdRuntimeContext(peekAfterDelete);
     }
 
     // Divergent-content run_state (same schema): GET returns the folded truth
     // with 200 instead of a 400 run_projection_divergent, and writes nothing.
-    const peekDivergent = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+    const peekDivergent = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
     try {
       const db = new DatabaseSync(peekDivergent.eventStore.path);
-      db.prepare("INSERT INTO run_state (run_id, last_sequence, state) VALUES (?, ?, ?)").run(runId, 1, JSON.stringify({ schema: "kxm.run-state.v2", status: "created" }));
+      db.prepare("INSERT INTO run_state (run_id, last_sequence, state) VALUES (?, ?, ?)").run(runId, 1, JSON.stringify({ schema: "kxmd.run-state.v2", status: "created" }));
       db.close();
     } finally {
-      closeKxmRuntimeContext(peekDivergent);
+      closeKxmdRuntimeContext(peekDivergent);
     }
-    const divergent = await kxmRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
+    const divergent = await kxmdRuntimeRequest(handle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
     assert.equal(divergent.ok, true);
     assert.equal((divergent.run as { status: string }).status, "completed");
-    const peekDivergentAfter = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
+    const peekDivergentAfter = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: handle.runtimeId });
     try {
       const db = new DatabaseSync(peekDivergentAfter.eventStore.path);
       const divergentState = db.prepare("SELECT state FROM run_state WHERE run_id = ?").get(runId) as { state: string };
       db.close();
-      assert.equal(divergentState.state, JSON.stringify({ schema: "kxm.run-state.v2", status: "created" }), "GET must not rewrite run_state");
+      assert.equal(divergentState.state, JSON.stringify({ schema: "kxmd.run-state.v2", status: "created" }), "GET must not rewrite run_state");
     } finally {
-      closeKxmRuntimeContext(peekDivergentAfter);
+      closeKxmdRuntimeContext(peekDivergentAfter);
     }
   } finally {
     if (supervisor) await supervisor.stop();
@@ -1177,44 +1177,44 @@ test("supervisor GET run is read-only: no run_state persistence, no runs update,
   }
 });
 
-test("KXM_RUNTIME_STOP_GRACE_MS is bounded and fail-closed", () => {
+test("KXMD_RUNTIME_STOP_GRACE_MS is bounded and fail-closed", () => {
   assert.equal(DEFAULT_RUNTIME_STOP_GRACE_MS, 30_000);
   assert.equal(MAX_RUNTIME_STOP_GRACE_MS, 600_000);
 
   assert.equal(runtimeStopGraceMs({}), DEFAULT_RUNTIME_STOP_GRACE_MS);
-  assert.equal(runtimeStopGraceMs({ KXM_RUNTIME_STOP_GRACE_MS: undefined }), DEFAULT_RUNTIME_STOP_GRACE_MS);
-  assert.equal(runtimeStopGraceMs({ KXM_RUNTIME_STOP_GRACE_MS: "" }), DEFAULT_RUNTIME_STOP_GRACE_MS);
+  assert.equal(runtimeStopGraceMs({ KXMD_RUNTIME_STOP_GRACE_MS: undefined }), DEFAULT_RUNTIME_STOP_GRACE_MS);
+  assert.equal(runtimeStopGraceMs({ KXMD_RUNTIME_STOP_GRACE_MS: "" }), DEFAULT_RUNTIME_STOP_GRACE_MS);
 
-  assert.equal(runtimeStopGraceMs({ KXM_RUNTIME_STOP_GRACE_MS: String(2 ** 31) }), DEFAULT_RUNTIME_STOP_GRACE_MS);
-  assert.equal(runtimeStopGraceMs({ KXM_RUNTIME_STOP_GRACE_MS: String(7 * 24 * 60 * 60_000) }), DEFAULT_RUNTIME_STOP_GRACE_MS);
-  assert.equal(runtimeStopGraceMs({ KXM_RUNTIME_STOP_GRACE_MS: "-1" }), DEFAULT_RUNTIME_STOP_GRACE_MS);
-  assert.equal(runtimeStopGraceMs({ KXM_RUNTIME_STOP_GRACE_MS: "nope" }), DEFAULT_RUNTIME_STOP_GRACE_MS);
+  assert.equal(runtimeStopGraceMs({ KXMD_RUNTIME_STOP_GRACE_MS: String(2 ** 31) }), DEFAULT_RUNTIME_STOP_GRACE_MS);
+  assert.equal(runtimeStopGraceMs({ KXMD_RUNTIME_STOP_GRACE_MS: String(7 * 24 * 60 * 60_000) }), DEFAULT_RUNTIME_STOP_GRACE_MS);
+  assert.equal(runtimeStopGraceMs({ KXMD_RUNTIME_STOP_GRACE_MS: "-1" }), DEFAULT_RUNTIME_STOP_GRACE_MS);
+  assert.equal(runtimeStopGraceMs({ KXMD_RUNTIME_STOP_GRACE_MS: "nope" }), DEFAULT_RUNTIME_STOP_GRACE_MS);
 
-  assert.equal(runtimeStopGraceMs({ KXM_RUNTIME_STOP_GRACE_MS: "0" }), 0);
-  assert.equal(runtimeStopGraceMs({ KXM_RUNTIME_STOP_GRACE_MS: "120" }), 120);
-  assert.equal(runtimeStopGraceMs({ KXM_RUNTIME_STOP_GRACE_MS: String(MAX_RUNTIME_STOP_GRACE_MS) }), MAX_RUNTIME_STOP_GRACE_MS);
+  assert.equal(runtimeStopGraceMs({ KXMD_RUNTIME_STOP_GRACE_MS: "0" }), 0);
+  assert.equal(runtimeStopGraceMs({ KXMD_RUNTIME_STOP_GRACE_MS: "120" }), 120);
+  assert.equal(runtimeStopGraceMs({ KXMD_RUNTIME_STOP_GRACE_MS: String(MAX_RUNTIME_STOP_GRACE_MS) }), MAX_RUNTIME_STOP_GRACE_MS);
 });
 
 test("project run listing folds each run; a stale cache row and a failed fold cannot pose as state", async () => {
   // Pins the two properties the portal read depends on: the listing is folded event-log
   // state (a tampered `runs` row must not surface), and a run whose fold refuses is
   // returned with `projectionError` instead of failing the listing or hiding the run.
-  const { root, stateRoot } = engineProject("kxm-supervisor-listing-fold-", ["one-step.yaml"]);
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = engineProject("kxmd-supervisor-listing-fold-", ["one-step.yaml"]);
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
     const projectId = "prj_01JENGINE00000000000000000";
 
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "one-step",
       prompt: "listing fold witness",
     });
     const runId = (acceptance.run as { runId: string }).runId;
 
-    const listOnce = async () => (await kxmRuntimeRequest(handle, "GET", `/v1/projects/${projectId}/runs?projectRoot=${encodeURIComponent(root)}`))
+    const listOnce = async () => (await kxmdRuntimeRequest(handle, "GET", `/v1/projects/${projectId}/runs?projectRoot=${encodeURIComponent(root)}`))
       .runs as Array<{ runId: string; status: string; projectionError?: string }>;
 
     const clean = await listOnce();
@@ -1225,7 +1225,7 @@ test("project run listing folds each run; a stale cache row and a failed fold ca
 
     // Stale cache: rewrite the stored row to a lie. A folded listing ignores it; a listing
     // of raw rows would print the lie.
-    const paths = kxmRuntimePaths({ stateRoot });
+    const paths = kxmdRuntimePaths({ stateRoot });
     // The event store lives under a root-derived project key, not the project id; the
     // isolated state root holds exactly one project, so locate its store by directory.
     const projectDir = readdirSync(paths.projectsDir).find((entry) => existsSync(join(paths.projectsDir, entry, "run-events.db")));

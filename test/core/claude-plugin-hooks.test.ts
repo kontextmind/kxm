@@ -8,11 +8,11 @@ import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import { mintSessionToken, persistSessionTokenToDisk } from "../../plugins/kxm/src/commands.ts";
+import { mintSessionToken, persistSessionTokenToDisk } from "../../plugins/kxmd/src/commands.ts";
 import { removeTempDir } from "../helpers.ts";
 import { isolatedMcpEnv } from "../helpers/mcp-spawn.ts";
 
-const PLUGIN_DIR = resolve("plugins/kxm");
+const PLUGIN_DIR = resolve("plugins/kxmd");
 const MANIFEST_PATH = join(PLUGIN_DIR, ".claude-plugin", "plugin.json");
 const { STATIC_GENERATED_ARTIFACTS } = await import(
   pathToFileURL(resolve("scripts/check-generated.mjs")).href,
@@ -52,7 +52,7 @@ function sessionStartCommand(pluginRoot = PLUGIN_DIR): { command: string; args: 
   return { command: handler.command, args: handler.args.map((arg) => arg.replaceAll("${CLAUDE_PLUGIN_ROOT}", pluginRoot)) };
 }
 
-function sandbox(prefix: string, withKxm = true): Sandbox {
+function sandbox(prefix: string, withKxmd = true): Sandbox {
   const root = mkdtempSync(join(tmpdir(), prefix));
   const box = {
     root,
@@ -62,7 +62,7 @@ function sandbox(prefix: string, withKxm = true): Sandbox {
     project: join(root, "project"),
   };
   for (const dir of [box.home, box.stateHome, box.configDir, box.project]) mkdirSync(dir, { recursive: true });
-  if (withKxm) mkdirSync(join(box.project, ".kxm"), { recursive: true });
+  if (withKxmd) mkdirSync(join(box.project, ".kxmd"), { recursive: true });
   return box;
 }
 
@@ -74,12 +74,12 @@ function hookEnv(box: Sandbox, extra: Record<string, string> = {}): NodeJS.Proce
   for (const key of Object.keys(env)) {
     if (key.startsWith("CLAUDE_PLUGIN_")) delete env[key];
   }
-  for (const key of ["KXM_SESSION_TOKEN", "KXM_ATTEMPT_TOKEN", "KXM_PROJECT", "KXM_STATE_DIR", "KXM_DATA_PATH", "CLAUDE_PROJECT_DIR"]) delete env[key];
+  for (const key of ["KXMD_SESSION_TOKEN", "KXMD_ATTEMPT_TOKEN", "KXMD_PROJECT", "KXMD_STATE_DIR", "KXMD_DATA_PATH", "CLAUDE_PROJECT_DIR"]) delete env[key];
   return {
     ...env,
     HOME: box.home,
-    KXM_STATE_HOME: box.stateHome,
-    KXM_USER_CONFIG_DIR: box.configDir,
+    KXMD_STATE_HOME: box.stateHome,
+    KXMD_USER_CONFIG_DIR: box.configDir,
     XDG_CONFIG_HOME: join(box.home, ".config"),
     XDG_STATE_HOME: join(box.home, ".local", "state"),
     CLAUDE_PROJECT_DIR: box.project,
@@ -206,9 +206,9 @@ function treeListing(...roots: string[]): string[] {
 }
 
 function seedLegacyDb(project: string, rows: { runs?: object[]; messages?: object[]; journal?: object[] }): void {
-  const stateDir = join(project, ".kxm", "state");
+  const stateDir = join(project, ".kxmd", "state");
   mkdirSync(stateDir, { recursive: true });
-  const database = new DatabaseSync(join(stateDir, "kxm.db"));
+  const database = new DatabaseSync(join(stateDir, "kxmd.db"));
   try {
     database.exec([
       "CREATE TABLE agents (record TEXT NOT NULL);",
@@ -298,21 +298,21 @@ function listMcpTools(): Promise<string[]> {
 }
 
 test("claude hook runs from a copied plugin directory without the repo root", async () => {
-  const box = sandbox("kxm-hook-copy-");
+  const box = sandbox("kxmd-hook-copy-");
   try {
-    const copy = join(box.root, "plugin-cache", "kxm");
+    const copy = join(box.root, "plugin-cache", "kxmd");
     cpSync(PLUGIN_DIR, copy, { recursive: true });
     const result = await runHook(box, hookEnv(box), copy);
     const context = additionalContext(result);
-    assert.match(context, /^KXM project project · hub off at http:\/\/127\.0\.0\.1:1/);
+    assert.match(context, /^KXMD project project · hub off at http:\/\/127\.0\.0\.1:1/);
     assert.ok(result.elapsedMs < 5_000, `hook took ${result.elapsedMs} ms, over the 5 s manifest timeout`);
   } finally {
     removeTempDir(box.root);
   }
 });
 
-test("claude session-start hook is silent and writes nothing outside a KXM project", async () => {
-  const box = sandbox("kxm-hook-silent-", false);
+test("claude session-start hook is silent and writes nothing outside a KXMD project", async () => {
+  const box = sandbox("kxmd-hook-silent-", false);
   try {
     const before = treeListing(box.home, box.stateHome, box.configDir, box.project);
     const result = await runHook(box, hookEnv(box, { CLAUDE_PLUGIN_OPTION_AGENT_NAME: "claude" }));
@@ -320,14 +320,14 @@ test("claude session-start hook is silent and writes nothing outside a KXM proje
     assert.equal(result.stdout, "");
     assert.deepEqual(treeListing(box.home, box.stateHome, box.configDir, box.project), before);
     assert.equal(existsSync(join(box.configDir, "session.token")), false);
-    assert.equal(existsSync(join(box.home, ".config", "kxm", "session.token")), false);
+    assert.equal(existsSync(join(box.home, ".config", "kxmd", "session.token")), false);
   } finally {
     removeTempDir(box.root);
   }
 });
 
 test("claude session-start status sections stay within 1500 chars and never contain a session token", async () => {
-  const box = sandbox("kxm-hook-cap-");
+  const box = sandbox("kxmd-hook-cap-");
   try {
     const token = mintSessionToken({ preset: "operator" });
     persistSessionTokenToDisk(token, { userConfigDir: box.configDir });
@@ -346,16 +346,16 @@ test("claude session-start status sections stay within 1500 chars and never cont
     const status = statusSections(additionalContext(result));
     assert.ok(status.length <= 1500, `status sections are ${status.length} chars`);
     assert.ok(status.endsWith("…"), "over-long status sections are hard-truncated");
-    assert.match(status, /^KXM project alpha · hub off/);
+    assert.match(status, /^KXMD project alpha · hub off/);
     assert.equal(result.stdout.includes(token), false, "the session token must never reach stdout");
-    assert.equal(existsSync(join(box.project, ".kxm", "state", "session-brief.json")), false);
+    assert.equal(existsSync(join(box.project, ".kxmd", "state", "session-brief.json")), false);
   } finally {
     removeTempDir(box.root);
   }
 });
 
 test("claude session-start hook probes the plugin server_url option", async () => {
-  const box = sandbox("kxm-hook-health-");
+  const box = sandbox("kxmd-hook-health-");
   const server = createServer((request, response) => {
     if (request.url === "/health") {
       response.writeHead(200, { "content-type": "application/json" });
@@ -368,7 +368,7 @@ test("claude session-start hook probes the plugin server_url option", async () =
     const url = await listenReachableStubHub(server);
     const context = additionalContext(await runHook(box, hookEnv(box, { CLAUDE_PLUGIN_OPTION_SERVER_URL: url })));
     assert.ok(context.includes(`hub on at ${url}`), context);
-    assert.doesNotMatch(context, /The KXM hub is/);
+    assert.doesNotMatch(context, /The KXMD hub is/);
   } finally {
     await closeServer(server);
     removeTempDir(box.root);
@@ -376,9 +376,9 @@ test("claude session-start hook probes the plugin server_url option", async () =
 });
 
 test("claude session-start context omits other projects runs and requests", async () => {
-  const box = sandbox("kxm-hook-scope-");
+  const box = sandbox("kxmd-hook-scope-");
   try {
-    writeFileSync(join(box.project, ".kxm", "project.yaml"), "id: proj_alpha\n");
+    writeFileSync(join(box.project, ".kxmd", "project.yaml"), "id: proj_alpha\n");
     seedLegacyDb(box.project, {
       runs: [
         { id: "run_alpha_mine", definitionId: "wf-alpha", project: "alpha", status: "running", currentStage: "build", targetAgentName: "claude", updatedAt: "2026-09-21T00:00:00.000Z" },
@@ -399,34 +399,34 @@ test("claude session-start context omits other projects runs and requests", asyn
       key_beta: [["rt_beta_live", "proj_beta", "running"]],
       key_unregistered: [["rt_unregistered", "proj_alpha", "running"]],
     });
-    const projectTree = treeListing(join(box.project, ".kxm"));
+    const projectTree = treeListing(join(box.project, ".kxmd"));
 
     const context = additionalContext(await runHook(box, hookEnv(box, {
       CLAUDE_PLUGIN_OPTION_PROJECT: "alpha",
       CLAUDE_PLUGIN_OPTION_AGENT_NAME: "claude",
     })));
     const status = statusSections(context);
-    assert.match(status, /^KXM project alpha · hub off/);
+    assert.match(status, /^KXMD project alpha · hub off/);
     assert.match(status, /- run_alpha_mine wf-alpha running stage=build \(assigned to you\)/);
     assert.match(status, /- rt_alpha_live wf-runtime waiting/);
     assert.match(status, /Open peer requests to claude: 2/);
     for (const hidden of ["run_alpha_done", "run_beta_live", "rt_stray_beta", "rt_beta_live", "rt_unregistered", "SECRET"]) {
       assert.equal(context.includes(hidden), false, `${hidden} leaked into the context`);
     }
-    assert.deepEqual(treeListing(join(box.project, ".kxm")), projectTree, "the hook writes nothing under .kxm");
+    assert.deepEqual(treeListing(join(box.project, ".kxmd")), projectTree, "the hook writes nothing under .kxmd");
   } finally {
     removeTempDir(box.root);
   }
 });
 
 test("claude session-start hook asks the user to clear an expired session token file", async () => {
-  const box = sandbox("kxm-hook-expired-");
+  const box = sandbox("kxmd-hook-expired-");
   try {
     const token = mintSessionToken({ preset: "operator", expiresAt: "2020-01-01T00:00:00.000Z" });
     persistSessionTokenToDisk(token, { userConfigDir: box.configDir });
     const result = await runHook(box, hookEnv(box));
     const context = additionalContext(result);
-    assert.ok(context.includes("Ask the user to run `kxm session token --clear`"), context);
+    assert.ok(context.includes("Ask the user to run `kxmd session token --clear`"), context);
     assert.ok(context.includes("No active session token found"), context);
     assert.equal(context.includes("--issue"), false);
     assert.equal(context.includes("shows its expiry"), false);
@@ -436,13 +436,13 @@ test("claude session-start hook asks the user to clear an expired session token 
   }
 });
 
-test("claude session-start hook asks the user to fix an invalid KXM_SESSION_TOKEN in the launch environment", async () => {
-  const box = sandbox("kxm-hook-env-token-");
+test("claude session-start hook asks the user to fix an invalid KXMD_SESSION_TOKEN in the launch environment", async () => {
+  const box = sandbox("kxmd-hook-env-token-");
   try {
     const token = mintSessionToken({ preset: "operator", expiresAt: "2020-01-01T00:00:00.000Z" });
-    const result = await runHook(box, hookEnv(box, { KXM_SESSION_TOKEN: token }));
+    const result = await runHook(box, hookEnv(box, { KXMD_SESSION_TOKEN: token }));
     const context = additionalContext(result);
-    assert.ok(context.includes("unset or replace KXM_SESSION_TOKEN"), context);
+    assert.ok(context.includes("unset or replace KXMD_SESSION_TOKEN"), context);
     assert.equal(context.includes("session token --clear"), false);
     assert.equal(result.stdout.includes(token), false);
   } finally {
@@ -463,11 +463,11 @@ test("plugin hooks use exec form under CLAUDE_PLUGIN_ROOT with bounded timeouts"
         assert.equal(handler.command, "node", `${event} command hook must run node in exec form`);
         const script = handler.args?.[0] ?? "";
         assert.ok(script.startsWith("${CLAUDE_PLUGIN_ROOT}/dist/"), `${event} hook script ${script} is not a bundled dist file`);
-        const artifact = `plugins/kxm/${script.slice("${CLAUDE_PLUGIN_ROOT}/".length)}`;
+        const artifact = `plugins/kxmd/${script.slice("${CLAUDE_PLUGIN_ROOT}/".length)}`;
         assert.ok(STATIC_GENERATED_ARTIFACTS.includes(artifact), `${artifact} is not a generated artifact`);
         assert.ok(existsSync(resolve(artifact)), `${artifact} was not built`);
       } else if (handler.type === "mcp_tool") {
-        assert.equal(handler.server, "plugin:kxm:kxm");
+        assert.equal(handler.server, "plugin:kxmd:kxmd");
         mcpTools ??= await listMcpTools();
         assert.ok(mcpTools.includes(handler.tool ?? ""), `${event} hook calls ${handler.tool}, which dist/mcp-server.js does not list`);
       } else {

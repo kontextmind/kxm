@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Refresh .kxm/prices.yaml and the OpenRouter slice of .kxm/models/inventory.yaml.
+// Refresh .kxmd/prices.yaml and the OpenRouter slice of .kxmd/models/inventory.yaml.
 // Usage:
 //   node --disable-warning=ExperimentalWarning --experimental-strip-types scripts/refresh-model-catalog.mjs [--dry-run] [--json] [--date YYYY-MM-DD] [--root dir] [--openrouter-file path]
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { OPENROUTER_MODELS_URL, loadCatalogReferences, planModelCatalogRefresh, readCatalogFiles } from "../plugins/kxm/src/model-catalog-refresh.ts";
+import { OPENROUTER_MODELS_URL, loadCatalogReferences, planModelCatalogRefresh, readCatalogFiles } from "../plugins/kxmd/src/model-catalog-refresh.ts";
 
 const args = process.argv.slice(2);
 const option = (name) => {
@@ -19,7 +19,7 @@ const fixture = option("--openrouter-file");
 
 async function loadOpenRouter() {
   if (fixture) return JSON.parse(readFileSync(resolve(fixture), "utf8"));
-  const url = process.env.KXM_OPENROUTER_MODELS_URL?.trim() || OPENROUTER_MODELS_URL;
+  const url = process.env.KXMD_OPENROUTER_MODELS_URL?.trim() || OPENROUTER_MODELS_URL;
   const headers = { Accept: "application/json" };
   if (process.env.OPENROUTER_API_KEY?.trim()) headers.Authorization = `Bearer ${process.env.OPENROUTER_API_KEY.trim()}`;
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(60_000) });
@@ -38,12 +38,12 @@ const plan = planModelCatalogRefresh({
   openRouterItems: items,
   references: loadCatalogReferences(root),
   date,
-  openRouterUrl: process.env.KXM_OPENROUTER_MODELS_URL?.trim() || OPENROUTER_MODELS_URL,
+  openRouterUrl: process.env.KXMD_OPENROUTER_MODELS_URL?.trim() || OPENROUTER_MODELS_URL,
 });
 
 if (!dryRun && plan.changed) {
-  writeFileSync(resolve(root, ".kxm", "models", "inventory.yaml"), plan.inventoryText);
-  writeFileSync(resolve(root, ".kxm", "prices.yaml"), plan.pricesText);
+  writeFileSync(resolve(root, ".kxmd", "models", "inventory.yaml"), plan.inventoryText);
+  writeFileSync(resolve(root, ".kxmd", "prices.yaml"), plan.pricesText);
 }
 
 const report = {

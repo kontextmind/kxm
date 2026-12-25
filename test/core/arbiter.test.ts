@@ -8,16 +8,16 @@ import {
   memoryRecordToContextItem,
   rolePolicy,
   type RoleContextPolicy,
-} from "../../plugins/kxm/src/arbiter.ts";
-import { parseContextItem, type ContextItem } from "../../plugins/kxm/src/context.ts";
-import { rankRecall, relevanceTokens, scoreRelevance } from "../../plugins/kxm/src/relevance.ts";
-import { workflowWebhookHeaders, type WorkflowJournalEntry } from "../../plugins/kxm/src/workflow.ts";
+} from "../../plugins/kxmd/src/arbiter.ts";
+import { parseContextItem, type ContextItem } from "../../plugins/kxmd/src/context.ts";
+import { rankRecall, relevanceTokens, scoreRelevance } from "../../plugins/kxmd/src/relevance.ts";
+import { workflowWebhookHeaders, type WorkflowJournalEntry } from "../../plugins/kxmd/src/workflow.ts";
 
 function poolItem(overrides: Record<string, unknown> = {}): ContextItem {
   return parseContextItem({
     id: "ctx_pool1",
     kind: "knowledge",
-    project: "kxm",
+    project: "kxmd",
     summary: "architecture uses a durable workflow journal",
     provenance: { sourceType: "workflow", sourceRef: "journal:1" },
     authority: "evidence",
@@ -66,8 +66,8 @@ test("role policies cover the five default roles with fixed budgets", () => {
   for (const policy of ROLE_POLICIES) {
     for (const category of policy.journalCategories) {
       if (category === "contradiction") continue;
-      const item = journalEntryToContextItem(journalEntry({ id: `journal_${category}`, category }), "kxm");
-      const { packet } = arbitrate({ project: "kxm", role: policy.role, task: "x" }, [item]);
+      const item = journalEntryToContextItem(journalEntry({ id: `journal_${category}`, category }), "kxmd");
+      const { packet } = arbitrate({ project: "kxmd", role: policy.role, task: "x" }, [item]);
       const delivered = [
         ...packet.currentState,
         ...packet.knowledge,
@@ -89,7 +89,7 @@ test("arbitrate assembles role-aware packets deterministically", () => {
     poolItem({ id: "ctx_sk1", kind: "skill", evidenceRefs: ["receipt:run_1"] }),
     poolItem({ id: "ctx_dead", kind: "knowledge", status: "superseded" }),
   ];
-  const request = { project: "kxm", role: "planner", task: "plan the CI migration" };
+  const request = { project: "kxmd", role: "planner", task: "plan the CI migration" };
   const first = arbitrate(request, pool);
   const second = arbitrate(request, pool);
   // Same inputs, same packet: deterministic selection.
@@ -106,8 +106,8 @@ test("arbitrate assembles role-aware packets deterministically", () => {
   assert.equal(JSON.stringify(first.audit.selectedIds).includes("ctx_dead"), false);
 
   // Verifier role gets a different, evidence-first packet from the same pool.
-  const verifier = arbitrate({ project: "kxm", role: "verifier", task: "verify the fix" }, pool);
-  assert.deepEqual(verifier.packet, arbitrate({ project: "kxm", role: "verifier", task: "verify the fix" }, pool).packet);
+  const verifier = arbitrate({ project: "kxmd", role: "verifier", task: "verify the fix" }, pool);
+  assert.deepEqual(verifier.packet, arbitrate({ project: "kxmd", role: "verifier", task: "verify the fix" }, pool).packet);
 });
 
 test("arbitrate enforces token budgets and records unresolved gaps", () => {
@@ -115,7 +115,7 @@ test("arbitrate enforces token budgets and records unresolved gaps", () => {
   const big = poolItem({ id: "ctx_big", summary: "x".repeat(3_900) });
   const small = poolItem({ id: "ctx_small", kind: "evidence", summary: "tiny" });
   const outcome = arbitrate(
-    { project: "kxm", role: "verifier", task: "verify", budgetTokens: 512 },
+    { project: "kxmd", role: "verifier", task: "verify", budgetTokens: 512 },
     [big, small],
   );
   // The oversized candidate is deferred, not silently truncated.
@@ -133,14 +133,14 @@ test("arbitrate enforces token budgets and records unresolved gaps", () => {
   const fits = poolItem({ id: "ctx_2", kind: "evidence", summary: "small" });
   const ineligible = poolItem({ id: "ctx_3", kind: "skill", summary: "x" });
   const firstFit = arbitrate(
-    { project: "kxm", role: "verifier", task: "flaky", budgetTokens: 512 },
+    { project: "kxmd", role: "verifier", task: "flaky", budgetTokens: 512 },
     [oversized, fits, ineligible],
   );
   assert.deepEqual(firstFit.audit.selectedIds, ["ctx_2"]);
   assert.deepEqual(firstFit.audit.unresolvedGaps, ["budget of 512 tokens reached; 1 candidates deferred"]);
 
   const nothingFits = arbitrate(
-    { project: "kxm", role: "verifier", task: "flaky", budgetTokens: 512 },
+    { project: "kxmd", role: "verifier", task: "flaky", budgetTokens: 512 },
     [oversized],
   );
   assert.deepEqual(nothingFits.audit.unresolvedGaps, ["budget of 512 tokens cannot fit any selected context"]);
@@ -183,7 +183,7 @@ test("arbitrate ranks task-relevant candidates first, delivers every selected it
     poolItem({ id: "ctx_e_zzz", kind: "evidence", summary: "flaky playwright gate fails on first run" }),
     poolItem({ id: "ctx_k_mmm", kind: "knowledge", summary: "playwright gate owner is QA" }),
   ];
-  const outcome = arbitrate({ project: "kxm", role: "verifier", task: "verify the flaky playwright gate fix" }, pool);
+  const outcome = arbitrate({ project: "kxmd", role: "verifier", task: "verify the flaky playwright gate fix" }, pool);
   assert.deepEqual(outcome.audit.selectedIds, ["ctx_e_zzz", "ctx_k_mmm", "ctx_e_aaa"]);
   assert.deepEqual(outcome.packet.evidence.map((item) => item.id), ["ctx_e_zzz", "ctx_e_aaa"]);
   // Every selected item is delivered in exactly one packet section.
@@ -209,20 +209,20 @@ test("arbitrate ranks task-relevant candidates first, delivers every selected it
 
   // No task match: role kind priority, then id (no recency on these items).
   assert.deepEqual(
-    arbitrate({ project: "kxm", role: "verifier", task: "verify" }, pool).audit.selectedIds,
+    arbitrate({ project: "kxmd", role: "verifier", task: "verify" }, pool).audit.selectedIds,
     ["ctx_e_aaa", "ctx_e_zzz", "ctx_k_mmm"],
   );
 
   // Recency: equally relevant journal evidence orders newest first, not by id.
   const older = journalEntryToContextItem(
     journalEntry({ id: "journal_0000", summary: "gate timed out", createdAt: "2026-01-01T00:00:00.000Z" }),
-    "kxm",
+    "kxmd",
   );
   const newer = journalEntryToContextItem(
     journalEntry({ id: "journal_ffff", summary: "gate timed out", createdAt: "2026-01-02T00:00:00.000Z" }),
-    "kxm",
+    "kxmd",
   );
-  const recency = arbitrate({ project: "kxm", role: "verifier", task: "gate" }, [older, newer]);
+  const recency = arbitrate({ project: "kxmd", role: "verifier", task: "gate" }, [older, newer]);
   assert.deepEqual(recency.audit.selectedIds, ["journal_journal_ffff", "journal_journal_0000"]);
   assert.deepEqual(recency.packet.evidence.map((item) => item.id), ["journal_journal_ffff", "journal_journal_0000"]);
 });
@@ -231,7 +231,7 @@ test("arbitrate routes contradictions and reports empty pools", () => {
   const a = poolItem({ id: "ctx_prop_a", kind: "state", stateKey: "ci.pipeline", status: "proposed" });
   const b = poolItem({ id: "ctx_prop_b", kind: "state", stateKey: "ci.pipeline", status: "proposed" });
   const outcome = arbitrate(
-    { project: "kxm", role: "critic", task: "review contradictions" },
+    { project: "kxmd", role: "critic", task: "review contradictions" },
     [a, b],
     { contradictionIds: ["ctx_prop_a", "ctx_prop_b"] },
   );
@@ -239,7 +239,7 @@ test("arbitrate routes contradictions and reports empty pools", () => {
   assert.equal(outcome.packet.currentState.length, 0);
   assert.equal(outcome.packet.knowledge.length, 0);
 
-  const empty = arbitrate({ project: "kxm", role: "repro", task: "reproduce" }, []);
+  const empty = arbitrate({ project: "kxmd", role: "repro", task: "reproduce" }, []);
   assert.deepEqual(empty.packet.knowledge, []);
   assert.deepEqual(empty.audit.unresolvedGaps, ["no context records exist for this project yet"]);
 });
@@ -247,7 +247,7 @@ test("arbitrate routes contradictions and reports empty pools", () => {
 test("arbitrate fails closed on cross-project pool content", () => {
   const foreign = poolItem({ id: "ctx_foreign", project: "other" });
   assert.throws(
-    () => arbitrate({ project: "kxm", role: "planner", task: "plan" }, [foreign]),
+    () => arbitrate({ project: "kxmd", role: "planner", task: "plan" }, [foreign]),
     /cross-project/,
   );
 });
@@ -260,11 +260,11 @@ test("arbitrate allows _shared items and ranks project items ahead of shared ite
   });
   const projectItem = poolItem({
     id: "ctx_proj",
-    project: "kxm",
+    project: "kxmd",
     summary: "project specific knowledge",
   });
   const outcome = arbitrate(
-    { project: "kxm", role: "planner", task: "plan", budgetTokens: 16_000 },
+    { project: "kxmd", role: "planner", task: "plan", budgetTokens: 16_000 },
     [sharedItem, projectItem],
   );
   assert.equal(outcome.packet.knowledge.length, 2);
@@ -275,7 +275,7 @@ test("arbitrate allows _shared items and ranks project items ahead of shared ite
 
 test("memoryRecordToContextItem converts authored memory records correctly", () => {
   const record = {
-    schema: "kxm.memory.v1" as const,
+    schema: "kxmd.memory.v1" as const,
     id: "arch_dec_1",
     scope: "project" as const,
     kind: "decision",
@@ -286,9 +286,9 @@ test("memoryRecordToContextItem converts authored memory records correctly", () 
     lifecycle: "active" as const,
     evidenceRefs: ["evidence:e6"],
   };
-  const item = memoryRecordToContextItem(record, "kxm");
+  const item = memoryRecordToContextItem(record, "kxmd");
   assert.equal(item.id, "mem_arch_dec_1");
-  assert.equal(item.project, "kxm");
+  assert.equal(item.project, "kxmd");
   assert.equal(item.kind, "knowledge");
   assert.equal(item.authority, "instruction");
   assert.equal(item.confidence, "verified");
@@ -296,27 +296,27 @@ test("memoryRecordToContextItem converts authored memory records correctly", () 
 
   // Operator scope routes to _shared project
   const opRecord = { ...record, scope: "operator" as const, id: "op_pref_1" };
-  const opItem = memoryRecordToContextItem(opRecord, "kxm");
+  const opItem = memoryRecordToContextItem(opRecord, "kxmd");
   assert.equal(opItem.project, "_shared");
 });
 
 test("journal entries convert to evidence and knowledge context items", () => {
-  const errorItem = journalEntryToContextItem(journalEntry(), "kxm");
+  const errorItem = journalEntryToContextItem(journalEntry(), "kxmd");
   assert.equal(errorItem.kind, "evidence");
   assert.equal(errorItem.provenance.sourceType, "workflow");
   assert.equal(errorItem.provenance.sourceRef, "journal:journal_1");
   assert.equal(errorItem.authority, "evidence");
   assert.deepEqual(errorItem.evidenceRefs, ["class:flaky_gate"]);
 
-  const decisionItem = journalEntryToContextItem(journalEntry({ category: "decision" }), "kxm");
+  const decisionItem = journalEntryToContextItem(journalEntry({ category: "decision" }), "kxmd");
   assert.equal(decisionItem.kind, "knowledge");
 
-  const candidateItem = journalEntryToContextItem(journalEntry({ category: "skill-candidate" }), "kxm");
+  const candidateItem = journalEntryToContextItem(journalEntry({ category: "skill-candidate" }), "kxmd");
   assert.equal(candidateItem.kind, "skill");
   assert.equal(candidateItem.status, "proposed");
 
   // Oversized evidence strings are dropped, not a parse failure.
-  const clipped = journalEntryToContextItem(journalEntry({ evidence: ["x".repeat(500), "ok:ref"] }), "kxm");
+  const clipped = journalEntryToContextItem(journalEntry({ evidence: ["x".repeat(500), "ok:ref"] }), "kxmd");
   assert.deepEqual(clipped.evidenceRefs, ["ok:ref"]);
 });
 
@@ -438,7 +438,7 @@ test("hub context surfaces: role packets, recall, state, episodes, explain, pari
 
   // Parity: CLI and MCP call the same endpoints. The CLI helper posts to the
   // identical paths with the admin token; verify one representative call.
-  const { hubContextPost } = await import("../../plugins/kxm/src/cli.ts");
+  const { hubContextPost } = await import("../../plugins/kxmd/src/cli.ts");
   const cliState = await hubContextPost({
     serverUrl: mesh.address.url,
     path: "/v1/context/state",

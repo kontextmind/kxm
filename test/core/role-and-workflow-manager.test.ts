@@ -5,9 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { stringify } from "yaml";
-import { runCli as runCliImpl } from "../../plugins/kxm/src/cli.ts";
-import { initializeKxmProject } from "../../plugins/kxm/src/init.ts";
-import { loadKxmProject } from "../../plugins/kxm/src/project-config.ts";
+import { runCli as runCliImpl } from "../../plugins/kxmd/src/cli.ts";
+import { defaultKxmdUserConfigDir } from "../../plugins/kxmd/src/config.ts";
+import { initializeKxmdProject } from "../../plugins/kxmd/src/init.ts";
+import { loadKxmdProject } from "../../plugins/kxmd/src/project-config.ts";
 import {
   addRole,
   getRole,
@@ -15,9 +16,10 @@ import {
   modifyRole,
   parseRoleFile,
   removeRole,
-  type KxmRoleDefinition,
-} from "../../plugins/kxm/src/role.ts";
-import { setRouteState } from "../../plugins/kxm/src/routes.ts";
+  resolveRoleWithProvenance,
+  type KxmdRoleDefinition,
+} from "../../plugins/kxmd/src/role.ts";
+import { setRouteState } from "../../plugins/kxmd/src/routes.ts";
 import {
   addWorkflowDefinition,
   getWorkflowDefinition,
@@ -26,19 +28,19 @@ import {
   parseWorkflowFile,
   removeWorkflowDefinition,
   scaffoldWorkflowDefinition,
-} from "../../plugins/kxm/src/workflow-manager.ts";
+} from "../../plugins/kxmd/src/workflow-manager.ts";
 
 test("Role subsystem: add, get, list, modify, remove with global/local scoping", () => {
-  const tempUserDir = mkdtempSync(join(tmpdir(), "kxm-user-roles-"));
-  const tempRepoDir = mkdtempSync(join(tmpdir(), "kxm-repo-roles-"));
+  const tempUserDir = mkdtempSync(join(tmpdir(), "kxmd-user-roles-"));
+  const tempRepoDir = mkdtempSync(join(tmpdir(), "kxmd-repo-roles-"));
 
   try {
     addRole({
-      schema: "kxm.role.v2", id: "writer", purpose: "writer", permission: "edit",
+      schema: "kxmd.role.v2", id: "writer", purpose: "writer", permission: "edit",
       description: "Primary implementation agent.", roster: [{ route: "grok-native", effort: "medium" }],
     }, { scope: "global", repoRoot: tempRepoDir, userConfigDir: tempUserDir });
     addRole({
-      schema: "kxm.role.v2", id: "planner", purpose: "planner", permission: "read-only",
+      schema: "kxmd.role.v2", id: "planner", purpose: "planner", permission: "read-only",
       description: "Plans the change.", roster: [{ route: "fable-claude", effort: "medium" }],
     }, { scope: "global", repoRoot: tempRepoDir, userConfigDir: tempUserDir });
     const globalRoles = listRoles({ scope: "global", userConfigDir: tempUserDir, repoRoot: tempRepoDir });
@@ -46,8 +48,8 @@ test("Role subsystem: add, get, list, modify, remove with global/local scoping",
     assert.ok(globalRoles.some((r) => r.id === "planner"));
 
     // 2. Add local role
-    const customRole: KxmRoleDefinition = {
-      schema: "kxm.role.v2",
+    const customRole: KxmdRoleDefinition = {
+      schema: "kxmd.role.v2",
       id: "sec-specialist",
       purpose: "experiment",
       permission: "read-only",
@@ -69,13 +71,13 @@ test("Role subsystem: add, get, list, modify, remove with global/local scoping",
     assert.deepEqual(retrieved?.role.skills, ["appsec", "fuzzing"]);
 
     // 4. Override global role in local repo
-    const overriddenWriter: KxmRoleDefinition = {
-      schema: "kxm.role.v2",
+    const overriddenWriter: KxmdRoleDefinition = {
+      schema: "kxmd.role.v2",
       id: "writer",
       purpose: "writer",
       permission: "edit",
       description: "Custom project writer with strict repo tools",
-      skills: ["kxm", "custom-skill"],
+      skills: ["kxmd", "custom-skill"],
       tools: { allow: ["view_file", "write_to_file"] },
       roster: [{ route: "grok-native" }],
     };
@@ -129,13 +131,13 @@ test("Role subsystem: add, get, list, modify, remove with global/local scoping",
 });
 
 test("Workflow manager subsystem: add, get, list, modify, remove with global/local scoping", () => {
-  const tempUserDir = mkdtempSync(join(tmpdir(), "kxm-user-wf-"));
-  const tempRepoDir = mkdtempSync(join(tmpdir(), "kxm-repo-wf-"));
+  const tempUserDir = mkdtempSync(join(tmpdir(), "kxmd-user-wf-"));
+  const tempRepoDir = mkdtempSync(join(tmpdir(), "kxmd-repo-wf-"));
 
   try {
     // 1. Add global workflow
     const globalWf = {
-      schema: "kxm.workflow.v1",
+      schema: "kxmd.workflow.v1",
       description: "Global standard code review workflow",
       steps: [
         { id: "review", kind: "agent", agent: "critic-arch", on: { passed: { target: "$terminal", terminalStatus: "completed" } } },
@@ -146,7 +148,7 @@ test("Workflow manager subsystem: add, get, list, modify, remove with global/loc
 
     // 2. Add local workflow
     const localWf = {
-      schema: "kxm.workflow.v1",
+      schema: "kxmd.workflow.v1",
       description: "Local project feature development",
       steps: [
         { id: "plan", kind: "agent", agent: "planner", on: { passed: "implement" } },
@@ -207,18 +209,18 @@ test("Workflow manager subsystem: add, get, list, modify, remove with global/loc
 });
 
 test("Role & Workflow CLI: commands with pick list, scoping, and JSON output", async () => {
-  const tempUserDir = mkdtempSync(join(tmpdir(), "kxm-cli-user-"));
-  const tempRepoDir = mkdtempSync(join(tmpdir(), "kxm-cli-repo-"));
-  // Local roles belong to a KXM project.
+  const tempUserDir = mkdtempSync(join(tmpdir(), "kxmd-cli-user-"));
+  const tempRepoDir = mkdtempSync(join(tmpdir(), "kxmd-cli-repo-"));
+  // Local roles belong to a KXMD project.
   assert.equal(spawnSync("git", ["-c", "init.defaultBranch=main", "init", "--quiet", tempRepoDir]).status, 0);
-  initializeKxmProject(tempRepoDir, { projectId: "prj_01JROLECLI0000000000000000" });
-  rmSync(join(tempRepoDir, ".kxm", "roles", "writer.yaml"), { force: true });
-  rmSync(join(tempRepoDir, ".kxm", "roles", "planner.yaml"), { force: true });
+  initializeKxmdProject(tempRepoDir, { projectId: "prj_01JROLECLI0000000000000000" });
+  rmSync(join(tempRepoDir, ".kxmd", "roles", "writer.yaml"), { force: true });
+  rmSync(join(tempRepoDir, ".kxmd", "roles", "planner.yaml"), { force: true });
 
   const env = {
-    KXM_USER_CONFIG_DIR: tempUserDir,
-    KXM_LOGS_DIR: join(tempRepoDir, ".kxm/logs"),
-    KXM_STATE_HOME: join(tempRepoDir, ".kxm/state"),
+    KXMD_USER_CONFIG_DIR: tempUserDir,
+    KXMD_LOGS_DIR: join(tempRepoDir, ".kxmd/logs"),
+    KXMD_STATE_HOME: join(tempRepoDir, ".kxmd/state"),
   };
 
   const createIo = () => {
@@ -339,23 +341,23 @@ test("Role & Workflow CLI: commands with pick list, scoping, and JSON output", a
 
     // 14. File-based role add
     const fileRolePath = join(tempRepoDir, "sample-role.yaml");
-    writeFileSync(fileRolePath, "schema: kxm.role.v2\nid: file-role\npurpose: experiment\npermission: read-only\ndescription: Role from file\nroster: []\n", "utf8");
+    writeFileSync(fileRolePath, "schema: kxmd.role.v2\nid: file-role\npurpose: experiment\npermission: read-only\ndescription: Role from file\nroster: []\n", "utf8");
     const addFileIo = createIo();
     assert.equal(await runCliImpl(["role", "add", "file-role", "--file", fileRolePath], env, addFileIo.io, tempRepoDir), 0);
 
-    // 15. Named pick and KXM_PICK_SELECT for role add
+    // 15. Named pick and KXMD_PICK_SELECT for role add
     const addNamedPickIo = createIo();
     assert.equal(await runCliImpl(["role", "add", "--pick", "writer", "--scope", "local"], env, addNamedPickIo.io, tempRepoDir), 0);
 
     const addEnvPickIo = createIo();
-    assert.equal(await runCliImpl(["role", "add", "--scope", "local"], { ...env, KXM_PICK_SELECT: "planner" }, addEnvPickIo.io, tempRepoDir), 0);
+    assert.equal(await runCliImpl(["role", "add", "--scope", "local"], { ...env, KXMD_PICK_SELECT: "planner" }, addEnvPickIo.io, tempRepoDir), 0);
 
     // 16. role add missing roleId
     const addMissingIo = createIo();
     assert.equal(await runCliImpl(["role", "add"], env, addMissingIo.io, tempRepoDir), 1);
 
     // 17. role remove empty list and missing roleId
-    const isolatedRepo = mkdtempSync(join(tmpdir(), "kxm-empty-"));
+    const isolatedRepo = mkdtempSync(join(tmpdir(), "kxmd-empty-"));
     const emptyRemoveIo = createIo();
     assert.equal(await runCliImpl(["role", "remove", "--scope", "local"], env, emptyRemoveIo.io, isolatedRepo), 0);
     assert.match(emptyRemoveIo.out(), /No roles configured in local scope to remove/);
@@ -385,7 +387,7 @@ test("Role & Workflow CLI: commands with pick list, scoping, and JSON output", a
     assert.equal(await runCliImpl(["workflow", "definitions", "--scope", "local"], env, wfEmptyListIo.io, isolatedRepo), 0);
     assert.match(wfEmptyListIo.out(), /No workflow definitions found/);
 
-    // 20. workflow add with file, named pick, and env pick (global: this directory is no KXM project)
+    // 20. workflow add with file, named pick, and env pick (global: this directory is no KXMD project)
     const wfFilePath = join(tempRepoDir, "sample-wf.yaml");
     writeFileSync(wfFilePath, stringify(scaffoldWorkflowDefinition("File WF")), "utf8");
     const wfFileIo = createIo();
@@ -395,7 +397,7 @@ test("Role & Workflow CLI: commands with pick list, scoping, and JSON output", a
     assert.equal(await runCliImpl(["workflow", "add", "--pick", "dual-critic-review", "--scope", "global"], env, wfNamedPickIo.io, tempRepoDir), 0);
 
     const wfEnvPickIo = createIo();
-    assert.equal(await runCliImpl(["workflow", "add", "--scope", "global"], { ...env, KXM_PICK_SELECT: "spec-and-plan" }, wfEnvPickIo.io, tempRepoDir), 0);
+    assert.equal(await runCliImpl(["workflow", "add", "--scope", "global"], { ...env, KXMD_PICK_SELECT: "spec-and-plan" }, wfEnvPickIo.io, tempRepoDir), 0);
 
     // 21. workflow add missing workflowId
     const wfMissingIo = createIo();
@@ -428,7 +430,7 @@ test("Role & Workflow CLI: commands with pick list, scoping, and JSON output", a
 });
 
 test("Workflow resource IDs fail before directory creation or path-based access", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-workflow-ids-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-workflow-ids-"));
   const repoRoot = join(root, "repo");
   const userConfigDir = join(root, "user");
   try {
@@ -467,21 +469,21 @@ test("Workflow resource IDs fail before directory creation or path-based access"
 });
 
 test("Workflow installation rejects invalid YAML, legacy role steps, and invalid transitions before writing", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-workflow-content-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-workflow-content-"));
   const options = { repoRoot: join(root, "repo"), userConfigDir: join(root, "user") };
   try {
     const invalidDocuments: Array<{ content: Record<string, unknown> | string; error: RegExp }> = [
       { content: "schema: [unterminated", error: /invalid_yaml/ },
       {
         content: {
-          schema: "kxm.workflow.v1",
+          schema: "kxmd.workflow.v1",
           steps: [{ id: "implement", kind: "agent", role: "writer" }],
         },
         error: /agent/,
       },
       {
         content: {
-          schema: "kxm.workflow.v1",
+          schema: "kxmd.workflow.v1",
           steps: [{ id: "implement", kind: "agent", agent: "implementer", on: { passed: "missing-step" } }],
         },
         error: /transition_target_unknown/,
@@ -508,11 +510,11 @@ test("Workflow installation rejects invalid YAML, legacy role steps, and invalid
 });
 
 test("workflow add global dry runs do not create missing configuration or runtime directories", async () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-workflow-dry-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-workflow-dry-"));
   const env = {
-    KXM_USER_CONFIG_DIR: join(root, "user"),
-    KXM_LOGS_DIR: join(root, "logs"),
-    KXM_STATE_HOME: join(root, "state"),
+    KXMD_USER_CONFIG_DIR: join(root, "user"),
+    KXMD_LOGS_DIR: join(root, "logs"),
+    KXMD_STATE_HOME: join(root, "state"),
   };
   const source = stringify(scaffoldWorkflowDefinition("Imported workflow"));
   writeFileSync(join(root, "source.yaml"), source, "utf8");
@@ -541,22 +543,22 @@ test("workflow add global dry runs do not create missing configuration or runtim
   }
 });
 
-test("workflow add writes only what the project loader accepts, at the project root, and loadKxmProject still loads", async () => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "kxm-workflow-add-load-")));
+test("workflow add writes only what the project loader accepts, at the project root, and loadKxmdProject still loads", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "kxmd-workflow-add-load-")));
   const project = join(root, "project");
-  const workflows = join(project, ".kxm", "workflows");
+  const workflows = join(project, ".kxmd", "workflows");
   const env: NodeJS.ProcessEnv = {
     HOME: join(root, "home"),
-    KXM_STATE_HOME: join(root, "state"),
-    KXM_USER_CONFIG_DIR: join(root, "user-config"),
-    KXM_USER_TELEMETRY_DIR: join(root, "telemetry"),
+    KXMD_STATE_HOME: join(root, "state"),
+    KXMD_USER_CONFIG_DIR: join(root, "user-config"),
+    KXMD_USER_TELEMETRY_DIR: join(root, "telemetry"),
     XDG_CONFIG_HOME: join(root, "xdg-config"),
     XDG_STATE_HOME: join(root, "xdg-state"),
-    KXM_SKIP_COMPLETION_PROMPT: "1",
-    KXM_SKIP_GUIDE_SETUP_PROMPT: "1",
+    KXMD_SKIP_COMPLETION_PROMPT: "1",
+    KXMD_SKIP_GUIDE_SETUP_PROMPT: "1",
     PATH: process.env.PATH,
   };
-  const kxm = async (argv: string[], cwd = project): Promise<{ code: number; out: string; err: string }> => {
+  const kxmd = async (argv: string[], cwd = project): Promise<{ code: number; out: string; err: string }> => {
     let out = "";
     let err = "";
     const code = await runCliImpl([...argv, "--json"], env, { stdout: (text) => { out += text; }, stderr: (text) => { err += text; } }, cwd);
@@ -566,13 +568,13 @@ test("workflow add writes only what the project loader accepts, at the project r
     mkdirSync(join(project, "sub"), { recursive: true });
     assert.equal(spawnSync("git", ["-c", "init.defaultBranch=main", "init", "--quiet", project]).status, 0);
 
-    // No project to hold it yet, and a stray .kxm/ would make `kxm init` refuse.
-    const early = await kxm(["workflow", "add", "demo"]);
+    // No project to hold it yet, and a stray .kxmd/ would make `kxmd init` refuse.
+    const early = await kxmd(["workflow", "add", "demo"]);
     assert.equal(early.code, 2, early.err);
     assert.equal((JSON.parse(early.err) as { error: string }).error, "project_not_found");
-    assert.equal(existsSync(join(project, ".kxm")), false);
+    assert.equal(existsSync(join(project, ".kxmd")), false);
 
-    assert.equal((await kxm(["init", "--project-id", "prj_01JWORKFLOWLOAD0000000000", "--name", "Workflow load"])).code, 0);
+    assert.equal((await kxmd(["init", "--project-id", "prj_01JWORKFLOWLOAD0000000000", "--name", "Workflow load"])).code, 0);
 
     const source = join(root, "source.yaml");
     writeFileSync(source, stringify(scaffoldWorkflowDefinition("Imported workflow")), "utf8");
@@ -583,7 +585,7 @@ test("workflow add writes only what the project loader accepts, at the project r
       ["dry-pick", "--pick", "implement-and-verify"],
       ["dry-file", "--file", source],
     ]) {
-      const planned = await kxm(["workflow", "add", ...args, "--dry-run"], join(project, "sub"));
+      const planned = await kxmd(["workflow", "add", ...args, "--dry-run"], join(project, "sub"));
       assert.equal(planned.code, 0, planned.err);
       assert.equal(JSON.parse(planned.out).dryRun, true);
       assert.deepEqual(readdirSync(root, { recursive: true }).sort(), beforeDryRun);
@@ -592,11 +594,11 @@ test("workflow add writes only what the project loader accepts, at the project r
     // Schema-valid documents must also resolve their agents in this project.
     const unknownAgent = join(root, "unknown-agent.yaml");
     writeFileSync(unknownAgent, stringify({
-      schema: "kxm.workflow.v1",
+      schema: "kxmd.workflow.v1",
       steps: [{ id: "implement", kind: "agent", agent: "missing-agent", on: { passed: { target: "$terminal", terminalStatus: "completed" } } }],
     }));
     for (const dryRun of [["--dry-run"], []]) {
-      const refused = await kxm(["workflow", "add", "unknown-agent", "--file", unknownAgent, ...dryRun]);
+      const refused = await kxmd(["workflow", "add", "unknown-agent", "--file", unknownAgent, ...dryRun]);
       assert.equal(refused.code, 2, refused.err);
       const refusal = JSON.parse(refused.err) as { error: string; issues: Array<{ code: string }> };
       assert.equal(refusal.error, "workflow_invalid");
@@ -607,7 +609,7 @@ test("workflow add writes only what the project loader accepts, at the project r
     // The document `workflow add` wrote through v0.7.92: a top-level id and a role-keyed step.
     const legacy = join(root, "legacy.yaml");
     writeFileSync(legacy, [
-      "schema: kxm.workflow.v1",
+      "schema: kxmd.workflow.v1",
       "id: legacy",
       "coordinator: coordinator",
       "steps:",
@@ -621,11 +623,11 @@ test("workflow add writes only what the project loader accepts, at the project r
       "",
     ].join("\n"));
     for (const dryRun of [["--dry-run"], []]) {
-      const refused = await kxm(["workflow", "add", "legacy", "--file", legacy, ...dryRun]);
+      const refused = await kxmd(["workflow", "add", "legacy", "--file", legacy, ...dryRun]);
       assert.equal(refused.code, 2, refused.err);
       const refusal = JSON.parse(refused.err) as { error: string; issues: Array<{ file: string; code: string }> };
       assert.equal(refusal.error, "workflow_invalid");
-      assert.ok(refusal.issues.every((entry) => entry.file === ".kxm/workflows/legacy.yaml"), refused.err);
+      assert.ok(refusal.issues.every((entry) => entry.file === ".kxmd/workflows/legacy.yaml"), refused.err);
       for (const code of ["schema_additionalProperties", "schema_required"]) {
         assert.ok(refusal.issues.some((entry) => entry.code === code), refused.err);
       }
@@ -633,32 +635,32 @@ test("workflow add writes only what the project loader accepts, at the project r
     }
 
     // From a subdirectory the scaffold still lands where the loader reads it.
-    const added = await kxm(["workflow", "add", "demo"], join(project, "sub"));
+    const added = await kxmd(["workflow", "add", "demo"], join(project, "sub"));
     assert.equal(added.code, 0, added.err);
     assert.equal(realpathSync.native((JSON.parse(added.out) as { filePath: string }).filePath), realpathSync.native(join(workflows, "demo.yaml")));
-    assert.equal(existsSync(join(project, "sub", ".kxm")), false);
-    assert.ok(loadKxmProject(project).workflows.has("demo"));
+    assert.equal(existsSync(join(project, "sub", ".kxmd")), false);
+    assert.ok(loadKxmdProject(project).workflows.has("demo"));
 
     // A file an older release left behind is judged by what replaces it, so --overwrite repairs it.
     writeFileSync(join(workflows, "demo.yaml"), readFileSync(legacy));
-    assert.throws(() => loadKxmProject(project), /schema_additionalProperties/);
-    const blocked = await kxm(["workflow", "add", "another"]);
+    assert.throws(() => loadKxmdProject(project), /schema_additionalProperties/);
+    const blocked = await kxmd(["workflow", "add", "another"]);
     assert.equal(blocked.code, 2, blocked.err);
     assert.equal(JSON.parse(blocked.err).error, "workflow_invalid");
     assert.equal(existsSync(join(workflows, "another.yaml")), false);
-    const repaired = await kxm(["workflow", "add", "demo", "--overwrite"]);
+    const repaired = await kxmd(["workflow", "add", "demo", "--overwrite"]);
     assert.equal(repaired.code, 0, repaired.err);
-    assert.ok(loadKxmProject(project).workflows.has("demo"));
+    assert.ok(loadKxmdProject(project).workflows.has("demo"));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
 test("workflow add reports file and ID failures through the CLI without installing anything", async () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-workflow-errors-"));
-  const env = { KXM_USER_CONFIG_DIR: join(root, "user"), KXM_LOGS_DIR: join(root, "logs"), KXM_STATE_HOME: join(root, "state") };
+  const root = mkdtempSync(join(tmpdir(), "kxmd-workflow-errors-"));
+  const env = { KXMD_USER_CONFIG_DIR: join(root, "user"), KXMD_LOGS_DIR: join(root, "logs"), KXMD_STATE_HOME: join(root, "state") };
   writeFileSync(join(root, "bad.yaml"), "schema: [unterminated", "utf8");
-  writeFileSync(join(root, "legacy.yaml"), "schema: kxm.workflow.v1\nsteps:\n  - id: implement\n    kind: agent\n    role: writer\n", "utf8");
+  writeFileSync(join(root, "legacy.yaml"), "schema: kxmd.workflow.v1\nsteps:\n  - id: implement\n    kind: agent\n    role: writer\n", "utf8");
   try {
     for (const dryRun of [false, true]) {
       const failures: Array<{ args: string[]; message: RegExp }> = [
@@ -691,22 +693,22 @@ test("workflow add reports file and ID failures through the CLI without installi
 });
 
 test("workflow add --pick <global-id> copies that global definition into the project, and refuses one the project loader rejects", async () => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "kxm-workflow-pick-global-")));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "kxmd-workflow-pick-global-")));
   const project = join(root, "project");
-  const workflows = join(project, ".kxm", "workflows");
+  const workflows = join(project, ".kxmd", "workflows");
   const globalWorkflows = join(root, "user-config", "workflows");
   const env: NodeJS.ProcessEnv = {
     HOME: join(root, "home"),
-    KXM_STATE_HOME: join(root, "state"),
-    KXM_USER_CONFIG_DIR: join(root, "user-config"),
-    KXM_USER_TELEMETRY_DIR: join(root, "telemetry"),
+    KXMD_STATE_HOME: join(root, "state"),
+    KXMD_USER_CONFIG_DIR: join(root, "user-config"),
+    KXMD_USER_TELEMETRY_DIR: join(root, "telemetry"),
     XDG_CONFIG_HOME: join(root, "xdg-config"),
     XDG_STATE_HOME: join(root, "xdg-state"),
-    KXM_SKIP_COMPLETION_PROMPT: "1",
-    KXM_SKIP_GUIDE_SETUP_PROMPT: "1",
+    KXMD_SKIP_COMPLETION_PROMPT: "1",
+    KXMD_SKIP_GUIDE_SETUP_PROMPT: "1",
     PATH: process.env.PATH,
   };
-  const kxm = async (argv: string[]): Promise<{ code: number; out: string; err: string }> => {
+  const kxmd = async (argv: string[]): Promise<{ code: number; out: string; err: string }> => {
     let out = "";
     let err = "";
     const code = await runCliImpl([...argv, "--json"], env, { stdout: (text) => { out += text; }, stderr: (text) => { err += text; } }, project);
@@ -715,19 +717,19 @@ test("workflow add --pick <global-id> copies that global definition into the pro
   try {
     mkdirSync(project, { recursive: true });
     assert.equal(spawnSync("git", ["-c", "init.defaultBranch=main", "init", "--quiet", project]).status, 0);
-    assert.equal((await kxm(["init", "--project-id", "prj_01JWORKFLOWPICKGLOBAL0000", "--name", "Workflow pick"])).code, 0);
+    assert.equal((await kxmd(["init", "--project-id", "prj_01JWORKFLOWPICKGLOBAL0000", "--name", "Workflow pick"])).code, 0);
 
     // The two-step template, kept globally, arrives in the project as written, not as the one-step scaffold.
-    const kept = await kxm(["workflow", "add", "gdemo", "--scope", "global", "--template", "spec-and-plan"]);
+    const kept = await kxmd(["workflow", "add", "gdemo", "--scope", "global", "--template", "spec-and-plan"]);
     assert.equal(kept.code, 0, kept.err);
     const original = readFileSync(join(globalWorkflows, "gdemo.yaml"), "utf8");
     for (const dryRun of [true, false]) {
-      const picked = await kxm(["workflow", "add", "--pick", "gdemo", ...(dryRun ? ["--dry-run"] : [])]);
+      const picked = await kxmd(["workflow", "add", "--pick", "gdemo", ...(dryRun ? ["--dry-run"] : [])]);
       assert.equal(picked.code, 0, picked.err);
       assert.equal(JSON.parse(picked.out).workflowId, "gdemo");
       assert.equal(existsSync(join(workflows, "gdemo.yaml")), !dryRun);
       if (!dryRun) {
-        assert.deepEqual(loadKxmProject(project).workflows.get("gdemo")?.value, parseWorkflowFile(join(globalWorkflows, "gdemo.yaml")));
+        assert.deepEqual(loadKxmdProject(project).workflows.get("gdemo")?.value, parseWorkflowFile(join(globalWorkflows, "gdemo.yaml")));
       }
       assert.equal(readFileSync(join(globalWorkflows, "gdemo.yaml"), "utf8"), original);
     }
@@ -736,13 +738,13 @@ test("workflow add --pick <global-id> copies that global definition into the pro
     const ymlSource = join(globalWorkflows, "yml-review.yml");
     writeFileSync(ymlSource, original);
     for (const dryRun of [true, false]) {
-      const copied = await kxm(["workflow", "add", "local-review", "--pick", "yml-review", "--description", "Custom", ...(dryRun ? ["--dry-run"] : [])]);
+      const copied = await kxmd(["workflow", "add", "local-review", "--pick", "yml-review", "--description", "Custom", ...(dryRun ? ["--dry-run"] : [])]);
       assert.equal(copied.code, 0, copied.err);
       assert.equal(JSON.parse(copied.out).workflowId, "local-review");
       assert.equal(existsSync(join(workflows, "local-review.yaml")), !dryRun);
       assert.equal(existsSync(join(workflows, "yml-review.yaml")), false);
       if (!dryRun) {
-        assert.deepEqual(loadKxmProject(project).workflows.get("local-review")?.value, {
+        assert.deepEqual(loadKxmdProject(project).workflows.get("local-review")?.value, {
           ...parseWorkflowFile(ymlSource),
           description: "Custom",
         });
@@ -752,7 +754,7 @@ test("workflow add --pick <global-id> copies that global definition into the pro
 
     // A `.yml` global in the shape written through v0.7.92 is listed for the pick, and the project loader refuses it.
     writeFileSync(join(globalWorkflows, "gold.yml"), [
-      "schema: kxm.workflow.v1",
+      "schema: kxmd.workflow.v1",
       "coordinator: coordinator",
       "steps:",
       "  - id: step-1",
@@ -764,7 +766,7 @@ test("workflow add --pick <global-id> copies that global definition into the pro
       "        terminalStatus: completed",
       "",
     ].join("\n"));
-    const refused = await kxm(["workflow", "add", "--pick", "gold"]);
+    const refused = await kxmd(["workflow", "add", "--pick", "gold"]);
     assert.equal(refused.code, 2, refused.out);
     assert.equal((JSON.parse(refused.err) as { error: string }).error, "workflow_invalid");
     assert.equal(existsSync(join(workflows, "gold.yaml")), false);
@@ -774,23 +776,23 @@ test("workflow add --pick <global-id> copies that global definition into the pro
 });
 
 test("role add --pick <global-id> copies that global role into the project, with --description, --skills and --route applied over it", async () => {
-  const { runCli: runCliImpl } = await import("../../plugins/kxm/src/cli.ts");
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "kxm-role-pick-global-")));
+  const { runCli: runCliImpl } = await import("../../plugins/kxmd/src/cli.ts");
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "kxmd-role-pick-global-")));
   const project = join(root, "project");
-  const roles = join(project, ".kxm", "roles");
+  const roles = join(project, ".kxmd", "roles");
   const globalRoles = join(root, "user-config", "roles");
   const env: NodeJS.ProcessEnv = {
     HOME: join(root, "home"),
-    KXM_STATE_HOME: join(root, "state"),
-    KXM_USER_CONFIG_DIR: join(root, "user-config"),
-    KXM_USER_TELEMETRY_DIR: join(root, "telemetry"),
+    KXMD_STATE_HOME: join(root, "state"),
+    KXMD_USER_CONFIG_DIR: join(root, "user-config"),
+    KXMD_USER_TELEMETRY_DIR: join(root, "telemetry"),
     XDG_CONFIG_HOME: join(root, "xdg-config"),
     XDG_STATE_HOME: join(root, "xdg-state"),
-    KXM_SKIP_COMPLETION_PROMPT: "1",
-    KXM_SKIP_GUIDE_SETUP_PROMPT: "1",
+    KXMD_SKIP_COMPLETION_PROMPT: "1",
+    KXMD_SKIP_GUIDE_SETUP_PROMPT: "1",
     PATH: process.env.PATH,
   };
-  const kxm = async (argv: string[]): Promise<{ code: number; out: string; err: string }> => {
+  const kxmd = async (argv: string[]): Promise<{ code: number; out: string; err: string }> => {
     let out = "";
     let err = "";
     const code = await runCliImpl([...argv, "--json"], env, { stdout: (text) => { out += text; }, stderr: (text) => { err += text; } }, project);
@@ -799,19 +801,19 @@ test("role add --pick <global-id> copies that global role into the project, with
   try {
     mkdirSync(project, { recursive: true });
     assert.equal(spawnSync("git", ["-c", "init.defaultBranch=main", "init", "--quiet", project]).status, 0);
-    assert.equal((await kxm(["init", "--project-id", "prj_01JROLEPICKGLOBAL00000000", "--name", "Role pick"])).code, 0);
+    assert.equal((await kxmd(["init", "--project-id", "prj_01JROLEPICKGLOBAL00000000", "--name", "Role pick"])).code, 0);
 
     // A global role arrives in the project as written, not as an empty role under its id.
-    const kept = await kxm(["role", "add", "qa-lead", "--scope", "global", "--description", "QA lead", "--skills", "testing,e2e", "--route", "grok-default"]);
+    const kept = await kxmd(["role", "add", "qa-lead", "--scope", "global", "--description", "QA lead", "--skills", "testing,e2e", "--route", "grok-default"]);
     assert.equal(kept.code, 0, kept.err);
-    const picked = await kxm(["role", "add", "--pick", "qa-lead"]);
+    const picked = await kxmd(["role", "add", "--pick", "qa-lead"]);
     assert.equal(picked.code, 0, picked.err);
     assert.equal(realpathSync.native((JSON.parse(picked.out) as { filePath: string }).filePath), realpathSync.native(join(roles, "qa-lead.yaml")));
     assert.deepEqual(parseRoleFile(join(roles, "qa-lead.yaml")), parseRoleFile(join(globalRoles, "qa-lead.yaml")));
 
     // A `.yml` global, which a lookup by `<id>.yaml` misses, takes the overrides and keeps the rest.
     writeFileSync(join(globalRoles, "reviewer.yml"), [
-      "schema: kxm.role.v2",
+      "schema: kxmd.role.v2",
       "id: reviewer",
       "purpose: experiment",
       "permission: read-only",
@@ -824,7 +826,7 @@ test("role add --pick <global-id> copies that global role into the project, with
       "  - route: sol-codex",
       "",
     ].join("\n"));
-    const overridden = await kxm(["role", "add", "--pick", "reviewer", "--description", "Project reviewer", "--skills", "review,security", "--route", "fable-default"]);
+    const overridden = await kxmd(["role", "add", "--pick", "reviewer", "--description", "Project reviewer", "--skills", "review,security", "--route", "fable-default"]);
     assert.equal(overridden.code, 0, overridden.err);
     const copy = parseRoleFile(join(roles, "reviewer.yaml"));
     assert.equal(copy?.description, "Project reviewer");
@@ -837,22 +839,22 @@ test("role add --pick <global-id> copies that global role into the project, with
 });
 
 test("role add writes a local role only at the project root, and only if the project loader accepts it", async () => {
-  const { runCli: runCliImpl } = await import("../../plugins/kxm/src/cli.ts");
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "kxm-role-add-load-")));
+  const { runCli: runCliImpl } = await import("../../plugins/kxmd/src/cli.ts");
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "kxmd-role-add-load-")));
   const project = join(root, "project");
-  const roles = join(project, ".kxm", "roles");
+  const roles = join(project, ".kxmd", "roles");
   const env: NodeJS.ProcessEnv = {
     HOME: join(root, "home"),
-    KXM_STATE_HOME: join(root, "state"),
-    KXM_USER_CONFIG_DIR: join(root, "user-config"),
-    KXM_USER_TELEMETRY_DIR: join(root, "telemetry"),
+    KXMD_STATE_HOME: join(root, "state"),
+    KXMD_USER_CONFIG_DIR: join(root, "user-config"),
+    KXMD_USER_TELEMETRY_DIR: join(root, "telemetry"),
     XDG_CONFIG_HOME: join(root, "xdg-config"),
     XDG_STATE_HOME: join(root, "xdg-state"),
-    KXM_SKIP_COMPLETION_PROMPT: "1",
-    KXM_SKIP_GUIDE_SETUP_PROMPT: "1",
+    KXMD_SKIP_COMPLETION_PROMPT: "1",
+    KXMD_SKIP_GUIDE_SETUP_PROMPT: "1",
     PATH: process.env.PATH,
   };
-  const kxm = async (argv: string[], cwd = project): Promise<{ code: number; out: string; err: string }> => {
+  const kxmd = async (argv: string[], cwd = project): Promise<{ code: number; out: string; err: string }> => {
     let out = "";
     let err = "";
     const code = await runCliImpl([...argv, "--json"], env, { stdout: (text) => { out += text; }, stderr: (text) => { err += text; } }, cwd);
@@ -862,48 +864,48 @@ test("role add writes a local role only at the project root, and only if the pro
     mkdirSync(join(project, "sub"), { recursive: true });
     assert.equal(spawnSync("git", ["-c", "init.defaultBranch=main", "init", "--quiet", project]).status, 0);
 
-    // No project to hold it yet, and a stray .kxm/ would make `kxm init` refuse.
-    const early = await kxm(["role", "add", "early"]);
+    // No project to hold it yet, and a stray .kxmd/ would make `kxmd init` refuse.
+    const early = await kxmd(["role", "add", "early"]);
     assert.equal(early.code, 2, early.err);
     assert.equal((JSON.parse(early.err) as { error: string }).error, "project_not_found");
-    assert.equal(existsSync(join(project, ".kxm")), false);
+    assert.equal(existsSync(join(project, ".kxmd")), false);
 
-    assert.equal((await kxm(["init", "--project-id", "prj_01JROLEADDLOAD000000000000", "--name", "Role load"])).code, 0);
+    assert.equal((await kxmd(["init", "--project-id", "prj_01JROLEADDLOAD000000000000", "--name", "Role load"])).code, 0);
     rmSync(join(roles, "writer.yaml"));
     mkdirSync(join(root, "user-config", "roles"), { recursive: true });
-    writeFileSync(join(root, "user-config", "roles", "writer.yaml"), "schema: kxm.role.v2\nid: writer\npurpose: writer\npermission: edit\ndescription: Global writer.\nroster:\n  - route: grok-default\n");
-    const implementer = join(project, ".kxm", "agents", "writer.yaml");
+    writeFileSync(join(root, "user-config", "roles", "writer.yaml"), "schema: kxmd.role.v2\nid: writer\npurpose: writer\npermission: edit\ndescription: Global writer.\nroster:\n  - route: grok-default\n");
+    const implementer = join(project, ".kxmd", "agents", "writer.yaml");
     const undeclared = readFileSync(implementer, "utf8").replace(/^harness:.*\n/m, "").replace(/^model:.*\n(?: {2}.*\n)*/m, "");
     writeFileSync(implementer, undeclared.endsWith("\n") ? undeclared : `${undeclared}\n`);
-    assert.ok(loadKxmProject(project));
+    assert.ok(loadKxmdProject(project));
 
     // From a subdirectory, the role lands where the loader reads it.
-    writeFileSync(join(project, ".kxm", "models", "fable-agent.yaml"), "schema: kxm.model.v2\nid: fable-agent\nharness: claude\nmodel: claude-fable-5-1\nvendor: anthropic\nstatus: admitted\npermissions:\n  - edit\n");
-    const added = await kxm(["role", "add", "--pick", "writer", "--route", "fable-agent"], join(project, "sub"));
+    writeFileSync(join(project, ".kxmd", "models", "fable-agent.yaml"), "schema: kxmd.model.v2\nid: fable-agent\nharness: claude\nmodel: claude-fable-5-1\nvendor: anthropic\nstatus: admitted\npermissions:\n  - edit\n");
+    const added = await kxmd(["role", "add", "--pick", "writer", "--route", "fable-agent"], join(project, "sub"));
     assert.equal(added.code, 0, added.err);
     assert.equal(realpathSync.native((JSON.parse(added.out) as { filePath: string }).filePath), realpathSync.native(join(roles, "writer.yaml")));
-    assert.equal(existsSync(join(project, "sub", ".kxm")), false);
-    assert.ok(loadKxmProject(project));
+    assert.equal(existsSync(join(project, "sub", ".kxmd")), false);
+    assert.ok(loadKxmdProject(project));
 
     // --overwrite replaces the role at the project root.
-    writeFileSync(join(roles, "writer.yaml"), "schema: kxm.role.v2\nid: writer\npurpose: writer\npermission: edit\ndescription: Conflicting writer.\nroster:\n  - route: grok-default\n");
-    assert.ok(loadKxmProject(project));
-    const repaired = await kxm(["role", "add", "writer", "--route", "fable-agent", "--overwrite"]);
+    writeFileSync(join(roles, "writer.yaml"), "schema: kxmd.role.v2\nid: writer\npurpose: writer\npermission: edit\ndescription: Conflicting writer.\nroster:\n  - route: grok-default\n");
+    assert.ok(loadKxmdProject(project));
+    const repaired = await kxmd(["role", "add", "writer", "--route", "fable-agent", "--overwrite"]);
     assert.equal(repaired.code, 0, repaired.err);
-    assert.ok(loadKxmProject(project));
+    assert.ok(loadKxmdProject(project));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
 test("setRouteState refuses an unknown route and does not default a new role to edit", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-route-bind-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-route-bind-"));
   try {
     assert.throws(() => setRouteState(root, "xai/missing-model", "admitted", "planner"), /unknown route/);
-    assert.equal(existsSync(join(root, ".kxm", "routes.yaml")), false);
-    mkdirSync(join(root, ".kxm", "models"), { recursive: true });
-    writeFileSync(join(root, ".kxm", "models", "planner-route.yaml"), [
-      "schema: kxm.model.v2",
+    assert.equal(existsSync(join(root, ".kxmd", "routes.yaml")), false);
+    mkdirSync(join(root, ".kxmd", "models"), { recursive: true });
+    writeFileSync(join(root, ".kxmd", "models", "planner-route.yaml"), [
+      "schema: kxmd.model.v2",
       "id: planner-route",
       "harness: claude",
       "model: fable",
@@ -914,10 +916,97 @@ test("setRouteState refuses an unknown route and does not default a new role to 
       "",
     ].join("\n"));
     setRouteState(root, "anthropic/fable", "admitted", "planner");
-    const role = parseRoleFile(join(root, ".kxm", "roles", "planner.yaml"));
+    const role = parseRoleFile(join(root, ".kxmd", "roles", "planner.yaml"));
     assert.equal(role?.purpose, "planner");
     assert.equal(role?.permission, "read-only");
     assert.deepEqual(role?.roster, [{ route: "planner-route" }]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("resolveRoleWithProvenance inherits fields, appends parent roster with provenance, and refuses cycles", () => {
+  const tempUserDir = mkdtempSync(join(tmpdir(), "kxmd-prov-user-"));
+  const tempRepoDir = mkdtempSync(join(tmpdir(), "kxmd-prov-repo-"));
+  try {
+    addRole({
+      schema: "kxmd.role.v2",
+      id: "base-reviewer",
+      purpose: "reviewer-arch",
+      permission: "read-only",
+      description: "Base reviewer.",
+      outputStyle: "terse",
+      skills: ["audit"],
+      tools: { preset: "critic" },
+      policy: { fallback: { onError: ["rate_limit"], maxSwitches: 1, revert: "next_run" } },
+      roster: [{ route: "claude-fable", effort: "medium" }],
+    }, { scope: "global", repoRoot: tempRepoDir, userConfigDir: tempUserDir });
+
+    addRole({
+      schema: "kxmd.role.v2",
+      id: "sec-reviewer",
+      purpose: "reviewer-arch",
+      permission: "read-only",
+      extends: "base-reviewer",
+      description: "Security reviewer.",
+      roster: [{ route: "opencode-glm-5-3-flash-openrouter", effort: "low" }],
+    }, { scope: "local", repoRoot: tempRepoDir, userConfigDir: tempUserDir });
+
+    const resolved = resolveRoleWithProvenance("sec-reviewer", { repoRoot: tempRepoDir, userConfigDir: tempUserDir });
+    assert.ok(resolved);
+    assert.deepEqual(resolved.extendsChain, ["base-reviewer"]);
+    assert.equal(resolved.role.outputStyle, "terse");
+    assert.deepEqual(resolved.role.skills, ["audit"]);
+    assert.deepEqual(resolved.role.tools, { preset: "critic" });
+    assert.deepEqual(resolved.role.policy, { fallback: { onError: ["rate_limit"], maxSwitches: 1, revert: "next_run" } });
+    assert.equal(resolved.provenance.fields.outputStyle, "extends:base-reviewer");
+    assert.equal(resolved.provenance.fields.skills, "extends:base-reviewer");
+    assert.equal(resolved.provenance.fields.tools, "extends:base-reviewer");
+    assert.equal(resolved.provenance.fields.policy, "extends:base-reviewer");
+    assert.deepEqual(resolved.provenance.roster, [
+      { route: "opencode-glm-5-3-flash-openrouter", effort: "low", source: "local" },
+      { route: "claude-fable", effort: "medium", source: "extends:base-reviewer" },
+    ]);
+
+    addRole({
+      schema: "kxmd.role.v2",
+      id: "cycle-a",
+      purpose: "experiment",
+      permission: "read-only",
+      extends: "cycle-b",
+      description: "Cycle A.",
+      roster: [],
+    }, { scope: "local", repoRoot: tempRepoDir, userConfigDir: tempUserDir });
+    addRole({
+      schema: "kxmd.role.v2",
+      id: "cycle-b",
+      purpose: "experiment",
+      permission: "read-only",
+      extends: "cycle-a",
+      description: "Cycle B.",
+      roster: [],
+    }, { scope: "local", repoRoot: tempRepoDir, userConfigDir: tempUserDir });
+    assert.throws(
+      () => resolveRoleWithProvenance("cycle-a", { repoRoot: tempRepoDir, userConfigDir: tempUserDir }),
+      /role_extends_cycle/,
+    );
+  } finally {
+    rmSync(tempUserDir, { recursive: true, force: true });
+    rmSync(tempRepoDir, { recursive: true, force: true });
+  }
+});
+
+test("defaultKxmdUserConfigDir uses kxmd config dir exclusively unless overridden", () => {
+  const root = mkdtempSync(join(tmpdir(), "kxmd-cfg-dir-"));
+  const xdg = join(root, "xdg");
+  const unified = join(xdg, "kxmd");
+  try {
+    assert.equal(defaultKxmdUserConfigDir({ XDG_CONFIG_HOME: xdg }), unified);
+    assert.equal(defaultKxmdUserConfigDir({ XDG_CONFIG_HOME: xdg }, { forWrite: true }), unified);
+    mkdirSync(unified, { recursive: true });
+    assert.equal(defaultKxmdUserConfigDir({ XDG_CONFIG_HOME: xdg }), unified);
+    const explicit = join(root, "override");
+    assert.equal(defaultKxmdUserConfigDir({ XDG_CONFIG_HOME: xdg, KXMD_USER_CONFIG_DIR: explicit }), explicit);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

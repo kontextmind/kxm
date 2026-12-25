@@ -1,35 +1,35 @@
 # Assignment runner
 
 The assignment runner, `scripts/assignment-run.mjs`, is how maintainers delegate
-one unit of work on the KXM repository to a coding agent and accept the result
+one unit of work on the KXMD repository to a coding agent and accept the result
 with proof: a bound manifest, a deterministic witness, and two independent
 critics. This guide covers the loop, the files it writes, and the checks it
 refuses to skip. It is maintainer tooling (tracked internally as issue 127), not
-a KXM product feature.
+a KXMD product feature.
 
 > [!IMPORTANT]
-> The runner is not the Runtime workflow engine (`kxm run`), not a supervised
-> worker (`kxm agent worker`), and not a product dispatch adapter. Its
+> The runner is not the Runtime workflow engine (`kxmd run`), not a supervised
+> worker (`kxmd agent worker`), and not a product dispatch adapter. Its
 > `accepted.json` is a developer record. It is not human approval, hub peer
 > evidence, CI success, or a merge.
 
 ## Before you begin
 
 - A clean control checkout of this repository whose `HEAD` is an ancestor of
-  `origin/main`. The runner loads `.kxm/roles/*.yaml` and `.kxm/models/*.yaml`
+  `origin/main`. The runner loads `.kxmd/roles/*.yaml` and `.kxmd/models/*.yaml`
   only from there.
-- A separate worktree for the writer. `kxm lane create <unit>` creates one from
+- A separate worktree for the writer. `kxmd lane create <unit>` creates one from
   `origin/main`.
 - The harness CLIs the roster admits, installed and logged in.
-  `node scripts/kxm.mjs harness list` shows which are. The loop below is
-  `kxm assign`. Transport is `kxm lane run <unit> --brief <file> --workflow implement-only`,
+  `node scripts/kxmd.mjs harness list` shows which are. The loop below is
+  `kxmd assign`. Transport is `kxmd lane run <unit> --brief <file> --workflow implement-only`,
   or the same command with `review-arch-only` or `review-cli-only`.
 - A task directory whose final path segment equals the task ID. Every path you
   pass to the runner must be absolute.
 
 ## Roles and routes
 
-The trusted roster policy in `.kxm/roles/*.yaml` and `.kxm/models/*.yaml`
+The trusted roster policy in `.kxmd/roles/*.yaml` and `.kxmd/models/*.yaml`
 admits each route for specific roles and permissions:
 
 | Role | Admitted route (harness / model) | Vendor | Permission |
@@ -81,12 +81,12 @@ Use this slim loop for daily work and for docs. The 13-step `fix` workflow in
 `examples/project/` is a product fixture, not the developer loop.
 
 > [!NOTE]
-> `kxm assign` never loads a `.env` file from the working directory. An
+> `kxmd assign` never loads a `.env` file from the working directory. An
 > unreviewed file could otherwise set `NODE_OPTIONS` and run code before the
 > runner validates anything. The process environment is passed through as it
 > is. Export any variable you need before the command.
 
-Transport is `kxm lane run <unit> --brief <file> --workflow implement-only`, or the same command with `review-arch-only` or `review-cli-only`. The transport recipes are deleted.
+Transport is `kxmd lane run <unit> --brief <file> --workflow implement-only`, or the same command with `review-arch-only` or `review-cli-only`. The transport recipes are deleted.
 
 ### 1. Pin the current plan
 
@@ -94,10 +94,10 @@ Every writer assignment binds to the current plan. Stamp the pointer, or advance
 it with a generation check:
 
 ```bash
-kxm assign plan-current --task-dir /abs/task-dir --plan /abs/plan.md --sha256 <sha256> --base-commit <base-commit> --expected-generation <expected-generation>
+kxmd assign plan-current --task-dir /abs/task-dir --plan /abs/plan.md --sha256 <sha256> --base-commit <base-commit> --expected-generation <expected-generation>
 ```
 
-The runner writes `plan-current.json` (`kxm.plan-pointer.v1`) in the task
+The runner writes `plan-current.json` (`kxmd.plan-pointer.v1`) in the task
 directory. It does not copy the plan. When the pointer advances, the previous
 plan and pointer move to `plan-history/generation-<n>.md` and `.json`. A stale
 `<expected-generation>` fails with `history_conflict`.
@@ -107,13 +107,13 @@ a reason, but only while no pointer exists.
 
 ### 2. Dispatch the writer
 
-Write a closed `kxm.assignment.v1` manifest. Unknown keys are refused.
+Write a closed `kxmd.assignment.v1` manifest. Unknown keys are refused.
 
 `/abs/tasks/fix-improve-sources/asg-writer-1.json`:
 
 ```json
 {
-  "schema": "kxm.assignment.v1",
+  "schema": "kxmd.assignment.v1",
   "task_id": "fix-improve-sources",
   "assignment_id": "asg-writer-1",
   "kind": "implement",
@@ -121,13 +121,13 @@ Write a closed `kxm.assignment.v1` manifest. Unknown keys are refused.
   "model": "grok-4.7",
   "effort": "medium",
   "permission": "edit",
-  "cwd": "/abs/kxm-fix-improve-sources",
+  "cwd": "/abs/kxmd-fix-improve-sources",
   "task_dir": "/abs/tasks/fix-improve-sources",
   "base": { "kind": "clean", "commit": "<40-hex HEAD of cwd>" },
   "plan_ref": { "kind": "current", "path": "/abs/plan.md", "sha256": "<64-hex>" },
   "inputs": [],
   "contract": {
-    "boundary": "plugins/kxm/src/improve-sources.ts and its test only",
+    "boundary": "plugins/kxmd/src/improve-sources.ts and its test only",
     "deliverables": ["The fix and one focused test"],
     "witness": { "id": "verify" },
     "deferred": []
@@ -140,12 +140,12 @@ Optional keys are `rework_of`, `timeout_ms` and `max_turns`. Each `inputs`
 entry is `{ "path", "sha256" }`, and the runner checks the hash. Dispatch it:
 
 ```bash
-kxm assign run --manifest /abs/tasks/fix-improve-sources/asg-writer-1.json
+kxmd assign run --manifest /abs/tasks/fix-improve-sources/asg-writer-1.json
 ```
 
 The runner validates the manifest, the route and the base, writes
 `pre-dispatch.json` before it spawns the harness, and records `completion.json`
-(`kxm.assignment-completion.v1`) or `refusal.json` when the harness exits.
+(`kxmd.assignment-completion.v1`) or `refusal.json` when the harness exits.
 
 ### 3. Run the witness
 
@@ -153,8 +153,8 @@ Stage everything the writer produced, including rebuilt `dist` and other
 generated files, then run the witness:
 
 ```bash
-git -C /abs/kxm-fix-improve-sources add -A
-kxm assign witness --record-dir /abs/tasks/fix-improve-sources/asg-writer-1
+git -C /abs/kxmd-fix-improve-sources add -A
+kxmd assign witness --record-dir /abs/tasks/fix-improve-sources/asg-writer-1
 ```
 
 The witness refuses with `dirty_baseline` while anything is unstaged or
@@ -165,12 +165,12 @@ staged index tree. If the gate leaves the worktree or index different from
 before, for example an unstaged rebuild, the witness fails with
 `candidate_changed`.
 
-Each run writes an immutable receipt (`kxm.assignment-witness.v1`) and moves
+Each run writes an immutable receipt (`kxmd.assignment-witness.v1`) and moves
 the latest pointer:
 
 - `witness/history/<receipt-id>.json`, where the ID is `w-<UTC timestamp>`;
 - `witness/history/<receipt-id>/<gate>.log`, the captured gate output;
-- `witness/latest.json` (`kxm.assignment-witness-latest.v1`), which names the
+- `witness/latest.json` (`kxmd.assignment-witness-latest.v1`), which names the
   newest receipt and its sha256.
 
 Acceptance reads only the receipt `latest.json` points to, and requires
@@ -188,7 +188,7 @@ witnessed tree: either the staged index (`base.kind: "staged"` with its
 Commit the exact witnessed tree, then bind the commit and both `PASS` records:
 
 ```bash
-kxm assign accept \
+kxmd assign accept \
   --task-dir /abs/tasks/fix-improve-sources \
   --commit <commit-sha> \
   --record-dir /abs/tasks/fix-improve-sources/asg-writer-1 \
@@ -199,7 +199,7 @@ kxm assign accept \
 To record an observed pull request or CI run, pass the same flags:
 
 ```bash
-kxm assign accept \
+kxmd assign accept \
   --task-dir /abs/tasks/fix-improve-sources \
   --commit <commit-sha> \
   --record-dir /abs/tasks/fix-improve-sources/asg-writer-1 \
@@ -209,7 +209,7 @@ kxm assign accept \
   --observed-ci <ci-id>
 ```
 
-`accept` prints JSON and takes no `--json` flag, and `kxm assign --json` is not passed through. The runner checks, in order, that:
+`accept` prints JSON and takes no `--json` flag, and `kxmd assign --json` is not passed through. The runner checks, in order, that:
 
 1. the trusted roster policy loads and validates, before anything is written;
 2. the commit exists and its tree equals the witnessed tree;
@@ -219,7 +219,7 @@ kxm assign accept \
 6. no unresolved `BLOCK` for that tree remains in the task directory;
 7. the writer and both critics come from three different vendors.
 
-It then writes `accepted.json` (`kxm.task-accepted.v1`). The file is immutable;
+It then writes `accepted.json` (`kxmd.task-accepted.v1`). The file is immutable;
 a second accept in the same task directory fails with `accepted_exists`.
 
 ## Repair after a BLOCK or a failed witness
@@ -230,7 +230,7 @@ You decide, then dispatch:
 1. Write a new manifest with `"kind": "repair"` and `"rework_of"` set to the
    assignment ID it reworks. The runner checks that the earlier assignment has a
    `completion.json` in the same task directory, with the same task ID.
-2. Dispatch it with `kxm assign run`, then run `kxm assign witness` on the new record.
+2. Dispatch it with `kxmd assign run`, then run `kxmd assign witness` on the new record.
 3. Dispatch fresh critics against the new tree, and accept.
 
 A `BLOCK` stops acceptance only for the tree it judged. A repair that changes
@@ -242,16 +242,16 @@ then is that `BLOCK` resolved.
 
 ```text
 <task-dir>/
-├── plan-current.json        # current plan pointer (kxm.plan-pointer.v1)
+├── plan-current.json        # current plan pointer (kxmd.plan-pointer.v1)
 ├── plan-history/            # superseded plans and pointers, by generation
-├── accepted.json            # acceptance record (kxm.task-accepted.v1), immutable
+├── accepted.json            # acceptance record (kxmd.task-accepted.v1), immutable
 └── <assignment-id>/         # one record directory per assignment
     ├── manifest.json        # the bound manifest
     ├── prompt.md            # the rendered prompt
     ├── output-schema.json   # the structured-output schema given to the harness
-    ├── pre-dispatch.json    # written before spawn (kxm.assignment-dispatch.v1)
-    ├── completion.json      # kxm.assignment-completion.v1, or refusal.json
-    ├── routing-record.json  # export with `node scripts/assignment-run.mjs routing-export --task-dir <abs>` and pass the JSONL to `kxm improve report --file` / `kxm routing report --file`
+    ├── pre-dispatch.json    # written before spawn (kxmd.assignment-dispatch.v1)
+    ├── completion.json      # kxmd.assignment-completion.v1, or refusal.json
+    ├── routing-record.json  # export with `node scripts/assignment-run.mjs routing-export --task-dir <abs>` and pass the JSONL to `kxmd improve report --file` / `kxmd routing report --file`
     ├── telemetry.jsonl      # usage, latency and cost
     ├── runner-errors.jsonl  # bounded failure codes
     ├── witness/             # latest.json and history/<receipt-id>.json
@@ -270,7 +270,7 @@ Record friction or a model regression as a private note, without touching any
 completion:
 
 ```bash
-kxm assign attribute --task-dir /abs/task-dir --record-dir /abs/record-dir --class <class> --explanation-file /abs/note.txt
+kxmd assign attribute --task-dir /abs/task-dir --record-dir /abs/record-dir --class <class> --explanation-file /abs/note.txt
 ```
 
 The class is `orchestration`, `model`, `environment` or `unclassified`. Each
@@ -281,19 +281,19 @@ Import a cost observation for a run whose native telemetry was not captured,
 such as a subscription session:
 
 ```bash
-kxm assign observe-cost --task-dir /abs/task-dir --input /abs/observation.json
+kxmd assign observe-cost --task-dir /abs/task-dir --input /abs/observation.json
 ```
 
-The record (`kxm.cost-observation.v1`) is cost-only. It cannot mint witness
+The record (`kxmd.cost-observation.v1`) is cost-only. It cannot mint witness
 proof or authorize acceptance.
 
 Summarize a task's attempts, rework and spend:
 
 ```bash
-kxm assign change-report --task-dir /abs/task-dir
+kxmd assign change-report --task-dir /abs/task-dir
 ```
 
-The report (`kxm.change-report.v1`) keeps provider-reported spend, list-price
+The report (`kxmd.change-report.v1`) keeps provider-reported spend, list-price
 estimates, unmetered usage and unknown cost apart. A missing value stays
 missing: it is never counted as zero. Failed and interrupted attempts are
 listed, and nothing is ranked.
@@ -318,13 +318,13 @@ Drive a one-step workflow in a lane. Each command writes a drive receipt and
 the checkout fingerprint.
 
 ```bash
-kxm lane run <unit> --brief <file> --workflow implement-only
-kxm lane run <unit> --brief <file> --workflow review-arch-only
-kxm lane run <unit> --brief <file> --workflow review-cli-only
+kxmd lane run <unit> --brief <file> --workflow implement-only
+kxmd lane run <unit> --brief <file> --workflow review-arch-only
+kxmd lane run <unit> --brief <file> --workflow review-cli-only
 ```
 
-`scripts/harness-run.mjs` still accepts one `kxm.harness-request.v1` envelope through
-`scripts/harness-run.mjs` and prints a `kxm.harness-result.v2` envelope. It
+`scripts/harness-run.mjs` still accepts one `kxmd.harness-request.v1` envelope through
+`scripts/harness-run.mjs` and prints a `kxmd.harness-result.v2` envelope. It
 mints no assignment, witness or acceptance proof, so its output cannot be
 accepted. The retired recipes did the same.
 
@@ -334,7 +334,7 @@ Before any auth probe or model call, the helper checks the request. A refusal
 prints a result with `stage: "preflight"` and `errorCode: "preflight_failed"`,
 and exits with status 2. It refuses when:
 
-- the envelope is not `kxm.harness-request.v1`, carries an unknown field, or
+- the envelope is not `kxmd.harness-request.v1`, carries an unknown field, or
   omits `harness`, `role`, `model`, `permission` or `prompt_file`; it never
   falls back to CLI defaults;
 - the harness is `kimi`, `gemini` or `deepseek` (unverified) or unknown, or the
@@ -369,7 +369,7 @@ ones:
 |---|---|---|
 | `route_invalid` | Route not in the role's lineup, permission above its ceiling, or the roster policy cannot load | Run from a clean control checkout on `origin/main`; check the lineup |
 | `base_invalid` | `base.commit` is not `HEAD`, the tree is dirty, or a writer targets a staged index | Commit or stash elsewhere; writers need a clean base |
-| `plan_ref_invalid` | The plan hash or path does not match `plan-current.json` | Advance the pointer with `kxm assign plan-current` |
+| `plan_ref_invalid` | The plan hash or path does not match `plan-current.json` | Advance the pointer with `kxmd assign plan-current` |
 | `rework_invalid` | `rework_of` names no completed assignment in this task | Point it at an existing record directory's assignment ID |
 | `witness_failed` | The fixed gate exited non-zero | Fix the failures and run a repair |
 | `dirty_baseline` | Unstaged or untracked changes when the witness starts | Stage the candidate with `git add -A`, then re-witness |
@@ -395,7 +395,7 @@ unit through the loop.
 
 ## Landing
 
-`kxm land` is the entry point after a candidate is ready to merge. It runs
+`kxmd land` is the entry point after a candidate is ready to merge. It runs
 `npm run verify` first. That gate is not replaced. On a green verify it
 regenerates documentation (`docs`), then runs the GitHub stages: `push`,
 `pr`, `rebase`, `unblock`, `merge`, `release`, and `milestone`.
@@ -419,15 +419,15 @@ Refusals (exit 1): `land_dirty_tree`, `land_verify_failed`, `land_docs_failed`,
 `land_milestone_failed`. Usage errors exit 2.
 `--stage <name>` runs one stage. `--dry-run` prints the plan and does not mutate.
 
-The same stages are command gates in `.kxm/gates.yaml` (`land-verify`,
+The same stages are command gates in `.kxmd/gates.yaml` (`land-verify`,
 `land-docs`, `land-rebase`, `land-merge`, `land-release`, `land-milestone`)
-and steps in `.kxm/workflows/land.yaml`. `kxm run land` may be refused until
+and steps in `.kxmd/workflows/land.yaml`. `kxmd run land` may be refused until
 gate-only workflows are supported. See the
-[CLI reference](../reference/cli-reference.md#kxm-land).
+[CLI reference](../reference/cli-reference.md#kxmd-land).
 
 ## Related
 
-- [Develop KXM](development.md): the commit gate the witness runs
+- [Develop KXMD](development.md): the commit gate the witness runs
 - [CI and release](ci-and-release.md): what runs after you push
 - [Harness routing](../reference/harness-routing.md): harness and model pairing
 - [Configuration reference](../reference/config-reference.md#developer-assignment-policy): the developer assignment policy

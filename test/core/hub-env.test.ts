@@ -14,11 +14,11 @@ import {
   resolveClientHubAuthToken,
   resolveHubCredentials,
   writeHubEnvRecord,
-} from "../../plugins/kxm/src/hub-env.ts";
+} from "../../plugins/kxmd/src/hub-env.ts";
 
 function stateEnv(): { env: NodeJS.ProcessEnv; root: string } {
-  const root = mkdtempSync(join(tmpdir(), "kxm-hub-env-"));
-  return { env: { KXM_STATE_HOME: root }, root };
+  const root = mkdtempSync(join(tmpdir(), "kxmd-hub-env-"));
+  return { env: { KXMD_STATE_HOME: root }, root };
 }
 
 function mode(path: string): number {
@@ -31,7 +31,7 @@ test("hub env record round-trips with 0600 permissions and strict validation", (
     const record = {
       schema: HUB_ENV_SCHEMA,
       createdAt: "2026-09-11T00:00:00.000Z",
-      authToken: "kxm_admin_test-token",
+      authToken: "kxmd_admin_test-token",
       projectTokens: { demo: "demo-token" },
     };
     assert.equal(writeHubEnvRecord(record, env), hubEnvFile(env));
@@ -47,7 +47,7 @@ test("hub env record round-trips with 0600 permissions and strict validation", (
     assert.throws(() => readHubEnvRecord(env), HubEnvError);
     writeFileSync(hubEnvFile(env), JSON.stringify({ schema: HUB_ENV_SCHEMA, createdAt: "", projectTokens: { "": "x" } }));
     assert.throws(() => readHubEnvRecord(env), HubEnvError);
-    assert.equal(readHubEnvRecord({ KXM_STATE_HOME: join(root, "missing") }), undefined);
+    assert.equal(readHubEnvRecord({ KXMD_STATE_HOME: join(root, "missing") }), undefined);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -57,49 +57,49 @@ test("resolveHubCredentials generates once, persists, and reuses across restarts
   const { env } = stateEnv();
   try {
     // First start with nothing: generates and persists the admin token.
-    const first = resolveHubCredentials({ env, generateToken: () => "kxm_admin_gen-1", now: () => "2026-09-11T01:00:00.000Z" });
-    assert.equal(first.authToken, "kxm_admin_gen-1");
+    const first = resolveHubCredentials({ env, generateToken: () => "kxmd_admin_gen-1", now: () => "2026-09-11T01:00:00.000Z" });
+    assert.equal(first.authToken, "kxmd_admin_gen-1");
     assert.equal(first.authTokenSource, "generated");
     assert.equal(first.written, true);
 
     // Restart without env: reuses the persisted value without rewriting.
-    const second = resolveHubCredentials({ env, generateToken: () => "kxm_admin_gen-2" });
-    assert.equal(second.authToken, "kxm_admin_gen-1");
+    const second = resolveHubCredentials({ env, generateToken: () => "kxmd_admin_gen-2" });
+    assert.equal(second.authToken, "kxmd_admin_gen-1");
     assert.equal(second.authTokenSource, "file");
     assert.equal(second.written, false);
 
     // Explicit env token wins and is persisted for the next restart.
-    const third = resolveHubCredentials({ env: { ...env, KXM_AUTH_TOKEN: "kxm_admin_env-3" } });
-    assert.equal(third.authToken, "kxm_admin_env-3");
+    const third = resolveHubCredentials({ env: { ...env, KXMD_AUTH_TOKEN: "kxmd_admin_env-3" } });
+    assert.equal(third.authToken, "kxmd_admin_env-3");
     assert.equal(third.authTokenSource, "env");
     assert.equal(third.written, true);
 
     // And survives another restart.
     const fourth = resolveHubCredentials({ env });
-    assert.equal(fourth.authToken, "kxm_admin_env-3");
+    assert.equal(fourth.authToken, "kxmd_admin_env-3");
     assert.equal(fourth.authTokenSource, "file");
 
     // Project tokens persist alongside and merge identically.
-    const fifth = resolveHubCredentials({ env: { ...env, KXM_PROJECT_TOKENS: '{"web":"web-token"}' } });
+    const fifth = resolveHubCredentials({ env: { ...env, KXMD_PROJECT_TOKENS: '{"web":"web-token"}' } });
     assert.deepEqual(fifth.projectTokens, { web: "web-token" });
     assert.equal(fifth.written, true);
     const sixth = resolveHubCredentials({ env });
     assert.deepEqual(sixth.projectTokens, { web: "web-token" });
     assert.equal(sixth.projectTokensSource, "file");
 
-    // Invalid KXM_PROJECT_TOKENS fails closed.
+    // Invalid KXMD_PROJECT_TOKENS fails closed.
     assert.throws(
-      () => resolveHubCredentials({ env: { ...env, KXM_PROJECT_TOKENS: "nope" } }),
+      () => resolveHubCredentials({ env: { ...env, KXMD_PROJECT_TOKENS: "nope" } }),
       HubEnvError,
     );
 
     // persist:false never writes.
-    const other = { KXM_STATE_HOME: join(env.KXM_STATE_HOME!, "other") };
-    const skipped = resolveHubCredentials({ env: other, persist: false, generateToken: () => "kxm_admin_gen-9" });
+    const other = { KXMD_STATE_HOME: join(env.KXMD_STATE_HOME!, "other") };
+    const skipped = resolveHubCredentials({ env: other, persist: false, generateToken: () => "kxmd_admin_gen-9" });
     assert.equal(skipped.authTokenSource, "generated");
     assert.equal(existsSync(hubEnvFile(other)), false);
   } finally {
-    rmSync(env.KXM_STATE_HOME!, { recursive: true, force: true });
+    rmSync(env.KXMD_STATE_HOME!, { recursive: true, force: true });
   }
 });
 
@@ -121,7 +121,7 @@ test("resolveClientHubAuthToken prefers env, then project token, then admin toke
     assert.equal(resolveClientHubAuthToken(env, "unknown"), "admin-token");
     // Explicit env token wins over everything and never touches the file.
     const before = readFileSync(hubEnvFile(env), "utf8");
-    assert.equal(resolveClientHubAuthToken({ ...env, KXM_AUTH_TOKEN: " env-token " }, "demo"), "env-token");
+    assert.equal(resolveClientHubAuthToken({ ...env, KXMD_AUTH_TOKEN: " env-token " }, "demo"), "env-token");
     assert.equal(readFileSync(hubEnvFile(env), "utf8"), before, "read-only resolution must not rewrite the record");
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -154,8 +154,8 @@ test("resolveAgentHubAuthToken never returns the persisted admin token", () => {
     assert.equal(resolveAgentHubAuthToken(env, "unknown"), undefined);
     // Inherited object keys are not project tokens.
     assert.equal(resolveAgentHubAuthToken(env, "constructor"), undefined);
-    assert.equal(resolveAgentHubAuthToken({ ...env, KXM_AUTH_TOKEN: " env-token " }, "unknown"), "env-token");
-    assert.equal(resolveAgentHubAuthToken({ ...env, KXM_AUTH_TOKEN: "  " }, "unknown"), undefined);
+    assert.equal(resolveAgentHubAuthToken({ ...env, KXMD_AUTH_TOKEN: " env-token " }, "unknown"), "env-token");
+    assert.equal(resolveAgentHubAuthToken({ ...env, KXMD_AUTH_TOKEN: "  " }, "unknown"), undefined);
 
     writeHubEnvRecord({ schema: HUB_ENV_SCHEMA, createdAt: "2026-09-23T00:00:00.000Z", authToken: "admin-token" }, env);
     assert.equal(resolveAgentHubAuthToken(env, "demo"), undefined);
@@ -170,17 +170,17 @@ test("resolveAgentHubAuthToken never returns the persisted admin token", () => {
 test("generateHubAuthToken produces long unique url-safe tokens", () => {  const seen = new Set<string>();
   for (let i = 0; i < 16; i += 1) {
     const token = generateHubAuthToken();
-    assert.match(token, /^kxm_admin_[A-Za-z0-9_-]{20,}$/);
+    assert.match(token, /^kxmd_admin_[A-Za-z0-9_-]{20,}$/);
     seen.add(token);
   }
   assert.equal(seen.size, 16);
 });
 
 /** A start that a live hub already owns must refuse before it writes credentials. */
-test("kxm-hub wrapper refuses a live-hub conflict without minting an admin token", { timeout: 60_000 }, async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-hub-wrap-clash-"));
-  const userState = mkdtempSync(join(tmpdir(), "kxm-hub-wrap-clash-state-"));
-  const stateDir = join(workdir, ".kxm", "state");
+test("kxmd-hub wrapper refuses a live-hub conflict without minting an admin token", { timeout: 60_000 }, async () => {
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-hub-wrap-clash-"));
+  const userState = mkdtempSync(join(tmpdir(), "kxmd-hub-wrap-clash-state-"));
+  const stateDir = join(workdir, ".kxmd", "state");
   mkdirSync(stateDir, { recursive: true });
   // A well-formed claim whose pid is alive (this test runner): the exact shape
   // `claimPidFile()` refuses on.
@@ -188,9 +188,9 @@ test("kxm-hub wrapper refuses a live-hub conflict without minting an admin token
   const envFile = join(userState, "hub-env.json");
   try {
     writeFileSync(join(stateDir, "hub.pid"), `${JSON.stringify(claim)}\n`, "utf8");
-    const proc = spawn(process.execPath, ["scripts/kxm-hub.mjs"], {
+    const proc = spawn(process.execPath, ["scripts/kxmd-hub.mjs"], {
       cwd: process.cwd(),
-      env: { ...process.env, KXM_WORKDIR: workdir, KXM_STATE_HOME: userState, KXM_PORT: "0" },
+      env: { ...process.env, KXMD_WORKDIR: workdir, KXMD_STATE_HOME: userState, KXMD_PORT: "0" },
       stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "";
@@ -201,7 +201,7 @@ test("kxm-hub wrapper refuses a live-hub conflict without minting an admin token
 
     assert.notEqual(code, 0, "a refused start exits nonzero");
     assert.match(err, /already managed by PID/);
-    assert.doesNotMatch(out + err, /newly generated KXM_AUTH_TOKEN/, "must not mint a token for a hub it will not start");
+    assert.doesNotMatch(out + err, /newly generated KXMD_AUTH_TOKEN/, "must not mint a token for a hub it will not start");
     assert.equal(existsSync(envFile), false, "a refused start must not persist hub credentials");
     assert.deepEqual(
       JSON.parse(readFileSync(join(stateDir, "hub.pid"), "utf8")).pid,
@@ -215,16 +215,16 @@ test("kxm-hub wrapper refuses a live-hub conflict without minting an admin token
 });
 
 /** End-to-end wrapper run: generated token is injected, persisted, and reused. */
-test("kxm-hub wrapper generates, injects, and persists credentials across restarts", { timeout: 120_000 }, async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-hub-wrap-work-"));
-  const userState = mkdtempSync(join(tmpdir(), "kxm-hub-wrap-state-"));
-  const pidPath = join(workdir, ".kxm", "state", "hub.pid");
+test("kxmd-hub wrapper generates, injects, and persists credentials across restarts", { timeout: 120_000 }, async () => {
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-hub-wrap-work-"));
+  const userState = mkdtempSync(join(tmpdir(), "kxmd-hub-wrap-state-"));
+  const pidPath = join(workdir, ".kxmd", "state", "hub.pid");
   const envFile = join(userState, "hub-env.json");
   let child: ChildProcess | undefined;
   const launch = () => new Promise<{ out: string; code: number | null; exited: Promise<number | null> }>((resolveLaunch) => {
-    const proc = spawn(process.execPath, ["scripts/kxm-hub.mjs"], {
+    const proc = spawn(process.execPath, ["scripts/kxmd-hub.mjs"], {
       cwd: process.cwd(),
-      env: { ...process.env, KXM_WORKDIR: workdir, KXM_STATE_HOME: userState, KXM_PORT: "0" },
+      env: { ...process.env, KXMD_WORKDIR: workdir, KXMD_STATE_HOME: userState, KXMD_PORT: "0" },
       stdio: ["ignore", "pipe", "pipe"],
     });
     child = proc;
@@ -232,7 +232,7 @@ test("kxm-hub wrapper generates, injects, and persists credentials across restar
     proc.stdout!.setEncoding("utf8").on("data", (chunk: string) => { out += chunk; });
     const exited = new Promise<number | null>((resolveExit) => proc.once("exit", resolveExit));
     const seen = new Promise<void>((resolveSeen) => {
-      const inspect = () => { if (/kxm hub listening/.test(out)) { resolveSeen(); return; } setTimeout(inspect, 50); };
+      const inspect = () => { if (/kxmd hub listening/.test(out)) { resolveSeen(); return; } setTimeout(inspect, 50); };
       inspect();
       setTimeout(() => resolveSeen(), 30_000);
     });
@@ -243,12 +243,12 @@ test("kxm-hub wrapper generates, injects, and persists credentials across restar
   try {
     const first = await launch();
     try {
-      assert.match(first.out, /using newly generated KXM_AUTH_TOKEN/);
+      assert.match(first.out, /using newly generated KXMD_AUTH_TOKEN/);
       assert.match(first.out, /auth=token/);
       assert.equal(existsSync(envFile), true);
       if (process.platform !== "win32") assert.equal(mode(envFile), 0o600);
       const persisted = JSON.parse(readFileSync(envFile, "utf8")) as { authToken?: string };
-      assert.match(persisted.authToken ?? "", /^kxm_admin_/);
+      assert.match(persisted.authToken ?? "", /^kxmd_admin_/);
       const record = JSON.parse(readFileSync(pidPath, "utf8")) as { pid: number; serverPid: number };
       assert.equal(Number.isInteger(record.serverPid), true, "wrapper records the server child pid");
     } finally {
@@ -261,7 +261,7 @@ test("kxm-hub wrapper generates, injects, and persists credentials across restar
     // Second start reuses the same persisted token.
     const second = await launch();
     try {
-      assert.match(second.out, /using persisted KXM_AUTH_TOKEN/);
+      assert.match(second.out, /using persisted KXMD_AUTH_TOKEN/);
       const persisted = JSON.parse(readFileSync(envFile, "utf8")) as { authToken?: string };
       assert.equal(existsSync(pidPath), true, "second wrapper claimed the pid file");
       assert.equal((JSON.parse(readFileSync(envFile, "utf8")) as { authToken?: string }).authToken, persisted.authToken, "token unchanged across restarts");

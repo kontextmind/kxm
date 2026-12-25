@@ -11,23 +11,23 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { runCli as runCliImplementation, type CliIo } from "../../plugins/kxm/src/cli.ts";
-import { workflowWebhookSignature, type WorkflowWebhookScope } from "../../plugins/kxm/src/workflow.ts";
+import { runCli as runCliImplementation, type CliIo } from "../../plugins/kxmd/src/cli.ts";
+import { workflowWebhookSignature, type WorkflowWebhookScope } from "../../plugins/kxmd/src/workflow.ts";
 
 async function runCli(argv: string[], env: NodeJS.ProcessEnv, io: CliIo, cwd = process.cwd()): Promise<number> {
-  const isolatedState = mkdtempSync(join(tmpdir(), "kxm-artifacts-state-"));
+  const isolatedState = mkdtempSync(join(tmpdir(), "kxmd-artifacts-state-"));
   try {
-    return await runCliImplementation(argv, { KXM_STATE_HOME: isolatedState, ...env }, io, cwd);
+    return await runCliImplementation(argv, { KXMD_STATE_HOME: isolatedState, ...env }, io, cwd);
   } finally {
     rmSync(isolatedState, { recursive: true, force: true });
   }
 }
 
-function assertKxmSigned(headers: Headers | undefined, secret: string, scope: WorkflowWebhookScope, body: string): void {
+function assertKxmdSigned(headers: Headers | undefined, secret: string, scope: WorkflowWebhookScope, body: string): void {
   assert.ok(headers, "no signed request was sent");
-  const timestamp = headers.get("x-kxm-timestamp") ?? "";
-  const deliveryId = headers.get("x-kxm-delivery-id") ?? "";
-  assert.equal(headers.get("x-kxm-signature"), workflowWebhookSignature(secret, scope, timestamp, deliveryId, body));
+  const timestamp = headers.get("x-kxmd-timestamp") ?? "";
+  const deliveryId = headers.get("x-kxmd-delivery-id") ?? "";
+  assert.equal(headers.get("x-kxmd-signature"), workflowWebhookSignature(secret, scope, timestamp, deliveryId, body));
 }
 
 function capture() {
@@ -60,19 +60,19 @@ function workflowDefinition(input: { signal?: boolean } = {}) {
 }
 
 test("workflow start, signal, and github watch resolve credentials from the active workflow file", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-cli-definition-secret-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-cli-definition-secret-"));
   try {
     const definitionFile = join(cwd, "workflows.json");
     writeFileSync(definitionFile, JSON.stringify(workflowDefinition()));
     const startSecret = "definition-start-secret-123";
     const signalSecret = "definition-signal-secret-123";
     const env = {
-      KXM_WEBHOOK_WORKFLOWS_FILE: definitionFile,
-      KXM_WORKFLOW_ID: "configured-workflow",
+      KXMD_WEBHOOK_WORKFLOWS_FILE: definitionFile,
+      KXMD_WORKFLOW_ID: "configured-workflow",
       CUSTOM_START_SECRET: startSecret,
       CUSTOM_SIGNAL_SECRET: signalSecret,
-      KXM_WORKFLOW_SECRET: "legacy-start-secret-must-not-win",
-      KXM_WORKFLOW_SIGNAL_SECRET: "legacy-signal-secret-must-not-win",
+      KXMD_WORKFLOW_SECRET: "legacy-start-secret-must-not-win",
+      KXMD_WORKFLOW_SIGNAL_SECRET: "legacy-signal-secret-must-not-win",
       GITHUB_TOKEN: "github-test-token",
     };
 
@@ -93,7 +93,7 @@ test("workflow start, signal, and github watch resolve credentials from the acti
       cwd,
     );
     assert.equal(startCode, 0, startIo.read().stderr);
-    assertKxmSigned(startHeaders, startSecret, { definitionId: "configured-workflow" }, startBody);
+    assertKxmdSigned(startHeaders, startSecret, { definitionId: "configured-workflow" }, startBody);
 
     let signalBody = "";
     let signalHeaders: Headers | undefined;
@@ -112,7 +112,7 @@ test("workflow start, signal, and github watch resolve credentials from the acti
       cwd,
     );
     assert.equal(signalCode, 0, signalIo.read().stderr);
-    assertKxmSigned(
+    assertKxmdSigned(
       signalHeaders,
       signalSecret,
       { definitionId: "configured-workflow", runId: "run_1", signalKey: "ready" },
@@ -156,7 +156,7 @@ test("workflow start, signal, and github watch resolve credentials from the acti
       cwd,
     );
     assert.equal(watchCode, 0, `${watchIo.read().stdout}\n${watchIo.read().stderr}`);
-    assertKxmSigned(
+    assertKxmdSigned(
       watchHeaders,
       signalSecret,
       { definitionId: "configured-workflow", runId: "run_1", signalKey: "checks" },
@@ -168,7 +168,7 @@ test("workflow start, signal, and github watch resolve credentials from the acti
 });
 
 test("an active workflow signal falls back to its start secret, never a generic env secret", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-cli-definition-fail-closed-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-cli-definition-fail-closed-"));
   try {
     const definitionFile = join(cwd, "workflows.json");
     writeFileSync(definitionFile, JSON.stringify(workflowDefinition({ signal: false })));
@@ -179,10 +179,10 @@ test("an active workflow signal falls back to its start secret, never a generic 
     const code = await runCli(
       ["gate", "--json", "signal", "run_1", "ready", "passed", "done"],
       {
-        KXM_WEBHOOK_WORKFLOWS_FILE: definitionFile,
-        KXM_WORKFLOW_ID: "configured-workflow",
+        KXMD_WEBHOOK_WORKFLOWS_FILE: definitionFile,
+        KXMD_WORKFLOW_ID: "configured-workflow",
         CUSTOM_START_SECRET: startSecret,
-        KXM_WORKFLOW_SIGNAL_SECRET: "legacy-signal-secret-must-not-win",
+        KXMD_WORKFLOW_SIGNAL_SECRET: "legacy-signal-secret-must-not-win",
       },
       {
         ...io,
@@ -195,14 +195,14 @@ test("an active workflow signal falls back to its start secret, never a generic 
       cwd,
     );
     assert.equal(code, 0, io.read().stderr);
-    assertKxmSigned(headers, startSecret, { definitionId: "configured-workflow", runId: "run_1", signalKey: "ready" }, body);
+    assertKxmdSigned(headers, startSecret, { definitionId: "configured-workflow", runId: "run_1", signalKey: "ready" }, body);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
 });
 
 test("an active workflow start never falls back to a generic secret", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-cli-definition-start-fail-closed-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-cli-definition-start-fail-closed-"));
   try {
     const definitionFile = join(cwd, "workflows.json");
     writeFileSync(definitionFile, JSON.stringify(workflowDefinition({ signal: false })));
@@ -210,8 +210,8 @@ test("an active workflow start never falls back to a generic secret", async () =
     const code = await runCli(
       ["workflow", "--json", "start", "configured-workflow", "--payload", "{}"],
       {
-        KXM_WEBHOOK_WORKFLOWS_FILE: definitionFile,
-        KXM_WORKFLOW_SECRET: "legacy-start-secret-must-not-win",
+        KXMD_WEBHOOK_WORKFLOWS_FILE: definitionFile,
+        KXMD_WORKFLOW_SECRET: "legacy-start-secret-must-not-win",
       },
       io,
       cwd,
@@ -225,9 +225,9 @@ test("an active workflow start never falls back to a generic secret", async () =
 });
 
 test("worker-envelope dry-runs leave telemetry unchanged", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-cli-dry-telemetry-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-cli-dry-telemetry-"));
   try {
-    const workspace = join(cwd, ".kxm");
+    const workspace = join(cwd, ".kxmd");
     const logs = join(workspace, "logs");
     const telemetry = join(logs, "telemetry.jsonl");
     mkdirSync(logs, { recursive: true });
@@ -240,8 +240,8 @@ test("worker-envelope dry-runs leave telemetry unchanged", async () => {
         "signal", "run_1", "ready", "passed", "done",
       ],
       {
-        KXM_WORKFLOW_ID: "legacy-workflow",
-        KXM_WORKFLOW_SIGNAL_SECRET: "legacy-signal-secret-123",
+        KXMD_WORKFLOW_ID: "legacy-workflow",
+        KXMD_WORKFLOW_SIGNAL_SECRET: "legacy-signal-secret-123",
       },
       io,
       cwd,
@@ -254,9 +254,9 @@ test("worker-envelope dry-runs leave telemetry unchanged", async () => {
 });
 
 test("artifacts-exist accepts only non-empty regular files contained by real workspace assets", async (context) => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-cli-artifacts-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-cli-artifacts-"));
   try {
-    const workspace = join(cwd, ".kxm");
+    const workspace = join(cwd, ".kxmd");
     const assets = join(workspace, "assets");
     mkdirSync(join(assets, "outputs"), { recursive: true });
     const valid = join(assets, "outputs", "report.md");
@@ -322,14 +322,14 @@ test("artifacts-exist accepts only non-empty regular files contained by real wor
 });
 
 test("session start maps SessionConfigError to exit 2 without creating assets", async (context) => {
-  const sessionSource = readFileSync(resolve("plugins/kxm/src/session.ts"), "utf8");
+  const sessionSource = readFileSync(resolve("plugins/kxmd/src/session.ts"), "utf8");
   if (!sessionSource.includes("SessionConfigError")) {
     context.skip("WS2 SessionConfigError has not landed in this checkout");
     return;
   }
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-cli-session-config-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-cli-session-config-"));
   try {
-    const workspace = join(cwd, ".kxm");
+    const workspace = join(cwd, ".kxmd");
     const config = join(workspace, "config");
     mkdirSync(config, { recursive: true });
     writeFileSync(join(config, "agents.json"), JSON.stringify({ agents: [] }));

@@ -7,11 +7,11 @@ import { removeTempDir } from "../helpers.ts";
 export interface IsolatedMcpEnvOptions {
   /** Hub the spawned server talks to; defaults to a port nothing listens on. */
   hubUrl?: string;
-  /** Sets KXM_AUTH_TOKEN; without it the server sees no explicit token. */
+  /** Sets KXMD_AUTH_TOKEN; without it the server sees no explicit token. */
   authToken?: string;
   project?: string;
   agentName?: string;
-  /** Create `.kxm` in the throwaway project dir, which makes the server register at startup. */
+  /** Create `.kxmd` in the throwaway project dir, which makes the server register at startup. */
   withKxmDir?: boolean;
   extra?: Record<string, string>;
 }
@@ -49,41 +49,41 @@ export async function stopMcpChild(child: ChildProcess): Promise<void> {
 }
 
 /** Launch environment for a spawned dist/mcp-server.js that never touches the developer's
- * state. The server resolves its project dir from KXM_PROJECT_DIR, then CLAUDE_PROJECT_DIR,
- * then cwd, and the repository root has a `.kxm`; it reads hub-env.json from KXM_STATE_HOME
- * and session.token from KXM_USER_CONFIG_DIR; and a real hub may listen on 127.0.0.1:7331. */
+ * state. The server resolves its project dir from KXMD_PROJECT_DIR, then CLAUDE_PROJECT_DIR,
+ * then cwd, and the repository root has a `.kxmd`; it reads hub-env.json from KXMD_STATE_HOME
+ * and session.token from KXMD_USER_CONFIG_DIR; and a real hub may listen on 127.0.0.1:7331. */
 export function isolatedMcpEnv(options: IsolatedMcpEnvOptions = {}): {
   env: NodeJS.ProcessEnv;
   cwd: string;
   track: (child: ChildProcess) => void;
   cleanup: () => Promise<void>;
 } {
-  const root = mkdtempSync(join(tmpdir(), "kxm-mcp-spawn-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-mcp-spawn-"));
   const projectDir = join(root, "project");
   const stateHome = join(root, "state");
   const userConfigDir = join(root, "user-config");
   mkdirSync(projectDir);
   mkdirSync(stateHome);
   mkdirSync(userConfigDir);
-  if (options.withKxmDir) mkdirSync(join(projectDir, ".kxm"));
+  if (options.withKxmDir) mkdirSync(join(projectDir, ".kxmd"));
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const key of [
     "CLAUDE_PROJECT_DIR",
-    "KXM_SESSION_TOKEN",
-    "KXM_ATTEMPT_TOKEN",
-    "KXM_PROJECT_TOKENS",
-    "KXM_AUTH_TOKEN",
-    "KXM_PROJECT",
-    "KXM_AGENT_NAME",
-    "KXM_AGENT_PURPOSE",
+    "KXMD_SESSION_TOKEN",
+    "KXMD_ATTEMPT_TOKEN",
+    "KXMD_PROJECT_TOKENS",
+    "KXMD_AUTH_TOKEN",
+    "KXMD_PROJECT",
+    "KXMD_AGENT_NAME",
+    "KXMD_AGENT_PURPOSE",
   ]) delete env[key];
-  env.KXM_PROJECT_DIR = projectDir;
-  env.KXM_STATE_HOME = stateHome;
-  env.KXM_USER_CONFIG_DIR = userConfigDir;
-  env.KXM_SERVER_URL = options.hubUrl ?? "http://127.0.0.1:1";
-  if (options.authToken) env.KXM_AUTH_TOKEN = options.authToken;
-  if (options.project) env.KXM_PROJECT = options.project;
-  if (options.agentName) env.KXM_AGENT_NAME = options.agentName;
+  env.KXMD_PROJECT_DIR = projectDir;
+  env.KXMD_STATE_HOME = stateHome;
+  env.KXMD_USER_CONFIG_DIR = userConfigDir;
+  env.KXMD_SERVER_URL = options.hubUrl ?? "http://127.0.0.1:1";
+  if (options.authToken) env.KXMD_AUTH_TOKEN = options.authToken;
+  if (options.project) env.KXMD_PROJECT = options.project;
+  if (options.agentName) env.KXMD_AGENT_NAME = options.agentName;
   Object.assign(env, options.extra);
   const children: ChildProcess[] = [];
   return {

@@ -1,0 +1,13 @@
+schema: kxmd.model.v2
+id: opencode-qwen3-7-plus-openrouter
+aliases:
+  - pi-qwen3-7-plus-openrouter
+harness: opencode
+model: openrouter/qwen/qwen3.7-plus
+vendor: alibaba
+status: admitted
+permissions:
+  - edit
+origin:
+  source: plans/evidence/route-pi-qwen3-7-plus-openrouter.md
+  sha256: 635cef657db59413c0413908e627a604dcabf50df4f91ab2a222ade695a3ca6c

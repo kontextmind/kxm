@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "KB-BROWSER-004"
 type: "kb"
 title: "Why did authentication disappear?"
-project: "kxm"
+project: "kxmd"
 status: "accepted"
 owner: "@operator"
 created: "2026-09-14"
@@ -23,7 +23,7 @@ again, one of these is usually the cause.
 ## Causes and fixes
 
 1. **The session was released or expired.**
-   - Steel sessions are ephemeral. When a session reaches its timeout (the KXM
+   - Steel sessions are ephemeral. When a session reaches its timeout (the KXMD
      client defaults to five minutes) or is released through
      `POST /v1/sessions/<session-id>/release`, its cookies and local storage
      are gone.

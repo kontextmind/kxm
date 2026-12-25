@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "ADR-0002"
 type: "adr"
 title: "Self-hosted Steel on DOKS for reusable browser automation and human takeover"
-project: "kxm"
+project: "kxmd"
 status: "superseded"
 owner: "@operator"
 created: "2026-09-14"
@@ -31,9 +31,9 @@ Superseded on 2026-09-27 by [ADR-0007](ADR-0007-steel-caddy-authentik.md) for wh
 
 ## Context and problem statement
 
-AI coding agents and orchestration workflows in KXM require browser interaction for UI exploration, DOM mapping, bug reproduction, and end-to-end regression testing. Existing approaches suffered from three core issues:
+AI coding agents and orchestration workflows in KXMD require browser interaction for UI exploration, DOM mapping, bug reproduction, and end-to-end regression testing. Existing approaches suffered from three core issues:
 
-1. **High SaaS Costs**: Commercial cloud providers (e.g. Browserbase) charge steep per-session and per-minute pricing that conflicts with KXM's low-cost operating priority.
+1. **High SaaS Costs**: Commercial cloud providers (e.g. Browserbase) charge steep per-session and per-minute pricing that conflicts with KXMD's low-cost operating priority.
 2. **Disconnected Human Takeover**: When login challenges, MFA prompts, or CAPTCHAs occur, local or headless cloud browsers cannot easily hand the live session over to a human operator and seamlessly resume without destroying session state.
 3. **Tool Fragmentation**: Exploratory navigation needs a fast, token-efficient terminal CLI (`agent-browser`), while testing needs durable, assertion-rich frameworks (`Playwright`).
 
@@ -78,8 +78,8 @@ AI coding agents and orchestration workflows in KXM require browser interaction 
 
 ```text
 ┌─────────────────────────────────────────────────────────────┐
-│                      KXM agent                              │
-│   (kxm-browser-session, kxm-browser-takeover, pass-cli)     │
+│                      KXMD agent                              │
+│   (kxmd-browser-session, kxmd-browser-takeover, pass-cli)     │
 └───────────────┬─────────────────────────────┬───────────────┘
                 │ REST API (create/release)   │ CDP WebSocket
                 ▼                             ▼

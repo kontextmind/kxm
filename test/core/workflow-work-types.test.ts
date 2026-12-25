@@ -1,7 +1,7 @@
 /**
  * Work types are the five project workflows, the intake source kinds, and
  * plain peer attach. Each runs once against a non-cloud loopback bind and
- * once against `kxm hub bind --cloud`.
+ * once against `kxmd hub bind --cloud`.
  *
  * Land merge and release (and the other land stages that would leave the
  * machine: verify runs `npm run verify`, rebase calls `gh` and `git fetch`)
@@ -18,18 +18,18 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { runCli, type CliIo } from "../../plugins/kxm/src/cli.ts";
-import { createMeshHub, type MeshHub } from "../../plugins/kxm/src/hub.ts";
-import { readHubBinding } from "../../plugins/kxm/src/hub-binding.ts";
-import { resolveAgentHubAuthToken, resolveClientHubAuthToken, writeHubEnvRecord } from "../../plugins/kxm/src/hub-env.ts";
+import { runCli, type CliIo } from "../../plugins/kxmd/src/cli.ts";
+import { createMeshHub, type MeshHub } from "../../plugins/kxmd/src/hub.ts";
+import { readHubBinding } from "../../plugins/kxmd/src/hub-binding.ts";
+import { resolveAgentHubAuthToken, resolveClientHubAuthToken, writeHubEnvRecord } from "../../plugins/kxmd/src/hub-env.ts";
 import {
-  acceptKxmIntakeMessage,
-  bindKxmCoordinator,
-  type KxmIntakeSourceKind,
-} from "../../plugins/kxm/src/intake.ts";
-import { closeKxmRuntimeContext, openKxmRuntimeContext } from "../../plugins/kxm/src/runtime-service.ts";
-import { kxmRuntimePaths } from "../../plugins/kxm/src/runtime-store.ts";
-import { kxmSupervisorStatus } from "../../plugins/kxm/src/runtime-supervisor.ts";
+  acceptKxmdIntakeMessage,
+  bindKxmdCoordinator,
+  type KxmdIntakeSourceKind,
+} from "../../plugins/kxmd/src/intake.ts";
+import { closeKxmdRuntimeContext, openKxmdRuntimeContext } from "../../plugins/kxmd/src/runtime-service.ts";
+import { kxmdRuntimePaths } from "../../plugins/kxmd/src/runtime-store.ts";
+import { kxmdSupervisorStatus } from "../../plugins/kxmd/src/runtime-supervisor.ts";
 
 const REMOTE = "remote-admin-token-value";
 const ADMIN = "local-admin-token-value";
@@ -37,9 +37,9 @@ const LOCAL_PROJECT_TOKEN = "local-project-token-value";
 const DECOY = "local-decoy-token-value";
 const LOCAL_PROJECT = "prj_localworkflow0001";
 const CLOUD_PROJECT = "prj_cloudworkflow0001";
-const PACKAGE_NAME = "@kontextmind/kxm";
+const PACKAGE_NAME = "@kontextmind/kxmd";
 const WORKFLOWS = ["default", "implement-only", "review-arch-only", "review-cli-only", "land"] as const;
-const INTAKE_KINDS = ["adapter", "hub", "operator", "peer", "schedule"] as const satisfies readonly KxmIntakeSourceKind[];
+const INTAKE_KINDS = ["adapter", "hub", "operator", "peer", "schedule"] as const satisfies readonly KxmdIntakeSourceKind[];
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const PR_LAND = join(REPO, "scripts", "pr-land.mjs");
 
@@ -105,7 +105,7 @@ function gitRoot(root: string): void {
 
 // One socket per upstream request. Node's global agent reuses keep-alive
 // sockets; after the hub's idle timeout the next probe writes to a dead
-// socket, gets ECONNRESET, and this proxy used to answer HTTP 502. `kxm hub
+// socket, gets ECONNRESET, and this proxy used to answer HTTP 502. `kxmd hub
 // bind` correctly refuses that 502 as "not a hub". A fresh connection does
 // not reuse the dead socket. Coverage, which stalled the event loop on the
 // release run, is what made the window wide enough to flake.
@@ -202,7 +202,7 @@ const LOOPBACK_NO_PROXY = ["127.0.0.1", "localhost", "::1"];
 function bypassLoopbackProxy(): () => void {
   // Undici's EnvHttpProxyAgent forwards every host, including 127.0.0.1, when
   // NO_PROXY is empty. A runner HTTP_PROXY then returns 502 for loopback, and
-  // hub bind treats that as "not a kxm hub". Pin the bypass for this test.
+  // hub bind treats that as "not a kxmd hub". Pin the bypass for this test.
   const keys = ["NO_PROXY", "no_proxy"] as const;
   const saved = new Map<string, string | undefined>(keys.map((key) => [key, process.env[key]]));
   for (const key of keys) {
@@ -235,7 +235,7 @@ async function waitForProxiedHub(proxyUrl: string): Promise<void> {
     }
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
-  throw new Error(`proxied hub /health was not the kxm shape: ${last}`);
+  throw new Error(`proxied hub /health was not the kxmd shape: ${last}`);
 }
 
 function yamlQuote(value: string): string {
@@ -247,13 +247,13 @@ function writeProject(cwd: string, projectId: string, gateLog: string): void {
   // review-cli-only remain aliases of writer-only, reviewer-arch-only, and
   // reviewer-cli-only, which is what WORKFLOWS drives.
   for (const name of ["default", "writer-only", "reviewer-arch-only", "reviewer-cli-only", "land"]) {
-    const source = join(REPO, ".kxm", "workflows", `${name}.yaml`);
-    writeFileSync(join(cwd, ".kxm", "workflows", `${name}.yaml`), readFileSync(source));
+    const source = join(REPO, ".kxmd", "workflows", `${name}.yaml`);
+    writeFileSync(join(cwd, ".kxmd", "workflows", `${name}.yaml`), readFileSync(source));
   }
   for (const name of ["planner", "writer", "reviewer-arch", "reviewer-cli"]) {
     writeFileSync(
-      join(cwd, ".kxm", "agents", `${name}.yaml`),
-      readFileSync(join(REPO, ".kxm", "agents", `${name}.yaml`)),
+      join(cwd, ".kxmd", "agents", `${name}.yaml`),
+      readFileSync(join(REPO, ".kxmd", "agents", `${name}.yaml`)),
     );
   }
   mkdirSync(join(cwd, "scripts"), { recursive: true });
@@ -266,7 +266,7 @@ function writeProject(cwd: string, projectId: string, gateLog: string): void {
   const command = (stage: string, real: boolean): string => real
     ? `    argv: [${node}, ${stub}, --stage, ${stage}, --log, ${log}, --pr-land, ${prLand}]\n`
     : `    argv: [${node}, ${stub}, --stage, ${stage}, --log, ${log}]\n`;
-  writeFileSync(join(cwd, ".kxm", "gates.yaml"), `schema: kxm.gate-registry.v1
+  writeFileSync(join(cwd, ".kxmd", "gates.yaml"), `schema: kxmd.gate-registry.v1
 gates:
   test:
     kind: command
@@ -294,18 +294,18 @@ ${command("milestone", true)}    timeoutMs: 60000
 
 function acceptIntake(cwd: string, projectId: string, env: NodeJS.ProcessEnv, token: string): void {
   // Intake persists in its own state root. Sharing the supervisor registry
-  // would pin a different home runtime and make `kxm run` fail closed.
-  const state = mkdtempSync(join(tmpdir(), "kxm-intake-state-"));
-  const context = openKxmRuntimeContext(cwd, { stateRoot: state, homeRuntimeId: "rtm_worktypeintake00000001" });
+  // would pin a different home runtime and make `kxmd run` fail closed.
+  const state = mkdtempSync(join(tmpdir(), "kxmd-intake-state-"));
+  const context = openKxmdRuntimeContext(cwd, { stateRoot: state, homeRuntimeId: "rtm_worktypeintake00000001" });
   try {
-    const bound = bindKxmCoordinator(context, {
+    const bound = bindKxmdCoordinator(context, {
       role: "coordinator",
       authority: { repositoryAccess: "none", effects: ["message-read"] },
       actor: { kind: "human", id: "root" },
     });
     assert.equal(bound.coordinator.projectId, projectId);
     for (const kind of INTAKE_KINDS) {
-      const accepted = acceptKxmIntakeMessage(context, {
+      const accepted = acceptKxmdIntakeMessage(context, {
         coordinatorId: bound.coordinator.coordinatorId,
         idempotencyKey: `${kind}-once`,
         content: `${kind} intake for ${projectId}`,
@@ -320,7 +320,7 @@ function acceptIntake(cwd: string, projectId: string, env: NodeJS.ProcessEnv, to
       assert.equal(resolveAgentHubAuthToken(env, projectId), token);
     }
   } finally {
-    closeKxmRuntimeContext(context);
+    closeKxmdRuntimeContext(context);
     rmSync(state, { recursive: true, force: true });
   }
 }
@@ -353,10 +353,10 @@ async function driveWorkflow(env: NodeJS.ProcessEnv, cwd: string, workflowId: st
 
 async function stopSupervisor(env: NodeJS.ProcessEnv, cwd: string): Promise<void> {
   await runCli(["runtime", "stop", "--json"], env, capture(), cwd);
-  const paths = kxmRuntimePaths({ env });
+  const paths = kxmdRuntimePaths({ env });
   const deadline = Date.now() + 15_000;
   while (Date.now() < deadline) {
-    const status = kxmSupervisorStatus(paths);
+    const status = kxmdSupervisorStatus(paths);
     let alive = false;
     if (status.pid !== undefined) {
       try {
@@ -400,7 +400,7 @@ function assertBearer(calls: HubCall[], token: string, projectId: string): void 
   }
 }
 
-const ENV_KEYS = ["KXM_AUTH_TOKEN", "KXM_SERVER_URL", "KXM_PROJECT", "KXMD_HUB_TOKEN", "KXM_RUNTIME_SYNC_INTERVAL_MS"] as const;
+const ENV_KEYS = ["KXMD_AUTH_TOKEN", "KXMD_SERVER_URL", "KXMD_PROJECT", "KXMD_HUB_TOKEN", "KXMD_RUNTIME_SYNC_INTERVAL_MS"] as const;
 
 function pushProcessEnv(patch: Record<string, string | undefined>): () => void {
   const saved = new Map<string, string | undefined>();
@@ -429,7 +429,7 @@ test("project workflows, intake kinds, and peer attach use the mode credential",
   const hubPort = Number(new URL(address.url).port);
   const proxy = await startProxy(hubPort);
   const restoreProxyBypass = bypassLoopbackProxy();
-  const restoreEnv = pushProcessEnv({ KXM_RUNTIME_SYNC_INTERVAL_MS: "250" });
+  const restoreEnv = pushProcessEnv({ KXMD_RUNTIME_SYNC_INTERVAL_MS: "250" });
   const temps: string[] = [];
   try {
     await waitForProxiedHub(proxy.url);
@@ -472,19 +472,19 @@ async function exerciseMode(input: {
   bindArgs: string[];
   cloud: boolean;
 }): Promise<void> {
-  const cwd = mkdtempSync(join(tmpdir(), `kxm-${input.mode}-work-`));
-  const state = mkdtempSync(join(tmpdir(), `kxm-${input.mode}-work-state-`));
+  const cwd = mkdtempSync(join(tmpdir(), `kxmd-${input.mode}-work-`));
+  const state = mkdtempSync(join(tmpdir(), `kxmd-${input.mode}-work-state-`));
   input.temps.push(cwd, state);
   const gateLog = join(state, "gates.log");
   const env: NodeJS.ProcessEnv = {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
-    KXM_STATE_HOME: state,
-    KXM_AGENT_NAME: "reviewer",
+    KXMD_STATE_HOME: state,
+    KXMD_AGENT_NAME: "reviewer",
     KXMD_HUB_TOKEN: REMOTE,
   };
   const restore = pushProcessEnv({
-    KXM_RUNTIME_SYNC_INTERVAL_MS: "250",
+    KXMD_RUNTIME_SYNC_INTERVAL_MS: "250",
     ...(input.cloud ? { KXMD_HUB_TOKEN: REMOTE } : {}),
   });
   try {
@@ -497,7 +497,7 @@ async function exerciseMode(input: {
     );
     writeProject(cwd, input.projectId, gateLog);
     writeHubEnvRecord({
-      schema: "kxm.hub-env.v1",
+      schema: "kxmd.hub-env.v1",
       createdAt: "2026-09-27T00:00:00.000Z",
       authToken: ADMIN,
       projectTokens: { [input.projectId]: input.cloud ? DECOY : LOCAL_PROJECT_TOKEN },
@@ -549,8 +549,8 @@ async function exerciseMode(input: {
       "release stubbed-no-remote",
       "milestone real exit=0",
     ]);
-    assert.equal(existsSync(join(cwd, ".kxm", "logs", "land-release-context.json")), false);
-    const gates = readFileSync(join(cwd, ".kxm", "gates.yaml"), "utf8");
+    assert.equal(existsSync(join(cwd, ".kxmd", "logs", "land-release-context.json")), false);
+    const gates = readFileSync(join(cwd, ".kxmd", "gates.yaml"), "utf8");
     assert.match(gates, /land-merge:[\s\S]*work-type-gate\.mjs/);
     assert.match(gates, /land-release:[\s\S]*work-type-gate\.mjs/);
     assert.equal(gates.includes("pr-land.mjs"), true);

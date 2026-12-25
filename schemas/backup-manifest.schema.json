@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/backup-manifest.schema.json",
-  "title": "KXM SQLite stores backup manifest",
+  "$id": "https://schemas.kxmd.dev/backup-manifest.schema.json",
+  "title": "KXMD SQLite stores backup manifest",
   "type": "object",
   "required": [
     "schema",
@@ -11,7 +11,7 @@
   ],
   "properties": {
     "schema": {
-      "const": "kxm.backup-manifest.v1"
+      "const": "kxmd.backup-manifest.v1"
     },
     "backupId": {
       "$ref": "common.schema.json#/$defs/opaqueId"
@@ -86,6 +86,14 @@
           "minLength": 1,
           "maxLength": 1024
         },
+        "rootKind": {
+          "enum": ["project", "state", "external"]
+        },
+        "relativePath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
         "backupFile": {
           "type": "string",
           "minLength": 1,
@@ -122,6 +130,8 @@
           "pattern": "^[a-zA-Z0-9_.:-]+$"
         },
         "sourcePath": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "rootKind": { "enum": ["project", "state", "external"] },
+        "relativePath": { "type": "string", "minLength": 1, "maxLength": 1024 },
         "backupFile": {
           "type": "string",
           "minLength": 1,

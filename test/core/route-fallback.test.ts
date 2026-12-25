@@ -6,20 +6,20 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { makeGitRoot } from "../helpers/git-root.ts";
-import { loadKxmProject } from "../../plugins/kxm/src/project-config.ts";
+import { loadKxmdProject } from "../../plugins/kxmd/src/project-config.ts";
 import {
-  createKxmSimulatedProducer,
-  driveKxmRun,
-  pinKxmCompiledPlan,
-} from "../../plugins/kxm/src/engine.ts";
-import { readEngineRoutingRecords } from "../../plugins/kxm/src/improve-sources.ts";
-import { buildImprovementReport } from "../../plugins/kxm/src/improve.ts";
+  createKxmdSimulatedProducer,
+  driveKxmdRun,
+  pinKxmdCompiledPlan,
+} from "../../plugins/kxmd/src/engine.ts";
+import { readEngineRoutingRecords } from "../../plugins/kxmd/src/improve-sources.ts";
+import { buildImprovementReport } from "../../plugins/kxmd/src/improve.ts";
 import {
-  acceptKxmRun,
-  closeKxmRuntimeContext,
-  openKxmRuntimeContext,
-} from "../../plugins/kxm/src/runtime-service.ts";
-import { formatRoutingReport, generateRoutingReport } from "../../plugins/kxm/src/routing.ts";
+  acceptKxmdRun,
+  closeKxmdRuntimeContext,
+  openKxmdRuntimeContext,
+} from "../../plugins/kxmd/src/runtime-service.ts";
+import { formatRoutingReport, generateRoutingReport } from "../../plugins/kxmd/src/routing.ts";
 import {
   buildFallbackChain,
   carryForwardPrompt,
@@ -27,9 +27,11 @@ import {
   decideRouteSwitch,
   loadAgentFallback,
   parseSessionCarry,
+  preflightQuotaFallbackWalk,
   type ChainModel,
   type FallbackPolicy,
-} from "../../plugins/kxm/src/route-fallback.ts";
+} from "../../plugins/kxmd/src/route-fallback.ts";
+import { isProviderBelowReserve, loadQuotaSnapshot, QUOTA_SNAPSHOT_SCHEMA } from "../../plugins/kxmd/src/quotas.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const HOME = "rtm_01JROUTEFALLBACK00000000";
@@ -191,13 +193,13 @@ test("carries a bounded tool transcript into the next prompt", () => {
 });
 
 test("loads profile, tag, and provider selectors through the route validator names", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-fallback-load-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-fallback-load-"));
   try {
-    mkdirSync(join(root, ".kxm", "agents"), { recursive: true });
-    mkdirSync(join(root, ".kxm", "roles"), { recursive: true });
-    mkdirSync(join(root, ".kxm", "models"), { recursive: true });
-    writeFileSync(join(root, ".kxm", "agents", "planner.yaml"), "schema: kxm.agent.v1\nrole: planner\n");
-    writeFileSync(join(root, ".kxm", "roles", "planner.yaml"), `schema: kxm.role.v2
+    mkdirSync(join(root, ".kxmd", "agents"), { recursive: true });
+    mkdirSync(join(root, ".kxmd", "roles"), { recursive: true });
+    mkdirSync(join(root, ".kxmd", "models"), { recursive: true });
+    writeFileSync(join(root, ".kxmd", "agents", "planner.yaml"), "schema: kxmd.agent.v1\nrole: planner\n");
+    writeFileSync(join(root, ".kxmd", "roles", "planner.yaml"), `schema: kxmd.role.v2
 id: planner
 purpose: planner
 permission: read-only
@@ -211,7 +213,7 @@ policy:
     maxSwitches: 2
     revert: never
 `);
-    writeFileSync(join(root, ".kxm", "roles", "base.yaml"), `schema: kxm.role.v2
+    writeFileSync(join(root, ".kxmd", "roles", "base.yaml"), `schema: kxmd.role.v2
 id: base
 purpose: experiment
 permission: read-only
@@ -220,7 +222,7 @@ roster:
   - route: extended
     effort: high
 `);
-    writeFileSync(join(root, ".kxm", "models", "claude-sonnet.yaml"), `schema: kxm.model.v2
+    writeFileSync(join(root, ".kxmd", "models", "claude-sonnet.yaml"), `schema: kxmd.model.v2
 id: claude-sonnet
 aliases: [primary-alias]
 harness: claude
@@ -236,7 +238,7 @@ fallbacks:
   - provider: google
     model: gemini-3-flash
 `);
-    writeFileSync(join(root, ".kxm", "models", "claude-fable.yaml"), `schema: kxm.model.v2
+    writeFileSync(join(root, ".kxmd", "models", "claude-fable.yaml"), `schema: kxmd.model.v2
 id: claude-fable
 harness: claude
 model: claude-fable-5-1
@@ -244,7 +246,7 @@ vendor: anthropic
 status: admitted
 permissions: [read-only]
 `);
-    writeFileSync(join(root, ".kxm", "models", "tagged.yaml"), `schema: kxm.model.v2
+    writeFileSync(join(root, ".kxmd", "models", "tagged.yaml"), `schema: kxmd.model.v2
 id: tagged
 harness: claude
 model: claude-haiku
@@ -255,7 +257,7 @@ tags: [spare]
 capabilities: [tools]
 priority: 20
 `);
-    writeFileSync(join(root, ".kxm", "models", "gemini.yaml"), `schema: kxm.model.v2
+    writeFileSync(join(root, ".kxmd", "models", "gemini.yaml"), `schema: kxmd.model.v2
 id: gemini
 harness: agy
 model: gemini-3-flash
@@ -263,7 +265,7 @@ vendor: google
 status: admitted
 permissions: [read-only]
 `);
-    writeFileSync(join(root, ".kxm", "models", "extended.yaml"), `schema: kxm.model.v2
+    writeFileSync(join(root, ".kxmd", "models", "extended.yaml"), `schema: kxmd.model.v2
 id: extended
 harness: claude
 model: claude-extended
@@ -271,7 +273,7 @@ vendor: anthropic
 status: admitted
 permissions: [read-only]
 `);
-    writeFileSync(join(root, ".kxm", "routes.yaml"), `schema: kxm.routes.v2
+    writeFileSync(join(root, ".kxmd", "routes.yaml"), `schema: kxmd.routes.v2
 admitted:
   - anthropic/claude-sonnet-4-6
   - anthropic/claude-fable-5-1
@@ -280,7 +282,7 @@ admitted:
   - anthropic/claude-extended
 disabled: []
 `);
-    writeFileSync(join(root, ".kxm", "roles", "planner.yaml"), `schema: kxm.role.v2
+    writeFileSync(join(root, ".kxmd", "roles", "planner.yaml"), `schema: kxmd.role.v2
 id: planner
 purpose: planner
 permission: read-only
@@ -296,7 +298,7 @@ policy:
     maxSwitches: 2
     revert: never
 `);
-    writeFileSync(join(root, ".kxm", "roles", "reviewer-arch.yaml"), `schema: kxm.role.v2
+    writeFileSync(join(root, ".kxmd", "roles", "reviewer-arch.yaml"), `schema: kxmd.role.v2
 id: reviewer-arch
 purpose: reviewer-arch
 permission: read-only
@@ -325,7 +327,7 @@ function setupProject(prefix: string): { root: string; stateRoot: string; cleanu
   makeGitRoot(join(root, "repositories", "web"));
   const gateScriptPath = join(root, "gate-script.cjs");
   writeFileSync(gateScriptPath, "process.exit(0);\n");
-  writeFileSync(join(root, ".kxm", "gates.yaml"), `schema: kxm.gate-registry.v1
+  writeFileSync(join(root, ".kxmd", "gates.yaml"), `schema: kxmd.gate-registry.v1
 gates:
   test:
     kind: command
@@ -349,8 +351,8 @@ gates:
 }
 
 function optInPlanner(root: string): void {
-  const implementation = join(root, ".kxm", "models", "implementation.yaml");
-  writeFileSync(implementation, `schema: kxm.model.v2
+  const implementation = join(root, ".kxmd", "models", "implementation.yaml");
+  writeFileSync(implementation, `schema: kxmd.model.v2
 harness: claude
 model: claude-sonnet-4-6
 vendor: anthropic
@@ -361,7 +363,7 @@ thinking: high
 fallbacks:
   - profile: critic-claude
 `);
-  writeFileSync(join(root, ".kxm", "roles", "planner.yaml"), `schema: kxm.role.v2
+  writeFileSync(join(root, ".kxmd", "roles", "planner.yaml"), `schema: kxmd.role.v2
 id: planner
 purpose: planner
 permission: read-only
@@ -375,7 +377,7 @@ policy:
     maxSwitches: 1
     revert: next_run
 `);
-  writeFileSync(join(root, ".kxm", "routes.yaml"), `schema: kxm.routes.v2
+  writeFileSync(join(root, ".kxmd", "routes.yaml"), `schema: kxmd.routes.v2
 admitted:
   - anthropic/claude-sonnet-4-6
   - anthropic/claude-fable-5-1
@@ -384,15 +386,15 @@ disabled: []
 }
 
 test("a run with no fallback configured fails the attempt exactly as before", async () => {
-  const env = setupProject("kxm-fallback-none-");
+  const env = setupProject("kxmd-fallback-none-");
   try {
-    const bundle = loadKxmProject(env.root);
-    const context = openKxmRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(env.root);
+    const context = openKxmdRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "no fallback" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "no fallback" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let calls = 0;
-      const driven = await driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer(async (request) => {
+      const driven = await driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer(async (request) => {
         if (request.stepId === "plan") {
           calls += 1;
           assert.equal(request.model, undefined);
@@ -405,7 +407,7 @@ test("a run with no fallback configured fails the attempt exactly as before", as
       const switches = context.eventStore.events(accepted.run.runId, 0, 500).filter((event) => event.eventType === "routing.route_switched");
       assert.equal(switches.length, 0);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     env.cleanup();
@@ -413,21 +415,21 @@ test("a run with no fallback configured fails the attempt exactly as before", as
 });
 
 test("a mid-run rate limit continues on the fallback route and the reports show the switch", async () => {
-  const env = setupProject("kxm-fallback-walk-");
+  const env = setupProject("kxmd-fallback-walk-");
   const logs: Array<Record<string, unknown>> = [];
   try {
     optInPlanner(env.root);
-    const bundle = loadKxmProject(env.root);
-    const context = openKxmRuntimeContext(env.root, {
+    const bundle = loadKxmdProject(env.root);
+    const context = openKxmdRuntimeContext(env.root, {
       stateRoot: env.stateRoot,
       homeRuntimeId: HOME,
       logger: (entry) => logs.push(entry),
     });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "fallback walk" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "fallback walk" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       const seen: string[] = [];
-      const driven = await driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer(async (request) => {
+      const driven = await driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer(async (request) => {
         if (request.stepId !== "plan") return { outcome: "passed" };
         seen.push(request.model ?? "");
         if (seen.length === 1) {
@@ -464,7 +466,7 @@ test("a mid-run rate limit continues on the fallback route and the reports show 
       const improvement = buildImprovementReport([], { routeSwitches: read.routeSwitches, dryRun: true, projectRoot: env.root });
       assert.equal(improvement.routeSwitches?.length, 1);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     env.cleanup();
@@ -472,16 +474,16 @@ test("a mid-run rate limit continues on the fallback route and the reports show 
 });
 
 test("budget exhaustion records one switch and then fails the run", async () => {
-  const env = setupProject("kxm-fallback-budget-");
+  const env = setupProject("kxmd-fallback-budget-");
   try {
     optInPlanner(env.root);
-    const bundle = loadKxmProject(env.root);
-    const context = openKxmRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(env.root);
+    const context = openKxmdRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "budget" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "budget" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let calls = 0;
-      const driven = await driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer(async (request) => {
+      const driven = await driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer(async (request) => {
         if (request.stepId === "plan") {
           calls += 1;
           throw new Error("connect ECONNRESET");
@@ -494,9 +496,64 @@ test("budget exhaustion records one switch and then fails the run", async () => 
       assert.equal(switches.length, 1);
       assert.equal((switches[0]?.payload as { routeSwitch?: { reason?: string } }).routeSwitch?.reason, "transport");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     env.cleanup();
+  }
+});
+
+test("quota snapshot ignores stale entries and preflightQuotaFallbackWalk switches on fresh quota_below_reserve", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-quota-snap-"));
+  try {
+    const snapPath = join(dir, "quota-snapshot.json");
+    const now = Date.parse("2026-12-24T12:00:00.000Z");
+    writeFileSync(snapPath, JSON.stringify({
+      schema: QUOTA_SNAPSHOT_SCHEMA,
+      observations: [
+        {
+          provider: "openrouter",
+          accountRef: "acct-main",
+          poolRef: "allowance",
+          source: "provider-usage",
+          observedAt: "2026-12-24T11:55:00.000Z",
+          expiresAt: "2026-12-24T12:30:00.000Z",
+          state: "known",
+          remainingUsd: 0.02,
+          reserveUsd: 0.10,
+        },
+        {
+          provider: "anthropic",
+          accountRef: "acct-stale",
+          poolRef: "allowance",
+          source: "provider-usage",
+          observedAt: "2026-12-24T09:00:00.000Z",
+          expiresAt: "2026-12-24T10:00:00.000Z",
+          state: "known",
+          remainingUsd: 0.01,
+          reserveUsd: 0.50,
+        },
+      ],
+    }));
+
+    const observations = loadQuotaSnapshot({ snapshotPath: snapPath, now });
+    assert.equal(isProviderBelowReserve(observations, "openrouter"), true);
+    assert.equal(observations.find((o) => o.provider === "anthropic")?.state, "stale");
+    assert.equal(isProviderBelowReserve(observations, "anthropic"), false);
+    assert.equal(classifyRouteFailure({ code: "quota_below_reserve" }).walkable, true);
+
+    const walk = preflightQuotaFallbackWalk({
+      policy: { onError: ["quota_below_reserve"], maxSwitches: 1, revert: "next_run" },
+      chain: [
+        { routeId: "opencode-qwen", harness: "opencode", provider: "openrouter", model: "qwen/qwen3.7-plus", selector: "openrouter/qwen/qwen3.7-plus", vendor: "qwen", permissions: ["edit"], priority: 1 },
+        { routeId: "grok-native", harness: "grok", provider: "xai", model: "grok-4.7", selector: "xai/grok-4.7", vendor: "xai", permissions: ["edit"], priority: 2 },
+      ],
+      startIndex: 0,
+      observations,
+    });
+    assert.equal(walk.index, 1);
+    assert.deepEqual(walk.switches, [{ from: "opencode-qwen", to: "grok-native", reason: "quota_below_reserve" }]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

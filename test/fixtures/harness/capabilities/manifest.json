@@ -1,5 +1,5 @@
 {
-  "schema": "kxm.harness-capabilities.v1",
+  "schema": "kxmd.harness-capabilities.v1",
   "limits": "Local public CLI help and parser-probe evidence only. Help presence is not runtime semantics and does not prove flag combinations. Native smoke is later.",
   "observedAt": "2026-09-06T02:09:42.099993+00:00",
   "versions": {

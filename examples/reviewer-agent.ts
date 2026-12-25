@@ -1,12 +1,12 @@
-import { HubClient } from "../plugins/kxm/src/client.ts";
+import { HubClient } from "../plugins/kxmd/src/client.ts";
 
-const serverUrl = process.env.KXM_SERVER_URL ?? "http://127.0.0.1:7331";
-const authToken = process.env.KXM_AUTH_TOKEN;
-const project = process.env.KXM_PROJECT ?? "example";
+const serverUrl = process.env.KXMD_SERVER_URL ?? "http://127.0.0.1:7331";
+const authToken = process.env.KXMD_AUTH_TOKEN;
+const project = process.env.KXMD_PROJECT ?? "example";
 const client = new HubClient({
   serverUrl,
-  name: process.env.KXM_AGENT_NAME ?? "example-reviewer",
-  purpose: process.env.KXM_AGENT_PURPOSE ?? "Demonstrates a custom mesh client",
+  name: process.env.KXMD_AGENT_NAME ?? "example-reviewer",
+  purpose: process.env.KXMD_AGENT_PURPOSE ?? "Demonstrates a custom mesh client",
   project,
   ...(authToken ? { authToken } : {}),
 });

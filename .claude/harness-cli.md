@@ -10,7 +10,7 @@ Snapshot date: **2026-09-08** (agy helper admission). **Admission authority (202
 this file documents what each CLI *can* do; it does not decide what is *admitted*. Google's
 admitted route is the `antigravity` Pi provider (Tracking → Decided, 2026-09-15); the `agy`
 rows below are catalog/helper capability, not a writer admission. Catalog/auth rows below
-are corrected from `plugins/kxm/src/vnext-harness.ts` and helper argv (M5
+are corrected from `plugins/kxmd/src/vnext-harness.ts` and helper argv (M5
 docs). Codex flags were re-audited against official online docs and installed
 CLI **0.153.4 on 2026-09-10**; that does not refresh the other rows. Re-probe
 after any CLI update; these surfaces change without notice.
@@ -21,7 +21,7 @@ The `claude` and `codex` rows were re-probed on 2026-09-24 against the installed
 `--sandbox read-only`, `--ignore-user-config`, `-c approval_policy="never"`, `--json` and a
 stdin `-` prompt; the other rows were not re-audited.
 That probe is not the architecture critic. On the parent of #343, the justfile
-recipe review-arch hardcoded `model: opus` and did not read `.kxm/roles/reviewer-arch.yaml`, which
+recipe review-arch hardcoded `model: opus` and did not read `.kxmd/roles/reviewer-arch.yaml`, which
 listed only `fable-claude`. That is why #343's critic ran on opus. #343 deleted
 the recipe. The helper model list is `fable` only; a request for `opus` fails closed.
 Installed ≠ auth-verified ≠ helper-eligible.
@@ -74,7 +74,7 @@ implementation, planning, and architecture review; **low** for CLI review.
 | Review: architecture, permissions | same as Plan |
 | Review: CLI, docs | `codex exec -m gpt-6.1-sol -c 'model_reasoning_effort="low"' -C <dir> --sandbox read-only --ignore-user-config -c 'approval_policy="never"' --json - < <brief>` |
 
-`kxm lane run` with `implement-only`, `review-arch-only`, or `review-cli-only` is **low-level harness transport**.
+`kxmd lane run` with `implement-only`, `review-arch-only`, or `review-cli-only` is **low-level harness transport**.
 They do not mint assignment, witness, or acceptance proof. Normal entry is
 `just assign` with a closed manifest; then `just witness`, `just attribute`,
 `just observe-cost`, `just accept`, `just plan-current`, and
@@ -103,7 +103,7 @@ Native-lab prefixes (`anthropic`, `openai`, `xai`, `moonshot`, `google`,
 out, fail closed — never silently bill a different provider's key. There
 is no Nous CLI harness.
 
-Moving the writer to `grok` does not make it a long-lived worker: `kxm agent
+Moving the writer to `grok` does not make it a long-lived worker: `kxmd agent
 worker` / `pi --mode rpc` is still Pi-only. `agy` is one-shot headless, not
 an RPC worker.
 
@@ -143,7 +143,7 @@ an RPC worker.
   complete customization/network isolation. Exec-policy rules remain enabled.
   Do not use `--ignore-rules`, deprecated `--full-auto`, `--approve-for-me`, or
   sandbox-bypass flags for a critic. `--ephemeral` is optional rollout retention,
-  not a timeout fix; KXM retains its own private transport artifacts either way.
+  not a timeout fix; KXMD retains its own private transport artifacts either way.
   Top-level help omits `--ignore-user-config`; use `codex exec --help`.
   A parser probe is not live combination or model-identity proof.
   Official references (read 2026-09-10): [CLI commands and flags](https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-exec),
@@ -151,8 +151,8 @@ an RPC worker.
   [approvals and security](https://learn.chatgpt.com/docs/agent-approvals-security),
   [configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference).
   The old `/codex/security` URL now describes the separate Codex Security product.
-- **results**: helper stdout is `kxm.harness-result.v2` only. `just runs`
-  diagnoses obsolete `kxm.harness-result.v1` files (path, observed known
+- **results**: helper stdout is `kxmd.harness-result.v2` only. `just runs`
+  diagnoses obsolete `kxmd.harness-result.v1` files (path, observed known
   schema or `unrecognized`, obsolete id) and does not parse or upgrade
   them. Transport `completed|failed|interrupted` is not a model claim and
   not product `finalOutcome`. Timeout is interrupted with `timedOut` true;

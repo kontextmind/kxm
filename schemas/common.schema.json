@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/common.schema.json",
-  "title": "KXM common definitions",
+  "$id": "https://schemas.kxmd.dev/common.schema.json",
+  "title": "KXMD common definitions",
   "$defs": {
     "identifier": {
       "type": "string",

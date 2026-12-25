@@ -1,1 +1,1 @@
-../../plans/kxm-roadmap/dashboard.md
+../../plans/kxmd-roadmap/dashboard.md

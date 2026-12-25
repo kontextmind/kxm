@@ -1,7 +1,7 @@
-# KXM contract package
+# KXMD contract package
 
 > [!IMPORTANT]
-> Planned: these contracts specify KXM's target architecture. Parts ship today
+> Planned: these contracts specify KXMD's target architecture. Parts ship today
 > and parts do not; the table below gives each page's status, and a page's own
 > status line wins over this summary. For the behavior that ships, read
 > [Architecture](../concepts/architecture.md), the
@@ -15,11 +15,11 @@
 | [Lifecycles](lifecycles.md) | Partly implemented: the Runtime engine appends run, step, assignment, attempt and effect events |
 | [Effects and recovery](effects-and-recovery.md) | Partly implemented: effect intents and `blocked_uncertain` are recorded; delivery is at-least-once, never exactly-once |
 | [Synchronization](synchronization.md) | Implemented for the default policy; custom policies and on-demand content transfer are not |
-| [Routing](routing.md) | Implemented: routing records, the dated price catalog, `kxm routing report` and `kxm improve` |
+| [Routing](routing.md) | Implemented: routing records, the dated price catalog, `kxmd routing report` and `kxmd improve` |
 | [Validation](validation.md) | Largely implemented: the restricted YAML loader, schema, reference and semantic checks, and permission diffs |
-| [Migration](migration.md) | Decided: no `kxm migrate` command; legacy state is refused. The Runtime registry schema 1 to 2 copy is the one in-place step |
+| [Migration](migration.md) | Decided: no `kxmd migrate` command; legacy state is refused. The Runtime registry schema 1 to 2 copy is the one in-place step |
 
-KXM is a convention-over-configuration, local-first orchestration and
+KXMD is a convention-over-configuration, local-first orchestration and
 context platform. One local Runtime owns execution; an optional multi-project
 hub coordinates requests, synchronized facts, and aggregate views.
 
@@ -62,9 +62,9 @@ custom tags disabled and bounded aliases, depth, scalar size, and document size.
 ## Compatibility rule
 
 Only schemas the shipped code loads are active, for example
-`kxm.project.v1` and `kxm.workflow.v1`. Implementations MUST NOT infer KXM
+`kxmd.project.v1` and `kxmd.workflow.v1`. Implementations MUST NOT infer KXMD
 behavior merely because these documents or examples are present.
 
-Every persisted KXM resource carries an exact schema identity. Additive
+Every persisted KXMD resource carries an exact schema identity. Additive
 changes require a new compatible schema revision; a semantic breaking change
 requires a new major schema identity and an explicit migration.

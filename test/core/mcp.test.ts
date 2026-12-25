@@ -7,9 +7,9 @@ import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import test, { type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
-import { mintSessionToken, persistSessionTokenToDisk } from "../../plugins/kxm/src/commands.ts";
-import { workflowWebhookHeaders } from "../../plugins/kxm/src/workflow.ts";
-import { HUB_ENV_SCHEMA, writeHubEnvRecord } from "../../plugins/kxm/src/hub-env.ts";
+import { mintSessionToken, persistSessionTokenToDisk } from "../../plugins/kxmd/src/commands.ts";
+import { workflowWebhookHeaders } from "../../plugins/kxmd/src/workflow.ts";
+import { HUB_ENV_SCHEMA, writeHubEnvRecord } from "../../plugins/kxmd/src/hub-env.ts";
 import { createTestMesh, removeTempDirRetryBudgetMs, waitFor } from "../helpers.ts";
 import { isolatedMcpEnv, stopMcpChild, type IsolatedMcpEnvOptions } from "../helpers/mcp-spawn.ts";
 
@@ -31,9 +31,9 @@ function spawnEnvFor(context: TestContext, options: IsolatedMcpEnvOptions = {}) 
 async function startMcpServer(
   context: TestContext,
   spawnEnv: { env: NodeJS.ProcessEnv; cwd: string; track?: (child: ReturnType<typeof spawn>) => void },
-  clientName = "kxm-mcp-test",
+  clientName = "kxmd-mcp-test",
 ) {
-  const child = spawn(process.execPath, [resolve("plugins/kxm/dist/mcp-server.js")], {
+  const child = spawn(process.execPath, [resolve("plugins/kxmd/dist/mcp-server.js")], {
     cwd: spawnEnv.cwd,
     env: spawnEnv.env,
     stdio: ["pipe", "pipe", "pipe"],
@@ -143,38 +143,38 @@ test("bundled MCP server initializes and publishes the mesh tool catalog", async
   assert.deepEqual(
     tools.map((tool) => tool.name),
     [
-      "kxm_list",
-      "kxm_send",
-      "kxm_get",
-      "kxm_fanout",
-      "kxm_await",
-      "kxm_cancel",
-      "kxm_inbox",
-      "kxm_reply",
-      "kxm_workflow_list",
-      "kxm_workflow_get",
-      "kxm_workflow_checkpoint",
-      "kxm_workflow_record",
-      "kxm_workflow_wait",
-      "kxm_improvement_report",
-      "kxm_context",
-      "kxm_recall",
-      "kxm_state",
-      "kxm_episode",
-      "kxm_promote",
-      "kxm_browser_status",
-      "kxm_browser_tabs",
-      "kxm_browser_navigate",
-      "kxm_browser_snapshot",
-      "kxm_browser_interact",
-      "kxm_browser_eval",
-      "kxm_browser_screenshot",
-      "kxm_browser_console",
-      "kxm_browser_network",
-      "kxm_browser_cdp",
+      "kxmd_list",
+      "kxmd_send",
+      "kxmd_get",
+      "kxmd_fanout",
+      "kxmd_await",
+      "kxmd_cancel",
+      "kxmd_inbox",
+      "kxmd_reply",
+      "kxmd_workflow_list",
+      "kxmd_workflow_get",
+      "kxmd_workflow_checkpoint",
+      "kxmd_workflow_record",
+      "kxmd_workflow_wait",
+      "kxmd_improvement_report",
+      "kxmd_context",
+      "kxmd_recall",
+      "kxmd_state",
+      "kxmd_episode",
+      "kxmd_promote",
+      "kxmd_browser_status",
+      "kxmd_browser_tabs",
+      "kxmd_browser_navigate",
+      "kxmd_browser_snapshot",
+      "kxmd_browser_interact",
+      "kxmd_browser_eval",
+      "kxmd_browser_screenshot",
+      "kxmd_browser_console",
+      "kxmd_browser_network",
+      "kxmd_browser_cdp",
     ],
   );
-  const sendTool = tools.find((tool) => tool.name === "kxm_send")!;
+  const sendTool = tools.find((tool) => tool.name === "kxmd_send")!;
   assert.deepEqual(
     (sendTool.inputSchema.properties.workflowContext!.required as string[]),
     ["runId", "stageId", "requirementKey", "attempt"],
@@ -183,7 +183,7 @@ test("bundled MCP server initializes and publishes the mesh tool catalog", async
     String(sendTool.inputSchema.properties.idempotencyKey!.description),
     /not a workflow security or evidence binding/,
   );
-  const checkpointTool = tools.find((tool) => tool.name === "kxm_workflow_checkpoint")!;
+  const checkpointTool = tools.find((tool) => tool.name === "kxmd_workflow_checkpoint")!;
   const evidenceRefValue = checkpointTool.inputSchema.properties.evidenceRefs!.additionalProperties as {
     properties: { messageIds: { maxItems: number } };
   };
@@ -237,14 +237,14 @@ test("bundled MCP tools cover outbound, inbound, reply, cancellation, and channe
     authToken: mesh.token,
     agentName: "claude-under-test",
     project: "test-project",
-    extra: { KXM_AGENT_PURPOSE: "MCP integration test" },
+    extra: { KXMD_AGENT_PURPOSE: "MCP integration test" },
   }), "live-test");
   const { notifications, tool } = server;
   const toolValue = server.value;
 
-  const listed = toolValue(await tool("kxm_list"));
+  const listed = toolValue(await tool("kxmd_list"));
   assert.match(JSON.stringify(listed), /reviewer/);
-  const sent = toolValue(await tool("kxm_send", {
+  const sent = toolValue(await tool("kxmd_send", {
     target: "reviewer",
     content: "review this",
     correlationId: "mcp-outbound",
@@ -252,10 +252,10 @@ test("bundled MCP tools cover outbound, inbound, reply, cancellation, and channe
     ttlMs: 5_000,
   }));
   const outboundId = String(sent.messageId);
-  const completed = toolValue(await tool("kxm_await", { messageId: outboundId, timeoutMs: 2_000 }));
+  const completed = toolValue(await tool("kxmd_await", { messageId: outboundId, timeoutMs: 2_000 }));
   assert.equal((completed.reply as { content: string }).content, "review complete");
-  assert.equal(toolValue(await tool("kxm_get", { messageId: outboundId })).status, "replied");
-  const panel = toolValue(await tool("kxm_fanout", {
+  assert.equal(toolValue(await tool("kxmd_get", { messageId: outboundId })).status, "replied");
+  const panel = toolValue(await tool("kxmd_fanout", {
     targets: ["reviewer"],
     content: "review this",
     correlationId: "mcp-panel",
@@ -263,7 +263,7 @@ test("bundled MCP tools cover outbound, inbound, reply, cancellation, and channe
     timeoutMs: 2_000,
   }));
   assert.match(JSON.stringify(panel), /review complete/);
-  const pendingPanel = toolValue(await tool("kxm_fanout", {
+  const pendingPanel = toolValue(await tool("kxmd_fanout", {
     targets: ["reviewer"],
     content: "review after the local wait ends",
     correlationId: "mcp-panel-timeout",
@@ -278,8 +278,8 @@ test("bundled MCP tools cover outbound, inbound, reply, cancellation, and channe
   assert.ok(pendingResponse?.expiresAt);
   assert.ok(pendingResponse?.messageStatus === "queued" || pendingResponse?.messageStatus === "delivered");
 
-  const cancellable = toolValue(await tool("kxm_send", { target: "reviewer", content: "cancel this" }));
-  const cancelled = toolValue(await tool("kxm_cancel", { messageId: cancellable.messageId }));
+  const cancellable = toolValue(await tool("kxmd_send", { target: "reviewer", content: "cancel this" }));
+  const cancelled = toolValue(await tool("kxmd_cancel", { messageId: cancellable.messageId }));
   assert.equal(cancelled.status, "cancelled");
 
   const inbound = await peer.send({ target: "claude-under-test", content: "incoming review" });
@@ -287,34 +287,34 @@ test("bundled MCP tools cover outbound, inbound, reply, cancellation, and channe
   const channel = notifications.find((notification) => notification.method === "notifications/claude/channel")!;
   assert.match(JSON.stringify(channel), /incoming review/);
   assert.match(JSON.stringify(channel), new RegExp(inbound.id));
-  const inbox = toolValue(await tool("kxm_inbox"));
+  const inbox = toolValue(await tool("kxmd_inbox"));
   assert.match(JSON.stringify(inbox), new RegExp(inbound.id));
-  const replied = toolValue(await tool("kxm_reply", { messageId: inbound.id, content: "inbound complete" }));
+  const replied = toolValue(await tool("kxmd_reply", { messageId: inbound.id, content: "inbound complete" }));
   assert.equal(replied.status, "replied");
   assert.equal((await peer.awaitResponse(inbound.id, 2_000)).reply?.content, "inbound complete");
-  assert.doesNotMatch(JSON.stringify(toolValue(await tool("kxm_inbox"))), new RegExp(inbound.id));
+  assert.doesNotMatch(JSON.stringify(toolValue(await tool("kxmd_inbox"))), new RegExp(inbound.id));
 
   const cancelledInbound = await peer.send({ target: "claude-under-test", content: "cancel incoming work" });
-  await waitFor(async () => JSON.stringify(toolValue(await tool("kxm_inbox"))).includes(cancelledInbound.id));
+  await waitFor(async () => JSON.stringify(toolValue(await tool("kxmd_inbox"))).includes(cancelledInbound.id));
   assert.equal((await peer.cancel(cancelledInbound.id)).status, "cancelled");
-  await waitFor(async () => !JSON.stringify(toolValue(await tool("kxm_inbox"))).includes(cancelledInbound.id));
+  await waitFor(async () => !JSON.stringify(toolValue(await tool("kxmd_inbox"))).includes(cancelledInbound.id));
 
   const missedTerminalEvent = await peer.send({ target: "claude-under-test", content: "reconcile missed cancellation" });
-  await waitFor(async () => JSON.stringify(toolValue(await tool("kxm_inbox"))).includes(missedTerminalEvent.id));
+  await waitFor(async () => JSON.stringify(toolValue(await tool("kxmd_inbox"))).includes(missedTerminalEvent.id));
   const missedRecord = mesh.hub.state.messages.get(missedTerminalEvent.id)!;
   missedRecord.status = "cancelled";
   missedRecord.cancelledAt = new Date().toISOString();
-  await waitFor(async () => !JSON.stringify(toolValue(await tool("kxm_inbox"))).includes(missedTerminalEvent.id));
+  await waitFor(async () => !JSON.stringify(toolValue(await tool("kxmd_inbox"))).includes(missedTerminalEvent.id));
 
   const expiredInbound = await peer.send({
     target: "claude-under-test",
     content: "expire incoming work",
     ttlMs: 1_000,
   });
-  await waitFor(async () => JSON.stringify(toolValue(await tool("kxm_inbox"))).includes(expiredInbound.id));
+  await waitFor(async () => JSON.stringify(toolValue(await tool("kxmd_inbox"))).includes(expiredInbound.id));
   await new Promise((resolve) => setTimeout(resolve, 1_050));
   assert.equal((await peer.getMessage(expiredInbound.id)).status, "expired");
-  await waitFor(async () => !JSON.stringify(toolValue(await tool("kxm_inbox"))).includes(expiredInbound.id));
+  await waitFor(async () => !JSON.stringify(toolValue(await tool("kxmd_inbox"))).includes(expiredInbound.id));
 
   const workflowPayload = JSON.stringify({ event: "task", task: { id: "MCP-9" } });
   const webhook = await fetch(`${mesh.address.url}/v1/webhooks/mcp-workflow`, {
@@ -326,16 +326,16 @@ test("bundled MCP tools cover outbound, inbound, reply, cancellation, and channe
     body: workflowPayload,
   });
   const workflow = await webhook.json() as { run: { id: string; messageId: string } };
-  await waitFor(async () => JSON.stringify(toolValue(await tool("kxm_inbox"))).includes(workflow.run.messageId));
-  assert.match(JSON.stringify(toolValue(await tool("kxm_workflow_list"))), /mcp-workflow/);
-  assert.match(JSON.stringify(toolValue(await tool("kxm_workflow_get", { runId: workflow.run.id }))), /in_progress/);
+  await waitFor(async () => JSON.stringify(toolValue(await tool("kxmd_inbox"))).includes(workflow.run.messageId));
+  assert.match(JSON.stringify(toolValue(await tool("kxmd_workflow_list"))), /mcp-workflow/);
+  assert.match(JSON.stringify(toolValue(await tool("kxmd_workflow_get", { runId: workflow.run.id }))), /in_progress/);
   const provenanceContext = {
     runId: workflow.run.id,
     stageId: "work",
     requirementKey: "checks",
     attempt: 1,
   };
-  const provenanceSend = toolValue(await tool("kxm_send", {
+  const provenanceSend = toolValue(await tool("kxmd_send", {
     target: "reviewer",
     content: "workflow provenance send",
     correlationId: workflow.run.id,
@@ -343,14 +343,14 @@ test("bundled MCP tools cover outbound, inbound, reply, cancellation, and channe
     workflowContext: provenanceContext,
   }));
   const provenanceSendId = String(provenanceSend.messageId);
-  await tool("kxm_await", { messageId: provenanceSendId, timeoutMs: 2_000 });
-  const provenanceMessage = toolValue(await tool("kxm_get", { messageId: provenanceSendId }));
+  await tool("kxmd_await", { messageId: provenanceSendId, timeoutMs: 2_000 });
+  const provenanceMessage = toolValue(await tool("kxmd_get", { messageId: provenanceSendId }));
   assert.equal(provenanceMessage.workflowRunId, workflow.run.id);
   assert.deepEqual(provenanceMessage.workflowContext, {
     schema: "pi-mesh.workflow-message-context.v1",
     ...provenanceContext,
   });
-  const provenanceFanout = toolValue(await tool("kxm_fanout", {
+  const provenanceFanout = toolValue(await tool("kxmd_fanout", {
     targets: ["reviewer"],
     content: "workflow provenance fanout",
     correlationId: workflow.run.id,
@@ -359,7 +359,7 @@ test("bundled MCP tools cover outbound, inbound, reply, cancellation, and channe
     timeoutMs: 2_000,
   }));
   const [provenanceFanoutResult] = provenanceFanout.responses as Array<{ messageId: string }>;
-  const provenanceFanoutMessage = toolValue(await tool("kxm_get", {
+  const provenanceFanoutMessage = toolValue(await tool("kxmd_get", {
     messageId: provenanceFanoutResult!.messageId,
   }));
   assert.equal(provenanceFanoutMessage.workflowRunId, workflow.run.id);
@@ -367,7 +367,7 @@ test("bundled MCP tools cover outbound, inbound, reply, cancellation, and channe
     schema: "pi-mesh.workflow-message-context.v1",
     ...provenanceContext,
   });
-  const recorded = toolValue(await tool("kxm_workflow_record", {
+  const recorded = toolValue(await tool("kxmd_workflow_record", {
     runId: workflow.run.id,
     category: "lesson",
     area: "harness",
@@ -376,7 +376,7 @@ test("bundled MCP tools cover outbound, inbound, reply, cancellation, and channe
     evidence: ["MCP-9"],
   }));
   assert.equal(recorded.category, "lesson");
-  const invalidWait = await tool("kxm_workflow_wait", {
+  const invalidWait = await tool("kxmd_workflow_wait", {
     runId: workflow.run.id,
     stageId: "work",
     signalKey: "external-check",
@@ -385,7 +385,7 @@ test("bundled MCP tools cover outbound, inbound, reply, cancellation, and channe
   });
   assert.equal(invalidWait.result?.isError, true);
   assert.match(JSON.stringify(invalidWait.result), /peer evidence message not found/);
-  const checkpoint = toolValue(await tool("kxm_workflow_checkpoint", {
+  const checkpoint = toolValue(await tool("kxmd_workflow_checkpoint", {
     runId: workflow.run.id,
     stageId: "work",
     status: "passed",
@@ -393,13 +393,13 @@ test("bundled MCP tools cover outbound, inbound, reply, cancellation, and channe
     evidenceRefs: { checks: { messageIds: [provenanceSendId] } },
   }));
   assert.equal(checkpoint.completed, true);
-  assert.match(JSON.stringify(toolValue(await tool("kxm_improvement_report"))), /harness/);
-  assert.equal(toolValue(await tool("kxm_reply", {
+  assert.match(JSON.stringify(toolValue(await tool("kxmd_improvement_report"))), /harness/);
+  assert.equal(toolValue(await tool("kxmd_reply", {
     messageId: workflow.run.messageId,
     content: "workflow complete",
   })).status, "replied");
 
-  const invalid = await tool("kxm_send", { content: "missing target" });
+  const invalid = await tool("kxmd_send", { content: "missing target" });
   assert.equal(invalid.result?.isError, true);
   assert.match(JSON.stringify(invalid.result), /target is required/);
   assert.equal(server.stderr(), "");
@@ -415,12 +415,12 @@ test("MCP inbox rehydrates one unacked message record after process restart", as
       authToken: mesh.token,
       agentName: "claude-restart-test",
       project: "test-project",
-      extra: { KXM_AGENT_PURPOSE: "MCP restart integration test" },
+      extra: { KXMD_AGENT_PURPOSE: "MCP restart integration test" },
     }), "restart-test");
   }
 
   const first = await startMcp();
-  await first.tool("kxm_list");
+  await first.tool("kxmd_list");
   await waitFor(async () => (await peer.listAgents()).some((agent) => agent.name === "claude-restart-test"));
   await first.stop();
 
@@ -431,12 +431,12 @@ test("MCP inbox rehydrates one unacked message record after process restart", as
   durableAgent.online = false;
 
   const second = await startMcp();
-  await second.tool("kxm_list");
+  await second.tool("kxmd_list");
   await waitFor(() => second.notifications.some((notification) => JSON.stringify(notification).includes(inbound.id)));
   await new Promise((resolve) => setTimeout(resolve, 100));
   assert.equal(second.notifications.filter((notification) => JSON.stringify(notification).includes(inbound.id)).length, 1);
-  assert.match(JSON.stringify(second.value(await second.tool("kxm_inbox"))), new RegExp(inbound.id));
-  const reply = second.value(await second.tool("kxm_reply", {
+  assert.match(JSON.stringify(second.value(await second.tool("kxmd_inbox"))), new RegExp(inbound.id));
+  const reply = second.value(await second.tool("kxmd_reply", {
     messageId: inbound.id,
     content: "restart reply complete",
   }));
@@ -464,7 +464,7 @@ test("MCP inbox keeps an acknowledged, unanswered request across a restart under
   }
 
   const first = await startMcp();
-  await first.tool("kxm_list");
+  await first.tool("kxmd_list");
   const inbound = await peer.send({ target: "claude-durable", content: "answer this after your restart" });
   await waitFor(() => channelEventsFor(first, inbound.id).length === 1);
   // The first process acknowledged it, which moved the agent's consumer cursor past it.
@@ -476,11 +476,11 @@ test("MCP inbox keeps an acknowledged, unanswered request across a restart under
   });
 
   const second = await startMcp();
-  assert.match(JSON.stringify(second.value(await second.tool("kxm_inbox"))), new RegExp(inbound.id));
+  assert.match(JSON.stringify(second.value(await second.tool("kxmd_inbox"))), new RegExp(inbound.id));
   const durable = [...mesh.hub.state.agents.values()].filter((agent) => agent.name === "claude-durable");
   assert.deepEqual(durable.map((agent) => agent.id), [inbound.to]);
   await waitFor(() => channelEventsFor(second, inbound.id).length === 1);
-  const reply = second.value(await second.tool("kxm_reply", { messageId: inbound.id, content: "answered after restart" }));
+  const reply = second.value(await second.tool("kxmd_reply", { messageId: inbound.id, content: "answered after restart" }));
   assert.equal(reply.status, "replied");
   assert.equal((await peer.awaitResponse(inbound.id, 2_000)).reply?.content, "answered after restart");
   assert.equal(channelEventsFor(second, inbound.id).length, 1);
@@ -497,7 +497,7 @@ test("MCP restart does not announce a request cancelled while its inbox read was
     project: "test-project",
   });
   const first = await startMcpServer(context, spawnEnv(), "cancel-race-test");
-  await first.tool("kxm_list");
+  await first.tool("kxmd_list");
   const inbound = await peer.send({ target: "claude-cancel-race", content: "cancel me while you restart" });
   await waitFor(() => first.notifications.some((notification) => JSON.stringify(notification).includes(inbound.id)));
   await first.stop();
@@ -518,7 +518,7 @@ test("MCP restart does not announce a request cancelled while its inbox read was
   context.after(() => { mesh.hub.server.off("request", holdInboxRead); });
 
   const second = await startMcpServer(context, spawnEnv(), "cancel-race-test");
-  assert.doesNotMatch(JSON.stringify(second.value(await second.tool("kxm_inbox"))), new RegExp(inbound.id));
+  assert.doesNotMatch(JSON.stringify(second.value(await second.tool("kxmd_inbox"))), new RegExp(inbound.id));
   assert.equal(held, true);
   assert.equal((await peer.getMessage(inbound.id)).status, "cancelled");
   assert.deepEqual(second.notifications.filter((notification) => JSON.stringify(notification).includes(inbound.id)), []);
@@ -527,10 +527,10 @@ test("MCP restart does not announce a request cancelled while its inbox read was
 test("isolated MCP spawn env points project dir, state, user config and hub URL at throwaway locations", (context) => {
   const leaked = {
     CLAUDE_PROJECT_DIR: process.cwd(),
-    KXM_SESSION_TOKEN: "leaked-session-token",
-    KXM_ATTEMPT_TOKEN: "leaked-attempt-token",
-    KXM_PROJECT_TOKENS: JSON.stringify({ leaked: "leaked-project-token" }),
-    KXM_AUTH_TOKEN: "leaked-auth-token",
+    KXMD_SESSION_TOKEN: "leaked-session-token",
+    KXMD_ATTEMPT_TOKEN: "leaked-attempt-token",
+    KXMD_PROJECT_TOKENS: JSON.stringify({ leaked: "leaked-project-token" }),
+    KXMD_AUTH_TOKEN: "leaked-auth-token",
   };
   const previous = Object.fromEntries(Object.keys(leaked).map((key) => [key, process.env[key]]));
   Object.assign(process.env, leaked);
@@ -542,20 +542,20 @@ test("isolated MCP spawn env points project dir, state, user config and hub URL 
   });
 
   const plain = spawnEnvFor(context);
-  assert.equal(plain.cwd, plain.env.KXM_PROJECT_DIR);
-  for (const path of [plain.cwd, plain.env.KXM_STATE_HOME!, plain.env.KXM_USER_CONFIG_DIR!]) {
+  assert.equal(plain.cwd, plain.env.KXMD_PROJECT_DIR);
+  for (const path of [plain.cwd, plain.env.KXMD_STATE_HOME!, plain.env.KXMD_USER_CONFIG_DIR!]) {
     assert.ok(path.startsWith(tmpdir()), `${path} is under the OS temp dir`);
     assert.equal(existsSync(path), true);
   }
-  assert.equal(existsSync(join(plain.cwd, ".kxm")), false);
-  assert.equal(plain.env.KXM_SERVER_URL, "http://127.0.0.1:1");
+  assert.equal(existsSync(join(plain.cwd, ".kxmd")), false);
+  assert.equal(plain.env.KXMD_SERVER_URL, "http://127.0.0.1:1");
   for (const key of Object.keys(leaked)) assert.equal(plain.env[key], undefined, `${key} is not inherited`);
 
   const project = spawnEnvFor(context, { withKxmDir: true, authToken: "explicit-token" });
   assert.ok(project.cwd.startsWith(tmpdir()));
-  assert.equal(existsSync(join(project.cwd, ".kxm")), true);
-  assert.equal(existsSync(join(dirname(project.cwd), ".kxm")), false, "only the throwaway project dir gets .kxm");
-  assert.equal(project.env.KXM_AUTH_TOKEN, "explicit-token");
+  assert.equal(existsSync(join(project.cwd, ".kxmd")), true);
+  assert.equal(existsSync(join(dirname(project.cwd), ".kxmd")), false, "only the throwaway project dir gets .kxmd");
+  assert.equal(project.env.KXMD_AUTH_TOKEN, "explicit-token");
 });
 
 test("a locked temp directory is abandoned after a few seconds, not about a minute", () => {
@@ -583,7 +583,7 @@ test("every test that spawns dist/mcp-server.js uses the isolated spawn helper",
 });
 
 test("MCP server never registers with the persisted admin token", async (context) => {
-  const adminToken = "kxm_admin_mcp-must-not-use-this";
+  const adminToken = "kxmd_admin_mcp-must-not-use-this";
   const mesh = await createTestMesh(context, { authToken: adminToken });
   const spawnEnv = spawnEnvFor(context, {
     hubUrl: mesh.address.url,
@@ -598,7 +598,7 @@ test("MCP server never registers with the persisted admin token", async (context
   }, spawnEnv.env);
   const server = await startMcpServer(context, spawnEnv);
 
-  const listed = await server.tool("kxm_list");
+  const listed = await server.tool("kxmd_list");
   assert.equal(listed.result?.isError, true);
   const text = server.text(listed);
   assert.match(text, /no project token for project test-project/);
@@ -623,10 +623,10 @@ test("MCP tools send one hop past the open inbound requests, so the hub hop limi
     agentName: "claude-hop-relay",
     project: "test-project",
   }));
-  const forward = (content: string) => server.tool("kxm_send", { target: "hop-downstream", content });
+  const forward = (content: string) => server.tool("kxmd_send", { target: "hop-downstream", content });
   const receive = async (hops: number) => {
     const inbound = await upstream.send({ target: "claude-hop-relay", content: `relay at ${hops}`, hops, maxHops: 5 });
-    await waitFor(async () => JSON.stringify(server.value(await server.tool("kxm_inbox"))).includes(inbound.id));
+    await waitFor(async () => JSON.stringify(server.value(await server.tool("kxmd_inbox"))).includes(inbound.id));
     return inbound.id;
   };
 
@@ -646,7 +646,7 @@ test("MCP tools send one hop past the open inbound requests, so the hub hop limi
   const refused = await forward("one too many");
   assert.equal(refused.result?.isError, true);
   assert.match(server.text(refused), /hop limit reached \(5\/5\)/);
-  await server.tool("kxm_reply", { messageId: deeper, content: "answered directly" });
+  await server.tool("kxmd_reply", { messageId: deeper, content: "answered directly" });
   assert.notEqual((await forward("after reply")).result?.isError, true);
   await waitFor(() => forwarded.length === 3);
   assert.equal(forwarded[2]!.hops, 4);
@@ -657,45 +657,45 @@ test("MCP tool call asks the user to start the hub when it is unreachable", asyn
     authToken: "unreachable-project-token",
     project: "test-project",
   }));
-  const listed = await server.tool("kxm_list");
+  const listed = await server.tool("kxmd_list");
   assert.equal(listed.result?.isError, true);
   const text = server.text(listed);
   assert.match(text, /http:\/\/127\.0\.0\.1:1\b/);
   assert.match(text, /Ask the user/);
-  assert.match(text, /kxm hub start/);
-  assert.match(text, /\/plugin configure kxm@kxm/);
+  assert.match(text, /kxmd hub start/);
+  assert.match(text, /\/plugin configure kxmd@kxmd/);
   assert.doesNotMatch(text, /unreachable-project-token/);
 });
 
 test("MCP policy error for an expired disk token asks the user to clear it and never mentions --issue", async (context) => {
   const spawnEnv = spawnEnvFor(context, { project: "test-project" });
   const expired = mintSessionToken({ preset: "operator", expiresAt: new Date(Date.now() - 60_000).toISOString() });
-  persistSessionTokenToDisk(expired, { userConfigDir: spawnEnv.env.KXM_USER_CONFIG_DIR });
+  persistSessionTokenToDisk(expired, { userConfigDir: spawnEnv.env.KXMD_USER_CONFIG_DIR });
   const server = await startMcpServer(context, spawnEnv);
 
-  const listed = await server.tool("kxm_list");
+  const listed = await server.tool("kxmd_list");
   assert.equal(listed.result?.isError, true);
   const text = server.text(listed);
   assert.match(text, /^tool_policy_denied: Session token on disk is malformed or expired\./);
-  assert.match(text, /kxm session token --clear/);
+  assert.match(text, /kxmd session token --clear/);
   assert.match(text, /No active session token found/);
   assert.doesNotMatch(text, /--issue/);
   assert.doesNotMatch(text, /shows its expiry/);
   assert.equal(text.includes(expired), false);
 });
 
-test("MCP policy error for an invalid KXM_SESSION_TOKEN asks the user to fix the launch environment", async (context) => {
+test("MCP policy error for an invalid KXMD_SESSION_TOKEN asks the user to fix the launch environment", async (context) => {
   const expired = mintSessionToken({ preset: "operator", expiresAt: new Date(Date.now() - 60_000).toISOString() });
   const server = await startMcpServer(context, spawnEnvFor(context, {
     project: "test-project",
-    extra: { KXM_SESSION_TOKEN: expired },
+    extra: { KXMD_SESSION_TOKEN: expired },
   }));
 
-  const listed = await server.tool("kxm_list");
+  const listed = await server.tool("kxmd_list");
   assert.equal(listed.result?.isError, true);
   const text = server.text(listed);
-  assert.match(text, /^tool_policy_denied: KXM_SESSION_TOKEN is malformed or expired\./);
-  assert.match(text, /unset or replace KXM_SESSION_TOKEN/);
+  assert.match(text, /^tool_policy_denied: KXMD_SESSION_TOKEN is malformed or expired\./);
+  assert.match(text, /unset or replace KXMD_SESSION_TOKEN/);
   assert.doesNotMatch(text, /session token --clear/);
   assert.doesNotMatch(text, /--issue/);
   assert.equal(text.includes(expired), false);
@@ -706,9 +706,9 @@ test("second MCP session with the same agent name registers with a pid suffix", 
   const mesh = await createTestMesh(context, { projectTokens: { "test-project": projectToken } });
   const options = { hubUrl: mesh.address.url, authToken: projectToken, project: "test-project", agentName: "claude" };
   const first = await startMcpServer(context, spawnEnvFor(context, options));
-  assert.notEqual(first.value(await first.tool("kxm_list")), undefined);
+  assert.notEqual(first.value(await first.tool("kxmd_list")), undefined);
   const second = await startMcpServer(context, spawnEnvFor(context, options));
-  const listed = await second.tool("kxm_list");
+  const listed = await second.tool("kxmd_list");
   assert.notEqual(listed.result?.isError, true, second.text(listed));
 
   const substitute = `claude-${second.child.pid}`;
@@ -720,12 +720,12 @@ test("second MCP session with the same agent name registers with a pid suffix", 
   assert.equal(first.stderr(), "");
   assert.equal(
     second.stderr(),
-    `kxm: agent name claude is already active in project test-project; this session registers as ${substitute}\n`,
+    `kxmd: agent name claude is already active in project test-project; this session registers as ${substitute}\n`,
   );
 });
 
-test("MCP server registers with the hub before any tool call in a KXM project", async (context) => {
-  const adminToken = "kxm_admin_presence-admin-token";
+test("MCP server registers with the hub before any tool call in a KXMD project", async (context) => {
+  const adminToken = "kxmd_admin_presence-admin-token";
   const projectToken = "presence-project-token";
   const mesh = await createTestMesh(context, { authToken: adminToken, projectTokens: { "test-project": projectToken } });
   const peer = mesh.makeClient("presence-peer", { token: projectToken });
@@ -762,14 +762,14 @@ test("MCP server registers with the hub before any tool call in a KXM project", 
   assert.equal((await peer.listAgents()).some((agent) => agent.name === "claude-presence"), false);
 });
 
-test("MCP instructions point at kxm_context and stay under 800 characters", async (context) => {
+test("MCP instructions point at kxmd_context and stay under 800 characters", async (context) => {
   const server = await startMcpServer(context, spawnEnvFor(context));
   const instructions = server.initialized.result?.instructions;
   assert.equal(typeof instructions, "string");
   const text = instructions as string;
   assert.ok(text.length < 800, `instructions are ${text.length} characters`);
-  assert.match(text, /call kxm_context with your role and task before planning/);
-  assert.match(text, /continue without KXM and tell the user the next step it names/);
+  assert.match(text, /call kxmd_context with your role and task before planning/);
+  assert.match(text, /continue without KXMD and tell the user the next step it names/);
   assert.match(text, /ten categories \(plan, decision, contradiction, error, lesson, observation, hypothesis, experiment, state-change, skill-candidate\)/);
   assert.match(text, /stageId/);
 });

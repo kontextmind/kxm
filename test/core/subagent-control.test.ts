@@ -5,7 +5,7 @@ import {
   SubagentManager,
   SUBAGENT_TYPES,
   DEFAULT_SUBAGENT_MODELS,
-} from "../../plugins/kxm/src/subagent-control.ts";
+} from "../../plugins/kxmd/src/subagent-control.ts";
 
 describe("subagent control and real-time steering", () => {
   describe("narrowSubagentTools", () => {
@@ -116,13 +116,13 @@ describe("subagent control and real-time steering", () => {
       const steerRes = manager.control({
         action: "steer",
         agent_id: record.id,
-        message: "Please focus on plugins/kxm/src/auth.ts first",
+        message: "Please focus on plugins/kxmd/src/auth.ts first",
       });
 
       assert.equal(steerRes.ok, true);
       assert.equal(steerRes.steered, true);
       assert.equal(record.steeringMessages.length, 1);
-      assert.equal(record.steeringMessages[0]?.text, "Please focus on plugins/kxm/src/auth.ts first");
+      assert.equal(record.steeringMessages[0]?.text, "Please focus on plugins/kxmd/src/auth.ts first");
 
       // Cannot steer completed agent
       manager.complete(record.id, "Done");

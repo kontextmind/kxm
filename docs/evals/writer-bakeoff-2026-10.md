@@ -1,10 +1,10 @@
 # Writer bake-off, October 2026
 
-Use this page when you are deciding whether writer number two should stay OpenRouter Qwen3.7 Plus. It records a comparison of Reflection Beam 1.0, Inception Mercury 3, and `qwen/qwen3.7-plus` on six KXM writer tasks. Routing was left unchanged. No model was called, so this page does not name a replacement.
+Use this page when you are deciding whether writer number two should stay OpenRouter Qwen3.7 Plus. It records a comparison of Reflection Beam 1.0, Inception Mercury 3, and `qwen/qwen3.7-plus` on six KXMD writer tasks. Routing was left unchanged. No model was called, so this page does not name a replacement.
 
 ## Recommendation
 
-Keep `pi-qwen3-7-plus-openrouter` as writer number two. `.kxm/roles/writer.yaml` stays `grok-grok-4-7`, then that Qwen route at effort medium, then the Argon and Flash routes. `.kxm/routes.yaml`, `.kxm/prices.yaml`, and `.kxm/models/inventory.yaml` are unchanged.
+Keep `pi-qwen3-7-plus-openrouter` as writer number two. `.kxmd/roles/writer.yaml` stays `grok-grok-4-7`, then that Qwen route at effort medium, then the Argon and Flash routes. `.kxmd/routes.yaml`, `.kxmd/prices.yaml`, and `.kxmd/models/inventory.yaml` are unchanged.
 
 The three candidates have no correctness score, no diff, and no measured latency. List price is a catalog fact, and it is the wrong kind of evidence for an admission. On 2026-10-21 the OpenRouter models endpoint lists Mercury 3 at $0.10 input and $0.35 output per 1M tokens, Beam 1.0 at $0.30 and $1.00, and Qwen3.7 Plus at $0.32 and $1.28.
 
@@ -28,7 +28,7 @@ Prices were read from `https://openrouter.ai/api/v1/models` at 2026-10-21T08:34:
 | Mercury 3 | `inception/mercury-3` | $0.10 / $0.35 | $0.01 |
 | Qwen3.7 Plus | `qwen/qwen3.7-plus` | $0.32 / $1.28 | $0.064 |
 
-Qwen3.7 Plus also lists cache write at $0.40 per 1M. Above 256,000 prompt tokens that row triples ($0.96, $3.84, $0.192, $1.20). The `.kxm/prices.yaml` base tier matches the live base tier at $0.32, $1.28, $0.064, and $0.40. Context length is 1,048,576 for Beam and 1,000,000 for Mercury 3 and Qwen3.7 Plus. All three model rows list `tools`.
+Qwen3.7 Plus also lists cache write at $0.40 per 1M. Above 256,000 prompt tokens that row triples ($0.96, $3.84, $0.192, $1.20). The `.kxmd/prices.yaml` base tier matches the live base tier at $0.32, $1.28, $0.064, and $0.40. Context length is 1,048,576 for Beam and 1,000,000 for Mercury 3 and Qwen3.7 Plus. All three model rows list `tools`.
 
 Endpoint names in the snapshot carry provider dates: Beam `20261016`, Mercury `20261019`, and Qwen `20260602`. Beam's providers do not share one price.
 
@@ -83,27 +83,27 @@ Six landed fixes were selected because each is a small source change with a test
 
 ### Rate-limit abort
 
-Pull request 414, landed `e63907a`, parent `477fc06`. A 429 body that says the request was aborted was classified as cancellation, so an opted-in role never walked. `tool_policy` stays non-walkable. Source: `plugins/kxm/src/route-fallback.ts`. Test: `test/core/route-fallback.test.ts`.
+Pull request 414, landed `e63907a`, parent `477fc06`. A 429 body that says the request was aborted was classified as cancellation, so an opted-in role never walked. `tool_policy` stays non-walkable. Source: `plugins/kxmd/src/route-fallback.ts`. Test: `test/core/route-fallback.test.ts`.
 
 ### Suggest whole words
 
-Pull request 411, landed `477fc06`, parent `9c51344`. Substring keywords sent prompts containing "guide", "author", or "change" to the wrong workflow. Hyphenated keywords stay one token. Source: `plugins/kxm/src/suggest.ts`. Test: `test/core/suggest.test.ts`.
+Pull request 411, landed `477fc06`, parent `9c51344`. Substring keywords sent prompts containing "guide", "author", or "change" to the wrong workflow. Hyphenated keywords stay one token. Source: `plugins/kxmd/src/suggest.ts`. Test: `test/core/suggest.test.ts`.
 
 ### Hub-down hint
 
-Pull request 413, landed `9c51344`, parent `e5c1b54`. `kxm init` outside a Git worktree needs to say to run `git init`. `kxm hub view` needs a hint when nothing answers a loopback or remote [hub](../glossary.md#hub). Sources: `plugins/kxm/src/init.ts`, `plugins/kxm/src/cli/hub.ts`. Tests: `test/core/cli.test.ts`, `test/core/hub-bind-probe.test.ts`.
+Pull request 413, landed `9c51344`, parent `e5c1b54`. `kxmd init` outside a Git worktree needs to say to run `git init`. `kxmd hub view` needs a hint when nothing answers a loopback or remote [hub](../glossary.md#hub). Sources: `plugins/kxmd/src/init.ts`, `plugins/kxmd/src/cli/hub.ts`. Tests: `test/core/cli.test.ts`, `test/core/hub-bind-probe.test.ts`.
 
 ### Vision admitted route
 
-Pull request 412, landed `e5c1b54`, parent `c11458e`. `--route` changed the admission check while Pi still ran the default provider. Other ids need `pi --model`, native-vendor ids are refused first, and an unadmitted route names the admit command. Source: `plugins/kxm/src/vision-gate.ts`. Test: `test/core/vision-gate.test.ts`.
+Pull request 412, landed `e5c1b54`, parent `c11458e`. `--route` changed the admission check while Pi still ran the default provider. Other ids need `pi --model`, native-vendor ids are refused first, and an unadmitted route names the admit command. Source: `plugins/kxmd/src/vision-gate.ts`. Test: `test/core/vision-gate.test.ts`.
 
 ### Windows cmd shim
 
-Pull request 365, landed `145a8db`, parent `2ea15a7`. A missing Windows `cmd.exe` shim was counted as installed, and the light-shard Windows tests were asserting Unix file modes and forward-slash paths. Source: `plugins/kxm/src/harness.ts`. Test: `test/core/harness.test.ts`.
+Pull request 365, landed `145a8db`, parent `2ea15a7`. A missing Windows `cmd.exe` shim was counted as installed, and the light-shard Windows tests were asserting Unix file modes and forward-slash paths. Source: `plugins/kxmd/src/harness.ts`. Test: `test/core/harness.test.ts`.
 
 ### Init Antigravity guide
 
-Pull request 309, landed `8fb4aa5`, parent `0ba4474`. Guided setup mapped Google Gemini candidates onto a Pi Antigravity selector. The Runtime one-shot uses `--no-extensions`, and `pi auth check` does not load extensions, so a drive fails at dispatch. Source: `plugins/kxm/src/init-guide-setup.ts`. Test: `test/core/init-guide-setup.test.ts`.
+Pull request 309, landed `8fb4aa5`, parent `0ba4474`. Guided setup mapped Google Gemini candidates onto a Pi Antigravity selector. The Runtime one-shot uses `--no-extensions`, and `pi auth check` does not load extensions, so a drive fails at dispatch. Source: `plugins/kxmd/src/init-guide-setup.ts`. Test: `test/core/init-guide-setup.test.ts`.
 
 ## Caveats
 

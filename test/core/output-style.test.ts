@@ -6,30 +6,30 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { makeGitRoot } from "../helpers/git-root.ts";
-import { loadKxmProject } from "../../plugins/kxm/src/project-config.ts";
+import { loadKxmdProject } from "../../plugins/kxmd/src/project-config.ts";
 import {
-  createKxmSimulatedProducer,
-  pinKxmCompiledPlan,
-  startKxmRun,
-  stepKxmRun,
-} from "../../plugins/kxm/src/engine.ts";
+  createKxmdSimulatedProducer,
+  pinKxmdCompiledPlan,
+  startKxmdRun,
+  stepKxmdRun,
+} from "../../plugins/kxmd/src/engine.ts";
 import {
-  acceptKxmRun,
-  closeKxmRuntimeContext,
-  openKxmRuntimeContext,
-} from "../../plugins/kxm/src/runtime-service.ts";
-import { parseRoleFile } from "../../plugins/kxm/src/role.ts";
+  acceptKxmdRun,
+  closeKxmdRuntimeContext,
+  openKxmdRuntimeContext,
+} from "../../plugins/kxmd/src/runtime-service.ts";
+import { parseRoleFile } from "../../plugins/kxmd/src/role.ts";
 import {
   generateRoutingReport,
   ROUTING_RECORD_V2_SCHEMA,
   type RoutingRecordV2,
-} from "../../plugins/kxm/src/routing.ts";
+} from "../../plugins/kxmd/src/routing.ts";
 import {
   composeOneShotPrompt,
   outputStyleGuidance,
   readAgentOutputSeat,
   resolveOutputStyle,
-} from "../../plugins/kxm/src/output-style.ts";
+} from "../../plugins/kxmd/src/output-style.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const HOME = "rtm_01JOUTPUTSTYLE00000000000";
@@ -71,14 +71,14 @@ test("workflow outputStyle overrides the role, and omission is terse", () => {
 });
 
 test("a role file records outputStyle without changing its roster", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-output-style-role-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-output-style-role-"));
   try {
-    const roles = join(root, ".kxm", "roles");
-    const agents = join(root, ".kxm", "agents");
+    const roles = join(root, ".kxmd", "roles");
+    const agents = join(root, ".kxmd", "agents");
     mkdirSync(roles, { recursive: true });
     mkdirSync(agents, { recursive: true });
     writeFileSync(join(roles, "writer.yaml"), [
-      "schema: kxm.role.v2",
+      "schema: kxmd.role.v2",
       "id: writer",
       "purpose: writer",
       "permission: edit",
@@ -90,7 +90,7 @@ test("a role file records outputStyle without changing its roster", () => {
       "",
     ].join("\n"));
     writeFileSync(join(agents, "implementer.yaml"), [
-      "schema: kxm.agent.v1",
+      "schema: kxmd.agent.v1",
       "purpose: Write.",
       "role: writer",
       "aliases:",
@@ -114,7 +114,7 @@ test("routing report splits tokensOut by outputStyle", () => {
   const base = {
     schema: ROUTING_RECORD_V2_SCHEMA,
     recordedAt: "2026-12-10T00:00:00.000Z",
-    project: "kxm",
+    project: "kxmd",
     runId: "run-1",
     stepId: "write",
     assignmentId: "asg-1",
@@ -156,7 +156,7 @@ function exampleProject(prefix: string): { root: string; stateRoot: string; clea
   makeGitRoot(join(root, "repositories", "web"));
   const gateScriptPath = join(root, "gate-script.cjs");
   writeFileSync(gateScriptPath, "process.exit(0);\n");
-  writeFileSync(join(root, ".kxm", "gates.yaml"), `schema: kxm.gate-registry.v1
+  writeFileSync(join(root, ".kxmd", "gates.yaml"), `schema: kxmd.gate-registry.v1
 gates:
   test:
     kind: command
@@ -180,22 +180,22 @@ gates:
 }
 
 test("a new run records terse outputStyle unless the workflow sets default", async () => {
-  const env = exampleProject("kxm-output-style-");
+  const env = exampleProject("kxmd-output-style-");
   try {
-    const bundle = loadKxmProject(env.root);
-    const context = openKxmRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(env.root);
+    const context = openKxmdRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "style default" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      startKxmRun(context, accepted.run.runId, { allowLimits: true });
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "style default" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      startKxmdRun(context, accepted.run.runId, { allowLimits: true });
       let seen: string | undefined;
       let purpose: string | undefined;
-      const producer = createKxmSimulatedProducer(async (request) => {
+      const producer = createKxmdSimulatedProducer(async (request) => {
         seen = request.outputStyle;
         purpose = request.rolePurpose;
         return { outcome: "passed", costBasis: "unmetered", costUsd: null, tokensOut: 40 };
       });
-      await stepKxmRun(context, accepted.run.runId, producer);
+      await stepKxmdRun(context, accepted.run.runId, producer);
       assert.equal(seen, "terse");
       assert.equal(purpose, "planner");
       const routing = context.eventStore.events(accepted.run.runId, 0, 200)
@@ -204,33 +204,33 @@ test("a new run records terse outputStyle unless the workflow sets default", asy
       assert.equal(record?.outputStyle, "terse");
       assert.equal(record?.tokensOut, 40);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
 
-    const workflowPath = join(env.root, ".kxm", "workflows", "default.yaml");
+    const workflowPath = join(env.root, ".kxmd", "workflows", "default.yaml");
     const workflow = readFileSync(workflowPath, "utf8");
     writeFileSync(workflowPath, workflow.replace("description:", "outputStyle: default\ndescription:"));
     spawnSync("git", ["-C", env.root, "add", "-A"], { windowsHide: true });
     spawnSync("git", ["-C", env.root, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--quiet", "-m", "style"], { windowsHide: true });
-    const offBundle = loadKxmProject(env.root);
-    const offContext = openKxmRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
+    const offBundle = loadKxmdProject(env.root);
+    const offContext = openKxmdRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(offContext, offBundle, { workflowId: "default", prompt: "style off" });
-      pinKxmCompiledPlan(offContext, offBundle, accepted.run.runId);
-      startKxmRun(offContext, accepted.run.runId, { allowLimits: true });
+      const accepted = acceptKxmdRun(offContext, offBundle, { workflowId: "default", prompt: "style off" });
+      pinKxmdCompiledPlan(offContext, offBundle, accepted.run.runId);
+      startKxmdRun(offContext, accepted.run.runId, { allowLimits: true });
       let seen: string | undefined;
-      const producer = createKxmSimulatedProducer(async (request) => {
+      const producer = createKxmdSimulatedProducer(async (request) => {
         seen = request.outputStyle;
         return { outcome: "passed", costBasis: "unmetered", costUsd: null, tokensOut: 400 };
       });
-      await stepKxmRun(offContext, accepted.run.runId, producer);
+      await stepKxmdRun(offContext, accepted.run.runId, producer);
       assert.equal(seen, "default");
       const routing = offContext.eventStore.events(accepted.run.runId, 0, 200)
         .find((event) => event.eventType === "routing.attempt.recorded");
       const record = (routing?.payload as { routing?: RoutingRecordV2 }).routing;
       assert.equal(record?.outputStyle, "default");
     } finally {
-      closeKxmRuntimeContext(offContext);
+      closeKxmdRuntimeContext(offContext);
     }
   } finally {
     env.cleanup();

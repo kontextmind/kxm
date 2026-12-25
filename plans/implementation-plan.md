@@ -1,21 +1,21 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "PLAN-IMPLEMENTATION"
 type: "architecture"
-title: "KXM implementation plan"
-project: "kxm"
+title: "KXMD implementation plan"
+project: "kxmd"
 status: "approved"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-02"
 updated: "2026-12-11"
 authority: "instruction"
 confidence: "verified"
-summary: "Sole active execution tracker for KXM phase gates, Tracking, and Still open work."
+summary: "Sole active execution tracker for KXMD phase gates, Tracking, and Still open work."
 tags: ["runtime", "tracking"]
 related:
   - research-memory-studio-forks.md
-  - research-kxm-harness-strategy.md
-  - plan-unified-kxm-milestones.md
+  - research-kxmd-harness-strategy.md
+  - plan-unified-kxmd-milestones.md
   - research-harness-streaming-capabilities.md
   - research-runtime-language-choices.md
   - research-additional-forks.md
@@ -44,9 +44,9 @@ related:
   - research-omp-config-schema.md
   - plan-pi-context-trimming.md
   - research-omp-config-examples.md
-  - plan-kxm-harness-first-run.md
+  - plan-kxmd-harness-first-run.md
   - plan-studio-cloud-host.md
-  - kxm-roadmap/phases/11-still-open.md
+  - kxmd-roadmap/phases/11-still-open.md
   - ../docs/evals/planner-bakeoff-2026-10.md
   - ../docs/audits/2026-10-gap-audit.md
 depends_on: []
@@ -56,7 +56,7 @@ details:
   baseline_commit: "6157933"
 ---
 
-# KXM implementation plan
+# KXMD implementation plan
 
 This plan is ordered by contract dependency. A later phase MUST NOT weaken an
 earlier phase's authority, recovery, isolation, or synchronization invariants.
@@ -64,7 +64,7 @@ earlier phase's authority, recovery, isolation, or synchronization invariants.
 ## Tracking (working tree, not a release)
 
 This section records product decisions and slices from operator review of the
-slow `/fix` loop, harness/YAML setup, live peek screens, and the KXM rename.
+slow `/fix` loop, harness/YAML setup, live peek screens, and the KXMD rename.
 It does not replace the phase gates below.
 
 ### Related plans
@@ -73,22 +73,22 @@ This file remains the only execution tracker and the authority for accepted
 decisions, owners, start triggers and phase gates. Drafts cannot change a gate.
 
 The open roadmap phase is
-[`kxm-roadmap/phases/11-still-open.md`](kxm-roadmap/phases/11-still-open.md).
+[`kxmd-roadmap/phases/11-still-open.md`](kxmd-roadmap/phases/11-still-open.md).
 
 Maintainer notes for this checkout are the project knowledge wiki
-([index](../.kxm/knowledge/index.md)):
-[architecture](../.kxm/knowledge/architecture/overview.md),
-[harness routing and rosters](../.kxm/knowledge/decisions/harness-routing.md),
-[model catalog refresh](../.kxm/knowledge/decisions/model-catalog-refresh.md),
-[CI conventions](../.kxm/knowledge/patterns/ci.md),
-and [release flow](../.kxm/knowledge/patterns/release-flow.md).
-Runbooks: [failed release](../.kxm/knowledge/runbooks/failed-release.md),
-[model routes](../.kxm/knowledge/runbooks/model-routes.md),
-and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
+([index](../.kxmd/knowledge/index.md)):
+[architecture](../.kxmd/knowledge/architecture/overview.md),
+[harness routing and rosters](../.kxmd/knowledge/decisions/harness-routing.md),
+[model catalog refresh](../.kxmd/knowledge/decisions/model-catalog-refresh.md),
+[CI conventions](../.kxmd/knowledge/patterns/ci.md),
+and [release flow](../.kxmd/knowledge/patterns/release-flow.md).
+Runbooks: [failed release](../.kxmd/knowledge/runbooks/failed-release.md),
+[model routes](../.kxmd/knowledge/runbooks/model-routes.md),
+and [Playwright via Obscura](../.kxmd/knowledge/runbooks/playwright-obscura.md).
 
 - **Python successor proposal (2026-09-25; MG1 source checked in 2026-10-11):**
   [plan-python-migration.md](plan-python-migration.md) records the operator-requested
-  conversion of KXM product services, runner and CLI to Python, alongside a central
+  conversion of KXMD product services, runner and CLI to Python, alongside a central
   tenant/project control plane. Its MG0–MG8 waves are a proposal and do not change
   the existing deployment or authorize a gate bypass. MG0 evidence and the bounded
   MG1 foundation are now in this checkout; MG2–MG8 remain unselected. At each
@@ -98,8 +98,8 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
 
 - **Greenfield infra proposal (2026-09-25; first move installed the same day):**
   [plan-greenfield-infra.md](plan-greenfield-infra.md). One Postgres 17 and one
-  Temporal 1.32.0 are running on `kxm-dev-svr`, loopback only. Account `kxmd`
-  has database `kxmd` and Temporal namespace `kxmd`. KXM does not write
+  Temporal 1.32.0 are running on `kxmd-dev-svr`, loopback only. Account `kxmd`
+  has database `kxmd` and Temporal namespace `kxmd`. KXMD does not write
   those stores yet. Redis Streams, NATS, raw WebSockets, and the A2A Python SDK
   stay backlog. No S3. This does not change the SQLite write-path decision.
 
@@ -108,7 +108,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   the Families account. It does not create a vault or a token. Accepted names
   and the same-name override order are the Decided entry below.
 
-- **Consolidated scope:** [M0–M9](plan-unified-kxm-milestones.md) is the single
+- **Consolidated scope:** [M0–M9](plan-unified-kxmd-milestones.md) is the single
   proposed delivery catalog for all 36 fork reviews, including memory, Studio,
   coordinator inboxes, engine comparisons and optional runtime experiments.
   Its supporting-reference map links the six research reports and six thematic
@@ -117,7 +117,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   actual status here.
 - **Hosting (outside the fork catalog):**
   [plan-per-tenant-hosting.md](plan-per-tenant-hosting.md) is proposed scope for hosting
-  KXM beside `kxmd-portal` — one tenant per box, Authentik at the edge, token auth
+  KXMD beside `kxmd-portal` — one tenant per box, Authentik at the edge, token auth
   unchanged, no PostgreSQL write path, and the S0–S5 queue lives in Still open — design
   record at
   [reviews/authentik-hosting-design-astra.md](reviews/authentik-hosting-design-astra.md).
@@ -131,7 +131,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   is recorded there as a rejected proposal; A2A remains a projection of the journal, never
   its transport; coordinator inboxes and steering stay post-MVP behind their triggers;
   remote MCP on the hub and wiki compile are unselected with no trigger. Its hosted-hub
-  topology (one `kxm-hubs` VM, per-account processes, hub as OAuth resource server) is
+  topology (one `kxmd-hubs` VM, per-account processes, hub as OAuth resource server) is
   superseded by the four per-tenant hosting rulings below and
   [plan-per-tenant-hosting.md](plan-per-tenant-hosting.md).
 - **Research and thematic designs:** source findings, candidate contracts and
@@ -150,9 +150,45 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   (complete, Stages 1–6 via #188/#189),
   [`plan-role-configuration-governance.md`](history/plan-role-configuration-governance.md)
   (#192; Eddie archived despite `task_d3e634858295` still `in_progress` and no
-  committed `.kxm/role-hosts.yaml`)
+  committed `.kxmd/role-hosts.yaml`)
 
 ### Decided
+
+- **Engine task re-evaluation and 4-track reorganization (2026-12-24).**
+  - **Ratified self-improvement defaults (`Q-B` through `Q-K`).** Proposal-only
+    promotion readiness, lexical BM25 retrieval, bounded dispatch context
+    packets, and size-only hub logging are confirmed (`open-q` closed).
+  - **Retired / superseded items closed.** `omp-p5` (provenance/`extends`) and
+    `omp-p6` (effort catalog) are delivered on OpenCode; `omp-p7` merges into
+    `quota-observe`; `py-mg2`, `py-mg3`, `py-mg6`, `py-mg7`, and `py-mg8` are
+    closed under the hybrid Python CLI + embedded TS/SQLite Runtime architecture;
+    `studio-s0..s3` are superseded by per-workspace `/_studio/` and web portal
+    consolidation; `gf-backlog` (Redis Streams, NATS, raw WebSockets, A2A SDK)
+    is explicitly excluded unless multi-node scale triggers fire;
+    `first-run-hybrid` Option B is skipped to keep static Git-reviewed
+    `kxmd.workflow.v1` files authoritative; `open-packages` internal Nx
+    splitting is skipped beyond `packages/core/tui`; `open-intake` consolidates
+    into `xhost-p4`; and `open-m` (36-fork catalog) closes as reference-only.
+  - **Replanned execution order (Tracks A → D).**
+    1. **Track A (Wave 5 — Engine Core Hardening & Cost/Episode Guardrails):**
+       `open-routing`, `open-pool`, `open-journal` (derive episodes/retrospectives
+       read-only from `run-events.db`, no 4th SQLite DB), `quota-split`
+       (`maxEstimatedCostUsd` from `.kxmd/prices.yaml`), `quota-observe`
+       (sanitized quota snapshots + `quota_below_reserve` walk), `first-run-p1`
+       (TS/Python `kxmd doctor`), `open-plugin`, `open-backup` (relative
+       `$KXMD_STATE_HOME` paths), `open-timing`.
+    2. **Track B (Wave 6 — PG + Temporal Control Plane & Unattended Flows):**
+       `py-mg4` (fold hosted 18-route hub bus into PostgreSQL + Temporal while
+       keeping local SQLite hub offline), `py-mg5` (Temporal cron-to-Runtime
+       dispatch bridge + model-backed decision evaluation).
+    3. **Track C (Wave 7 — Interactive Onboarding & Skill-Scoped Modes):**
+       `first-run-wizard` (bare `kxmd` TTY opens `kxmd dash` for OpenCode and
+       native CLIs), `modes-domain`, `modes-activate`, `modes-explain` (scoped
+       to portable skill bundles and `kxmd_*` MCP filters intersected with
+       `kxmd.role.v2`).
+    4. **Track D (Wave 8 — Trigger-Gated Cross-Host & Multi-Tenant Scale):**
+       `xhost-p4` (OpenCode one-shot role intake behind cross-box role trigger),
+       `open-policy` (structured receipt status on peer quorum behind trigger).
 
 - **Planner fallback is Claude Sonnet 5.5 (2026-10-20).** `claude-fable`
   stays the planner primary. `claude-claude-sonnet-5-5` (`claude` /
@@ -166,7 +202,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   OpenRouter's live catalog on 2026-10-20 (`https://openrouter.ai/api/v1/models`,
   id `anthropic/claude-sonnet-5.5`) lists $2 input and $10 output per 1M
   tokens, cache read $0.10, cache write $2.50. That standard tier is the
-  `.kxm/prices.yaml` row. Architecture review stays `claude-fable`.
+  `.kxmd/prices.yaml` row. Architecture review stays `claude-fable`.
 - **Writer relief route (2026-10-17).** Writer #2 moves from
   `pi-qwen3-coder-plus-openrouter` (`openrouter/qwen/qwen3-coder-plus`) to
   `pi-qwen3-7-plus-openrouter` (`openrouter/qwen/qwen3.7-plus`). OpenRouter
@@ -175,7 +211,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   input and $1.28 output per million tokens, context length 1,000,000, and
   `tools` in `supported_parameters`. The old model file stays with
   `status: retired`, off every roster, and its alias `qwen-openrouter-pi` is
-  removed. The last list-price row stays in `.kxm/prices.yaml`.
+  removed. The last list-price row stays in `.kxmd/prices.yaml`.
   `PI_ADMITTED_WRITER` is `openrouter/qwen/qwen3.7-plus`.
 - **CLI critic is Codex GPT-6.1 Sol (2026-10-17).** Eddie approved the
   switch. `codex-gpt-6-1-sol` (`codex` / `gpt-6.1-sol`, vendor `openai`,
@@ -214,17 +250,17 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   `STEEL_AUTH_USER`+`STEEL_AUTH_TOKEN`. `STEEL_API_URL` defaults to
   `https://steel.kontextmind.com`. Credential: 1Password vault
   `kontextmind`, item `Steel (svc-steel)`, field `basic_auth`, `op read`,
-  never written to disk. `kxm` >= 0.7.135. Obscura stays the Playwright
+  never written to disk. `kxmd` >= 0.7.135. Obscura stays the Playwright
   default. Record: [ADR-0007](../docs/adr/ADR-0007-steel-caddy-authentik.md).
   Proxmox boot order (VMID, `up` seconds): firewall 200, gateway 201,
-  kxmd-pg 220 up=30, kxmd-temporal 221 up=40, kxmd-services / kxm-control
+  kxmd-pg 220 up=30, kxmd-temporal 221 up=40, kxmd-services / kxmd-control
   300 up=30, kxmd-studio / hub 241 up=20. VM 300 is `kxmd-services`. VM 230
   is `kxmd-proxy`. Ops:
   [deploy.md](../docs/operations/deploy.md#boot-the-kxmd-proxmox-host).
   New machine accounts: `svc-<system>-<purpose>`, tenant
   `svc-<tenant>-<system>-<purpose>`, test/witness/proof with a `test-`
   prefix and never in production groups. Authentik outposts and `ak-*`
-  are exempt. Recorded names (`kxm-agent`, `kxm-witness-*`, `witness9`,
+  are exempt. Recorded names (`kxmd-agent`, `kxmd-witness-*`, `witness9`,
   `kxmdproof`, and the 2026-09-25 `kxmd-g-*` / `kxmd-h1-*` service shapes)
   are not renamed until an approved inventory. Do not invent replacements.
   Record: [ADR-0006](../docs/adr/ADR-0006-machine-account-names.md).
@@ -236,20 +272,20 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   `aliases` and the built-in rename table. `opus` stays unadmitted, so
   `opus-claude` is removed rather than renamed. Selectors with no
   allowlisted harness (`qwen-token-plan/*`, `zai-coding-cn/*`) left
-  `.kxm/routes.yaml`; their `prices.yaml` rows stay. The OpenRouter and
+  `.kxmd/routes.yaml`; their `prices.yaml` rows stay. The OpenRouter and
   `agy` selectors that already fit a ceiling are fallback routes.
 
 - **Tool choice (2026-09-25).** Use the best tool for the job. Prefer Python
   when it is the better tool. Prefer Bun over npm when Bun can install or run
   the package. Host and guest install repair stays with the operator. The
-  checked-in `kxm-control` package does not change those installs.
+  checked-in `kxmd-control` package does not change those installs.
 
-- **KXM group scopes (2026-09-25).** Every group starts with the tenant
+- **KXMD group scopes (2026-09-25).** Every group starts with the tenant
   identifier. Slugs are not used, because they change. The product and
   service tenant is identifier `kxmd`, slug `kxmd`, name `KontextMind Cloud
   Platform`. Identifier is 1 to 5 characters, unique, and immutable. Slug is
   1 to 15 characters, unique, and mutable. Host `h1` is still named
-  `kxm-dev-svr`; its intended name is `kxmd-proxmox`, and that hostname is
+  `kxmd-dev-svr`; its intended name is `kxmd-proxmox`, and that hostname is
   not changed because it is the cluster node. Guest names use the tenant
   identifier. `platform` means the guest serves every tenant. `tenant` means
   it does not. `destroy` is a flag, not a deletion.
@@ -265,7 +301,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   The registry is on `kxmd-pg` (`10.30.31.30`). `kxmd-services` can reach
   that database only. It still cannot reach the host. VLAN 30 still cannot
   reach VLAN 50. The proxy reaches Studio and the hub on `10.31.0.21`
-  ports 4242 and 7331 only. The host copies are stopped. `kxm` is the
+  ports 4242 and 7331 only. The host copies are stopped. `kxmd` is the
   service, not a project. Guest ids are Proxmox VMIDs. Roles stay
   `owners|admins|users` (`users` is standard). Account:
   `kxmd-owners|admins|users`. Service global: `kxmd-g-*`. Service on the
@@ -279,7 +315,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   Read-only is a service-account grant on one vault. The tenant vault is
   `kxmd-{tid}`. This tenant's is `kxmd-kxmd`. A guest vault is
   `kxmd-{tid}-v{vmid}`. A project vault is `kxmd-{tid}-p{projectid}`, and
-  `{projectid}` is never `kxm`. There is no `kxm-{tid}-global` vault.
+  `{projectid}` is never `kxmd`. There is no `kxmd-{tid}-global` vault.
   Platform vaults stay outside `{tid}`: `kxmd-system`,
   `kxmd-shared-system`, `kxmd-shared-public`, and `kxmd-svc-{service}`.
   A user-accessible guest may read its own guest vault, `kxmd-{tid}`, the
@@ -292,10 +328,10 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
 
 - **Writer route (2026-09-24, starter updated 2026-10-21).** The Grok writer
   moves from `grok-4.6` to `grok-4.7` for this repo's developer runner and
-  its own `.kxm` config. The product starter now matches: `kxm init` admits
+  its own `.kxmd` config. The product starter now matches: `kxmd init` admits
   `xai/grok-4.7`, and the modes, subagent, and Pi producer defaults name
   grok-4.7. Guide candidates and selector-shape examples may still show
-  grok-4.6. `.kxm/prices.yaml` keeps both rows. The passive policy-draft
+  grok-4.6. `.kxmd/prices.yaml` keeps both rows. The passive policy-draft
   tests use `grok-4.7` for fixtures validated against the developer runner's
   code ceiling and explicitly reject `grok-4.6` there.
 
@@ -311,14 +347,14 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   `scripts/`, or workflow files also runs those unit lanes on Windows Node 24.
   `Nightly` and `Real Pi smoke` stay disabled. `Release` still runs `validate:ci`.
 
-- **npm update-source (operator, 2026-09-25).** `kxm update --kxm` installs from the
+- **npm update-source (operator, 2026-09-25).** `kxmd update --kxmd` installs from the
   public npm package by default. GitHub release tarballs remain available when
-  `update.yaml` sets `source: github`. Inside this repository (`@kontextmind/kxm`
-  plus `.git`), `--kxm` installs the local files with `npm install --global --omit=peer <cwd>`
+  `update.yaml` sets `source: github`. Inside this repository (`@kontextmind/kxmd`
+  plus `.git`), `--kxmd` installs the local files with `npm install --global --omit=peer <cwd>`
   and does not fetch. Wiki compile/ingest stays unselected.
-- **`kxm update` default is `--all` (operator, 2026-09-25).** Bare `kxm update` and
-  `--all` run detected harness `--self` first (default harness leading), then the kxm
-  package, then extensions and models. `--kxm` is kxm-only. Detected harness updater
+- **`kxmd update` default is `--all` (operator, 2026-09-25).** Bare `kxmd update` and
+  `--all` run detected harness `--self` first (default harness leading), then the kxmd
+  package, then extensions and models. `--kxmd` is kxmd-only. Detected harness updater
   failures on `--all` degrade; unknown harness ids still exit 2.
 
 - **CI test pause (2026-09-24), superseded.** Workflows `CI`, `Nightly`, and
@@ -355,16 +391,16 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   activation. Transport setup, send authorization and external deployment are
   future delivery work, not performed or accepted by the research.
 - **Runtime/setup investigation (operator, 2026-09-14):** assess uv-managed
-  Python and Rust where they improve the unified KXM setup or capabilities.
+  Python and Rust where they improve the unified KXMD setup or capabilities.
   No migration is selected. Compare against the existing TS implementation,
-  preserving one KXM entry point, shared contracts and native authentication.
+  preserving one KXMD entry point, shared contracts and native authentication.
   Optional runtime adoption needs component-specific evidence and distribution
   tests; advertised language speed is not acceptance evidence.
-- **One KXM installation (operator, 2026-09-14):** integrate the useful fork
-  capabilities into `@kontextmind/kxm` shared services and thin host adapters,
+- **One KXMD installation (operator, 2026-09-14):** integrate the useful fork
+  capabilities into `@kontextmind/kxmd` shared services and thin host adapters,
   without requiring separate Pi extension installations. Target equivalent
   feature contracts through CLI/MCP/native integrations, with explicit host
-  limitations and KXM-managed optional runtime prerequisites. Preserve native
+  limitations and KXMD-managed optional runtime prerequisites. Preserve native
   authentication, current permission/evidence contracts and phase boundaries.
   Investigate structured streaming, workspace/session controls and inbound
   channels; observed flags do not admit a harness. Deliver live progress before
@@ -396,9 +432,9 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   tenant's credential — that is a live failure mode, which is why bindings are server-held and
   project-fixed rather than browser-supplied.
   **(2) Hosting is additive, and a browser outage may not degrade the machine path.**
-  `KXM_AUTH_TOKEN`, `KXM_PROJECT_TOKENS`, the generated-and-persisted hub record,
-  `kxm hub bind`, the loopback convenience and client credential precedence are unchanged;
-  `kxm hub start` on a laptop behaves exactly as before. Hosting is enabled by explicit,
+  `KXMD_AUTH_TOKEN`, `KXMD_PROJECT_TOKENS`, the generated-and-persisted hub record,
+  `kxmd hub bind`, the loopback convenience and client credential precedence are unchanged;
+  `kxmd hub start` on a laptop behaves exactly as before. Hosting is enabled by explicit,
   inspectable configuration, never inferred from which environment variables happen to be set.
   **A hosted deployment whose proxy or Authentik is broken denies browser access and keeps
   serving authorized machine clients** — the hub must not stop accepting valid bearer traffic
@@ -407,8 +443,8 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   **(3) Authentik and the portal own the browser; the hub interprets no browser identity.**
   The portal's server-side backend calls the loopback hub and supervisor with existing machine
   credentials; browsers talk only to the portal. Deleted from this plan, not deferred: a
-  hub-side `/kxm/` browser surface, hub-side tenant/subject/capability validation,
-  viewer-versus-admin credential kinds, a `kxm hub auth` verb family, and `kxm hub footprint`
+  hub-side `/kxmd/` browser surface, hub-side tenant/subject/capability validation,
+  viewer-versus-admin credential kinds, a `kxmd hub auth` verb family, and `kxmd hub footprint`
   as a product command. Rejected rather than staged: hub-side OIDC callback, JWT
   verification, token broker, refresh, session store, cookie framework or crypto, SCIM, user
   accounts and per-user RBAC — see the KB page that used to recommend two of them.
@@ -417,7 +453,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   **(4) No PostgreSQL write path.** SQLite stays authoritative per tenant box. Measured,
   because the operator asked for a recommendation rather than a hedge: **105**
   prepared-statement call sites plus **41** `exec` calls across the five coupled files
-  (**120** lexical prepares in `plugins/kxm/src`, including the shim's forwarding call);
+  (**120** lexical prepares in `plugins/kxmd/src`, including the shim's forwarding call);
   **23** distinct literal `CREATE TABLE` targets (7 hub, 2 registry, 13 event store, 1
   external effects); hub store **v3**, event store **v5** with v6 pending; `VACUUM INTO`
   backup/restore with integrity check, hashed manifest and version ceiling; plus the
@@ -429,7 +465,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   (`/v1/ops/snapshot`, `/v1/events`, `/v1/agents`, `/v1/messages`, `/v1/workflows`,
   `/v1/improvements`); do not centralize raw events, prompts or credentials, and never expose
   hub or supervisor ports. A **disposable, rebuildable per-hub reporting projection** on
-  `kxm-dev-svr` is allowed only when a concrete report needs retained cross-hub history that
+  `kxmd-dev-svr` is allowed only when a concrete report needs retained cross-hub history that
   bounded summaries cannot answer, or measured polling misses an agreed refresh target after
   bounding and caching — hub count alone is not a trigger; planning allowance 2–5 days for
   one bounded report. A shared multi-tenant hub schema is ruled out, not deferred: it turns
@@ -454,11 +490,11 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
 - **Role configuration governance archive (2026-09-12):** Eddie archived
   [`plan-role-configuration-governance.md`](history/plan-role-configuration-governance.md)
   after #192 (role hosts, TerminalReceipt, autoResumeLimit / audit
-  escalation, `kxm role resume` / `kxm role hosts`). A thin stub remains at
+  escalation, `kxmd role resume` / `kxmd role hosts`). A thin stub remains at
   the old path. Archive stands even though `task_d3e634858295` is still
-  `in_progress` and `.kxm/role-hosts.yaml` is not committed on main. Do not
+  `in_progress` and `.kxmd/role-hosts.yaml` is not committed on main. Do not
   schedule work from the archived plan.
-- Product name is **KXM**. Do not present Mesh or pi-extensions as the product.
+- Product name is **KXMD**. Do not present Mesh or pi-extensions as the product.
 - **Antigravity routes through the pi-antigravity Pi-provider pattern *(the current
   Google route; the `agy`-CLI admission quoted below is its own superseded history —
   read the 2026-09-15 entry as the decision and any older "AGY is the sole Google
@@ -466,7 +502,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   (2026-09-15, supersedes the 2026-09-11 review rejection):** Google
   integration is the `antigravity` Pi provider (Google OAuth, direct Cloud
   Code Assist API, dynamic catalog) via the pi-antigravity plugin — now being
-  vendored into plugins/kxm — never a shell-out to the agy CLI. The agy CLI
+  vendored into plugins/kxmd — never a shell-out to the agy CLI. The agy CLI
   stays a harness catalog/helper entry, not the admission path; where an older entry below
   still says "AGY is the sole Google harness" or calls a native Google CLI an admitted
   writer, that entry predates this decision and is historical. Pi's bundled
@@ -476,12 +512,12 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   promotion wait on the operator's `/login antigravity` and a live witness.
   The same subscription-provider pattern is the template for Claude
   (pi-claude-bridge, Agent SDK) and, pending a ToS determination, Codex.
-  Vendored into plugins/kxm at 0a1a1563
+  Vendored into plugins/kxmd at 0a1a1563
   (task_vendor-antigravity-v2): providers-only subset with login continuity,
   fail-loud double-registration warning, Google OAuth redaction patterns,
   and fixture coverage without exclusions; operator removes the standalone
   pi-antigravity extension after merge.
-  claude-bridge vendored into plugins/kxm
+  claude-bridge vendored into plugins/kxmd
   at 1e3031ab (task_vendor-claude-bridge): Claude subscription via the Agent
   SDK with login-credential reuse, truthful double-registration warnings,
   sanitized fixtures; roster admission stays experiment-only because a
@@ -489,16 +525,16 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   under vendor independence. Operator removes the standalone
   pi-claude-bridge extension after merge.
 
-  Plugin, marketplace, and npm identity are `kxm` / `@kontextmind/kxm`.
+  Plugin, marketplace, and npm identity are `kxmd` / `@kontextmind/kxmd`.
 - **Future slices are not backwards-compatible.** Do not add upgrade shims or
   dual names. **Fix leftovers with brakes:** fail closed on old product names
-  and commands (`kxm mesh`, `/mesh-status`, Mesh in operator copy) instead of
+  and commands (`kxmd mesh`, `/mesh-status`, Mesh in operator copy) instead of
   keeping an alias lane. Prefer agents and workflows. Landed shims (e.g.
   session-isolation default `off`) get a named rip that fails closed, not a
   permanent compatibility mode.
-- Durable hub SQLite default is `.kxm/state/kxm.db` (`KXM_DATA_PATH`).
-- Hub process CLI: `kxm hub start` / `kxm hub view` / `kxm hub stop`.
-- Live operator screens: `kxm dash` (not TUI/watch). Tabs: Agents, Tasks,
+- Durable hub SQLite default is `.kxmd/state/kxmd.db` (`KXMD_DATA_PATH`).
+- Hub process CLI: `kxmd hub start` / `kxmd hub view` / `kxmd hub stop`.
+- Live operator screens: `kxmd dash` (not TUI/watch). Tabs: Agents, Tasks,
   Workflows, Plans, Inbox, Procs. Wide terminals use list+detail panes.
 - Agent/model config is Git YAML. Omit `harness` (and `defaultHarness`) for
   **Pi**. Other harness ids (`claude`, `kimi`, `codex`, `deepseek`,
@@ -510,7 +546,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   supervised like Pi. Invalid harness/model pairs fail closed at assignment
   (Phase 4/11), not by inventing a compatibility matrix in YAML.
 - **Provider-native harness preference:** when assigning a model, if that
-  provider has a first-party harness and `kxm harness list` shows it
+  provider has a first-party harness and `kxmd harness list` shows it
   detected **and authenticated**, dispatch through that harness. Do not use
   Pi’s bundled provider credentials to impersonate a logged-in subscription
   CLI. If the native harness is absent or logged out, fail closed (or prompt
@@ -521,7 +557,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   `auth.x.ai` (`grok models` reports logged in), so the writer role dispatches
   through it. If `grok` is missing or logged out, fail closed; Pi's `xai`
   provider is not a writer fallback. This changes the writer's harness only;
-  `kxm agent worker` / `pi --mode rpc` remains Pi-only, because `grok` is a
+  `kxmd agent worker` / `pi --mode rpc` remains Pi-only, because `grok` is a
   one-shot headless writer, not a supervised long-lived worker. The repo
   `scripts/harness-run.mjs` helper is a bounded dev dispatcher (auth preflight,
   verified pairs, private sidecars), not a Phase 11 product adapter.
@@ -534,7 +570,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   a catalog helper, and retains the deprecated `gemini` catalog entry — the sentence above
   is kept because the decision history in this file is the audit trail.)*
 - **Developer assignment runner (issue 127, unreleased):** normal entry is
-  `just assign` with a closed `kxm.assignment.v1` manifest and
+  `just assign` with a closed `kxmd.assignment.v1` manifest and
   `task_dir/plan-current.json`. Fixed `just witness` verifies the exact
   candidate; `just accept` binds an actual commit plus independent Fable
   architecture and Sol CLI PASS records. `just attribute` and
@@ -608,7 +644,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   tiers, thinking tokens, cache miss vs hit). Routing must compare cost at
   the actual context, not list price alone. Prefer an authenticated
   provider-native harness over Pi API keys for the same lab.
-- **Insights loop:** `kxm routing report` (and `kxm dash` spend/quality
+- **Insights loop:** `kxmd routing report` (and `kxmd dash` spend/quality
   views) exist to keep models **fast, efficient, high-quality, and cheap**.
   Use them to pick harness/model/thinking for the *next* run, not as a
   museum. If two routes match quality, take the cheaper/faster one. Extra
@@ -625,22 +661,22 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   API for a vendor whose native harness just exhausted. Record exhaustion. An
   empty set fails closed with the limits that fired. Fallback is not an
   independent critic.
-- `kxm harness list` is observational (installed/authenticated), not a
-  headless-capability claim. `kxm harness list` auth is `yes|no|unknown`.
+- `kxmd harness list` is observational (installed/authenticated), not a
+  headless-capability claim. `kxmd harness list` auth is `yes|no|unknown`.
   `unknown` and `no` are never eligible. Eligibility is a pure function over
   the inventory, with no spawn or network. Pi has no global auth status:
   `pi auth check` requires `--provider` or `--model`, so the inventory without
   a named provider/model reports Pi as `unknown` with issue
   `auth_context_required`, pure eligibility excludes Pi, and the Phase 4
   assignment probe supplies the exact requested provider/model before any Pi
-  readiness claim. `kxm update` delegates to each harness's own updater.
-  Governed `kxm skills` are not auto-updated.
+  readiness claim. `kxmd update` delegates to each harness's own updater.
+  Governed `kxmd skills` are not auto-updated.
 - Daily operator loop is a slim `default` path (plan → implement → verify →
   ready), not the 13-stage `/fix`. Dual-critic `/fix` and three-provider review
   are Phase 7. Independent repro-before-oracle stays for `/fix`.
 - CLI Fable/Codex/Kimi critiques are artifacts plus human signoff, never
   hub `peer-reply` evidence.
-- Workflow fixture ids: `kxm-provenance`, `kxm-v04` (not `pi-extensions-*`).
+- Workflow fixture ids: `kxmd-provenance`, `kxmd-v04` (not `pi-extensions-*`).
 - **Safety, process integrity, and critic sandboxing (2026-09-11):** The
   completed plan is
   [`plan-safety-security-process-integrity.md`](history/plan-safety-security-process-integrity.md)
@@ -651,13 +687,13 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   `rm -rf`, `git reset --hard`, `git clean -f`, and destructive checkout/restore;
   exports `killProcessTree` for negative PGID tree termination on POSIX to prune
   orphaned test and subshell daemons; implements authority validation brake
-  (`role_roster_conflicts_with_agent`) between `.kxm/roles/writer.yaml` and agent
+  (`role_roster_conflicts_with_agent`) between `.kxmd/roles/writer.yaml` and agent
   definitions; mandates raw uncompressed byte fidelity (RTK bypass) for verification
   gates and critics; and enforces strict pinned SSH host key policy rejecting TOFU.
 - **Hub local is the default; a hosted tenant box is now a selected MVP path
-  (2026-09-20, replaces "SSH/HTTPS hub install are after MVP").** `kxm init` is
-  project-only. `kxm hub bind <url>` binds this host to a running hub. Session brief,
-  Pi status line, and `/kxm` read the local hub snapshot. **Local token-authenticated
+  (2026-09-20, replaces "SSH/HTTPS hub install are after MVP").** `kxmd init` is
+  project-only. `kxmd hub bind <url>` binds this host to a running hub. Session brief,
+  Pi status line, and `/kxmd` read the local hub snapshot. **Local token-authenticated
   operation stays the default and unmodified.** The selected hosted MVP runs the hub and
   a local Runtime on a tenant's existing box behind that tenant's portal, with Authentik
   authenticating browsers at the edge. Remote workflow execution (Phase 6) and
@@ -676,11 +712,11 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   Local verification is still `npm run verify`. Windows source and tests
   stay in tree. No new paid macOS runner.
 - **Public npm prerequisite satisfied (checked 2026-09-15 UTC):** npm `latest`
-  is `@kontextmind/kxm@0.7.0`; GitHub v0.7.0 is published. The prior wait for a
+  is `@kontextmind/kxmd@0.7.0`; GitHub v0.7.0 is published. The prior wait for a
   first public package is historical. Current 02aaed31 code supports npm update
   checks/install, while host configuration still defaults to `github` with
   `auto: false`; publication alone does not change that choice or qualify the
-  next release. Wiki remains compiled-from-hub (`kxm context wiki-compile`);
+  next release. Wiki remains compiled-from-hub (`kxmd context wiki-compile`);
   no ingest CLI. Follow-up owners/triggers remain in Still open.
 - **Routing and cost contract** lives in [`docs/contracts/routing.md`](../docs/contracts/routing.md).
   v1 is shipped parse-only; helper telemetry is a dev tool; v2, event-settle
@@ -699,8 +735,8 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   implementation — not for those superseded instructions.
 - **Workflow taxonomy (operator, 2026-09-07; path 2026-09-08):** [`docs/reference/workflow-catalog.md`](../docs/reference/workflow-catalog.md) is organized Area -> Workflow -> Stage -> Assigned role across seven areas (`software-engineering`, `design-experience`, `media-production`, `data-analytics`, `research-strategy`, `business-operations`, `security-reliability`) and 22 workflows with declared kebab-case documentation slugs. The taxonomy is route-agnostic for native harness subscriptions and API-key Pi providers. Slugs are documentation identity only: no runtime config, role admission, schema field, CLI behavior, or alias lane. Inherited candidate lists are dated research requiring live verification before dispatch, not certified prices or an eligibility grant. Model/harness, platform, modality, tools, and personal/work context are routing attributes, not area trees; area grouping never pools unrelated role quality into one global model ranking. Fable and Sol critics remain required for the developer runner. No phase gate changes.
 - **Developer roster U1a foundation & U1b live binding (2026-09-07, 2026-09-08):** An unwired synchronous helper loader reads a committed, clean policy only from a control checkout at or behind the fixed trusted main ref. It pins commit/blob/raw SHA256, validates source-bound model origins and code-owned role/permission/vendor ceilings, and replays historical policy from Git objects. Pi provider validation follows the accepted helper’s shared provider ceiling, without adding a production Nous route. U1b completes live dispatch validation, dynamic critic resolution, and acceptance binding in `scripts/assignment-run.mjs`, enforcing lineup admission and permissions for all roles, as well as strict vendor independence between writer and critics and pairwise among critics. Stored manifest binding validation fails closed on unadmitted routes. Config validity is not live harness/model capability or auth evidence: dispatch brakes remain in force. This is developer orchestration policy for the issue 127 runner and does not pass a product Phase 4 gate.
-- **Planning home and workflow guide (operator, 2026-09-08):** `.kxm/` is the KXM tool's own workspace (state, logs, workflow outputs). Project planning documents live in `plans/` at the repo root. `docs/workflow-guide.md` points at [`docs/reference/workflow-catalog.md`](../docs/reference/workflow-catalog.md), the route-agnostic Area → Workflow → Stage → Role taxonomy for native harness subscriptions and API-key Pi providers.
-- **Package layout convention (operator, 2026-09-17):** KXM packages follow the reviewed `doompi`
+- **Planning home and workflow guide (operator, 2026-09-08):** `.kxmd/` is the KXMD tool's own workspace (state, logs, workflow outputs). Project planning documents live in `plans/` at the repo root. `docs/workflow-guide.md` points at [`docs/reference/workflow-catalog.md`](../docs/reference/workflow-catalog.md), the route-agnostic Area → Workflow → Stage → Role taxonomy for native harness subscriptions and API-key Pi providers.
+- **Package layout convention (operator, 2026-09-17):** KXMD packages follow the reviewed `doompi`
   package shape — `src/{types,tui,services,adapters,exports}` (plus `commands`, `web`, `styles`
   where a package has them) with `tests/{unit,contract,integration,helpers}` and per-package
   `README.md`, `CHANGELOG.md`, `LICENSE`, `package.json`, `tsconfig.json`, and a build config.
@@ -708,8 +744,8 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   `@earendil-works/pi-tui`; `services/` owns I/O and policy and never renders; `adapters/` is the
   only host binding; `exports/` is the public surface and anything unexported may be reshaped.
   The first package built this way is the terminal kit (`packages/core/tui`,
-  `@kontextmind/tui`, also published on the product as `@kontextmind/kxm/tui`); the existing
-  flat `plugins/kxm/src/*.ts` tree migrates toward it slice by slice, not in one sweep. The
+  `@kontextmind/tui`, also published on the product as `@kontextmind/kxmd/tui`); the existing
+  flat `plugins/kxmd/src/*.ts` tree migrates toward it slice by slice, not in one sweep. The
   convention is a gate, not prose: `test/core/package-layers.test.ts` refuses wrong-direction
   layer imports, a missing per-package manifest/config/docs/license, and a consumer that reaches
   into a package by path. No phase gate changes. **Bun** runs tasks here (`bun run`, `bun x nx`)
@@ -717,19 +753,19 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   22.19.0/24 until a separate change carries its own CI evidence, because Pi loads this
   extension under Node and `npm pack` is the release path.
 - **No project-file migration either (operator, 2026-09-20).** With the schema lanes gone,
-  `kxm migrate` had nothing left to convert into, so the command, `migrate.ts`, its suite, the
-  three `kxm.migration-*.v1` schemas and their registry validators, and the receipt helpers are
-  deleted. Legacy `.kxm/config` JSON now fails closed at load with `legacy_state_unsupported`;
-  `kxm init` reports `mode: "legacy"` and writes nothing; `kxm migrate` is an unknown command
+  `kxmd migrate` had nothing left to convert into, so the command, `migrate.ts`, its suite, the
+  three `kxmd.migration-*.v1` schemas and their registry validators, and the receipt helpers are
+  deleted. Legacy `.kxmd/config` JSON now fails closed at load with `legacy_state_unsupported`;
+  `kxmd init` reports `mode: "legacy"` and writes nothing; `kxmd migrate` is an unknown command
   and a test keeps it that way. `docs/contracts/migration.md` becomes a supported/refused
-  matrix. The packed-install trust and run-lifecycle fixture is now authored by `kxm init`
+  matrix. The packed-install trust and run-lifecycle fixture is now authored by `kxmd init`
   directly rather than produced by a migration, so that coverage was moved, not dropped.
   Restoring conversion needs a written decision first (see the doc's closing section).
 
 ### Landed in this tree (unreleased)
 
 - **MG1 Python control-plane foundation is reproducible in this tree (2026-10-11).**
-  `python/kxm-control` is a Python 3.13 uv workspace with a fixed `kxmd`
+  `python/kxmd-control` is a Python 3.13 uv workspace with a fixed `kxmd`
   Postgres/Temporal caller, RS256 Authentik user/runner verification, tenant
   memberships, project/repository registration, revision publication, bounded
   tenant artifacts, and platform-admin registration removal that does not touch
@@ -746,7 +782,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   MG2 or move the hub/Runtime write path from SQLite.
 
 - **Improvement reports read registered lane stores (2026-10-11; backlog S30).**
-  `kxm improve report` and `kxm routing report` discover Runtime event stores
+  `kxmd improve report` and `kxmd routing report` discover Runtime event stores
   from the existing user-state `registry.db` without constructing the registry,
   migrating it, taking a write lock, or copying events. An absent registry, or
   a checkout that is not registered, still reads only the store derived from
@@ -763,40 +799,40 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   `reviewer-cli-only`; every run completed from a verified drive receipt. The
   report invoked from the parent checkout read all three lane-only attempts.
   Redacted receipt identities and report counts are in
-  `plans/evidence/loop-dispatch-2026-10-11.json`. Named test: `kxm improve
-  report and kxm routing report from the primary include an attempt recorded
+  `plans/evidence/loop-dispatch-2026-10-11.json`. Named test: `kxmd improve
+  report and kxmd routing report from the primary include an attempt recorded
   only in a registered lane` in `test/core/improve.test.ts`.
 
 - **OMP subscription status band and concise session chrome (2026-10-11).**
-  `kxm plugin install --omp --status-band` explicitly selects a focused OMP
+  `kxmd plugin install --omp --status-band` explicitly selects a focused OMP
   custom layout that uses OMP's native active-account quota segment; ordinary
-  plugin installation does not change user chrome. The shared KXM hook line
+  plugin installation does not change user chrome. The shared KXMD hook line
   omits idle, zero-count, clean-ship, cost, and healthy local hub noise while
   retaining degraded hub, current work, waiting/inbox, dirty/ahead, and update
   signals. The work widget retains known metered cost and suppresses unknown
   cost. Named tests: the session chrome cases in `test/core/session-work.test.ts`
   and the plugin install case in `test/core/cli.test.ts`.
 
-- **`kxm lane` worktree lanes and file briefs (2026-09-26; #330, v0.7.120).** `lane create`,
-  `list`, `status`, `drop`, `run`; `kxm run --brief` and `--lane`; `kxm runs * --lane`. Design
+- **`kxmd lane` worktree lanes and file briefs (2026-09-26; #330, v0.7.120).** `lane create`,
+  `list`, `status`, `drop`, `run`; `kxmd run --brief` and `--lane`; `kxmd runs * --lane`. Design
   `plans/plan-lane-cli.md`. Named tests: the `lane create`, `lane drop`, `lane run`, and `run --brief --lane` cases in `test/core/cli.test.ts`.
 
-- **`kxm land` landing gates (2026-09-26; #331, v0.7.121; follow-up #335, release pending at the time of this entry).**
+- **`kxmd land` landing gates (2026-09-26; #331, v0.7.121; follow-up #335, release pending at the time of this entry).**
   Stages verify, docs, push, pr, rebase, unblock, merge, release, milestone over
-  `scripts/pr-land.mjs`, with the six `land-*` command gates and `.kxm/workflows/land.yaml`.
+  `scripts/pr-land.mjs`, with the six `land-*` command gates and `.kxmd/workflows/land.yaml`.
   The follow-up names the PR from the first commit subject, selects the Release run by time,
   and prints `usage_error` envelopes under `--json`. Design `plans/plan-landing-gates.md`.
   Named tests: `test/core/pr-land.test.ts`. Open: verify detail (backlog S19) and the
   `UNKNOWN` merge state (S22).
 
-- **`kxm assign` over the assignment runner (2026-09-26; #332, v0.7.122).** Seven verbs
+- **`kxmd assign` over the assignment runner (2026-09-26; #332, v0.7.122).** Seven verbs
   mapped one to one onto `scripts/assignment-run.mjs` with argv passed through; the runner
-  and the roster loader untouched. Named tests: the `kxm assign` cases in
+  and the roster loader untouched. Named tests: the `kxmd assign` cases in
   `test/core/cli.test.ts`. The just recipes retire after one real unit lands through it.
 
 - **Tailnet docs site and roadmap tracker (2026-09-26; #333, v0.7.123).**
-  `plans/kxm-roadmap/state.json` (`kxm.roadmap.v1`), the generator, `ops/docs-site/serve.py`
-  bound to one tailnet address, `kxm docs build|serve`, the `.omp` roadmap commands and
+  `plans/kxmd-roadmap/state.json` (`kxmd.roadmap.v1`), the generator, `ops/docs-site/serve.py`
+  bound to one tailnet address, `kxmd docs build|serve`, the `.omp` roadmap commands and
   skills. Design `plans/reviews/docs-site-review-arch.md`.
 
 - **Configurable one-shot step timeouts, cancel recovery, one-step workflows (2026-09-26;
@@ -809,16 +845,16 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   `routing-export` does not change `buildRoutingRecord` or the on-disk
   `routing-record.json`. The pass signal is `accepted.json`, the ask is
   `kind+role`, and the brief is `kind+contract`. Named test:
-  `assignment routing export resolves outcomes from accepted.json and groups repeated briefs for kxm improve`
+  `assignment routing export resolves outcomes from accepted.json and groups repeated briefs for kxmd improve`
   in `test/core/improve.test.ts`.
 
 - **The CLI honors Claude-only workflow and execution contracts (2026-09-23; #314, fixes
   #303).** #314 changed CLI contracts without a Tracking entry; this entry was added after
   the merge, from the PR and commit `d79653c`, by the 2026-09-24 audit of the day's merges.
-  **Changed:** `kxm run` no longer emits the obsolete `phase: pre-3a` (`RUN_ENGINE_PHASE`
+  **Changed:** `kxmd run` no longer emits the obsolete `phase: pre-3a` (`RUN_ENGINE_PHASE`
   is gone from `engine.ts`); creation returns `execution.status: not_started` with the live
   prerequisites and the `runs drive`/`runs status`/`runs receipt` next steps. Creating a run
-  is not executing it, and nothing starts paid model execution after creation. `kxm suggest`
+  is not executing it, and nothing starts paid model execution after creation. `kxmd suggest`
   (`suggest.ts`) fails closed with structured, actionable errors when harness
   authentication or capability is unavailable, honors an explicit Claude-only constraint,
   recommends flat installable workflow IDs, prints the install, create and execute commands
@@ -833,7 +869,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   `.yaml`/`.yml` copies, explicit destination IDs and description overrides are preserved.
   `gate validate --file` runs local workflow YAML through the same runner checks and keeps
   the webhook JSON/environment-source and secret checks. Task preflight (`cli/tasks.ts`)
-  refuses incompatible work before it creates a run or changes task state. `kxm init` and the
+  refuses incompatible work before it creates a run or changes task state. `kxmd init` and the
   system inventory (`cli/project.ts`, `cli/system.ts`, `harness.ts`) explain the generic
   Pi/npm settings and per-agent harness overrides and report the project's actual default
   harness. **Gate:** existing `npm run verify` on Ubuntu Node 22.21.0 at merge-base
@@ -849,31 +885,31 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   creation, inferred .NET test commands and a web-preview deployment pipeline were out of
   scope.
 
-- **`kxm role add --pick <global-id>` copies the global role, and a local `role add` writes
+- **`kxmd role add --pick <global-id>` copies the global role, and a local `role add` writes
   only a role the project loader accepts, at the project root (2026-09-23).** In local scope
   global candidates carried the `listRoles` summary as their payload, but the pick used a
   payload only for a `DEFAULT_ROLES` id, so a global role fell through to the empty-role
   construction and was written as `Role <id>` with `skills: []` and `roster: []`, reporting
   success. Reproduced in an isolated sandbox: a global `qa-lead` with a description, two
-  skills and a grok roster arrived in `.kxm/roles/qa-lead.yaml` empty. The same sandbox
+  skills and a grok roster arrived in `.kxmd/roles/qa-lead.yaml` empty. The same sandbox
   showed a local `role add` could leave a project that refuses every run, the three ways the
-  `workflow add` entry below found for workflows: the loader reads `.kxm/roles/writer.yaml` and refuses the
+  `workflow add` entry below found for workflows: the loader reads `.kxmd/roles/writer.yaml` and refuses the
   project with `role_roster_conflicts_with_agent` when its enabled roster leaves out the
   `implementer` agent's model, and `role add --pick writer` wrote the built-in template for
   an implementer on `anthropic/claude-fable-5-1` and exited 0; an add from a subdirectory
-  wrote `sub/.kxm/roles/`, which nothing reads; an add before `kxm init` left a partial
-  `.kxm/` that made `init` refuse with `project_definition_missing`. **Changed:**
+  wrote `sub/.kxmd/roles/`, which nothing reads; an add before `kxmd init` left a partial
+  `.kxmd/` that made `init` refuse with `project_definition_missing`. **Changed:**
   `cmdRoleAdd` (`cli/roles.ts`) gives each global candidate the definition read from its
   listed file with `parseRoleFile(gr.filePath)` (a `.yml` global is missed by `getRole(id)`,
   which only tries `<id>.yaml`), and writes a picked template or global role through one
   path with `--description`, `--skills` and `--model`/`--harness` replacing those fields.
-  Local scope resolves the KXM project root, refuses with `project_not_found` outside one,
-  and before writing, also under `--dry-run`, runs the new `kxmRoleWriteIssues`
+  Local scope resolves the KXMD project root, refuses with `project_not_found` outside one,
+  and before writing, also under `--dry-run`, runs the new `kxmdRoleWriteIssues`
   (`project-config.ts`): the project loader with the role's document standing in for
-  `.kxm/roles/writer.yaml` when the id is `writer` (case-folded, since a case-insensitive
+  `.kxmd/roles/writer.yaml` when the id is `writer` (case-folded, since a case-insensitive
   filesystem serves `Writer.yaml` to that lookup). Any issue refuses with `role_invalid`,
   lists the issues and writes nothing; the stand-in replaces the file on disk, so
-  `--overwrite` repairs a conflicting `writer.yaml`. `kxmWorkflowWriteIssues` and it share
+  `--overwrite` repairs a conflicting `writer.yaml`. `kxmdWorkflowWriteIssues` and it share
   one candidate path through `loadProjectBundle`. Global scope stays unchecked because no
   loader reads it. **Gate:** existing `npm run verify`, green (1302 tests, 1296 pass, 0 fail, 6 skipped), no
   new npm script or CI job. New named tests in `test/core/role-and-workflow-manager.test.ts`:
@@ -884,18 +920,18 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   fails with any one of the loader check, the project requirement, the project-root write
   or the `writer.yaml` stand-in reverted. The combined `Role & Workflow CLI` test now runs in
   an initialised project, since its local role adds would otherwise be refused.
-  `docs/reference/cli-reference.md` (`kxm role add`), the roles table in
+  `docs/reference/cli-reference.md` (`kxmd role add`), the roles table in
   `docs/reference/config-reference.md`, `docs/contributing/test-matrix.md` and
-  `CHANGELOG.md` are updated. **Not done:** `kxm role modify` still writes without the check,
+  `CHANGELOG.md` are updated. **Not done:** `kxmd role modify` still writes without the check,
   so `--remove-model` can drop the implementer's model from `writer.yaml`. The Runtime route
-  check (`listRoleBindings`, which reads `.kxm/roles/<agent-id>.yaml`) is not run by
+  check (`listRoleBindings`, which reads `.kxmd/roles/<agent-id>.yaml`) is not run by
   `role add`, so the bare-model roster the built-in templates and `--model grok-4.6` write
-  still passes the loader and fails a live attempt (the `kxm role add` warning). A global
+  still passes the loader and fails a live attempt (the `kxmd role add` warning). A global
   role with a template's id is still not offered, so `--pick` of that id writes the template.
   `parseRoleFile` derives the id of a `.yml` file without an `id` field as `<name>.yml`, so
   such a global is listed and picked under that id.
 
-- **`kxm backup` and `kxm restore` are scoped to one project, and restore refuses while
+- **`kxmd backup` and `kxmd restore` are scoped to one project, and restore refuses while
   the Runtime or a hub is live (2026-09-23; follow-up to #296).** The operator asked Claude
   to implement this directly, so the runner path (`just assign`, `just witness`, two critic
   PASS records, `just accept`) was not used and there is no assignment manifest, witness
@@ -905,7 +941,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   writer: a restore run from project A rolled back project B's runs, receipts and sync
   outbox and the shared registry, and could replace a store under the running supervisor.
   Backup now copies only the checkout's own event store and sidecar, keyed by
-  `projectRuntimeKey` of the checkout the Runtime would use (`discoverKxmProjectRoot`, else
+  `projectRuntimeKey` of the checkout the Runtime would use (`discoverKxmdProjectRoot`, else
   the current directory); the key derivation moved to the leaf module `runtime-paths.ts`
   (re-exported by `runtime-store.ts`) so `database.ts` can use it without an import cycle.
   The registry is machine-wide and identity-bearing (supervisor runtime id, each project's
@@ -916,28 +952,28 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   anything else under the state root, or any non-hub absolute path from a pre-scope
   manifest, with `restore_requires_all_projects` unless `--all-projects` is given. Before
   any write, dry run included, restore refuses with `restore_runtime_running` using the
-  `kxm runtime status` liveness test (`kxmSupervisorStatus` gained a `readOnly` mode that
+  `kxmd runtime status` liveness test (`kxmdSupervisorStatus` gained a `readOnly` mode that
   reads the registry through `openReadOnlyDatabase`), with `restore_runtime_unverified` when
   the registry cannot be read, and with `restore_hub_running` on a live `hub.pid` claim beside
   a hub-store target (`readLiveHubClaim`). Manifest schema gained the three optional fields.
-  Gate: `npm run verify`, green (1295 tests, 1289 pass, 0 fail, 6 skipped), with HOME, `KXM_STATE_HOME`,
-  `KXM_USER_CONFIG_DIR`, `KXM_USER_TELEMETRY_DIR`, `XDG_CONFIG_HOME` and `XDG_STATE_HOME`
+  Gate: `npm run verify`, green (1295 tests, 1289 pass, 0 fail, 6 skipped), with HOME, `KXMD_STATE_HOME`,
+  `KXMD_USER_CONFIG_DIR`, `KXMD_USER_TELEMETRY_DIR`, `XDG_CONFIG_HOME` and `XDG_STATE_HOME`
   isolated; no new npm script or CI job. Named tests (`test/core/e6-backup-restore-migrations.test.ts`):
   `a project backup holds only its own Runtime event store, and its restore leaves other
   projects alone`, `an --all-projects backup holds every project and the registry, and only
-  --all-projects restores it`, `kxm restore refuses while the Runtime supervisor is running,
+  --all-projects restores it`, `kxmd restore refuses while the Runtime supervisor is running,
   before any write and under --dry-run` (a fresh registry record naming the test's own PID
-  stands in for a live supervisor), and `kxm restore refuses while a hub holds the hub store
+  stands in for a live supervisor), and `kxmd restore refuses while a hub holds the hub store
   it would overwrite`.
 
 - **A restarted Claude Code session keeps the requests it acknowledged but never answered
-  (2026-09-23; found by reading the code, builds on the `kxm peer inbox` entry below).** The operator asked
+  (2026-09-23; found by reading the code, builds on the `kxmd peer inbox` entry below).** The operator asked
   Claude to implement this directly, so the runner path (`just assign`, `just witness`, two
   critic PASS records, `just accept`) was not used and there is no assignment manifest,
   witness receipt or acceptance record. The MCP server acknowledges each queued request on
   arrival, and the ack advances the agent's consumer cursor; `flushPending` replays only
   `seq > cursor`, and the MCP inbox is process memory. A session restarting under a durable
-  `KXM_AGENT_NAME` resumed its agent id but lost those requests from `kxm_inbox` and the
+  `KXMD_AGENT_NAME` resumed its agent id but lost those requests from `kxmd_inbox` and the
   channel until they expired, though the hub still held them `delivered`. After it
   registers, the server now reads its open requests with `HubClient.listInbox()`, adds each
   `delivered` one to the inbox, reconciles the inbox (`reconcileInbox` re-reads each request
@@ -947,18 +983,18 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   while the list was in flight, whose event may have gone to a stream that was not connected
   yet; an independent code-review subagent found that race. Queued requests are left to the
   event stream, so acknowledgements stay in `seq` order. Decision: seeded requests also raise a channel event, once per process, because
-  `notifiedInbox` is per process and the server's instructions treat `kxm_inbox` as the
+  `notifiedInbox` is per process and the server's instructions treat `kxmd_inbox` as the
   fallback when channels are off, so a pull-only seed would leave a channel session unaware
   of them. `deliverInboxNotification` now claims the id before sending (and releases it on
   failure), so the seed and the stream cannot both announce one request. The event handler
   takes its client as an argument instead of reading `meshClient`, which is set only once
-  the seed is done. Reconcile semantics are unchanged: `kxm_inbox` still reconciles the
+  the seed is done. Reconcile semantics are unchanged: `kxmd_inbox` still reconciles the
   process inbox and does not re-read the hub. An in-process re-registration
   (`recoverRegistration`) is not reseeded, because the inbox survives it. A restart that
   lands on another name (`claude-<pid>`, or `<name>-<pid>` while the old session is still
   online) still cannot see the old agent's requests (documented in peer messaging
   troubleshooting). Against a hub without the inbox route every MCP tool call now fails
-  closed with `route_not_found`, not only `kxm peer inbox`. Gate: `npm run verify`, green
+  closed with `route_not_found`, not only `kxmd peer inbox`. Gate: `npm run verify`, green
   (1294 tests, 1288 pass, 0 fail, 6 skipped, on main after #307), no new npm script or CI job. Named tests, each failing with
   its fix reverted: `MCP inbox keeps an acknowledged, unanswered request across a restart
   under a durable agent name` (`test/core/mcp.test.ts`; it read `{"messages":[]}`), `MCP
@@ -967,36 +1003,36 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   `concurrent MCP inbox notifications for one message announce it once`
   (`test/core/inbox.test.ts`).
 
-- **`kxm role resume` routes by Runtime ownership, not run-id shape (2026-09-23; Still open
-  item (b) of the docs-audit follow-ups, after the #304 entry below).** Inside a KXM
+- **`kxmd role resume` routes by Runtime ownership, not run-id shape (2026-09-23; Still open
+  item (b) of the docs-audit follow-ups, after the #304 entry below).** Inside a KXMD
   project `cmdRoleResume` still sent every `run_` + 32-hex id to the Runtime, so a hub
   workflow run failed `run_unknown` instead of reaching the hub store. It now asks
   `projectRuntimeOwnsRun`, like `gate signal` and `workflow wait`. That lookup opened the
   WAL Runtime store with a plain read-only open, which leaves `-wal`/`-shm` sidecars
   behind; it now uses `openReadOnlyDatabase`, so all three commands' `--dry-run` leave the
-  state root untouched. The `kxm-workflow` skill no longer tells agents that `gate signal`
+  state root untouched. The `kxmd-workflow` skill no longer tells agents that `gate signal`
   routes by id shape. The operator asked Claude to implement this directly, so the runner
   path was not used. Gate: `npm run verify`, green (1289 tests, 1283 pass, 0 fail, 6
-  skipped), no new npm script or CI job. Named test, failing with the route reverted: `kxm
+  skipped), no new npm script or CI job. Named test, failing with the route reverted: `kxmd
   workflow wait, gate signal, and role resume bind to the Runtime only for a run its store
   owns` (`test/core/commands-policy.test.ts`, extended from the `wait and signal` test
   below). `every mutating command under --dry-run leaves the workspace, state root, and hub
   untouched` (`test/core/cli-experience.test.ts`) now seeds the Runtime run its `role
   resume` case resumes, and failed on the sidecars until the lookup changed.
 
-- **`kxm workflow add --pick <global-id>` copies the global definition into the project
+- **`kxmd workflow add --pick <global-id>` copies the global definition into the project
   (2026-09-23).** In local scope the pick list offers the built-in templates and the global
   definitions, but only the templates carried their content as the pick's payload. Picking a
   global definition therefore skipped the copy and wrote the one-step `implementer` scaffold
   under the global's id, reporting success. Reproduced in an isolated sandbox: a global
-  `gdemo` from `--template spec-and-plan` arrived in `.kxm/workflows/gdemo.yaml` as the
+  `gdemo` from `--template spec-and-plan` arrived in `.kxmd/workflows/gdemo.yaml` as the
   scaffold. **Changed:** `cmdWorkflowAdd` (`cli/workflows.ts`) reads each listed global file
   with `parseWorkflowFile(gd.filePath)` and gives the pick that definition as its payload, so
   it is written the way a template is, with `--description` replacing its description. It
   reads the listed file rather than calling `getWorkflowDefinition(id)`, which only looks up
   `<id>.yaml` and would have left a `.yml` global with no payload, the same silent scaffold.
   A global file that no longer parses is not offered. The copy goes through the
-  `kxmWorkflowWriteIssues` loader check from the entry below, so a global in a shape the
+  `kxmdWorkflowWriteIssues` loader check from the entry below, so a global in a shape the
   project refuses exits 2 with `workflow_invalid` and writes nothing. **Gate:** existing
   `npm run verify`, green (1274 tests, 1268 pass, 0 fail, 6
   skipped), no new npm script or CI job. New named test
@@ -1005,32 +1041,32 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   payload it fails on the scaffold, and with a `<id>.yaml` lookup it fails because the `.yml`
   global is not offered. `docs/reference/cli-reference.md` now says what a pick writes.
   **Not done:** A global definition with a template's id is still not offered, so `--pick`
-  of that id writes the built-in template. `kxm role add --pick <global-role>` in local scope
+  of that id writes the built-in template. `kxmd role add --pick <global-role>` in local scope
   had the same bug, writing a global role as an empty `Role <id>`; fixed in the entry above.
 
-- **`kxm workflow add` writes a local workflow only if the project loader accepts it, and
+- **`kxmd workflow add` writes a local workflow only if the project loader accepts it, and
   only where that loader reads (2026-09-23).** A report that one `workflow add demo` left the
-  project refusing every `kxm run` (`/ must NOT have additional properties (id)`, `/steps/0
+  project refusing every `kxmd run` (`/ must NOT have additional properties (id)`, `/steps/0
   … (role)`, `… required property 'agent'`) was the fallback shipped through v0.7.92. #298
   replaced it and the three templates with valid definitions (v0.7.93), so the scaffold no
   longer reproduces. Four write paths still could: `--file` copied any document unchecked,
-  including that exact old shape; an add before `kxm init` left a partial `.kxm/` that made
+  including that exact old shape; an add before `kxmd init` left a partial `.kxmd/` that made
   `init` refuse with `project_definition_missing`; an add from a subdirectory wrote
-  `sub/.kxm/workflows/`, which no loader reads; and the `--scope local` pick list is the only
+  `sub/.kxmd/workflows/`, which no loader reads; and the `--scope local` pick list is the only
   path from a global definition into a project (see *Not done*). **Changed:** local scope
-  resolves the project with `discoverKxmProjectRoot` and refuses with `project_not_found`
-  outside one. Before writing, even under `--dry-run`, `kxmWorkflowWriteIssues`
+  resolves the project with `discoverKxmdProjectRoot` and refuses with `project_not_found`
+  outside one. Before writing, even under `--dry-run`, `kxmdWorkflowWriteIssues`
   (`project-config.ts`) runs the loader itself with the new document in place of any file of
-  that id: the same restricted YAML parser, `kxm.workflow.v1` schema, id and case-fold rules,
+  that id: the same restricted YAML parser, `kxmd.workflow.v1` schema, id and case-fold rules,
   and bundle validation. Any issue refuses with `workflow_invalid` and lists them, writing
   nothing. Because the replaced file is left out, `--overwrite` repairs a leftover from
   ≤v0.7.92. Emitting valid templates (already landed) and checking before writing are both
   kept: templates are valid by construction, and the brake covers `--file` and anything a
   later template gets wrong. The templates in `WORKFLOW_TEMPLATES` are the same objects for
   both scopes and validate; global scope is not checked because no loader reads
-  `~/.config/kxm/workflows/`. **Gate:** existing `npm run verify`, green (1273 tests, 1267
+  `~/.config/kxmd/workflows/`. **Gate:** existing `npm run verify`, green (1273 tests, 1267
   pass, 0 fail, 6 skipped), no new npm script or CI job. New named test `workflow add writes only what the project loader accepts, at the
-  project root, and loadKxmProject still loads` in `test/core/role-and-workflow-manager.test.ts`
+  project root, and loadKxmdProject still loads` in `test/core/role-and-workflow-manager.test.ts`
   fails with any one of these reverted: the loader check, the project-root write, the
   project requirement, or the replaced-file skip. The older `Role & Workflow CLI` test's
   local adds in a directory that is not a project moved to `--scope global`, and the template
@@ -1040,11 +1076,11 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   --pick <global-id>`) wrote the one-step scaffold under that id instead of the global
   content, because global candidates carried no payload; fixed in the entry above.
 
-- **`kxm peer inbox` reads the agent's open requests from the hub (2026-09-23; Still open
+- **`kxmd peer inbox` reads the agent's open requests from the hub (2026-09-23; Still open
   item (a) of the docs-audit follow-ups, after the #304 entry below).** The operator asked
   Claude to implement this directly, so the runner path (`just assign`, `just witness`, two
   critic PASS records, `just accept`) was not used and there is no assignment manifest,
-  witness receipt or acceptance record. `kxm_inbox` listed only a map its caller passed; the
+  witness receipt or acceptance record. `kxmd_inbox` listed only a map its caller passed; the
   CLI and the Pi extension passed none, so both answered `[]`, and the hub had no read route
   for an agent's open inbound requests. The hub now serves `GET /v1/agents/:id/inbox`
   (`requireAgent` on that id, `requireProjectAuth`, `expireMessages` first): the agent's
@@ -1052,14 +1088,14 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   moving no consumer cursor. `HubClient.listInbox()` reads it. Each surface now names its
   inbox source in the command context: the MCP server its event-fed map (`inbox`,
   reconciled as before), the CLI the hub (`hubInbox`), and the Pi extension neither, so
-  `kxm_inbox` refuses there rather than list requests Pi's `pending` queue will activate as
-  turns, or report an empty inbox. A durable CLI name (`KXM_AGENT_NAME=codex`) resumes its
-  agent id on registration, so `kxm peer inbox` lists what peers queued for it while it was
+  `kxmd_inbox` refuses there rather than list requests Pi's `pending` queue will activate as
+  turns, or report an empty inbox. A durable CLI name (`KXMD_AGENT_NAME=codex`) resumes its
+  agent id on registration, so `kxmd peer inbox` lists what peers queued for it while it was
   offline; the default `cli-<pid>` name is new on every call and its inbox is empty
   (documented, not refused). The CLI, tools, HTTP API and peer-messaging docs say so. No
   store schema change. Gate: `npm run verify`, green (1278 tests, 1272 pass, 0 fail, 6
   skipped), no new npm script or CI job. Named test, failing with the fix reverted (it read `[]`):
-  `kxm peer inbox lists a request queued for a durable CLI agent name`
+  `kxmd peer inbox lists a request queued for a durable CLI agent name`
   (`test/core/cli.test.ts`). `inbox reconciliation and reply handle terminal statuses and
   error branches` (`test/core/commands-policy.test.ts`) now pins the hub read and the
   no-source refusal instead of the empty result.
@@ -1071,11 +1107,11 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   two critic PASS records, `just accept`) was not used and there is no assignment
   manifest, witness receipt or acceptance record.
   **(1) Webhook replay.** The start and signal HMACs covered only the body: a captured
-  request replayed under a new `x-kxm-delivery-id` started a new run (or checkpointed a
+  request replayed under a new `x-kxmd-delivery-id` started a new run (or checkpointed a
   later wait with the same signal key, on any run), and a reused delivery id returned 200
-  with the existing run even when the body differed. KXM's own sender contract
-  (`kxm-webhook-v1`, `workflowWebhookHeaders` in `workflow.ts`) now signs the timestamp,
-  delivery id, definition, run and signal key with the body under `x-kxm-signature`, with a
+  with the existing run even when the body differed. KXMD's own sender contract
+  (`kxmd-webhook-v1`, `workflowWebhookHeaders` in `workflow.ts`) now signs the timestamp,
+  delivery id, definition, run and signal key with the body under `x-kxmd-signature`, with a
   300-second skew window. It is required for every `generic` start and every signal callback;
   a body-only signature there is refused (`webhook_signature_missing`), with no fallback.
   Jira and GitHub cannot sign more than the body, so for those sources the hub reads only
@@ -1083,29 +1119,29 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   id (`webhook_payload_replayed`). A reused delivery id with a different body is 409
   `webhook_delivery_conflict` on every source, and a duplicate start returns only
   `duplicate`, `runId` and `status`, not the run record. Senders moved in the same change:
-  `kxm workflow start`, `kxm gate signal`, `kxm gate github watch`,
+  `kxmd workflow start`, `kxmd gate signal`, `kxmd gate github watch`,
   `examples/workflow-signal.ts`, `scripts/smoke-multi-pi.mjs`; `docs/guides/webhook-workflows.md`
   documents the contract, and the pages that described the body-only contract, the Pi admin
   fallback and hop-0 agents (HTTP API, workflow definitions, glossary, trust model,
   configuration, tools, peer messaging, Pi workers, Pi quickstart, deploy, troubleshooting)
   describe the new behaviour. **(2) Admin-token
-  fallback.** With `KXM_AUTH_TOKEN` unset, the Pi extension registered with the persisted
+  fallback.** With `KXMD_AUTH_TOKEN` unset, the Pi extension registered with the persisted
   hub admin token, or the one hub auto-start had just resolved, and so did the CLI agent
-  surface (`kxm peer …` and the `kxm workflow` agent verbs, which Codex-style agents use).
-  Both now use `resolveAgentHubAuthToken`, as the MCP server does: `KXM_AUTH_TOKEN` or this
+  surface (`kxmd peer …` and the `kxmd workflow` agent verbs, which Codex-style agents use).
+  Both now use `resolveAgentHubAuthToken`, as the MCP server does: `KXMD_AUTH_TOKEN` or this
   project's saved project token, never the admin token. Pi reports a user-directed error and
   stays offline; the CLI exits 2 with `project_token_missing`. Operator surfaces
-  (`kxm dash`, Runtime presence and sync) keep `resolveClientHubAuthToken`. **(3) Hop
+  (`kxmd dash`, Runtime presence and sync) keep `resolveClientHubAuthToken`. **(3) Hop
   limit.** Agent tools always sent hop 0, so forwarding chains never reached
-  `hop_limit_reached`. `kxm_send` and `kxm_fanout` now send one hop past the inbound request
+  `hop_limit_reached`. `kxmd_send` and `kxmd_fanout` now send one hop past the inbound request
   the session is handling, under that chain's `maxHops`. For Pi that is the active inbound
   request; for the MCP server it is every open inbox request, taking the furthest one so an
   unrelated arrival cannot reset a loop. Explicit `hops`/`maxHops` remain hub-validated.
-  **(4)** The workflow prompt no longer tells agents to use `.kxm/config`, which the loader
-  refuses (`legacy_state_unsupported`). `kxm gate signal` and `kxm workflow wait` inside a
-  KXM project now route to the Runtime only when the project's Runtime store holds the run
+  **(4)** The workflow prompt no longer tells agents to use `.kxmd/config`, which the loader
+  refuses (`legacy_state_unsupported`). `kxmd gate signal` and `kxmd workflow wait` inside a
+  KXMD project now route to the Runtime only when the project's Runtime store holds the run
   id (`projectRuntimeOwnsRun`); hub and Runtime ids share the `run_` + 32-hex shape, so a
-  hub run id used to go to the Runtime and fail `run_unknown`. `kxm peer inbox` was left
+  hub run id used to go to the Runtime and fail `run_unknown`. `kxmd peer inbox` was left
   open here; the entry above fixes it. Gate: `npm run verify`, green (1277 tests, 1271 pass, 0 fail, 6
   skipped), no new npm script or CI job. Named tests,
   each failing with its fix reverted: `a captured workflow-start webhook cannot start a
@@ -1116,7 +1152,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   limit bounds a forwarding chain` (`test/core/extension.test.ts`); `MCP tools send one hop
   past the open inbound requests, so the hub hop limit bounds a forwarding chain`
   (`test/core/mcp.test.ts`); `cli agent commands never register with the persisted admin
-  token` (`test/core/cli.test.ts`, replacing the test that pinned the fallback); `kxm workflow
+  token` (`test/core/cli.test.ts`, replacing the test that pinned the fallback); `kxmd workflow
   wait and signal bind to the Runtime only for a run its store owns`
   (`test/core/commands-policy.test.ts`, replacing the id-shape test). The prompt wording is
   asserted in the existing Jira workflow test.
@@ -1133,12 +1169,12 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   vendor under another name, or from the aggregator's vendor segment (the roster policy's
   aliases), keeping `antigravity/gemini-*` as the decided Google route. The dev helper gets the
   same vendor-segment check for non-writer roles, and the long-lived worker — which had no
-  brake — checks its primary and every fallback before Pi starts, for `kxm agent worker` and a
-  direct `scripts/kxm-worker.mjs` launch alike. Four doc examples that launched refused workers
+  brake — checks its primary and every fallback before Pi starts, for `kxmd agent worker` and a
+  direct `scripts/kxmd-worker.mjs` launch alike. Four doc examples that launched refused workers
   (`docs/configuration.md`, `README.md`, the release smoke in `docs/operations.md`, the
   provenance reviewers) now use admitted non-native routes. No admitted
-  route changes outcome: every `.kxm/routes.yaml` and roster id validates as before on every
-  harness. **(6)** `kxm routing report` ranked a route with unmetered plus unknown attempts at
+  route changes outcome: every `.kxmd/routes.yaml` and roster id validates as before on every
+  harness. **(6)** `kxmd routing report` ranked a route with unmetered plus unknown attempts at
   `$0`, first; any unknown-cost attempt now keeps a route behind fully priced ones of equal
   quality, as `docs/contracts/routing.md` already promised. Left to the operator with options
   (Still open → *Routing and cost policy questions*): the Google route, the two Pi allowlists,
@@ -1153,93 +1189,93 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
 
 - **Claude plugin hooks, MCP auth, skills and first-workflow path (2026-09-23;
   PR #299 (stacked on #298), `e1b26f1`..`7b82b79`; operator decisions pending,
-  see Still open):** the plugin's two shell-form SessionStart hooks (`kxm session brief
-  --status`, `kxm memory brief`) exited 127 without `kxm` on `PATH`, ran whichever `kxm` was
-  on `PATH`, minted a 24-hour operator token and wrote `.kxm/state/session-brief.json` at
+  see Still open):** the plugin's two shell-form SessionStart hooks (`kxmd session brief
+  --status`, `kxmd memory brief`) exited 127 without `kxmd` on `PATH`, ran whichever `kxmd` was
+  on `PATH`, minted a 24-hour operator token and wrote `.kxmd/state/session-brief.json` at
   every session start, ignored `server_url`, and had no timeout. With a blank `auth_token`
   the MCP server resolved the persisted hub admin token and registered the agent in a
   project nobody had issued it a token for; its tool errors named no fix, a second session
   with the same agent name collided with the first, and a session registered only at its
   first tool call. The plugin README's tool table had drifted from the server. Nine
-  KontextMind knowledge-plane skills (`kxm-setup` among them) competed with the KXM command
+  KontextMind knowledge-plane skills (`kxmd-setup` among them) competed with the KXMD command
   skills, several top-level commands had no owning skill, and the command skills still said
-  the run engine had not landed. `kxm workflow add` wrote a scaffold and three templates
-  that failed `kxm.workflow.v1` (`role:` instead of `agent:`, a top-level `id`, a
+  the run engine had not landed. `kxmd workflow add` wrote a scaffold and three templates
+  that failed `kxmd.workflow.v1` (`role:` instead of `agent:`, a top-level `id`, a
   `verify-gate` no project defines, gate failures on `failed`), so a first workflow broke
-  `kxm run` for the whole project; the loader accepted a gate step that routes failures
-  only on `failed`, which can never settle; `kxm run` said no steps execute until the run
-  engine lands; `kxm runs drive` dropped the handoff reason from `run_handoff_required`;
-  and `kxm suggest` recommended skills that do not ship. **Changed:** one exec-form hook,
+  `kxmd run` for the whole project; the loader accepted a gate step that routes failures
+  only on `failed`, which can never settle; `kxmd run` said no steps execute until the run
+  engine lands; `kxmd runs drive` dropped the handoff reason from `run_handoff_required`;
+  and `kxmd suggest` recommended skills that do not ship. **Changed:** one exec-form hook,
   `node ${CLAUDE_PLUGIN_ROOT}/dist/claude-hook.js session-start` (5 s timeout, new
   generated artifact and import-boundary surface), reads only the project Claude Code
-  opened, prints nothing outside a KXM project, writes nothing, mints no token, spawns
+  opened, prints nothing outside a KXMD project, writes nothing, mints no token, spawns
   nothing and always exits 0; its context is at most 1,500 characters of status (hub state
   at `server_url`, up to three of this project's active runs, the open-request count for
   this agent, user-directed fixes) followed by the unmodified memory brief.
   `loadLocalMeshSnapshot` gains a scope and a busy timeout and, when scoped, opens only
-  this project's run store. `resolveAgentHubAuthToken` (`hub-env.ts`) returns `KXM_AUTH_TOKEN` or this
+  this project's run store. `resolveAgentHubAuthToken` (`hub-env.ts`) returns `KXMD_AUTH_TOKEN` or this
   project's saved token, never the admin token; with neither, the MCP server refuses
-  before contacting the hub. Tool errors name the fix (`kxm hub start` or
-  `/plugin configure kxm@kxm` for an unreachable hub, the project token for
+  before contacting the hub. Tool errors name the fix (`kxmd hub start` or
+  `/plugin configure kxmd@kxmd` for an unreachable hub, the project token for
   `invalid_auth`, the shared `sessionTokenFixHint` for `session_token_invalid`); a second
-  session registers once as `<name>-<pid>`; in a KXM project with a project token and a
-  policy allowing `kxm_inbox` and `kxm_reply` the server registers after the handshake and
+  session registers once as `<name>-<pid>`; in a KXMD project with a project token and a
+  policy allowing `kxmd_inbox` and `kxmd_reply` the server registers after the handshake and
   leaves the hub when stdin closes. The README is rewritten, and a test pins its
   `## MCP tools` rows to `tools/list`. `skill-suite.json` declares all 29 skills (13
   command, 7 browser, 9 knowledge plane) and gives each of the 34 registered top-level
-  commands exactly one owner; `kxm-setup` is renamed `kxm-mind-setup` with no alias; the
+  commands exactly one owner; `kxmd-setup` is renamed `kxmd-mind-setup` with no alias; the
   knowledge-plane descriptions trigger only when the user names KontextMind;
-  `kxm-project-setup` teaches init through a trust-reviewed first workflow to a simulated,
-  receipt-verified run. `kxm workflow add --template
+  `kxmd-project-setup` teaches init through a trust-reviewed first workflow to a simulated,
+  receipt-verified run. `kxmd workflow add --template
   implement-and-verify|dual-critic-review|spec-and-plan` and the scaffold write valid
-  definitions that use only what `kxm init` creates; the loader refuses a gate step that
+  definitions that use only what `kxmd init` creates; the loader refuses a gate step that
   declares an outcome it never produces while leaving a produced one undeclared
-  (`gate_outcome_impossible`); `kxm run` prints the simulated drive and cancel commands;
+  (`gate_outcome_impossible`); `kxmd run` prints the simulated drive and cancel commands;
   drive refusals carry `(handoff reason …; field …; detail …)`, each capped at 200
-  characters; top-level help names KXM; `kxm init` text lists each issue; `kxm suggest`
-  recommends only KXM command skills; `.kxm/workflows/default.yaml`, the example project
+  characters; top-level help names KXMD; `kxmd init` text lists each issue; `kxmd suggest`
+  recommends only KXMD command skills; `.kxmd/workflows/default.yaml`, the example project
   and the unsupported-gate fixture route gate failures on `implementation-failure`.
   **Gate:** existing `npm run verify`, no new npm script or CI job. New named tests:
   `claude hook runs from a copied plugin directory without the repo root`, `claude
-  session-start hook is silent and writes nothing outside a KXM project`, `claude
+  session-start hook is silent and writes nothing outside a KXMD project`, `claude
   session-start status sections stay within 1500 chars and never contain a session
   token`, `claude session-start hook probes the plugin server_url option`, `claude
   session-start context omits other projects runs and requests`, `claude session-start
   hook asks the user to clear an expired session token file`, `claude session-start hook
-  asks the user to fix an invalid KXM_SESSION_TOKEN in the launch environment` and `plugin
+  asks the user to fix an invalid KXMD_SESSION_TOKEN in the launch environment` and `plugin
   hooks use exec form under CLAUDE_PLUGIN_ROOT with bounded timeouts` in
   `test/core/claude-plugin-hooks.test.ts`; `isolated MCP spawn env points project dir,
   state, user config and hub URL at throwaway locations`, `every test that spawns
   dist/mcp-server.js uses the isolated spawn helper`, `MCP server never registers with the
   persisted admin token`, `MCP tool call asks the user to start the hub when it is
   unreachable`, `MCP policy error for an expired disk token asks the user to clear it and
-  never mentions --issue`, `MCP policy error for an invalid KXM_SESSION_TOKEN asks the user
+  never mentions --issue`, `MCP policy error for an invalid KXMD_SESSION_TOKEN asks the user
   to fix the launch environment`, `second MCP session with the same agent name registers
-  with a pid suffix`, `MCP server registers with the hub before any tool call in a KXM
-  project` and `MCP instructions point at kxm_context and stay under 800 characters` in
+  with a pid suffix`, `MCP server registers with the hub before any tool call in a KXMD
+  project` and `MCP instructions point at kxmd_context and stay under 800 characters` in
   `test/core/mcp.test.ts`; `resolveAgentHubAuthToken never returns the persisted admin
   token` in `test/core/hub-env.test.ts`; `the MCP server publishes AGENT_COMMANDS plus
   exactly the hook-only tools` in `test/core/commands-drift.test.ts`; `plugin README tool
   table lists every tool the bundled MCP server publishes` in
   `test/core/claude-plugin-docs.test.ts`; `every bundled SKILL.md frontmatter parses as
-  strict YAML` in `test/core/skill-suite.test.ts`; `kxm run prints the simulated drive
-  command for the created run` and `kxm top-level help names the product KXM` in
+  strict YAML` in `test/core/skill-suite.test.ts`; `kxmd run prints the simulated drive
+  command for the created run` and `kxmd top-level help names the product KXMD` in
   `test/core/cli.test.ts`; `runs drive surfaces handoff field and detail on
   run_handoff_required` in `test/core/runtime-supervisor.test.ts`; and `suggest recommends
-  only KXM command skills shipped in plugins/kxm/skills` and `workflow add templates
+  only KXMD command skills shipped in plugins/kxmd/skills` and `workflow add templates
   validate and plan a run, and a gate outcome the step can never produce is refused` in
-  `test/core/cli-experience.test.ts`. Modified: `every registered top-level kxm command is
+  `test/core/cli-experience.test.ts`. Modified: `every registered top-level kxmd command is
   owned by exactly one bundled skill` (was the fixed 30-command list) and the skill-suite
   declaration, name and mirror checks; `role and memory skill commands correspond to
-  registered CLI subcommands` and `SKILL.md files teach kxm peer and workflow commands with
+  registered CLI subcommands` and `SKILL.md files teach kxmd peer and workflow commands with
   zero mesh_ or MCP-only instructions` (`commands-policy.test.ts`: loop-registered routes,
   `session brief` only under Operator steps); `E5b: gate - brief returns the exact same
   facts from CLI, Pi extension, and Claude hook` (the bundled hook); `bundled MCP server
   initializes and publishes the mesh tool catalog` (isolated spawn); and the docs-copy
-  scan, which now covers every Markdown file under `plugins/kxm/skills`. Zero schema
+  scan, which now covers every Markdown file under `plugins/kxmd/skills`. Zero schema
   change: no schema file, SQLite table, column or store version; `plugin.json` changes its
   hook and `userConfig` descriptions only. **Not done here:** the `PostToolUseFailure`
-  failure-journal hook tool (`kxm_hook_tool_failure`) was dropped, because its live
+  failure-journal hook tool (`kxmd_hook_tool_failure`) was dropped, because its live
   witness (A0) needs a logged-in, isolated Claude config; the plugin version pin stays
   0.7.1, so existing installs keep the cached plugin until the documented uninstall and
   reinstall (D-2); the nine KontextMind knowledge-plane skills are kept and rescoped, and
@@ -1247,23 +1283,23 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   about 2,072 tokens; and the drive-time gate check in `engine.ts` still says "declare
   implementation-failure or failed", and on an `expect: fail` gate step it still requires
   `implementation-failure` or `failed`, which that step never produces, where the loader
-  asks for `passed` and `repro-missing`. The `default` workflow `kxm init` writes still
+  asks for `passed` and `repro-missing`. The `default` workflow `kxmd init` writes still
   sets `limits.maxAgentTimeMs` and is handed off at drive time, so the first-workflow path
   goes through `workflow add --template`.
 
-- **`kxm improve` and `kxm routing report` resolve Runtime attempts from the event log;
+- **`kxmd improve` and `kxmd routing report` resolve Runtime attempts from the event log;
   coded-repeat candidates need a repeated ask; promotion reports readiness only
   (2026-09-23; PR #298 slice 4, `bee1fac`; the operator decisions it implements are
-  pending, see Still open):** `kxm improve` read only `.kxm/logs/telemetry.jsonl`, whose one
+  pending, see Still open):** `kxmd improve` read only `.kxmd/logs/telemetry.jsonl`, whose one
   writer is the CLI worker envelope, so it never saw a Runtime agent step, and
-  `kxm routing report` had the same single input. On engine records it could not group
+  `kxmd routing report` had the same single input. On engine records it could not group
   across runs either: the workflow key fell back to the run id; the prompt key was
   `rolePromptSha256`, which an engine record could not carry because the routing parser
   refuses any `providerMetadata` key containing `prompt`, `body`, `content` or `message`;
   and none of the 27 engine records in the operator's store had a `finalOutcome`, so every
   pass rate was 0. `evaluatePromotionPolicy` could return `authorized: true` under
   `critic_quorum` or `auto_threshold`, the `improvement.*` settings were accepted by
-  `kxm config` and never read, and `--target` was accepted and never applied.
+  `kxmd config` and never read, and `--target` was accepted and never applied.
   **Changed:** new `improve-sources.ts` reads the current checkout's Runtime event store
   (`<state>/runtime/projects/<key>/run-events.db`) read-only — one `SELECT` over `events`,
   never the runs table, the run plans or the prompt sidecar, never a write or a migration —
@@ -1285,11 +1321,11 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   Promotion is `promotion[]` readiness per candidate (`readyForReview`, `reason`);
   `PromotionDecision` and its `authorized` field are gone and no policy authorizes.
   Workflow-step candidates propose a `kind: gate` step plus a `gates.yaml` hunk with a
-  placeholder command; skill candidates are labelled consolidation. `kxm routing report`
+  placeholder command; skill candidates are labelled consolidation. `kxmd routing report`
   without `--file` reads the same sources and adds `sources` to its JSON. `--target` is
-  removed, and `kxm workflow record` gained `--stage-id`, the ten categories and an
+  removed, and `kxmd workflow record` gained `--stage-id`, the ten categories and an
   optional area. **Gate:** existing `npm run verify`, no new npm script or CI job, and one
-  new named test, `kxm improve report resolves Runtime-settled attempts from the event log
+  new named test, `kxmd improve report resolves Runtime-settled attempts from the event log
   and flags only same-ask cross-run repeats` in `test/core/improve.test.ts` (five driven
   runs read through the real CLI: two with the same ask, one simulated, one reworked inside
   the run, one with a different objective, plus a telemetry copy of an engine attempt).
@@ -1300,8 +1336,8 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   overrides` (`cli-experience.test.ts`, normalization) and `CLI subcommands and options parse
   thoroughly in dry-run mode` (`commands-policy.test.ts`, `--stage-id` and the
   three-positional form). Zero schema change: no schema file, SQLite table, column or store
-  version; `kxm.candidate.v1` is unchanged (cost 0 still means unknown, and the report
-  exposes `costSamples`), and `kxm.improvement-report.v2` gains additive fields only.
+  version; `kxmd.candidate.v1` is unchanged (cost 0 still means unknown, and the report
+  exposes `costSamples`), and `kxmd.improvement-report.v2` gains additive fields only.
   **Not done here:** no backfill of engine records written before this change (they resolve
   outcomes but group per run, so they never become candidates); that slice covered one
   checkout because `projectRuntimeKey` is realpath based (no `--project-root`). Registered
@@ -1309,7 +1345,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   tree. The routing report's ranking code is untouched, its rework
   column still reads `transitions`, which engine records never set, and its text output
   does not list the sources (JSON only); `critic_quorum` readiness is never met from the
-  CLI because `kxm improve` passes no critic receipts; the session-brief and local-snapshot
+  CLI because `kxmd improve` passes no critic receipts; the session-brief and local-snapshot
   spend readers read `telemetry.jsonl` from the state directory while the writer writes the
   logs directory (`session-work.ts`, `local-snapshot.ts`); `routing.shadowExecution`,
   `routing.circuitBreaker` and `telemetry.federated` stay unconsumed; the
@@ -1325,7 +1361,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   workflow or ask identity and no outcome, with `agentRole` present only when a producer
   supplied it. **Changed:** every engine routing record carries four engine-reserved
   `providerMetadata` keys, written last so a producer key of the same name is dropped:
-  `workflowId`, `askSha256` (`kxmStepAskSha256` over workflow, step, kind, agent,
+  `workflowId`, `askSha256` (`kxmdStepAskSha256` over workflow, step, kind, agent,
   instructions, outcomes and required-evidence keys, so it is equal across runs and
   independent of the run, attempt, objective, model and context), `objectiveSha256` (the
   run's accepted prompt digest; the prompt text is not read) and `stepWrites`. Producer
@@ -1334,7 +1370,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   edge) or `failed` (a producer error, an undeclared outcome or a failing terminal); a
   forward edge or a completed terminal stays undecided, and acceptance is resolved from the
   event log by its readers (slice 4). New `dispatch-context.ts`: before the dispatch
-  transaction, and only when `.kxm/memory/*.md` or `.kxm/skills/promoted/` exists, the
+  transaction, and only when `.kxmd/memory/*.md` or `.kxmd/skills/promoted/` exists, the
   Runtime runs `git --no-optional-locks status` over those paths (5 s timeout, no inherited
   `GIT_*` variables) and loads active authored memory in project or operator scope plus
   hash-verified promoted skills, only when they are tracked and clean at HEAD and the
@@ -1366,10 +1402,10 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
 
 - **Journal entries carry stage provenance, the improvement report ranks redacted cross-run
   signals, retrospectives refresh, and recall ranks by relevance (2026-09-23; PR #298
-  slice 2, `4ecc2dd`):** the shared `kxm_workflow_record` schema offered 5 of the hub's 10
+  slice 2, `4ecc2dd`):** the shared `kxmd_workflow_record` schema offered 5 of the hub's 10
   categories, required an area and had no `stageId`, so MCP, Pi and CLI callers could not
   bind an entry to its stage; the hub stamped every stage-bound entry with `attempts + 1`,
-  which is wrong for a finished stage; `kxm_improvement_report` ranked entries inside one
+  which is wrong for a finished stage; `kxmd_improvement_report` ranked entries inside one
   area by severity alone; retrospectives counted every category's evidence class as a
   recurring error class and never re-exported after a late entry or a promotion; a
   promotion published to the run id instead of its project; recall was a substring match
@@ -1395,7 +1431,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   per-item `relevance`. The two context log events carry `taskChars`/`taskTokens` and
   `queryChars`/`queryTokens` instead of text. The hub coordinator prompt names the ten
   categories and asks for `stageId`. **Gate:** existing `npm run verify`, no new npm script
-  or CI job, and one new named test, `kxm_workflow_record binds stage provenance and the
+  or CI job, and one new named test, `kxmd_workflow_record binds stage provenance and the
   stage's area end to end, and hub-authored entries carry it too` in
   `test/core/journal-evolution.test.ts`. Modified: `improvement reports group and
   prioritize learning evidence` (`workflow.test.ts`, signals), `retrospective export is
@@ -1403,7 +1439,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   webhooks start durable workflows, deduplicate retries, journal learning, and enforce
   gates` and `a coordinator that settles before passing checkpoints fails the run and
   records an error` (`hub-api.test.ts`: signals, stage provenance, retrospective refresh),
-  and `Pi extension kxm_* tools expose the context API with project isolation`
+  and `Pi extension kxmd_* tools expose the context API with project isolation`
   (`context-surfaces.test.ts`: recall relevance and size-only logs). Zero schema change.
   **Not done here:** stage stamping is tested for checkpoint and premature settlement only
   (the signal, wait-timeout, degradation and prompt-expiry sites are untested); signals see
@@ -1443,7 +1479,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   hash` (`e5-memory-floor.test.ts`), `validateContextPacketContents fails closed on
   cross-project and unrequested kinds` (`context.test.ts`) and `context items cannot
   smuggle control-plane fields` (`context-authority.test.ts`). Zero schema change:
-  `kxm.context-packet.v2` (the formal packet) and every store are untouched. **Not done
+  `kxmd.context-packet.v2` (the formal packet) and every store are untouched. **Not done
   here:** the hub recall route (slice 2) and Runtime dispatch (slice 3); no semantic,
   embedding or model relevance.
 
@@ -1462,7 +1498,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   already refuses an identity it did not verify (`requireAgent(request, expectedId)`, the
   `*_mismatch` codes), and no first-party client sends the field. `StateChangeProposal`
   carries an explicit `origin` and the provider fails closed on anything else. The
-  `kxm_promote` tool schema now offers only `evidence`/`hypothesis`, because the MCP and CLI
+  `kxmd_promote` tool schema now offers only `evidence`/`hypothesis`, because the MCP and CLI
   paths register before calling and so always propose as agents. Sweep: that `startsWith` was
   the only origin inferred from an id. Authored memory takes its origin from Git-tracked files,
   which are reviewed content, not a caller. **Not addressed:** a process holding the admin
@@ -1485,7 +1521,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   token and refreshed its cache), `auth token`, and `ssh run|file|close` all acted.
   `task run` is the instructive one: `run` honoured the flag, exited 0 with its plan, and
   `task run` took the 0 as success and marked the task `in_progress`. The audit found four
-  more: `role resume` on a local workflow run wrote `kxm.db`, `context wiki-compile --out`
+  more: `role resume` on a local workflow run wrote `kxmd.db`, `context wiki-compile --out`
   wrote its pages, `update --dry-run` refreshed the update cache, and
   `runs status|list|receipt` would start the Runtime supervisor to answer.
   **Fixed:** each writer takes `dryRun` and returns what it would have done without
@@ -1499,26 +1535,26 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   attach under `--dry-run`, and refuse with `dry_run_unsupported` (exit 2) when no
   supervisor is up. One write hid below the commands: a plain read-only open of a WAL
   store creates `-wal`/`-shm` sidecars and leaves them, so `session brief` and a
-  `role resume` preview dirtied `.kxm/state` by reading it. The local snapshot, the
+  `role resume` preview dirtied `.kxmd/state` by reading it. The local snapshot, the
   workflow-run reader and that preview now open through `openReadOnlyDatabase`, which
   opens `immutable` when no `-wal` exists (the main file then holds every committed page)
   and reads through the sidecars when one does.
   **Brake:** `DRY_RUN_COMMANDS` in `cli.ts` is the one list of commands that answer
   `--dry-run`; a `preAction` hook refuses every other command with `dry_run_unsupported`
   before its action runs, so a new command that forgets the flag fails closed instead of
-  mutating. Today it refuses only the interactive `kxm models` screen.
+  mutating. Today it refuses only the interactive `kxmd models` screen.
   **Gate:** `every mutating command under --dry-run leaves the workspace, state root, and
   hub untouched` in `test/core/cli-experience.test.ts` seeds a committed project, a role, a
   global workflow, a tracked task, a skill with passing evaluations, a WAL hub store holding
   a waiting workflow run, and a verified backup; digests every path under the sandbox
-  (project, `KXM_STATE_HOME`, `KXM_USER_CONFIG_DIR`, telemetry and XDG roots); runs 30
+  (project, `KXMD_STATE_HOME`, `KXMD_USER_CONFIG_DIR`, telemetry and XDG roots); runs 30
   mutating invocations with `--dry-run` against a recording stub hub plus the two
   refusals; and asserts no path changed, the hub saw only reads, and no supervisor is
   running. Mutation-checked: it fails on `main` at the first command, and with the fix in
   place, reverting only the `config set` write guard, only the session-brief cache guard,
-  or only `openReadOnlyDatabase`'s immutable open fails it on the exact paths written. Found in passing, not fixed here: `kxm workflow add`'s default template is not a
+  or only `openReadOnlyDatabase`'s immutable open fails it on the exact paths written. Found in passing, not fixed here: `kxmd workflow add`'s default template is not a
   valid project workflow (`id` and `role` are rejected), so one local `workflow add` makes
-  the project loader refuse every `kxm run` until the file is removed.
+  the project loader refuse every `kxmd run` until the file is removed.
 
 - **S0: plan authority reconciled, and the queue replaced the two competing
   “first product” sequences (2026-09-20; design record
@@ -1531,8 +1567,8 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   the per-tenant hosting draft keeps the boundary and the storage rationale and **loses
   its own slice sequence**.
   What got cut, including from work in flight: the hub-side browser-authentication
-  subsystem, five `kxm hub auth` verbs, viewer/admin credential kinds and
-  `kxm hub footprint` are deleted from the plan, because the portal and Authentik already
+  subsystem, five `kxmd hub auth` verbs, viewer/admin credential kinds and
+  `kxmd hub footprint` are deleted from the plan, because the portal and Authentik already
   own that boundary — a hub-side copy would have added a credential lifecycle to the
   critical path for no new capability. The KB’s staged hub-side JWT verification and
   token broker are **rejected, not deferred**, with the technical reasons kept (unsigned
@@ -1553,7 +1589,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   stale Google line named a CLI route the current decision had already superseded, which
   is what duplication does. It now states the invariants (native harness when installed
   **and** logged in; fail closed rather than silently billing another vendor;
-  `kxm harness list` and Tracking are the authorities) and points for the mutable list,
+  `kxmd harness list` and Tracking are the authorities) and points for the mutable list,
   keeping the reviewed exceptions visible without granting eligibility. Deliberate
   deviation from the design record, recorded rather than hidden: the pass also proposed
   making the emitter own the whole session-brief prefix. The drift was the **copy**, so
@@ -1569,25 +1605,25 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   [plan-per-tenant-hosting.md](plan-per-tenant-hosting.md)):** one tenant is one box — one
   hub, one Runtime, one state set, no tenant table and no hub user accounts — and the
   documented topology keeps hub and supervisor loopback-only with the tenant's proxy owning
-  TLS and browser sessions. KXM ships the proxy **contract** (strip client identity,
+  TLS and browser sessions. KXMD ships the proxy **contract** (strip client identity,
   agent, caller and `Authorization` before injecting validated values; never inject the hub
   admin token per user; publish no hub port; keep machine credentials server-side in the
   portal) and explicitly no generated proxy config, because a generated config reads as
   authoritative while one missing directive silently re-opens header forgery.
-  The backup section previously described stopping the hub and copying `kxm.db`. That is a
+  The backup section previously described stopping the hub and copying `kxmd.db`. That is a
   **hub-only** backup, and my own rewrites of it were wrong twice before they were right:
   first "two roots", then "four", then a single `$X` that conflated the **fixed** checkout
   tree with the **relocatable** workspace directories. A tenant has **six** roots, and two of
-  them are easy to mistake for one. `$R/.kxm` is fixed to the checkout and holds the project
+  them are easy to mistake for one. `$R/.kxmd` is fixed to the checkout and holds the project
   definition — project/config/agents/workflows/gates/roles/role-hosts/producers/roster/
   routes/prices/repo/template-provenance — plus goals, tasks, memory, candidates and skills;
-  `$D` is the workspace directories root (`--workspace` or `KXM_WORKSPACE_DIR`, else
-  `$R/.kxm`) yielding `config/`, `logs/`, `assets/`, `state/`; `--workspace` derives all four
+  `$D` is the workspace directories root (`--workspace` or `KXMD_WORKSPACE_DIR`, else
+  `$R/.kxmd`) yielding `config/`, `logs/`, `assets/`, `state/`; `--workspace` derives all four
   while **ignoring** the per-directory variables, and relocating `$D` is not the same as
-  relocating one target — `KXM_STATE_DIR` alone leaves `$D` at its default and moves only
-  `$W`; `$S` is `KXM_STATE_DIR` when set, else `$D/state`
+  relocating one target — `KXMD_STATE_DIR` alone leaves `$D` at its default and moves only
+  `$W`; `$S` is `KXMD_STATE_DIR` when set, else `$D/state`
   (and `--workspace` derives it, ignoring that variable); `$S` is host-local
-  `KXM_STATE_HOME`, which must be **absolute** — a relative value is rejected outright,
+  `KXMD_STATE_HOME`, which must be **absolute** — a relative value is rejected outright,
   while a relative `XDG_STATE_HOME`/`LOCALAPPDATA` **base** falls back silently, so an
   env-derived path can quietly name the default location instead`$S` carries `runtime/registry.db` (whose **registry rows** hold the supervisor
   identity and claim — there is no `supervisor.json`), per-project `run-events.db` with a
@@ -1595,7 +1631,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   `projects/<hash>/repository-bindings.json`, `update.yaml`, and the hub binding/env records;
   `$C` is user configuration; and `$T` is **federated telemetry**, resolved from an explicit
   directory joined with `telemetry/`, else `XDG_CONFIG_HOME`/`HOME` — **not**
-  `KXM_USER_CONFIG_DIR`, so it can sit outside `$C` — and with **no production caller
+  `KXMD_USER_CONFIG_DIR`, so it can sit outside `$C` — and with **no production caller
   today**, so its absence is the normal state rather than evidence of an opt-out; local
   accounting is a different file, in `$D/logs`. The trap worth naming for an operator:
   relocating the workspace does **not** relocate `$R`, so a backup of `$D` alone silently
@@ -1607,12 +1643,12 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   concrete: read back a run, its drive receipt, and confirm prompt text survives. Routine
   unattended recovery remains **not** claimed — automated store discovery is a tracked
   post-MVP item.
-  `kxm hub bind` gained the client-side mirror of the rule the hub already enforced on its own
+  `kxmd hub bind` gained the client-side mirror of the rule the hub already enforced on its own
   listener: a **remote** URL with no resolvable credential is refused
   (`hub_bind_unauthenticated`) instead of being stored and failing later like a network fault;
   the refusal carries `nextAction` and the same hint string in both the JSON payload and the
   prose line, because a machine-readable refusal that explains itself only in prose is
-  debugged by reading source. `kxm hub view` and the session brief now label the binding
+  debugged by reading source. `kxmd hub view` and the session brief now label the binding
   `loopback` or `remote` — a trust distinction that was previously invisible — with
   `localhost`/`127.0.0.1`/`::1`/`*.localhost` loopback and `0.0.0.0`, LAN and hostnames
   remote.
@@ -1622,7 +1658,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   project and an override URL alone no longer unlocks it; a malformed `hub-env.json` threw
   `HubEnvError` past the command and printed neither payload nor prose, and is now a
   readable `hub_credential_unreadable` refusal that confirms nothing was written; and
-  `hub view` labelled the *stored binding* while `KXM_SERVER_URL` sent the request somewhere
+  `hub view` labelled the *stored binding* while `KXMD_SERVER_URL` sent the request somewhere
   else, so it now labels the effective URL with `source: "env"` — and the session brief's
   text and widget surfaces carry `/remote`, because a distinction that exists only in JSON
   is a distinction nobody reads. The second round then caught a **regression my own fix
@@ -1648,17 +1684,17 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   rewrite had dropped `roster.yaml`, `routes.yaml` and `prices.yaml`, which are the route
   and price authorities — a tenant restored without them comes back with different
   admission and cost behaviour and reports itself healthy; and the federated telemetry row
-  invented path resolution (`KXM_USER_TELEMETRY_DIR`, a fallback to local
+  invented path resolution (`KXMD_USER_TELEMETRY_DIR`, a fallback to local
   `logs/telemetry.jsonl`) that the exporter does not implement. Telemetry therefore got its
   **own root** (`$T`), resolved from an explicit global directory else
-  `XDG_CONFIG_HOME`/`HOME` — **not** from `KXM_USER_CONFIG_DIR`, so it can sit outside
-  `$C` — with its no-production-caller status stated, and `KXM_WORKSPACE_DIR` was added as
+  `XDG_CONFIG_HOME`/`HOME` — **not** from `KXMD_USER_CONFIG_DIR`, so it can sit outside
+  `$C` — with its no-production-caller status stated, and `KXMD_WORKSPACE_DIR` was added as
   the override that relocates the workspace directories **but not the fixed checkout tree**.
   Final count: **six** roots (`$R`, `$D`, `$W`, `$S`, `$C`, `$T`), and the wording is
   "snapshots replace the database copies, not the file copy", which is exactly what
   `VACUUM INTO` can and cannot do. The
   same round narrowed my claim that "loopback never consults a credential": true of the
-  bind guard, false of `kxm peer list` and every other path that calls
+  bind guard, false of `kxmd peer list` and every other path that calls
   `resolveClientHubAuthToken` — a scoped claim is checkable, an unscoped one is the same
   overstatement from a different sentence.
 
@@ -1752,7 +1788,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
     /dev/stdin`, which a reviewer used to run a preload through the real `witness` recipe.
     That is the point of "explicit": the gate is about a file nobody chose.
     Explicitly **out of scope**, because it is an operator trust decision rather than a
-    gate: an inherited `NODE_OPTIONS`, `PATH`, `KXM_*` or `JUST_DOTENV_COMMAND` in the
+    gate: an inherited `NODE_OPTIONS`, `PATH`, `KXMD_*` or `JUST_DOTENV_COMMAND` in the
     parent environment, and whatever a reviewed helper script chooses to do.
   - The smoke recipe is pinned to the command it advertises, not merely to its name.
   **Not done here:** `observe --record-dir` is a real `assignment-run.mjs` subcommand
@@ -1766,9 +1802,9 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
 - **Runtime intake contract: coordinator identity, idempotent ingress and the
   pause rule (unified plan M1 + M6, the durable half of M2; 2026-09-18):** the
   first slice of the proposed M0/M1/M6 product path, at the contract layer only.
-  `plugins/kxm/src/intake.ts` owns the policy; the Runtime store remains the only
-  writer. New schemas `kxm.coordinator.v1` and `kxm.intake-message.v1`
-  (`schemas/`, both wired into `KxmSchemaRegistry` and revalidated on read);
+  `plugins/kxmd/src/intake.ts` owns the policy; the Runtime store remains the only
+  writer. New schemas `kxmd.coordinator.v1` and `kxmd.intake-message.v1`
+  (`schemas/`, both wired into `KxmdSchemaRegistry` and revalidated on read);
   event-store schema **4 → 5** adds `coordinators`, `intake_messages` and
   `project_controls` with a stepwise migration, and the backup/restore ceiling in
   `database.ts` moved with it. Rules now enforced by code and tests:
@@ -1811,7 +1847,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   `effects`/`allow`/`deny` are stored as sorted deduplicated sets so an equivalent
   ceiling no longer masquerades as a rebind; (f) relabelling a stored row's
   classification on a duplicate is refused (`intake_classification_conflict`);
-  (g) `KxmRuntimeContext` carries the **real** loaded `configRevision`, replacing
+  (g) `KxmdRuntimeContext` carries the **real** loaded `configRevision`, replacing
   the invented hash of project root and runtime id; (h) read-time drift checks now
   compare every duplicated column plus the `schema` column; (i) dispatch order is
   Runtime arrival order (`rowid`), so a backdated `now` cannot jump the queue;
@@ -1891,7 +1927,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   tests were load-bearing for the wrong claim: the 601-row drain passed with the
   1,000-page cap put back, the sequential `created: false` assertions never lost an
   insert, the reordered-ceiling test passed with normalisation removed from
-  `kxmCeilingHash` because binding normalises its inputs first, and the busy test
+  `kxmdCeilingHash` because binding normalises its inputs first, and the busy test
   waited out its own deadline so it passed whether or not success cleared the
   backoff. Each is replaced by one that fails when its fix is reverted (verified by
   reverting each of the five and watching the matching test go red), plus named
@@ -1973,7 +2009,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   red for no product reason (observed 2026-09-17; passes in isolation in 4.0 s).
   The correction is the seam the B3 design implied: budgets still measure from the
   log-derived `runningSince`, and only the other side of that subtraction — "what
-  time is it now" — became injectable through `openKxmRuntimeContext({ budgetClock })`. It is honoured **only** with `KXM_DETERMINISTIC_TEST_CLOCK=1`, is never
+  time is it now" — became injectable through `openKxmdRuntimeContext({ budgetClock })`. It is honoured **only** with `KXMD_DETERMINISTIC_TEST_CLOCK=1`, is never
   consulted for event timestamps, and the supervisor passes no clock, so no
   production path can postpone a cancellation by feeding the engine a stale time.
   Three assertions now pin the behaviour with no sleeps racing each other:
@@ -1986,14 +2022,14 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   elapsedMs >= 40 }`, and a receipt with `overrun: true`;
   (3) a brake case: with the seam unarmed, an injected frozen clock cannot save a
   run from a real 25 ms budget. Witness: `npm run verify` green — 1217 tests,
-  1211 pass, 0 fail, 6 skipped — with `plugins/kxm/dist` rebuilt so
+  1211 pass, 0 fail, 6 skipped — with `plugins/kxmd/dist` rebuilt so
   `check:generated` is current. No budget bound, default or production behaviour
   changed; the plan's own instruction held — determinism, not a bigger number.
 
 - **Release version surfaces include workspace packages (2026-09-17):** landing
   `packages/core/tui` in #242 made the release pipeline fail on every merged PR.
   `scripts/check-versions.mjs` (the gate) already scanned `packages/**` and so
-  demanded a surface that `scripts/kxm-bump-version.mjs` (the writer) never
+  demanded a surface that `scripts/kxmd-bump-version.mjs` (the writer) never
   touched: the Release job bumped the tag version into the root/plugin surfaces,
   then its own `validate:ci` step tripped over
   `packages/core/tui must share the repository version — '0.7.1' !== '0.7.41'`.
@@ -2013,10 +2049,10 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   `npm run verify` green. Releases v0.7.41/v0.7.42 are not re-cut here — no tag
   or registry operation was performed.
 
-- **A refused `kxm hub start` no longer mints credentials (2026-09-17):**
+- **A refused `kxmd hub start` no longer mints credentials (2026-09-17):**
   `resolveCredentials()` ran at module load, so on a machine whose
   `hub-env.json` held no `authToken` the wrapper generated and persisted a fresh
-  admin token and *only then* refused with "KXM hub is already managed by PID
+  admin token and *only then* refused with "KXMD hub is already managed by PID
   <n>" — leaving a token no running hub trusts. Observed against the operator's
   hub, up since 2026-09-10; `hub view` and `peer list` kept working, so no live
   breakage resulted, but the ordering was wrong. The wrapper now reads the claim
@@ -2026,24 +2062,24 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   liveness policy. `test/core/hub-env.test.ts` pins it: a well-formed claim on a
   live pid must exit nonzero, print "already managed by PID", leave the claim
   file alone, write no `hub-env.json`, and never log "newly generated
-  KXM_AUTH_TOKEN". That test fails against the pre-fix script, verified by
+  KXMD_AUTH_TOKEN". That test fails against the pre-fix script, verified by
   running it with the fix reverted.
 
 - **Stash reconciliation: the read-only GET projection survives the naming
   sweep (2026-09-17):** the restructure above sat in an index partially
   populated by a `git stash pop` of pre-rename WIP, and five paths conflicted:
-  `package.json`, `plugins/kxm/src/runtime-service.ts`,
-  `plugins/kxm/src/runtime-supervisor.ts`, and their generated `dist`. Each was
-  resolved toward KXM naming while keeping main's newer behaviour. The
-  read-only projection becomes `projectKxmRunReadOnly` in `runtime-service.ts`,
+  `package.json`, `plugins/kxmd/src/runtime-service.ts`,
+  `plugins/kxmd/src/runtime-supervisor.ts`, and their generated `dist`. Each was
+  resolved toward KXMD naming while keeping main's newer behaviour. The
+  read-only projection becomes `projectKxmdRunReadOnly` in `runtime-service.ts`,
   and `GET /v1/runs/:id` in the supervisor calls it instead of
-  `rebuildKxmRunProjection`, so the B4-class write-on-GET pattern stays closed in
-  the renamed tree; `rebuildKxmRunProjection` remains the explicit rebuild used
+  `rebuildKxmdRunProjection`, so the B4-class write-on-GET pattern stays closed in
+  the renamed tree; `rebuildKxmdRunProjection` remains the explicit rebuild used
   off the GET path. `package.json` keeps both the lean `validate:pr` gate and the
   workspace scripts (`test:packages`, `check:packages`, `build:packages`, which
   `build` now invokes through nx). The last rename straggler —
   `test/core/runtime-supervisor.test.ts`, whose read-only-GET test still called
-  the pre-rename supervisor helpers — now uses the KXM names. Witness: `npm run
+  the pre-rename supervisor helpers — now uses the KXMD names. Witness: `npm run
   verify` green on the merged tree (1209 tests, 1203 pass, 0 fail, 6 skipped),
   plus `npm run check` (tsc, docs lint, version parity) and `check:generated`;
   `dist` was regenerated by `npm run build`, never hand-merged. This closes the
@@ -2064,28 +2100,28 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   No assignment, witness record, or
   acceptance is minted here: this is a merge resolution in the working tree.
   Live smoke on the renamed tree against the operator's already-running hub (the
-  pre-rename `.kxm/state/kxm.db` + `registry.db`, hub up since 2026-09-10):
-  `kxm --version` → 0.7.1, `kxm hub view --json` → `ok:true` health and
-  `ready.storage: "sqlite"`, `kxm peer list --json` → an online agent. No stored
+  pre-rename `.kxmd/state/kxmd.db` + `registry.db`, hub up since 2026-09-10):
+  `kxmd --version` → 0.7.1, `kxmd hub view --json` → `ok:true` health and
+  `ready.storage: "sqlite"`, `kxmd peer list --json` → an online agent. No stored
   record was reinterpreted and no migration was needed.
 
-- **Naming sweep: no `kxm-` package prefix, no `vnext` anywhere (2026-09-17):** Dropped the
-  `kxm-` prefix from package names and folders (`@kontextmind/kxm-tui` → `@kontextmind/tui`,
-  `packages/core/tui` → `packages/core/tui`, private plugin `kxm-claude-plugin` →
+- **Naming sweep: no `kxmd-` package prefix, no `vnext` anywhere (2026-09-17):** Dropped the
+  `kxmd-` prefix from package names and folders (`@kontextmind/kxmd-tui` → `@kontextmind/tui`,
+  `packages/core/tui` → `packages/core/tui`, private plugin `kxmd-claude-plugin` →
   `claude-plugin`) and removed `vnext` from file names, folder names, symbols, constants, and
   serialized values. Files lost the prefix (`project-config.ts` → `project-config.ts`,
   `runtime-service.ts` → `runtime-service.ts`, `runtime-supervisor.ts` →
   `runtime-supervisor.ts`, `vnext-engine-*.ts` → `engine-*.ts`, `cli/vnext.ts` →
   `cli/project.ts`, `schemas/` flattened into `schemas/`, `examples/vnext` →
   `examples/project`, `test/fixtures/vnext-*` and `test/core/vnext-*` likewise); `docs/contracts/` is
-  now `docs/contracts/`. Symbols followed: `Vnext*` → `Kxm*`, `VNEXT_*` → `KXM_*`, `vnextFoo` →
-  `kxmFoo`, schema `$id` lost its `/vnext` segment, the session-work snapshot discriminant is
+  now `docs/contracts/`. Symbols followed: `Vnext*` → `Kxmd*`, `VNEXT_*` → `KXMD_*`, `vnextFoo` →
+  `kxmdFoo`, schema `$id` lost its `/vnext` segment, the session-work snapshot discriminant is
   `"legacy" | "runtime" | "both"`, and the `vnext_*` error codes are now
   `initialization_failed`, `initialization_io_failed`, and `wait_failed`. Values that were already
-  schema identities or hashes are unchanged (`kxm.run-plan.v1`, receipt and provenance paths), so
+  schema identities or hashes are unchanged (`kxmd.run-plan.v1`, receipt and provenance paths), so
   no stored record is reinterpreted. Dated records keep their original wording:
   `plans/history/`, `plans/reviews/`, `plans/research-*`, and `plans/evidence/` are not rewritten,
-  and neither is `.kxm/logs/` evidence. `npm run check` (tsc, docs lint, version parity across 9
+  and neither is `.kxmd/logs/` evidence. `npm run check` (tsc, docs lint, version parity across 9
   surfaces) and `test/core/package-layers.test.ts` pass; the full suite is 1189/1199 with four
   failures that are environmental or load-dependent, not this change: the docs brake scans the
   stale nested checkout `.claude/worktrees/a2a-host-communication-7efe50` (22 other stale
@@ -2095,13 +2131,13 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
 
 - **Reusable terminal component kit and workspace (2026-09-17):** Added the
   `packages/core/tui` workspace package in the layer shape above
-  (`@kontextmind/tui`, also exposed as `@kontextmind/kxm/tui`, Pi's renderer
+  (`@kontextmind/tui`, also exposed as `@kontextmind/kxmd/tui`, Pi's renderer
   kept external so the repository does not ship two copies of the same TUI) and
   wired the root as an Nx workspace (`nx.json`, root `workspaces`,
   `bunfig.toml`, per-package `project.json`, `scripts/build-package.mjs`), so a
   package builds, tests, and caches on its own while `npm run verify` stays the
   single commit gate. It carries a
-  declarative surface contract (`kxm.tui-contract.v1`: sections, fields,
+  declarative surface contract (`kxmd.tui-contract.v1`: sections, fields,
   selectable choices with `ready|available|blocked` status, owner actions, steps,
   progress, output tail, `updatedAt`), bounded validation that refuses an
   oversized or malformed published surface instead of drawing part of it, a pure
@@ -2111,7 +2147,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   terminal adapter, and a `ctx.ui.custom` adapter. There is no local echo: a
   rejected value returns as the old value plus the owner's reason, and a blocked
   choice (for example a model whose provider is not logged in) is never sent.
-  `kxm dash` now takes its palette from the kit instead of owning a private one,
+  `kxmd dash` now takes its palette from the kit instead of owning a private one,
   so a colour cannot mean two things across surfaces. Documented in
   [`docs/tui-components.md`](../docs/contributing/tui-components.md); verified in
   `packages/core/tui/tests/unit/{surface,panel,services,components}.test.ts`
@@ -2120,14 +2156,14 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   new package and its lock entry in `scripts/check-versions.mjs`, and the new
   export seam in `test/core/import-boundary.test.ts`. Documented in
   [`docs/packages.md`](../docs/contributing/packages.md). The package landed as a
-  component library; its first production owner is the `kxm.config.v1` editor
+  component library; its first production owner is the `kxmd.config.v1` editor
   in the next entry. It still does not make roster, routes, gates, roles, or
   workflow YAML editable, and writer admission is unchanged.
 
-- **Owner-validated `kxm.config.v1` terminal editor (2026-10-11):**
-  `plugins/kxm/src/config-editor.ts` publishes one bounded `kxm/config`
-  contribution used by `kxm config edit --scope project|user` and OMP/Pi
-  `/kxm config`. Every set or clear validates the exact section/field pair,
+- **Owner-validated `kxmd.config.v1` terminal editor (2026-10-11):**
+  `plugins/kxmd/src/config-editor.ts` publishes one bounded `kxmd/config`
+  contribution used by `kxmd config edit --scope project|user` and OMP/Pi
+  `/kxmd config`. Every set or clear validates the exact section/field pair,
   writes through the existing config owner, then republishes from disk; a
   refusal leaves file bytes unchanged. Project scope resolves Base → User →
   Project, while user scope resolves Base → User so a project override cannot
@@ -2143,34 +2179,34 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   restructure queue remains open.
 
 - **Hub background auto-start and package.json project naming (2026-09-15):**
-  Added `plugins/kxm/src/hub-autostart.ts`: on Pi extension load, `hub.autoStart`
-  in `kxm.config.v1` (default `background`; `off` disables; unknown values fail
+  Added `plugins/kxmd/src/hub-autostart.ts`: on Pi extension load, `hub.autoStart`
+  in `kxmd.config.v1` (default `background`; `off` disables; unknown values fail
   closed to the default) reuses a healthy bound hub, a live local `hub.pid`
-  claim, or a hub already answering on the configured `KXM_SERVER_URL`, and
-  only then spawns the detached `kxm-hub.mjs` wrapper with
-  output appended to `.kxm/logs/hub-autostart.log`. Credentials resolve before
+  claim, or a hub already answering on the configured `KXMD_SERVER_URL`, and
+  only then spawns the detached `kxmd-hub.mjs` wrapper with
+  output appended to `.kxmd/logs/hub-autostart.log`. Credentials resolve before
   launch through the existing `hub-env.ts` flow, so a first start generates the
   admin token and persists it `0600` under the user state root; a losing
   double-start race reports `claim-alive` instead of an error. The extension
   client now authenticates with the environment token, the auto-start token,
-  then the persisted credential. Added `plugins/kxm/src/project-name.ts`:
-  default project identity is `KXM_PROJECT`, then the workspace `package.json`
+  then the persisted credential. Added `plugins/kxmd/src/project-name.ts`:
+  default project identity is `KXMD_PROJECT`, then the workspace `package.json`
   `name`, then the directory name (no upward walk), applied uniformly in the Pi
-  extension, CLI client, `kxm dash`, and the MCP server. Verified in
+  extension, CLI client, `kxmd dash`, and the MCP server. Verified in
   `test/core/hub-autostart.test.ts` and `test/core/project-name.test.ts`
   (13 new tests); docs updated in `docs/configuration.md`,
-  `docs/kxm-handbook.md`, and `docs/getting-started.md`.
+  `docs/kxmd-handbook.md`, and `docs/getting-started.md`.
 - **Modular Role Configuration and Workflow CRUD Management (2026-09-08):**
-  - Designed and implemented `kxm.role.v1` schema (`schemas/role.schema.json`) supporting modular per-role YAML files with descriptions, skills, tools permissions (allow/deny lists and presets), produced/consumed asset template contracts, harness/model rosters with fallback priority, and policy rules (`vendorIndependenceRequired`).
-  - Added `plugins/kxm/src/role.ts` and `plugins/kxm/src/workflow-manager.ts` implementing global (`~/.config/kxm/roles/`, `~/.config/kxm/workflows/`) and local (`.kxm/roles/`, `.kxm/workflows/`) inheritance with local repo overrides and default role seeding (`writer`, `planner`, `critic-arch`, `critic-cli`, `verifier`) and workflow templates (`implement-and-verify`, `dual-critic-review`, `spec-and-plan`).
-  - Added CLI commands `kxm role list`, `kxm role get <roleId>`, `kxm role add [roleId]`, `kxm role remove [roleId]`, `kxm role modify [roleId]`, `kxm workflow definitions`, `kxm workflow add [workflowId]`, `kxm workflow remove [workflowId]`, `kxm workflow modify [workflowId]`.
+  - Designed and implemented `kxmd.role.v1` schema (`schemas/role.schema.json`) supporting modular per-role YAML files with descriptions, skills, tools permissions (allow/deny lists and presets), produced/consumed asset template contracts, harness/model rosters with fallback priority, and policy rules (`vendorIndependenceRequired`).
+  - Added `plugins/kxmd/src/role.ts` and `plugins/kxmd/src/workflow-manager.ts` implementing global (`~/.config/kxmd/roles/`, `~/.config/kxmd/workflows/`) and local (`.kxmd/roles/`, `.kxmd/workflows/`) inheritance with local repo overrides and default role seeding (`writer`, `planner`, `critic-arch`, `critic-cli`, `verifier`) and workflow templates (`implement-and-verify`, `dual-critic-review`, `spec-and-plan`).
+  - Added CLI commands `kxmd role list`, `kxmd role get <roleId>`, `kxmd role add [roleId]`, `kxmd role remove [roleId]`, `kxmd role modify [roleId]`, `kxmd workflow definitions`, `kxmd workflow add [workflowId]`, `kxmd workflow remove [workflowId]`, `kxmd workflow modify [workflowId]`.
   - Added interactive and flag-driven pick lists (`--pick`) for adding, removing, and modifying global and local configurations.
   - Verified with 100% line coverage in `test/core/role-and-workflow-manager.test.ts` and updated CLI help assertions in `test/core/cli.test.ts`. All 1,049 tests pass; coverage floors met (Lines 92.07%, Branches 80.28%, Functions 93.12%).
-- **Public npm publishing unlatched & configured (2026-09-08):** Configured the `npm-publish` deployment environment in GitHub with `NPM_TOKEN` secret. Added `scripts/kxm-publish-npm.mjs` to enforce fail-closed verification (requires GitHub release with `draft: false`, validates asset presence and SHA-256 digest, and runs `npm publish --access public`). Unlatched `publish-npm` job in `.github/workflows/release.yml`, added `test/core/kxm-publish-npm.test.ts`, updated `test/core/ci-contract.test.ts`, and set `publishConfig.access: "public"` in `package.json`.
+- **Public npm publishing unlatched & configured (2026-09-08):** Configured the `npm-publish` deployment environment in GitHub with `NPM_TOKEN` secret. Added `scripts/kxmd-publish-npm.mjs` to enforce fail-closed verification (requires GitHub release with `draft: false`, validates asset presence and SHA-256 digest, and runs `npm publish --access public`). Unlatched `publish-npm` job in `.github/workflows/release.yml`, added `test/core/kxmd-publish-npm.test.ts`, updated `test/core/ci-contract.test.ts`, and set `publishConfig.access: "public"` in `package.json`.
 - **0.6.0 release cut and release automation unlatched (2026-09-08):** Version bumped to `0.6.0` across all seven package surfaces (root package, package lock, plugin package, Claude manifest, marketplace entry, MCP server, and dist bundle). Removed the `if: false` job latch on the draft release job in `.github/workflows/release.yml` and updated `test/core/ci-contract.test.ts`; `publish-npm` stays `if: false` until a published release and `npm-publish` environment exist. CHANGELOG promoted.
 - **Workflow progress TUI and Web Studio dashboard (2026-09-10):** Added active
   workflow progress loading from legacy SQLite records, JSON-safe status
-  extraction, stage stepper/token telemetry rendering, `/kxm progress` and
+  extraction, stage stepper/token telemetry rendering, `/kxmd progress` and
   `/workflow` extension surfaces, and dashboard refresh integration. Web
   Studio now exposes the active workflow layout/state dashboard while keeping
   mutations on the authenticated command API. Verified by
@@ -2188,13 +2224,13 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   (Tracking queue S2/S4), and no unavailable action may report success. Fixing
   standalone Studio is post-MVP unless we actually select it for use.
 - **Control plane, 5-layer memory, and external idempotency (2026-09-08):**
-  - **Memory Arbiter & `_shared` scope:** Updated `plugins/kxm/src/context.ts` to allow `_shared` defaults alongside project identifiers without tripping `context_isolation_violation`; updated `plugins/kxm/src/arbiter.ts` to rank project-specific knowledge ahead of shared defaults; added `memoryRecordToContextItem()` and connected `.kxm/memory/` into `plugins/kxm/src/hub.ts:projectContextPool()`. Verified in `test/core/arbiter.test.ts`.
-  - **Formal Context Packet & Structured Handoffs:** Added schemas `schemas/context-packet.schema.json` (`kxm.context-packet.v2`) and `schemas/handoff-manifest.schema.json` (`kxm.handoff-manifest.v1`). Added builder and clean markdown prompt formatting in `plugins/kxm/src/context-packet.ts`. Integrated formal packets and antecedent handoffs directly into `plugins/kxm/src/engine.ts:birthMember`. Verified in `test/core/context-packet.test.ts`. *Corrected 2026-09-23 against what the code does:* the packet carried no arbitrated items until PR #298 slice 3; `birthMember` built it without `arbitratedItems`, so no project memory or skill reached a Runtime agent.
-  - **External Side-Effect Idempotency & Branch Determinism:** Implemented `plugins/kxm/src/external-effects.ts` with deterministic branch generation (`kxm/run-<id>`), preflight Check-And-Set (CAS) leasing (`claimEffect`), commit/abort lifecycle, and SQLite `external_effects` receipts store via Node 22 native `DatabaseSync` (`node:sqlite`). Verified in `test/core/external-effects.test.ts`.
-  - **Interactive TUI Access Control (`kxm dash`):** Extended `plugins/kxm/src/tui.ts` with interactive Blessed/Blessings control actions (`a` approve, `r` reject, `d` degrade, `s` signal, `c` cancel) dispatching authenticated callbacks to hub endpoints `/v1/runs/:id/signal` and `/cancel`. Verified in `test/core/tui.test.ts`.
-  - **Web Studio Layout Engine & Embedded Server (Decision D14 & Q8; Phase 10, not Phase 6):** Created `plugins/kxm/src/studio-layout.ts` providing form/stepper stage derivation, ELK/React Flow DAG node/edge positioning, and Temporal activity Gantt swimlanes without manual YAML coordinates; exposed via `kxm studio layout <workflowPath>` and embedded HTTP server `kxm studio serve` on `http://localhost:4242`. **The "strict audit parity / 1:1 CLI command mapping on `/api/mutate`" claim in this entry was never true of the standalone server:** the CLI supplies no `onMutation` handler and the fallback answers `ok: true, mappedToCli: true` without executing (`studio-layout.ts:423`, `cli/tasks.ts:302`). Layout generation and an embedded shell exist; live state and command execution do not. Corrected in place on 2026-09-20 rather than left for an adjacent rebuttal to contradict. Verified in `test/core/studio-layout.test.ts`, which covers layout and rendering, not execution parity.
-  - **Developer Workflow Tooling & Alignment Config:** Created `plugins/kxm/src/config.ts` (`kxm.config.v1` loader/writer), `plugins/kxm/src/autocomplete.ts` (bash/zsh/fish shell completion scripts), `plugins/kxm/src/suggest.ts` (keyword & skill workflow matching mapped to `docs/workflow-guide.md` and authenticated harnesses), and `plugins/kxm/src/task-manager.ts` (`kxm goal` / `kxm task` with GitHub and Jira tracker synchronization). Settled all 15 architectural questions with operator in [`plans/history/control-plane-memory-questionnaire.md`](history/control-plane-memory-questionnaire.md), including configurable promotion policies (`manual_pr` default), shadow execution sampling (`routing.shadowExecution`), soft demotion penalty weighting (`routing.circuitBreaker`), 14-day telemetry exponential decay (`improvement.telemetryHalfLifeDays`), and anonymized federated metrics (`telemetry.federated`). Verified in `test/core/cli-experience.test.ts`.
-  - **Self-Improving & Recommendation Telemetry:** Clustered 152 historical attempts from `.kxm/logs/telemetry.jsonl` ($26.58 spend, 24.11M tokens), validating native Grok 4.6 low-thinking ($0.17/attempt, 84% pass rate) vs medium-thinking ($0.60/attempt, 86.7% pass rate) with 72% cost savings and 4.5x speedup; Pi wrapper suffered 100% rework. Implemented `plugins/kxm/src/improve.ts` clustering by `(workflowId, stepId, role, intent)` for automated gate promotion and dynamic effort stepping. Verified in `test/core/improve.test.ts`. *Corrected 2026-09-23:* `improve.ts` grouped by `(workflowHash, stepId, agentRole, promptHash)` and read only telemetry; it performs no promotion and no effort stepping (the engine's attempt-based `thinking` default is separate code in `engine.ts`), and the `routing.*` settings named above are not consumed. Since PR #298 the key is `(workflowId, step, agent role, askSha256)` and promotion is reported as readiness only.
+  - **Memory Arbiter & `_shared` scope:** Updated `plugins/kxmd/src/context.ts` to allow `_shared` defaults alongside project identifiers without tripping `context_isolation_violation`; updated `plugins/kxmd/src/arbiter.ts` to rank project-specific knowledge ahead of shared defaults; added `memoryRecordToContextItem()` and connected `.kxmd/memory/` into `plugins/kxmd/src/hub.ts:projectContextPool()`. Verified in `test/core/arbiter.test.ts`.
+  - **Formal Context Packet & Structured Handoffs:** Added schemas `schemas/context-packet.schema.json` (`kxmd.context-packet.v2`) and `schemas/handoff-manifest.schema.json` (`kxmd.handoff-manifest.v1`). Added builder and clean markdown prompt formatting in `plugins/kxmd/src/context-packet.ts`. Integrated formal packets and antecedent handoffs directly into `plugins/kxmd/src/engine.ts:birthMember`. Verified in `test/core/context-packet.test.ts`. *Corrected 2026-09-23 against what the code does:* the packet carried no arbitrated items until PR #298 slice 3; `birthMember` built it without `arbitratedItems`, so no project memory or skill reached a Runtime agent.
+  - **External Side-Effect Idempotency & Branch Determinism:** Implemented `plugins/kxmd/src/external-effects.ts` with deterministic branch generation (`kxmd/run-<id>`), preflight Check-And-Set (CAS) leasing (`claimEffect`), commit/abort lifecycle, and SQLite `external_effects` receipts store via Node 22 native `DatabaseSync` (`node:sqlite`). Verified in `test/core/external-effects.test.ts`.
+  - **Interactive TUI Access Control (`kxmd dash`):** Extended `plugins/kxmd/src/tui.ts` with interactive Blessed/Blessings control actions (`a` approve, `r` reject, `d` degrade, `s` signal, `c` cancel) dispatching authenticated callbacks to hub endpoints `/v1/runs/:id/signal` and `/cancel`. Verified in `test/core/tui.test.ts`.
+  - **Web Studio Layout Engine & Embedded Server (Decision D14 & Q8; Phase 10, not Phase 6):** Created `plugins/kxmd/src/studio-layout.ts` providing form/stepper stage derivation, ELK/React Flow DAG node/edge positioning, and Temporal activity Gantt swimlanes without manual YAML coordinates; exposed via `kxmd studio layout <workflowPath>` and embedded HTTP server `kxmd studio serve` on `http://localhost:4242`. **The "strict audit parity / 1:1 CLI command mapping on `/api/mutate`" claim in this entry was never true of the standalone server:** the CLI supplies no `onMutation` handler and the fallback answers `ok: true, mappedToCli: true` without executing (`studio-layout.ts:423`, `cli/tasks.ts:302`). Layout generation and an embedded shell exist; live state and command execution do not. Corrected in place on 2026-09-20 rather than left for an adjacent rebuttal to contradict. Verified in `test/core/studio-layout.test.ts`, which covers layout and rendering, not execution parity.
+  - **Developer Workflow Tooling & Alignment Config:** Created `plugins/kxmd/src/config.ts` (`kxmd.config.v1` loader/writer), `plugins/kxmd/src/autocomplete.ts` (bash/zsh/fish shell completion scripts), `plugins/kxmd/src/suggest.ts` (keyword & skill workflow matching mapped to `docs/workflow-guide.md` and authenticated harnesses), and `plugins/kxmd/src/task-manager.ts` (`kxmd goal` / `kxmd task` with GitHub and Jira tracker synchronization). Settled all 15 architectural questions with operator in [`plans/history/control-plane-memory-questionnaire.md`](history/control-plane-memory-questionnaire.md), including configurable promotion policies (`manual_pr` default), shadow execution sampling (`routing.shadowExecution`), soft demotion penalty weighting (`routing.circuitBreaker`), 14-day telemetry exponential decay (`improvement.telemetryHalfLifeDays`), and anonymized federated metrics (`telemetry.federated`). Verified in `test/core/cli-experience.test.ts`.
+  - **Self-Improving & Recommendation Telemetry:** Clustered 152 historical attempts from `.kxmd/logs/telemetry.jsonl` ($26.58 spend, 24.11M tokens), validating native Grok 4.6 low-thinking ($0.17/attempt, 84% pass rate) vs medium-thinking ($0.60/attempt, 86.7% pass rate) with 72% cost savings and 4.5x speedup; Pi wrapper suffered 100% rework. Implemented `plugins/kxmd/src/improve.ts` clustering by `(workflowId, stepId, role, intent)` for automated gate promotion and dynamic effort stepping. Verified in `test/core/improve.test.ts`. *Corrected 2026-09-23:* `improve.ts` grouped by `(workflowHash, stepId, agentRole, promptHash)` and read only telemetry; it performs no promotion and no effort stepping (the engine's attempt-based `thinking` default is separate code in `engine.ts`), and the `routing.*` settings named above are not consumed. Since PR #298 the key is `(workflowId, step, agent role, askSha256)` and promotion is reported as readiness only.
   - **Optimized Execution Roadmap:** Re-ordered implementation into 6 dependency-stratified phases in [`plans/history/control-plane-memory-questionnaire.md`](history/control-plane-memory-questionnaire.md): Phase 1 Security & Config Foundation $\rightarrow$ Phase 2 Context Substrate & 5-Layer Memory $\rightarrow$ Phase 3 Execution Determinism & Side-Effects $\rightarrow$ Phase 4 Operator Control & CLI Tools $\rightarrow$ Phase 5 Spend Protection & Self-Improvement $\rightarrow$ Phase 6 Web Studio & DAG Visualization.
 - **B3 three failing rule tests and auth probes (issue #84):** Three failing-first
   loop rule tests in `test/core/loop-rules.test.ts` (unhosted harness/model
@@ -2202,32 +2238,32 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   closed on empty/unknown; `verify_must_precede_ready` enforced in workflow
   validation). Official CLI auth probe for Kimi (`kimi provider list` non-mutating
   stdout parser without `--json`); `gemini` and `deepseek` remain `unknown`
-  (`null`) without secret leakage; `kxm harness list` reports status for pi,
+  (`null`) without secret leakage; `kxmd harness list` reports status for pi,
   claude, codex, kimi. All 990 unit/simulation tests passed; coverage floors met
   (Lines 92.09%, Branches 80.87%, Functions 93.23%).
 - **E6 backup, restore, migrations (issue #102):** Implemented database rules and
-  lifecycle commands per Decision D11. Created `plugins/kxm/src/database.ts` providing
+  lifecycle commands per Decision D11. Created `plugins/kxmd/src/database.ts` providing
   a shared `openDatabase` helper enforcing WAL journal mode with retry, `busy_timeout`
   (5000ms), `synchronous = NORMAL`, `foreign_keys = ON`, `BEGIN IMMEDIATE` serialization,
   and fail-closed `user_version` inspection across all SQLite stores (`MeshStore`,
-  `KxmRuntimeRegistry`, `KxmRunEventStore`). Implemented `withDatabaseTransaction`
+  `KxmdRuntimeRegistry`, `KxmdRunEventStore`). Implemented `withDatabaseTransaction`
   featuring an active-transaction nesting guard. Implemented stepwise legacy migrations
   (v1 -> v2, v2 -> v3) replacing the unconditional version stamp, ensuring a v2 fixture
   migrates to v3 or is refused without ever being silently relabelled. Implemented
-  `kxm backup [--out <dir>]` and `kxm restore <manifest>` using SQLite's backup API
+  `kxmd backup [--out <dir>]` and `kxmd restore <manifest>` using SQLite's backup API
   (`VACUUM INTO`) with WAL checkpoint (`TRUNCATE`), PRAGMA integrity checks before and
   after backup/restore, schema version stamping, and hashed manifest generation
-  (`kxm.backup-manifest.v1` schema). Verified with `test/core/e6-backup-restore-migrations.test.ts`.
-- **E5b harness-agnostic memory (issue #101):** KXM owns project memory in Git
-  (`.kxm/memory/`) with schema `kxm.memory.v1` and YAML frontmatter (`id`, `scope`,
+  (`kxmd.backup-manifest.v1` schema). Verified with `test/core/e6-backup-restore-migrations.test.ts`.
+- **E5b harness-agnostic memory (issue #101):** KXMD owns project memory in Git
+  (`.kxmd/memory/`) with schema `kxmd.memory.v1` and YAML frontmatter (`id`, `scope`,
   `kind`, `summary`, `provenance`, `authority`, `confidence`, `lifecycle`,
-  `evidenceRefs`). Unreviewed memory candidates live under `.kxm/memory/candidates/`
+  `evidenceRefs`). Unreviewed memory candidates live under `.kxmd/memory/candidates/`
   with `authority: "evidence"` and are promoted only via merged PR/commit. Commands:
-  `kxm memory brief [--json]`, `kxm memory note "<fact>" [--scope <scope>] [--kind <kind>]`,
-  and `kxm memory sync`. `syncHarnessMemory` regenerates marker-delimited blocks in
+  `kxmd memory brief [--json]`, `kxmd memory note "<fact>" [--scope <scope>] [--kind <kind>]`,
+  and `kxmd memory sync`. `syncHarnessMemory` regenerates marker-delimited blocks in
   `AGENTS.md`, `CLAUDE.md`, and `GEMINI.md`, and drift is fail-closed in
   `scripts/check-generated.mjs`. Claude session-start hook in
-  `plugins/kxm/.claude-plugin/plugin.json` and Pi extension `/kxm memory` slash command
+  `plugins/kxmd/.claude-plugin/plugin.json` and Pi extension `/kxmd memory` slash command
   call the brief; no mirrored copy exists in Claude's memory directory. Verified with
   `test/core/e5b-harness-agnostic-memory.test.ts` proving: no fact in any harness view is
   absent from the authored set; identical facts returned across CLI, Pi, and Claude hook;
@@ -2236,7 +2272,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   and provenance are redacted.
   **Corrected 2026-09-23:** sync also *created* a missing `CLAUDE.md`/`GEMINI.md` from
   headers copied out of this repository's own instruction files, so any project that ran
-  `kxm memory sync` inherited KXM's planner role, Grok writer rotation and Tracking
+  `kxmd memory sync` inherited KXMD's planner role, Grok writer rotation and Tracking
   admission rules (observed on main `ac08d95` in an isolated sandbox). Sync now updates
   only the instruction files a project already has, rewrites nothing outside the memory
   markers, appends the block at the end rather than before this repo's `## Do not`
@@ -2264,8 +2300,8 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   `apiKey`, `password`), secrets in summary and provenance sourceRef are redacted
   at parse, `scope` field (`agent | project | run | operator`) is validated on the
   record, and dead shallow `lineageOf` is deleted. Memory revision is computed at
-  run creation (`computeKxmMemoryRevision`) from the SHA-256 hash of the
-  Git-authored set (`.kxm/memory` excluding `candidates`; `.kxm/skills/promoted`)
+  run creation (`computeKxmdMemoryRevision`) from the SHA-256 hash of the
+  Git-authored set (`.kxmd/memory` excluding `candidates`; `.kxmd/skills/promoted`)
   plus the promoted-state snapshot and written to `run.memoryRevision` and
   `event.memoryRevision` with canonical prefix `ctxrev_`. Optimized test coverage
   and execution speed: reorganized test suites into `test/core/` (essential PR unit/contract
@@ -2277,7 +2313,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
 - **E4c Kimi CLI and agy verification (issue #95):** Verified Kimi CLI and
   Antigravity CLI (`agy`) as one-shot adapter members. Added `HarnessDispatchStatus`
   (`status: "yes" | "no"`, `supported: boolean`, `reason?: string`) across
-  `HarnessStatus` and formatted table output in `kxm harness list` (and `--json`),
+  `HarnessStatus` and formatted table output in `kxmd harness list` (and `--json`),
   transparently reporting dispatchability and reason per harness. Implemented
   `parseKimiOneShotUsage` handling stream-json NDJSON assistant/meta chunks with
   null tokens and `costBasis: "unknown"`. Implemented `parseAgyOneShotUsage`
@@ -2285,15 +2321,15 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   input_tokens, output_tokens, cache_read_tokens, total_tokens }`), mapping
   unmetered runs to `subscription:agy`. AGY is the sole Google harness and
   owns the Google model route.
-  Exported harness definitions in `plugins/kxm/src/runtime.ts` and verified with
+  Exported harness definitions in `plugins/kxmd/src/runtime.ts` and verified with
   mock spawn tests, fake dispatch, auth refusal, and comprehensive inventory
   dispatch reporting (`test/harness.test.ts`, `test/oneshot-producer.test.ts`).
 - **E4b one-shot adapter: Claude and Codex (issue #94):** Implemented generic
-  one-shot CLI producer in `plugins/kxm/src/oneshot-producer.ts` driving
+  one-shot CLI producer in `plugins/kxmd/src/oneshot-producer.ts` driving
   planner, reviewer, and other roles through Claude, Codex, and catalog-configured
   CLIs. Extended `HarnessCatalogEntry` with `oneShot` config and added usage parsers
   (`parseClaudeOneShotUsage`, `parseCodexOneShotUsage`, `parseGenericOneShotUsage`)
-  in `plugins/kxm/src/harness.ts`. Enforces fail-closed auth preflight
+  in `plugins/kxmd/src/harness.ts`. Enforces fail-closed auth preflight
   (`<harness>_not_authenticated`), prompt delivery via stdin or arguments, process
   cancellation via AbortSignal and usage parsing. The initial implementation's
   catalog-as-bill and absent-catalog-as-subscription classifications were wrong:
@@ -2301,10 +2337,10 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   `unknown`, with null billed cost. Provider-reported amounts and eligible list
   estimates are separate metadata; cumulative input is not context occupancy.
   Lifecycle/permission acceptance remains blocked below. Emits `.agents/skills` and marker-delimited
-  `AGENTS.md` block (`scripts/emit-codex-artifacts.mjs`) so Codex discovers KXM
+  `AGENTS.md` block (`scripts/emit-codex-artifacts.mjs`) so Codex discovers KXMD
   commands, protected by `scripts/check-generated.mjs`. Exported in
-  `plugins/kxm/src/runtime.ts` and verified with mock spawn tests, auth failure,
-  and end-to-end KXM engine drive (`test/oneshot-producer.test.ts`).
+  `plugins/kxmd/src/runtime.ts` and verified with mock spawn tests, auth failure,
+  and end-to-end KXMD engine drive (`test/oneshot-producer.test.ts`).
 - **Codex launch-flag repair (2026-09-10, Phase 11 partial slice):** Audited
   official CLI, noninteractive, approval/security, and config references against
   installed Codex 0.153.4. Product/catalog/helper launches explicitly request
@@ -2317,8 +2353,8 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   is now present. These are private bootstrap artifacts, not exact-commit
   acceptance, effective Codex model identity, or proof of MCP/plugin isolation.
 - **E4 Pi dispatch (issue #93):** Implemented Pi RPC producer in
-  `plugins/kxm/src/pi-producer.ts` running implementer (and other agent
-  roles) through the KXM engine driver over Pi RPC protocol (`--mode rpc`).
+  `plugins/kxmd/src/pi-producer.ts` running implementer (and other agent
+  roles) through the KXMD engine driver over Pi RPC protocol (`--mode rpc`).
   Maintains per-run coordinator sessions (`coordinator:${runId}`) and keys
   agent sessions by `{runId, agentId, instance, scopeEpoch}`
   (`${agentId}@${shortRun}#${instance}.${scopeEpoch}`). Enforces fail-closed
@@ -2326,40 +2362,40 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   `authenticated: true`, failing closed with `pi_not_authenticated`). Binds
   harness `pi`, extracts token and context stats (`tokensIn`, `tokensOut`,
   `cacheReadTokens`, `cacheWriteTokens`, `contextTokens`, `latencyMs`), and
-  calculates metered costs via `.kxm/prices.yaml` price catalog (with Grok and
+  calculates metered costs via `.kxmd/prices.yaml` price catalog (with Grok and
   GLM catalog rows, setting `costBasis: metered` or `unknown`). Propagates
   abort signals to Pi RPC abort commands and cancellation outcomes. Exported in
-  `plugins/kxm/src/runtime.ts` and verified with comprehensive mock RPC tests,
-  fail-closed auth, and end-to-end KXM engine drive
+  `plugins/kxmd/src/runtime.ts` and verified with comprehensive mock RPC tests,
+  fail-closed auth, and end-to-end KXMD engine drive
   (`test/pi-producer.test.ts`).
 - **D6 agent CLI surface (issue #92):** Centralized 19 agent commands in
-  `plugins/kxm/src/commands.ts` as the single source of truth for parameter
+  `plugins/kxmd/src/commands.ts` as the single source of truth for parameter
   schemas, command metadata, and execution over `HubClient`; eliminated
-  duplicated TypeBox definitions in `plugins/kxm/src/extension.ts` and tool tables
-  in `plugins/kxm/src/mcp-server.ts`; generated `kxm peer` subcommands (`list`,
-  `send`, `get`, `await`, `cancel`, `fanout`, `inbox`, `reply`) and `kxm workflow`
+  duplicated TypeBox definitions in `plugins/kxmd/src/extension.ts` and tool tables
+  in `plugins/kxmd/src/mcp-server.ts`; generated `kxmd peer` subcommands (`list`,
+  `send`, `get`, `await`, `cancel`, `fanout`, `inbox`, `reply`) and `kxmd workflow`
   subcommands (`checkpoint`, `record`, `wait`, `signal`) with `--json` outputs;
-  enforced tool policy via engine-issued `KXM_ATTEMPT_TOKEN` and session-issued
-  `KXM_SESSION_TOKEN`, failing closed on denied commands with
+  enforced tool policy via engine-issued `KXMD_ATTEMPT_TOKEN` and session-issued
+  `KXMD_SESSION_TOKEN`, failing closed on denied commands with
   `tool_policy_denied`; strictly capped `peer await` at 60s in both parameter
-  schema and execution; bound `workflow wait` and `signal` to KXM runs and
+  schema and execution; bound `workflow wait` and `signal` to KXMD runs and
   supervisor; added drift assertions across CLI, MCP, and Pi surfaces
   (`test/commands-drift.test.ts`), policy tests (`test/commands-policy.test.ts`),
-  and rewrote `plugins/kxm/skills/kxm/SKILL.md` to teach CLI commands with zero
+  and rewrote `plugins/kxmd/skills/kxmd/SKILL.md` to teach CLI commands with zero
   `mesh_` and zero MCP-only instructions.
 - **D5 routing records v2 and price catalog (issue #91):** defined
-  `kxm.routing-record.v2` contract in `plugins/kxm/src/routing.ts` and updated
+  `kxmd.routing-record.v2` contract in `plugins/kxmd/src/routing.ts` and updated
   schemas `schemas/common.schema.json` and
   `schemas/run-event.schema.json`; created price catalog schema
-  `schemas/prices.schema.json` (`kxm.prices.v1`) and price catalog loader/calculator
-  `plugins/kxm/src/prices.ts`; added dated, hashed price catalog
-  `.kxm/prices.yaml` (Claude, Codex, Grok, GLM, Kimi, Qwen); engine settlement
+  `schemas/prices.schema.json` (`kxmd.prices.v1`) and price catalog loader/calculator
+  `plugins/kxmd/src/prices.ts`; added dated, hashed price catalog
+  `.kxmd/prices.yaml` (Claude, Codex, Grok, GLM, Kimi, Qwen); engine settlement
   requires `costBasis` and records `routing.attempt.recorded` event on every member
   settlement; run plan enforces metered `limits.maxModelCost` cap before dispatch
   (`budget_model_cost`) *(inert on live runs as of 2026-09-23: no producer records `metered`
   cost — see Still open, routing and cost policy questions)*; fold handles routing records and
   terminal failure reasons.
-- **Workflow guide loop & maintain-documentation (issue #145):** documented developer runner loop (`plan` → `implement` → fixed witness gate `npm run verify` → dual critics Fable + Sol → `accept` → PR with auto-merge) and repair back-edge (`rework_of`, fresh dual review, attempts-and-relief failover); reclassified `semantic-equivalence-verifier` as critic-with-gate (deterministic checks are the witness; model role reviews contracts and does not replace tests); added `maintain-documentation` workflow to Slug Registry and Software Engineering; noted `agy` native subscription harness for Gemini candidates; rebound `.kxm/roster.json` sha256 hash.
+- **Workflow guide loop & maintain-documentation (issue #145):** documented developer runner loop (`plan` → `implement` → fixed witness gate `npm run verify` → dual critics Fable + Sol → `accept` → PR with auto-merge) and repair back-edge (`rework_of`, fresh dual review, attempts-and-relief failover); reclassified `semantic-equivalence-verifier` as critic-with-gate (deterministic checks are the witness; model role reviews contracts and does not replace tests); added `maintain-documentation` workflow to Slug Registry and Software Engineering; noted `agy` native subscription harness for Gemini candidates; rebound `.kxmd/roster.json` sha256 hash.
 - **agy (Antigravity CLI) helper admission:** `scripts/harness-run.mjs`
   `ROUTES.agy` is a writer/experiment **edit** route (provider `google`,
   Gemini kebab ids only) with argv `-p` prompt transport (no `--prompt-file`,
@@ -2370,22 +2406,22 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   `agy models` (method `antigravity-oauth`). Not a Pi-style RPC worker;
   starting writer rotation is unchanged. AGY is the sole Google harness;
   read-only agy roles and agy-hosted non-Google models remain deferred.
-- **Docs audit slice (issue #144):** planning docs moved to `plans/` (implementation plan, v05 design record, v04/provenance history and 2026-09-04 reviews); `docs/workflow-guide.md` renamed and retitled; docs brake widened (`docs/**`, plugin READMEs, skills, AGENTS.md, CLAUDE.md, `.claude/**/*.md`; `plans/` exempt); stale copy, env-var classification, context OS coverage including `kxm context explain`, README workflow-slug index, and phase-neutral `kxm run` help. No product behavior change beyond CLI help wording.
-- **Assignment runner maintainer guide:** [`docs/assignment-runner.md`](../docs/contributing/assignment-runner.md) documents the developer assignment runner lifecycle (`just assign`, `witness`, `accept`, `attribute`, `observe-cost`, `change-report`), roster lineup admission, dual-critic quorum, vendor independence invariants, failure codes, and task directory layout. Dispatch and accept load trusted roster policy from control Git; the witness verifies the bound candidate and does not itself call the policy loader today. Raw-disk and null-policy acceptance are refused. Linked in `docs/README.md`. **Unified YAML roster cutover landed (2026-09-16):** trusted developer roster policy moved `.kxm/roster.json` → `.kxm/roster.yaml` (schema `kxm.developer-roster.v1`, routes/lineup/origins content-identical); the loader parses YAML and **brakes fail-closed** on the retired `.kxm/roster.json` name; docs, skills, and policy-draft tests updated to the live format. Remaining role-configuration consolidation (role-hosts seat mapping, runner guide sweep) stays open under task_d3e634858295.
+- **Docs audit slice (issue #144):** planning docs moved to `plans/` (implementation plan, v05 design record, v04/provenance history and 2026-09-04 reviews); `docs/workflow-guide.md` renamed and retitled; docs brake widened (`docs/**`, plugin READMEs, skills, AGENTS.md, CLAUDE.md, `.claude/**/*.md`; `plans/` exempt); stale copy, env-var classification, context OS coverage including `kxmd context explain`, README workflow-slug index, and phase-neutral `kxmd run` help. No product behavior change beyond CLI help wording.
+- **Assignment runner maintainer guide:** [`docs/assignment-runner.md`](../docs/contributing/assignment-runner.md) documents the developer assignment runner lifecycle (`just assign`, `witness`, `accept`, `attribute`, `observe-cost`, `change-report`), roster lineup admission, dual-critic quorum, vendor independence invariants, failure codes, and task directory layout. Dispatch and accept load trusted roster policy from control Git; the witness verifies the bound candidate and does not itself call the policy loader today. Raw-disk and null-policy acceptance are refused. Linked in `docs/README.md`. **Unified YAML roster cutover landed (2026-09-16):** trusted developer roster policy moved `.kxmd/roster.json` → `.kxmd/roster.yaml` (schema `kxmd.developer-roster.v1`, routes/lineup/origins content-identical); the loader parses YAML and **brakes fail-closed** on the retired `.kxmd/roster.json` name; docs, skills, and policy-draft tests updated to the live format. Remaining role-configuration consolidation (role-hosts seat mapping, runner guide sweep) stays open under task_d3e634858295.
 - **Three-minute merge gate (2026-09-23):** CI `Validate` legs run the same bounded `validate:pr` gate for pull requests and pushes to main: build, typecheck, a compact contract/smoke set, version parity, and generated-dist currency. Each Node 22.19.0/24 leg has a hard three-minute started-job budget. The exhaustive core/simulation/package suite, 93/80/93 coverage floors, full docs check, generated rebuild, and package dry-run stay in `nightly.yml`; they no longer delay merging. Documentation-only changes run Classify and Docs lint while the required Validate and Plugin jobs preserve their pinned names with explicit no-op steps. Job names and the two-Node matrix remain unchanged for ruleset `22251971`. AGENTS.md and the CI contract test enforce the split.
 
 - **ARC scale-set CI selectors (2026-09-23):** `ci.yml`, `release.yml`, and
   `smoke.yml` `runs-on` values were the scalar scale-set name `kontextmind-doks`. The
   previous `[self-hosted, Linux, X64, doks]` label tuple selected singleton
   `km-gh-rn01` and queued. Manual smoke is equality-gated on
-  `KXM_SMOKE_RUNNER == 'kontextmind-doks'` and stays disabled until Pi
+  `KXMD_SMOKE_RUNNER == 'kontextmind-doks'` and stays disabled until Pi
   credentials are provisioned into ephemeral pods and pass `pi auth check`.
   Release/npm remain `if: false` and the Windows pause is unchanged.
   Ruleset `22251971` required contexts are unchanged.
 
   **Live ARC routing and capacity (2026-09-23):** the scale set is isolated in
   the selected-repository runner group `KontextMind DOKS ARC`, with public
-  repository access enabled only for `kontextmind/kxm`. The legacy
+  repository access enabled only for `kontextmind/kxmd`. The legacy
   `km-gh-rn01` repository runner intentionally does not carry the
   `kontextmind-doks` label. DOKS keeps one warm ephemeral runner and bursts to
   four; each runner requests three CPUs so the autoscaling node pool (two to
@@ -2412,8 +2448,8 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   `nous-portal/tencent/hy4-preview` is experiment/read-only (experiment may
   edit); it is not a second writer. Install
   `npm:@jayteelabs/pi-nous-portal-provider`; there is no Nous harness CLI.
-- **D3 S1 registry foundation:** `.kxm/gates.yaml` uses the closed
-  `kxm.gate-registry.v1` schema. Gate ids resolve only through that file;
+- **D3 S1 registry foundation:** `.kxmd/gates.yaml` uses the closed
+  `kxmd.gate-registry.v1` schema. Gate ids resolve only through that file;
   obsolete caller allowlists and old schema/outcome names fail closed.
   Command `argv[0]` must be a bare executable or absolute POSIX path;
   relative paths with separators and directory names `.` and `..` refuse.
@@ -2424,7 +2460,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   Execution and attempt-bound evidence were still open at that slice, and #89 was open —
   *(historical: the driver entry under Landed fulfils the Phase 3 gate sentence and issue #89
   is closed as of 2026-09-20)*.
-- **D3 S2 pins/store/replay:** run plans pin `kxm.run-plan.v2` with the exact
+- **D3 S2 pins/store/replay:** run plans pin `kxmd.run-plan.v2` with the exact
   registry hash, referenced gate definitions and control-root key. Event store
   schema 3 adds immutable `gate_attempts`, `gate_observations` and
   `gate_evidence` rows bound to the full run/owner/step/assignment/attempt/effect
@@ -2439,14 +2475,14 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   above)*.
 - **D3 S3 artifacts-exist dispatch and orphan-visible preflight:** drive, step,
   and scheduler admit once and evaluate `artifacts-exist` under control
-  `.kxm/assets` with lexical+realpath containment. Every pinned path is
+  `.kxmd/assets` with lexical+realpath containment. Every pinned path is
   checked; missing root is a complete failed observation. Command gates still
   refuse before intent/spawn. Recovery enumerates project `gate_attempts`
   without a row limit and unions orphan-visible issued/revoked capabilities,
   then fold/replays exact identity before excluding evaluated settled and
   proof-only no-start/cancelled terminals. Simulated producers are skipped
   only when no gate row exists; an unfinished gate requires an issued or
-  revoked `kxm-gate` capability. Settlement revalidates the prepared attempt;
+  revoked `kxmd-gate` capability. Settlement revalidates the prepared attempt;
   a revoked capability keeps the complete observation as proof-only cancel.
   Evaluation errors after checks begin keep T1 unresolved. S4 command
   execution is implemented in this tree (unreleased). *(Historical at that slice:
@@ -2491,14 +2527,14 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   roster/routing planning is next after this slice is accepted; it is not
   implemented here and does not pass a product Phase 4 gate.
 - **Phase 3 engine & model-free driver complete (implemented, unreleased):**
-  D4 `blocked_uncertain` recovery after S4 command execution (`recoverKxmRun`
+  D4 `blocked_uncertain` recovery after S4 command execution (`recoverKxmdRun`
   supporting `retry`, `fail`, `cancel`, `unblock`), gate hold resolution, and
   incomplete attempt exclusion in `gateRecoveryPreflight`. Step admission
   expanded for declared workflow kinds (`agent`, `moa`, `approval`, `wait`, `gate`),
   `all-settled` join evaluation with `minimumPassed`, `distinctBy: [provider]`,
   `maxAttemptsPerAssignment <= 2`, repository write declarations, and evidence
   types. The model-free driver in `test/core/driver.test.ts` completes and
-  recovers `examples/project/.kxm/workflows/default.yaml` (plan → implement → verify → ready → completed;
+  recovers `examples/project/.kxmd/workflows/default.yaml` (plan → implement → verify → ready → completed;
   rework loop; gate uncertainty recovery via retry, fail, cancel) and `fix.yaml`
   (all 13 stages; approval pass/rejection rework; two-producer MOA `all-settled` joins;
   critics rework back-edge to plan; approval rework back-edge to plan; command gates;
@@ -2541,35 +2577,35 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   restoring the ruleset’s required contexts (four expanded Validate names plus
   Plugin validation). That seven-job PR surface (four Validate legs plus
   classify/docs/plugin) is historical as of the 2026-09-05 platform pause.
-- Plugin/package/skill/MCP rename toward `kxm`; tools `kxm_list` / `kxm_send` / …;
-  env prefix `KXM_*`.
-- `kxm dash` tabbed dashboard; hub ops snapshot carries run progress and plan
+- Plugin/package/skill/MCP rename toward `kxmd`; tools `kxmd_list` / `kxmd_send` / …;
+  env prefix `KXMD_*`.
+- `kxmd dash` tabbed dashboard; hub ops snapshot carries run progress and plan
   summaries (no message bodies).
 - `defaultHarness` / agent `harness` schema fields; unknown harness fail-closed;
   omitted harness equals `pi` in permission projection.
-- Harness catalog + `kxm harness list` + `kxm update`.
+- Harness catalog + `kxmd harness list` + `kxmd update`.
 - Phase 2 Runtime create/recover (PR #75) is in tree: supervisor, event store,
   projections, crash recovery. Runs stay `created` until Phase 3.
-- `kxm update --check` / `--kxm`: default source is npm. GitHub release tarballs
+- `kxmd update --check` / `--kxmd`: default source is npm. GitHub release tarballs
   remain when `update.yaml` sets `source: github`. A working directory that is
   this repository installs the local files. `auto` only from per-user host-state
   `update.yaml`. Install-kind detection: only npm-global applies off-repo; source
   checkouts neither fetch nor nag unless the cwd is this repo; other kinds refuse
-  and explain, including explicit `--kxm` when already current or the release
-  check fails. GitHub installs verify the `kxm-<v>.tgz` sha256 digest (absent is fatal).
+  and explain, including explicit `--kxmd` when already current or the release
+  check fails. GitHub installs verify the `kxmd-<v>.tgz` sha256 digest (absent is fatal).
   Notice on hub start (skipped for source) and session widget (cached). Does
   not block session start on the network. Without `gh`, a `source: github`
   install downloads with curl and keeps the digest check.
-- Hub-local session brief: `kxm session brief`, Pi TUI picker + status/widget
-  on `startup`/`new`/`fork`, `/kxm` (`status`/`hub`/`help` completions),
-  skill `kxm-session`, `kxm hub bind <url>` / `kxm hub unbind`.
-  `/kxm hub` wraps hub view + online agents. `/mesh-status` is removed (brakes).
+- Hub-local session brief: `kxmd session brief`, Pi TUI picker + status/widget
+  on `startup`/`new`/`fork`, `/kxmd` (`status`/`hub`/`help` completions),
+  skill `kxmd-session`, `kxmd hub bind <url>` / `kxmd hub unbind`.
+  `/kxmd hub` wraps hub view + online agents. `/mesh-status` is removed (brakes).
   Slash inspects via the same brief snapshot as the CLI. No message bodies.
-- `kxm hub bind <url>` / `unbind` persist a host-level `hub-binding.json`.
-  `kxm init --hub` / `--hub-url` are unknown options. Hub start prints a cached
+- `kxmd hub bind <url>` / `unbind` persist a host-level `hub-binding.json`.
+  `kxmd init --hub` / `--hub-url` are unknown options. Hub start prints a cached
   update notice, refreshes in the background, and warns (does not exit 2) on a
   malformed per-user `update.yaml`. Source
-  checkouts skip the notice. A project `.kxm/update.yaml` is ignored with a
+  checkouts skip the notice. A project `.kxmd/update.yaml` is ignored with a
   warning. Startup reports `auth=token|none`.
 - Tri-state auth probes: Codex distinguishes ChatGPT subscription, API key,
   and unparsed. Pi inventory without a named provider/model is `unknown` with
@@ -2585,7 +2621,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   2026-09-06 merged in PR #129, unreleased): native auth preflight, verified
   grok/claude/codex/OpenRouter-Pi pairs, no native-provider Pi fallback,
   private answer/stderr/dispatch/model-claim/error sidecars, shell:false
-  launchers. Result schema is `kxm.harness-result.v2` only; obsolete v1
+  launchers. Result schema is `kxmd.harness-result.v2` only; obsolete v1
   files are diagnosed and not parsed or upgraded. Helper `finalOutcome`
   and arbitrary `agent` envelopes are gone. Transport
   `completed|failed|interrupted` is not a model claim and not product
@@ -2636,7 +2672,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   remain binding after plan advance or worktree removal. Cost-only bootstrap
   observations cannot authorize acceptance or fabricate native completions.
   Low-level `just impl|plan|review-*` remain transport recipes.
-  `scripts/assignment-run.mjs` validates closed `kxm.assignment.v1`
+  `scripts/assignment-run.mjs` validates closed `kxmd.assignment.v1`
   (kind/route, explicit effort/permission, cwd plus required `task_dir`
   whose final segment equals `task_id`, clean or staged base, current or
   restricted bootstrap `plan_ref` bound to `task_dir/plan-current.json`,
@@ -2691,7 +2727,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   every fixed-gate exit 0, identical HEAD/index_tree, and a clean
   unstaged/unignored worktree before and after. Staged `dist` is a valid
   candidate. Model claims cannot set verification.
-- Coverage include inverted to `plugins/kxm/src/**/*.ts`; excludes are only
+- Coverage include inverted to `plugins/kxmd/src/**/*.ts`; excludes are only
   `server.ts` and `mcp-server.ts` (spawned bundles attribute to `dist`).
   Thresholds are measured whole-tree values and may only ratchet up.
   `npm run verify` includes `check:generated`, which diffs built `dist` against
@@ -2702,23 +2738,23 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   the six shared workflow data shapes live in `protocol.ts`, with an internal
   type re-export from `workflow.ts` (not a product alias). Package `exports`
   are exactly `./core`, `./runtime`, `./client`, `./extension`, `./mcp`, and
-  `./package.json`, all compiled `plugins/kxm/dist` JS except `./package.json`.
+  `./package.json`, all compiled `plugins/kxmd/dist` JS except `./package.json`.
   No bare `"."` entry. `./mcp` is the executable path. `pi.extensions` loads
   the tracked compiled extension bundle; explicit development loads may still
   use source. Four library bundles are in `check:generated`. The durable pack
   guard asserts those four library bundles plus the two barrel sources are
   present in `npm pack`, and that `package.json` `files` still includes
-  `plugins/kxm/dist` and `plugins/kxm/src`. One-time six-file delta versus
+  `plugins/kxmd/dist` and `plugins/kxmd/src`. One-time six-file delta versus
   this slice's base (zero removals) is saved in `b4/pack-proof.json` plus
   base/candidate manifests; tests do not freeze that delta against HEAD.
   Boundary tests witness value imports, type-only exports, inline
   `import type`, transitive external edges, and fail closed on a missing
-  local AST. Family seeds include `kxm-runtime*` plus harness, routing,
+  local AST. Family seeds include `kxmd-runtime*` plus harness, routing,
   envelope, and redact. The packed install still runs the CLI, hub, and the
   three library subpaths.
 - `release.yml` on `v*` tags asserts the tag equals `package.json` version
   before install, runs `validate:ci` + `check:generated`, and packs
-  `kxm-<v>.tgz` (`kxmReleaseAssetName`). Release lookup: GET-by-tag is the
+  `kxmd-<v>.tgz` (`kxmdReleaseAssetName`). Release lookup: GET-by-tag is the
   published-release guard. Only HTTP 404 on that call continues; auth,
   network, and 5xx fail with no mutation. On 404, list
   `/releases?per_page=100` including drafts and exhaust pages (or fail closed
@@ -2730,8 +2766,8 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   replaces an asset. It succeeds only when the existing asset digest equals
   the local sha256, and it fails without mutation otherwise. After upload,
   the REST asset `digest` must equal the local sha256 (Actions artifact
-  digests are not proof). `test/kxm-release-github.test.ts` holds those
-  boundaries; `test/ci-contract.test.ts` imports `kxmReleaseAssetName`
+  digests are not proof). `test/kxmd-release-github.test.ts` holds those
+  boundaries; `test/ci-contract.test.ts` imports `kxmdReleaseAssetName`
   against `release.yml`. The standalone `generated` job is gone. `Plugin
   validation` runs native `claude plugin validate` on the kontextmind-doks
   ARC scale set (previously GitHub-hosted) with
@@ -2746,7 +2782,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   mismatch tag `v0.0.0-b2mismatch.20260905.1` run `33995663476` failed closed
   before install (no draft). Correct tag `v0.5.20260905` at proof commit
   `9960e6f`; Release run `33995686608` attempt 1 uploaded draft `383391727`
-  asset `546379172` `kxm-0.5.20260905.tgz` digest
+  asset `546379172` `kxmd-0.5.20260905.tgz` digest
   `sha256:96eb9aa99cd7025b3f313f7a8caa660a48f8efe08bf649d88fe82353aa74851f`
   (independently downloaded bytes match). Attempt 2 `success` with
   `skipped: true`, same release/asset/digest, no duplicate drafts. Root
@@ -2759,10 +2795,10 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   `ruleset-applied.json` and `repository-applied.json`.
   Amended 2026-09-05: Windows contexts removed; Linux contexts and Plugin
   validation remain required.
-- `kxm mesh` fails closed with a stderr brake naming `kxm init`, `kxm hub`, and
+- `kxmd mesh` fails closed with a stderr brake naming `kxmd init`, `kxmd hub`, and
   `scripts/smoke-multi-pi.mjs`. `MeshClient`/`MeshHttpError` are `HubClient`/
   `HubHttpError`; `MeshDashboard` is `KxmDashboard`. Operator copy says `hub:off`;
-  a docs brake test under `npm test` fails on `mesh:offline`, `kxm mesh`,
+  a docs brake test under `npm test` fails on `mesh:offline`, `kxmd mesh`,
   `/mesh-status`, `MeshClient`. Session readiness on `startup`/`new`/`fork`
   (status line, widget, online and offline hub, TUI picker skip/select, RPC and
   opt-out, single registration) is a deterministic extension test. Pi install is
@@ -2794,7 +2830,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   #358 to #364, which run Windows Validate on `main`. The four-leg statement
   above is historical. The pre-ack shutdown fixture fix remains landed.
 - **D1 engine compile (pure):** `engine-compile.ts` compiles a validated
-  `kxm.workflow.v1` into a deep-frozen, JSON-serializable plan keyed by step id
+  `kxmd.workflow.v1` into a deep-frozen, JSON-serializable plan keyed by step id
   with typed transitions, per-edge and global transition budgets, step
   `maxAttempts`, resolved assignment bounds and join on every step kind (never
   wider than the loader validated; assignment bounds use the loader's formula),
@@ -2830,25 +2866,25 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   classify/docs/plugin) before the pause; the post-merge main Windows Node 24
   package-cleanup failure in run `34006194862` is unresolved and deferred.
 
-- **KXM Agent Skills Suite plus trusted-policy brakes (candidate, not YAML cutover):** One authored suite under `plugins/kxm/skills/` with generated `.agents/skills` mirror and `plugins/kxm/skill-suite.json`. Skills document current CLI verbs only; they do not claim runtime YAML authority or new writer admission. `emit-codex-artifacts` / `check-generated` require a valid manifest, refuse path/symlink escape, copy owned skills recursively, and preserve unrelated `.agents/skills` entries. **Prerequisite repair:** `getRosterPolicy` no longer reads raw working-tree `.kxm/roster.json` after a trusted-loader error; missing, empty, or malformed policy is `route_invalid`. Acceptance no longer catch-to-nulls policy; required critic specs come from loaded policy, not a null-policy default. Unified YAML role/project/workflow authority remains open.
+- **KXMD Agent Skills Suite plus trusted-policy brakes (candidate, not YAML cutover):** One authored suite under `plugins/kxmd/skills/` with generated `.agents/skills` mirror and `plugins/kxmd/skill-suite.json`. Skills document current CLI verbs only; they do not claim runtime YAML authority or new writer admission. `emit-codex-artifacts` / `check-generated` require a valid manifest, refuse path/symlink escape, copy owned skills recursively, and preserve unrelated `.agents/skills` entries. **Prerequisite repair:** `getRosterPolicy` no longer reads raw working-tree `.kxmd/roster.json` after a trusted-loader error; missing, empty, or malformed policy is `route_invalid`. Acceptance no longer catch-to-nulls policy; required critic specs come from loaded policy, not a null-policy default. Unified YAML role/project/workflow authority remains open.
 
-- **Unified YAML foundation (parser + passive draft validation only):** Shared restricted parser `plugins/kxm/src/restricted-yaml.mjs` (with `.d.mts`) preserves public `parseRestrictedYaml` behavior through a `kxm-config` `KxmConfigError` wrapper. Passive `schemas/policy-draft` (`kxm.model.v2` / `kxm.role.v2`) and pure `validatePolicyDraft` accept explicit draft documents, evidence bytes, and code-owned ceilings. This is not live YAML policy cutover, not `.kxm/roster.json` removal, not global-role migration, not mandatory bindings, not runtime admission, and not new writer admission. Draft routes labeled admitted in tests are not activated. Phase 4/11 product gates are not claimed.
+- **Unified YAML foundation (parser + passive draft validation only):** Shared restricted parser `plugins/kxmd/src/restricted-yaml.mjs` (with `.d.mts`) preserves public `parseRestrictedYaml` behavior through a `kxmd-config` `KxmdConfigError` wrapper. Passive `schemas/policy-draft` (`kxmd.model.v2` / `kxmd.role.v2`) and pure `validatePolicyDraft` accept explicit draft documents, evidence bytes, and code-owned ceilings. This is not live YAML policy cutover, not `.kxmd/roster.json` removal, not global-role migration, not mandatory bindings, not runtime admission, and not new writer admission. Draft routes labeled admitted in tests are not activated. Phase 4/11 product gates are not claimed.
 
-- **Nous opt-in Pi providers:** opt-in `nous/*` (direct API) and `nous-proxy/*` (Hermes subscription proxy) via `KXM_NOUS_PROVIDERS`, with fail-closed catalog/price boundary, bounded factory-time discovery, and env-only direct auth (`NOUS_API_KEY`). No router, no writer admission. Public `/v1/models` catalog fields are observed (`context_length`, `top_provider.max_completion_tokens`, `architecture.input_modalities`, `supported_parameters`, per-token `pricing` plus `overrides`); convert once to USD/M and never apply `original` or a blanket discount. Matching dated pins supply rates/capacity when live pricing is incomplete. Context tiers emit a labeled componentwise upper bound without a Pi `cost.tiers` schedule. **Verified 2026-09-07:** tests verified one streamed tool call plus usage on `qwen/qwen3-coder-plus` for the direct API and an OAuth-backed Hermes proxy, with exact model auth. Other models, automatic auth refresh, exact quota, and extra charges remain unverified. Routing v2 and persisted catalog deferrals remain.
+- **Nous opt-in Pi providers:** opt-in `nous/*` (direct API) and `nous-proxy/*` (Hermes subscription proxy) via `KXMD_NOUS_PROVIDERS`, with fail-closed catalog/price boundary, bounded factory-time discovery, and env-only direct auth (`NOUS_API_KEY`). No router, no writer admission. Public `/v1/models` catalog fields are observed (`context_length`, `top_provider.max_completion_tokens`, `architecture.input_modalities`, `supported_parameters`, per-token `pricing` plus `overrides`); convert once to USD/M and never apply `original` or a blanket discount. Matching dated pins supply rates/capacity when live pricing is incomplete. Context tiers emit a labeled componentwise upper bound without a Pi `cost.tiers` schedule. **Verified 2026-09-07:** tests verified one streamed tool call plus usage on `qwen/qwen3-coder-plus` for the direct API and an OAuth-backed Hermes proxy, with exact model auth. Other models, automatic auth refresh, exact quota, and extra charges remain unverified. Routing v2 and persisted catalog deferrals remain.
 
-- **E3: routing report, logger, metrics (issue #96):** `kxm routing report` groups attempts by `(harness, model, thinking, role)`, reporting attempts, verifyPassRate, reworkRate (back-edge re-entries only: transitions > 0), p50 and p95 latency (linear interpolation), medianContextTokens, meteredCostUsd, costPerAcceptedUsd, and separate counts for unmetered, unknown, and quotaExhausted. Quality-first sorting (verifyPassRate desc, reworkRate asc) then cost per accepted attempt; routes with unknown cost are flagged (`*`) and never ranked cheapest. Equivalent list cost column supported via `--equivalent-list-cost` / `--list-prices`. Unified `logger.ts` with structured JSONL formatting, level priority filtering, child loggers, size-capped file rotation, redaction on write (secrets and sensitive keys), and daemonized stdout suppression. Prometheus metrics renamed to `kxm_*`, exported orphaned `kxm_context_requests_total`, added `kxm_attempt_latency_seconds_total` and `kxm_metered_cost_usd_total`. Zero `pi_mesh_*` or `pi_kxm_*` metric names remain. *Corrected 2026-09-23:* until PR #298 the report read `telemetry.jsonl` only and engine records carried no `finalOutcome`, so Runtime attempts never reached it and would have scored a 0 pass rate. Since slice 4 its default input is the Runtime event store plus telemetry, with acceptance resolved from the event log. The rework column still reads `transitions`, which engine records never set.
+- **E3: routing report, logger, metrics (issue #96):** `kxmd routing report` groups attempts by `(harness, model, thinking, role)`, reporting attempts, verifyPassRate, reworkRate (back-edge re-entries only: transitions > 0), p50 and p95 latency (linear interpolation), medianContextTokens, meteredCostUsd, costPerAcceptedUsd, and separate counts for unmetered, unknown, and quotaExhausted. Quality-first sorting (verifyPassRate desc, reworkRate asc) then cost per accepted attempt; routes with unknown cost are flagged (`*`) and never ranked cheapest. Equivalent list cost column supported via `--equivalent-list-cost` / `--list-prices`. Unified `logger.ts` with structured JSONL formatting, level priority filtering, child loggers, size-capped file rotation, redaction on write (secrets and sensitive keys), and daemonized stdout suppression. Prometheus metrics renamed to `kxmd_*`, exported orphaned `kxmd_context_requests_total`, added `kxmd_attempt_latency_seconds_total` and `kxmd_metered_cost_usd_total`. Zero `pi_mesh_*` or `pi_kxmd_*` metric names remain. *Corrected 2026-09-23:* until PR #298 the report read `telemetry.jsonl` only and engine records carried no `finalOutcome`, so Runtime attempts never reached it and would have scored a 0 pass rate. Since slice 4 its default input is the Runtime event store plus telemetry, with acceptance resolved from the event log. The rework column still reads `transitions`, which engine records never set.
 
-- **SQLite sidecar symlink TOCTOU race (issue #115):** Replaced two-call `existsSync` + `lstatSync` checks on SQLite database files and `-wal`/`-shm` sidecars in `plugins/kxm/src/runtime-store.ts` and supervisor token/error files in `plugins/kxm/src/runtime-supervisor.ts` with atomic `lstatSync(..., { throwIfNoEntry: false })`. Closes TOCTOU race where SQLite deletes ephemeral sidecars on connection close, crashing with `ENOENT` during concurrent status reads. Verified symlink rejections on main database, sidecars, and token files.
+- **SQLite sidecar symlink TOCTOU race (issue #115):** Replaced two-call `existsSync` + `lstatSync` checks on SQLite database files and `-wal`/`-shm` sidecars in `plugins/kxmd/src/runtime-store.ts` and supervisor token/error files in `plugins/kxmd/src/runtime-supervisor.ts` with atomic `lstatSync(..., { throwIfNoEntry: false })`. Closes TOCTOU race where SQLite deletes ephemeral sidecars on connection close, crashing with `ENOENT` during concurrent status reads. Verified symlink rejections on main database, sidecars, and token files.
 
-- **E1: session brief contract (issue #98):** Schema `kxm.session-brief.v1` (`schemas/session-brief.schema.json`) with `schema`, `generatedAt`, `staleSeconds`, `source`, `hub` (state + evidence kind), `stats`, `tasks`, `plans`, `statusLine`, `widgetLines`, optional `cost`, and optional `sessionToken`. One renderer `renderStatusLine` capped at 80 columns with `…` truncation; three callers (`kxm session brief --status`, Pi status slot, and `/kxm status`) produce identical status lines. Hub probe with 300 ms abort to `unknown` returns in under 1 s on blackholed URLs. Cached at `.kxm/state/session-brief.json` with 5 s TTL. Git ship counts against merge base (`origin/HEAD`, `main`, `master`) when no upstream is configured (renders `2 local` on fresh branch). Second status key retired; repaints on `turn_end`. Claude plugin `statusLine` command and `SessionStart` command hook. `kxm session brief --token` issues interactive session token with `operator` preset.
+- **E1: session brief contract (issue #98):** Schema `kxmd.session-brief.v1` (`schemas/session-brief.schema.json`) with `schema`, `generatedAt`, `staleSeconds`, `source`, `hub` (state + evidence kind), `stats`, `tasks`, `plans`, `statusLine`, `widgetLines`, optional `cost`, and optional `sessionToken`. One renderer `renderStatusLine` capped at 80 columns with `…` truncation; three callers (`kxmd session brief --status`, Pi status slot, and `/kxmd status`) produce identical status lines. Hub probe with 300 ms abort to `unknown` returns in under 1 s on blackholed URLs. Cached at `.kxmd/state/session-brief.json` with 5 s TTL. Git ship counts against merge base (`origin/HEAD`, `main`, `master`) when no upstream is configured (renders `2 local` on fresh branch). Second status key retired; repaints on `turn_end`. Claude plugin `statusLine` command and `SessionStart` command hook. `kxmd session brief --token` issues interactive session token with `operator` preset.
 
-- **E2: dash and brief read KXM runs, messaging cursor (issue #99):** Union reader in `local-snapshot.ts` over legacy SQLite (`kxm.db`) and KXM registry (`registry.db`) + per-project event stores (`run-events.db`) with `PRAGMA busy_timeout = 5000` on read handles. Determines `source: "both" | "runtime" | "legacy"` and merges deduplicated runs and counts. Spend tab in TUI (`MESH_TUI_PANELS` key 7 and `kxm dash --screen spend`) populated from `telemetry.jsonl` routing records via `readRoutingRecords`. In legacy store: `consumer_cursors` and `agent_sequences` tables, `UNIQUE(from, idempotency_key)` partial index, monotonic per-agent `seq`, ack advances cursor (`POST /v1/messages/:id/ack`), reconnect resumes from cursor (`seq > cursor`), query-on-demand replaces boot-time full table scan, and separate run vs message retention sweeps. Gates verified: KXM runs appear in snapshot and brief counts; reconnect after 5 messages redelivers only unacked ones; hub boots without loading message table.
+- **E2: dash and brief read KXMD runs, messaging cursor (issue #99):** Union reader in `local-snapshot.ts` over legacy SQLite (`kxmd.db`) and KXMD registry (`registry.db`) + per-project event stores (`run-events.db`) with `PRAGMA busy_timeout = 5000` on read handles. Determines `source: "both" | "runtime" | "legacy"` and merges deduplicated runs and counts. Spend tab in TUI (`MESH_TUI_PANELS` key 7 and `kxmd dash --screen spend`) populated from `telemetry.jsonl` routing records via `readRoutingRecords`. In legacy store: `consumer_cursors` and `agent_sequences` tables, `UNIQUE(from, idempotency_key)` partial index, monotonic per-agent `seq`, ack advances cursor (`POST /v1/messages/:id/ack`), reconnect resumes from cursor (`seq > cursor`), query-on-demand replaces boot-time full table scan, and separate run vs message retention sweeps. Gates verified: KXMD runs appear in snapshot and brief counts; reconnect after 5 messages redelivers only unacked ones; hub boots without loading message table.
 
-- **E6: backup, restore, migrations (issue #102):** Unified SQLite lifecycle via `openDatabase` with fail-closed schema checks, WAL journal mode with retry loop, busy timeout, and transaction helper with nesting guard. Stepwise legacy migrations for `MeshStore` (v1 -> v2, v2 -> v3) replace unconditional version stamping. Added `kxm backup [--out <dir>]` and `kxm restore <manifest>` utilizing SQLite's backup API (`VACUUM INTO`), WAL checkpoint, PRAGMA integrity checks, and hashed manifest generation (`kxm.backup-manifest.v1`).
+- **E6: backup, restore, migrations (issue #102):** Unified SQLite lifecycle via `openDatabase` with fail-closed schema checks, WAL journal mode with retry loop, busy timeout, and transaction helper with nesting guard. Stepwise legacy migrations for `MeshStore` (v1 -> v2, v2 -> v3) replace unconditional version stamping. Added `kxmd backup [--out <dir>]` and `kxmd restore <manifest>` utilizing SQLite's backup API (`VACUUM INTO`), WAL checkpoint, PRAGMA integrity checks, and hashed manifest generation (`kxmd.backup-manifest.v1`).
 
-- **E8: improvement report and candidates (issue #97):** `kxm improve report` reads routing records and emits candidates grouped by `(workflowHash, step, agentRole, promptHash)`. Rows carry recurrence, mean cost, mean latency, verify-pass rate, and rework; high recurrence with high pass rate emits coded-repeat candidates. Single candidate format `kxm.candidate.v1` in tracked `.kxm/candidates/`: `kind` (`gate`, `skill`, `workflow-step`), `evidenceRefs`, `baselineMetrics`, `declaredOutcome`, `measure`, `proposedDiffPath`. Skill candidates carry standard YAML frontmatter (`name`, `description`). `skills promote` emits a unified diff patch (`.patch`) instead of moving a directory. Workflow `examples/project/.kxm/workflows/improve.yaml` runs and completes on the KXM driver. Retrospective exports are un-gitignored. *Corrected 2026-09-23 against what the code does:* no Runtime record ever reached this report, because it read only `telemetry.jsonl`; the prompt key it grouped by (`rolePromptSha256`) is a `providerMetadata` key the routing parser refuses, so engine records could not carry it; `workflowHash` fell back to the run id, so recurrence was counted per run; engine records had no outcome, so the pass rate was 0; and `evaluatePromotionPolicy` could report a promotion as authorized. PR #298 slice 4 (above) replaced all five: the report reads the Runtime event store plus telemetry, keys on `(workflowId, step, agent role, askSha256)`, needs the same ask decided in at least two runs, and reports promotion readiness that never authorizes. The `improve.yaml` example still runs as before and is not a coded gate step.
+- **E8: improvement report and candidates (issue #97):** `kxmd improve report` reads routing records and emits candidates grouped by `(workflowHash, step, agentRole, promptHash)`. Rows carry recurrence, mean cost, mean latency, verify-pass rate, and rework; high recurrence with high pass rate emits coded-repeat candidates. Single candidate format `kxmd.candidate.v1` in tracked `.kxmd/candidates/`: `kind` (`gate`, `skill`, `workflow-step`), `evidenceRefs`, `baselineMetrics`, `declaredOutcome`, `measure`, `proposedDiffPath`. Skill candidates carry standard YAML frontmatter (`name`, `description`). `skills promote` emits a unified diff patch (`.patch`) instead of moving a directory. Workflow `examples/project/.kxmd/workflows/improve.yaml` runs and completes on the KXMD driver. Retrospective exports are un-gitignored. *Corrected 2026-09-23 against what the code does:* no Runtime record ever reached this report, because it read only `telemetry.jsonl`; the prompt key it grouped by (`rolePromptSha256`) is a `providerMetadata` key the routing parser refuses, so engine records could not carry it; `workflowHash` fell back to the run id, so recurrence was counted per run; engine records had no outcome, so the pass rate was 0; and `evaluatePromotionPolicy` could report a promotion as authorized. PR #298 slice 4 (above) replaced all five: the report reads the Runtime event store plus telemetry, keys on `(workflowId, step, agent role, askSha256)`, needs the same ask decided in at least two runs, and reports promotion readiness that never authorizes. The `improve.yaml` example still runs as before and is not a coded gate step.
 
-- **B3: three failing rule tests and auth probes (issue #84):** Three failing-first loop rule tests in `test/core/loop-rules.test.ts` (unhosted harness/model pair rejected with `harness_unhosted_model`; pure inventory eligibility fails closed on empty/unknown; `verify_must_precede_ready` enforced in workflow validation). Official CLI auth probe for Kimi (`kimi provider list` non-mutating stdout parser without `--json`); `gemini` and `deepseek` remain `unknown` (`null`) without secret leakage; `kxm harness list` reports status for pi, claude, codex, kimi.
+- **B3: three failing rule tests and auth probes (issue #84):** Three failing-first loop rule tests in `test/core/loop-rules.test.ts` (unhosted harness/model pair rejected with `harness_unhosted_model`; pure inventory eligibility fails closed on empty/unknown; `verify_must_precede_ready` enforced in workflow validation). Official CLI auth probe for Kimi (`kimi provider list` non-mutating stdout parser without `--json`); `gemini` and `deepseek` remain `unknown` (`null`) without secret leakage; `kxmd harness list` reports status for pi, claude, codex, kimi.
 
 ### Still open
 
@@ -2857,22 +2893,22 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   [python-migration-mg0.json](evidence/python-migration-mg0.json)
   and [python-migration-mg0-corpus.json](evidence/python-migration-mg0-corpus.json).
   Local `main` is `d90afc1`, already `origin/main`. Portal `main` was
-  fast-forwarded to `0380a5f`. The live checkout on `kxm-dev-svr` was not
-  switched; `origin/main` there was fetched to `d90afc1`. `kxm backup
+  fast-forwarded to `0380a5f`. The live checkout on `kxmd-dev-svr` was not
+  switched; `origin/main` there was fetched to `d90afc1`. `kxmd backup
   --all-projects` on CLI `0.7.115` copied the hub store, registry, and event
   store. Restore into a temp clone matched 3 run ids, 3 command ids, 1 project
   id, and the definition hashes. Production was not overwritten and services
   were not stopped. The encrypted archive is
-  `/home/sysadmin/kxm-upgrade-backups/mg0-2026-09-25.tar.gz.gpg`; its key is
-  the Proton Pass item `kxmd / kxm-dev-svr / mg0-archive`. There is no second
+  `/home/sysadmin/kxmd-upgrade-backups/mg0-2026-09-25.tar.gz.gpg`; its key is
+  the Proton Pass item `kxmd / kxmd-dev-svr / mg0-archive`. There is no second
   box. `config.yaml` and `role-hosts.yaml` are absent and were not invented.
 
 - **Greenfield infra first move installed (2026-09-25).**
   [plan-greenfield-infra.md](plan-greenfield-infra.md). Postgres 17.11 listens
   on `127.0.0.1:5432`. Temporal 1.32.0 listens on `127.0.0.1:7233`. Account
   `kxmd` has database `kxmd` and namespace `kxmd` (retention 168h). The
-  product role cannot open the Temporal databases. KXM still writes SQLite.
-  MG1 source and its code gate are now checked in under `python/kxm-control`
+  product role cannot open the Temporal databases. KXMD still writes SQLite.
+  MG1 source and its code gate are now checked in under `python/kxmd-control`
   (2026-10-11). The uv workspace resolves only database `kxmd`, role `kxmd`,
   and namespace `kxmd`; a request naming another account, database, namespace,
   host, or Temporal target is denied. The published-revision round trip,
@@ -2880,19 +2916,19 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   registration-removal witness run in the required Python/Postgres CI lane.
   This source import does not change host or guest installs and does not claim
   a Python runtime cutover.
-  The same record said `DROP SCHEMA kxm_registry` removes registration and
+  The same record said `DROP SCHEMA kxmd_registry` removes registration and
   does not touch source state, and that the schema was installed on the live
   `kxmd` database (tenants, memberships, projects, repositories, revisions). Object storage is the on-host directory
-  `/var/lib/kxm/artifacts/kxmd`, not S3. Authentik application `kxm-control`
-  is live at issuer `https://id.kxmd.dev/application/o/kxm-control/`. A client
-  credentials token verified against that JWKS as `kxm_actor=runner`. Issuer,
+  `/var/lib/kxmd/artifacts/kxmd`, not S3. Authentik application `kxmd-control`
+  is live at issuer `https://id.kxmd.dev/application/o/kxmd-control/`. A client
+  credentials token verified against that JWKS as `kxmd_actor=runner`. Issuer,
   audience, JWKS URL, and the client secret are on the 1Password item
-  `kontextmind/Authentik`. `kxm-control.service` is active on
-  `127.0.0.1:8090` with those three URLs set. Guest 300 has Bun and `kxm`
+  `kontextmind/Authentik`. `kxmd-control.service` is active on
+  `127.0.0.1:8090` with those three URLs set. Guest 300 has Bun and `kxmd`
   `0.7.115`. Guest 310, the Windows runner VM, now answers `qm guest cmd 310 ping` as Windows 11. The installed Studio bundle on
-  `kxm-dev-svr` now proxies `GET /api/control/account` to
+  `kxmd-dev-svr` now proxies `GET /api/control/account` to
   `http://127.0.0.1:8090`. The hub still writes SQLite.
-  The `onesm-*` groups are now `kxmd-owners`, `kxmd-admins`, and `kxmd-users`. The hub provider and application are `kxm-hub-kxmd`. The old `kontextmind-agent` token is revoked. The trashed Proton Pass `onesm` login is deleted.
+  The `onesm-*` groups are now `kxmd-owners`, `kxmd-admins`, and `kxmd-users`. The hub provider and application are `kxmd-hub-kxmd`. The old `kontextmind-agent` token is revoked. The trashed Proton Pass `onesm` login is deleted.
   Redis Streams, NATS, raw WebSockets, and the A2A Python SDK stay backlog.
 
 - **The one queue (replanned 2026-09-20; design record
@@ -2905,19 +2941,19 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   | # | Deliver | Unblocked by | Proof | One named test |
   |---|---|---|---|---|
   | S0 | Reconcile plan authority: this queue, the gate/decision contradictions above, catalog demotion, AGENTS prose and regeneration | this replan | coherent tracker, catalog and generated artifacts through existing `verify` | none — prose and generated output, existing gate covers it |
-  | S1 **(delivered: PR #253)** | Hub + local Runtime on the tenant box: service account, persisted state paths, loopback listeners, existing restart path, one project and the slim `default` workflow; **the hosting recipe and the stopped-state backup/restore procedure for the whole tenant state set** in `docs/operations.md` (the recipe S1 replaced stopped the hub and copied `.kxm/state/kxm.db`, which is hub-only; `docs/operations.md` now enumerates all six roots); **the reverse-proxy contract** as invariants plus one labelled example and no generated config; and the two `kxm hub bind` tightenings settled in [plan-per-tenant-hosting.md](plan-per-tenant-hosting.md) — refuse a non-loopback bind with no resolvable credential, naming the fix, and label the binding loopback or remote in `kxm hub view` and `kxm session brief` | a provisioned box and a selected authenticated route | restart the services; readiness, persisted credentials, retained run identity | none — deployment witness; existing behavioural gate |
-  | S2 **(delivered: kxm #257, dev-vm-platform #143, kxmd-portal #9)** | Portal reads authoritative state: `kxm tenant status --json` composes both labelled authorities (concurrent bounded reads, event-log folded Runtime rows, admin-only credential resolution, honest id-space cross-check: `unverified` beats fabricated agreement); the pilot API exposes `GET /api/workspaces/<slug>/kxm` executing the CLI **inside the guest** via `qm guest exec` (no credential crosses the network, tenant-owned wrapper contract, validated CLI envelope, per-workspace cache); the portal renders labelled sources, reason-coded unavailability, and the cross-check line. S2's browser-comparison witness runs at first deploy (S5 window) | S1, portal router access | deployed witness pending (S5); the read path is merged and review-hardened across three repos | `portal reads distinguish hub metadata from Runtime run state and unavailable upstreams` in `test/core/studio-layout.test.ts` (landed) |
+  | S1 **(delivered: PR #253)** | Hub + local Runtime on the tenant box: service account, persisted state paths, loopback listeners, existing restart path, one project and the slim `default` workflow; **the hosting recipe and the stopped-state backup/restore procedure for the whole tenant state set** in `docs/operations.md` (the recipe S1 replaced stopped the hub and copied `.kxmd/state/kxmd.db`, which is hub-only; `docs/operations.md` now enumerates all six roots); **the reverse-proxy contract** as invariants plus one labelled example and no generated config; and the two `kxmd hub bind` tightenings settled in [plan-per-tenant-hosting.md](plan-per-tenant-hosting.md) — refuse a non-loopback bind with no resolvable credential, naming the fix, and label the binding loopback or remote in `kxmd hub view` and `kxmd session brief` | a provisioned box and a selected authenticated route | restart the services; readiness, persisted credentials, retained run identity | none — deployment witness; existing behavioural gate |
+  | S2 **(delivered: kxmd #257, dev-vm-platform #143, kxmd-portal #9)** | Portal reads authoritative state: `kxmd tenant status --json` composes both labelled authorities (concurrent bounded reads, event-log folded Runtime rows, admin-only credential resolution, honest id-space cross-check: `unverified` beats fabricated agreement); the pilot API exposes `GET /api/workspaces/<slug>/kxmd` executing the CLI **inside the guest** via `qm guest exec` (no credential crosses the network, tenant-owned wrapper contract, validated CLI envelope, per-workspace cache); the portal renders labelled sources, reason-coded unavailability, and the cross-check line. S2's browser-comparison witness runs at first deploy (S5 window) | S1, portal router access | deployed witness pending (S5); the read path is merged and review-hardened across three repos | `portal reads distinguish hub metadata from Runtime run state and unavailable upstreams` in `test/core/studio-layout.test.ts` (landed) |
   | S3 **(delivered: PR #256)** | Strict outcome on the selected Pi route — prose word-matching and default-pass removed, plus the quoted-example and cancel-path variants the first review found | existing Pi producer fixture | negative outcome test plus selected-route live execution in S5 | `Pi final prose or malformed outcome cannot pass an assignment` in `test/core/pi-producer.test.ts` |
-  | S4 **(delivered: kxm #260, dev-vm-platform #144, kxmd-portal #10)** | Portal drives one workflow: create, drive, cancel only, reusing existing command/run/drive IDs and receipts; 202 is started, never completed. The parity witness drives the real CLI end to end (receipt-anchored identity, idempotent repeat cancel, payload-confirmed supervisor shutdown); the pilot API adds create/drive/cancel routes — user text travels base64 into the guest, **simulated drives only** (portal buttons never trigger live spend), a CLI refusal answers 502/504 and never rides a 202, and accepted mutations invalidate the cached status read under the same per-workspace lock; the portal renders refusals and the CLI's own statuses with queued post-action refreshes. The template `default` refuses direct drive (`run_handoff_required`, `limits.maxAgentTimeMs`) and that refusal is relayed as-is — tenants drive slim agent-only workflows per the S1 recipe | S2, S3, exact project binding | command-parity test plus existing duplicate-drive, shutdown and receipt coverage | `portal create-drive-cancel preserves command identity and reports authoritative settlement` in `test/core/studio-layout.test.ts` (landed) |
-  | S5 **(edge deployed; interactive login witness open)** | Edge authentication and first real use + the deployed restore witness. Done on kxm-dev-svr: box at current main (systemd hub + Runtime + Studio), restore witness passed, **one real run** (`run_88ee9faae9d0466a9c9326c66d67e357`, pi → qwen-token-plan/qwen3.8-flash, verified receipt), **write-refusal witness passed** (contained pi one-shot: no tools, zero files, honest `failed`), and the **edge deployed**: `https://kxm-admin.host.theneuro.me` — Caddy TLS + Authentik forward-auth, `/outpost.goauthentik.io/*` callback route, tenant-admin group gate **enforced at the Caddy layer** (the outpost's forward-auth path does not consult application policies — verified with a deny-all expression that both users passed; the gate reads `X-Authentik-Groups` from the outpost and 403s non-admins, then strips all identity headers per the S1 contract), studio bound to VLAN 50 only (10.31.0.2:4242), hub + supervisor loopback-only. Unauthenticated denied from WAN (302 → Authentik); policy discrimination verified server-side (PolicyEngine: admin passes, other denied). **Surface decisions (operator, 2026-09-22):** portal-only for tenants — a tenant must never see another tenant's data; the Studio surface is **`studio.kxmd.dev`** (edge rehosted and stable: same provider/gate/stripping, old `kxm-admin.*` hosts dead); a **tenant is plan-bound** and will hold multiple users and may own **multiple workspace VMs** (one subdomain each; tenancy stays the machine — each VM running KXM is its own box with its own hub/Runtime/state/Studio). The host tenant (`slug host`, dev-vm-platform#145) is admin-only until explicitly owned; VM-only lifecycle routes reject it. **Open:** the interactive browser login (the operator's MFA'd account resists scripting by design — witness users `kxm-witness-admin`/`-other` exist with static MFA for click-through), logout/revocation, refresh mid-run | S4, tenant DNS/TLS/Authentik config | deployed witness: restore ✅, real run ✅, write-refusal ✅, edge unauth-denied ✅; interactive login + logout + refresh open | none — named deployment witness, no new suite |
+  | S4 **(delivered: kxmd #260, dev-vm-platform #144, kxmd-portal #10)** | Portal drives one workflow: create, drive, cancel only, reusing existing command/run/drive IDs and receipts; 202 is started, never completed. The parity witness drives the real CLI end to end (receipt-anchored identity, idempotent repeat cancel, payload-confirmed supervisor shutdown); the pilot API adds create/drive/cancel routes — user text travels base64 into the guest, **simulated drives only** (portal buttons never trigger live spend), a CLI refusal answers 502/504 and never rides a 202, and accepted mutations invalidate the cached status read under the same per-workspace lock; the portal renders refusals and the CLI's own statuses with queued post-action refreshes. The template `default` refuses direct drive (`run_handoff_required`, `limits.maxAgentTimeMs`) and that refusal is relayed as-is — tenants drive slim agent-only workflows per the S1 recipe | S2, S3, exact project binding | command-parity test plus existing duplicate-drive, shutdown and receipt coverage | `portal create-drive-cancel preserves command identity and reports authoritative settlement` in `test/core/studio-layout.test.ts` (landed) |
+  | S5 **(edge deployed; interactive login witness open)** | Edge authentication and first real use + the deployed restore witness. Done on kxmd-dev-svr: box at current main (systemd hub + Runtime + Studio), restore witness passed, **one real run** (`run_88ee9faae9d0466a9c9326c66d67e357`, pi → qwen-token-plan/qwen3.8-flash, verified receipt), **write-refusal witness passed** (contained pi one-shot: no tools, zero files, honest `failed`), and the **edge deployed**: `https://kxmd-admin.host.theneuro.me` — Caddy TLS + Authentik forward-auth, `/outpost.goauthentik.io/*` callback route, tenant-admin group gate **enforced at the Caddy layer** (the outpost's forward-auth path does not consult application policies — verified with a deny-all expression that both users passed; the gate reads `X-Authentik-Groups` from the outpost and 403s non-admins, then strips all identity headers per the S1 contract), studio bound to VLAN 50 only (10.31.0.2:4242), hub + supervisor loopback-only. Unauthenticated denied from WAN (302 → Authentik); policy discrimination verified server-side (PolicyEngine: admin passes, other denied). **Surface decisions (operator, 2026-09-22):** portal-only for tenants — a tenant must never see another tenant's data; the Studio surface is **`studio.kxmd.dev`** (edge rehosted and stable: same provider/gate/stripping, old `kxmd-admin.*` hosts dead); a **tenant is plan-bound** and will hold multiple users and may own **multiple workspace VMs** (one subdomain each; tenancy stays the machine — each VM running KXMD is its own box with its own hub/Runtime/state/Studio). The host tenant (`slug host`, dev-vm-platform#145) is admin-only until explicitly owned; VM-only lifecycle routes reject it. **Open:** the interactive browser login (the operator's MFA'd account resists scripting by design — witness users `kxmd-witness-admin`/`-other` exist with static MFA for click-through), logout/revocation, refresh mid-run | S4, tenant DNS/TLS/Authentik config | deployed witness: restore ✅, real run ✅, write-refusal ✅, edge unauth-denied ✅; interactive login + logout + refresh open | none — named deployment witness, no new suite |
 
-  | P0 | Cross-box `kxm peer` witness: a peer on box B binds hub A over an operator-owned forward (pinned host key, project token), completes `send → await → reply` with an agent on box A, and delivers `checkpoint`/`signal` for a run whose `wait` step is on box A. Records the `remote` label and the S5 edge re-check. Zero source change expected | S5 edge, a reachable substrate | round trip + signal-resumed wait witnessed from two boxes; `remote` labelled; unauth still denied | none — deployment witness |
-  | P1 | Presence you can read across boxes: `host` label on registration, `lastSeenAt`/`leaseExpiresAt`/`online\|stale\|offline` from the hub clock, offline members on request, in `peer list`/dash/`kxm_state` | P0 | from box B, `kxm peer list` shows box A's agent with host and lease; stop it → stale → offline | `agent listing reports host label, lease expiry, and offline members only when asked` in `test/core/hub-api.test.ts` |
-  | P2 **(delivered)** | Queued delivery to a known offline peer: `allowOffline` on `POST /v1/messages` and `kxm peer send`, stored `queued`, delivered once on resumption via the existing cursor, TTL expiry | P1 | send to a stopped agent; restart delivers once; short TTL expires unread and reports `expired` | `a peer request to a known offline agent queues, delivers once on resumption, and expires by its TTL` in `test/core/hub-api.test.ts` (landed) |
+  | P0 | Cross-box `kxmd peer` witness: a peer on box B binds hub A over an operator-owned forward (pinned host key, project token), completes `send → await → reply` with an agent on box A, and delivers `checkpoint`/`signal` for a run whose `wait` step is on box A. Records the `remote` label and the S5 edge re-check. Zero source change expected | S5 edge, a reachable substrate | round trip + signal-resumed wait witnessed from two boxes; `remote` labelled; unauth still denied | none — deployment witness |
+  | P1 | Presence you can read across boxes: `host` label on registration, `lastSeenAt`/`leaseExpiresAt`/`online\|stale\|offline` from the hub clock, offline members on request, in `peer list`/dash/`kxmd_state` | P0 | from box B, `kxmd peer list` shows box A's agent with host and lease; stop it → stale → offline | `agent listing reports host label, lease expiry, and offline members only when asked` in `test/core/hub-api.test.ts` |
+  | P2 **(delivered)** | Queued delivery to a known offline peer: `allowOffline` on `POST /v1/messages` and `kxmd peer send`, stored `queued`, delivered once on resumption via the existing cursor, TTL expiry | P1 | send to a stopped agent; restart delivers once; short TTL expires unread and reports `expired` | `a peer request to a known offline agent queues, delivers once on resumption, and expires by its TTL` in `test/core/hub-api.test.ts` (landed) |
   | P3 **(delivered)** | Fenced hub leases (hub store **v3→v4**: `leases` table) with a real consumer: shared external effects (`git-push`, `pr-create`, `tracker-issue`, `webhook`) acquire a lease keyed by `targetRef` before execution, renew on heartbeat, refuse with `effect_lease_unavailable` when the hub is unreachable; superseded token at commit → `blocked_uncertain`, never retried | P0 | two clients contend for one `targetRef`; loser refused; TTL frees the resource; store v4 with table pin + restore ceiling + deployed witness re-run | `a shared external effect cannot commit with a fencing token the hub has superseded` in `test/core/hub-api.test.ts` (landed; deployed restore witness still to re-run) |
   | P4 **(behind trigger)** | Coordinator intake from peer messages: opens only when a cross-box request targets a role (observed `target_not_found` for a coordinator slot from P0/P2). Four sub-slices (identity history, arrival sequence, hub→intake bridge, dispatch via audited pi one-shot) — see [plan-cross-host-phase.md](plan-cross-host-phase.md) P4a–P4d | P2 + trigger | one real cross-box request to an offline role produces exactly one run and one reply carrying its receipt | named per sub-slice in the plan |
-  | P5 **(delivered; deployed restore witness re-run after v5→v6 + v4→v5 bumps: passed — old v3 hub refused, fresh v5 hub created, services active)** | Runtime→hub sync-event outbox with Runtime presence (event store **v5→v6**): event store `outbox` table, sync-transform deriving `kxm.sync-event.v1` per the synchronization contract, supervisor push with cursor ack; hub store **v4→v5** (`sync_events`, `runtime_presence`); snapshot lists runs by home Runtime with `orphaned` on lease expiry | P1, P3 | a run on box B appears in hub A's snapshot with bounded fields; replay idempotent; altered bytes under a used sequence refused | `outbox rows are sync-safe and the hub accepts each project-run-sequence exactly once` in `test/core/runtime.test.ts` (landed; box-B→hub-A witness and deployed restore witness still to run) |
-  | P6 **(delivered: PR #277; Phase 8 gate witness closed 2026-09-23)** | Phase 8 gate witness: two Runtimes execute independent offline runs, reconnect, sync through P5, and attempt the same shared push; the second is refused without the P3 lease. Driver green. Live witness on kxm-dev-svr: **finding 1 (#280, landed)** presence was registered under the npm package name while sync events carry the `project.yaml` id, so the snapshot could not join them. **Finding 2 (this slice)** — the report that "the sync push loop silently doesn't push pending outbox rows" was wrong about the mechanism and right about the symptom: the loop *was* pushing every tick, and the hub refused all 23 rows with `sync_project_mismatch`, because the pre-#280 push had already let hub project `@kontextmind/kxm` claim `prj_kxm_project` and the hub pins a project id to its first claimant. A durable refusal was treated as transient: the same 23 rows were re-pushed every 10 s for ~35 h (hub `kxm_sync_events_refused_total` reached **30,406**), `syncKxmOutbox`'s conflict/reject counters were discarded by the tick, the tick's `catch {}` logged nothing, and the supervisor has no stdio — so a stampede was indistinguishable from a loop that never ran. **Fixed** in event store **v6→v7** (`outbox.attempt_count`, `refused_code`, `refused_at`): a durable refusal leaves the pending queue carrying the hub's own code (revivable only by `kxm runtime sync-retry`, never by the Runtime itself); an oversized row is isolated instead of parking every row behind it; a hub answer must describe the row it acks; a transient failure records its reason and backs off exponentially; and each project's sync state is served at `GET /v1/sync/status`, printed by `kxm runtime status`, and logged once per state change to `$S/runtime/logs/kxm-runtime.jsonl`. **Deployed witness (kxm-dev-svr):** the hub's 23 mislabeled rows were relabeled to `prj_kxm_project` from a file backup — same content hashes, same home Runtime, so a claim correction, not a rewrite — and the pending 23 synced inside one tick: hub holds 46 events, both runs listed under home runtime `rtm_8c48121cef7192c5f9f226d0` with `lastSequence 23`, `pendingGap false`, `orphaned false`, presence online under the same label. The two-Runtime *offline* half of the gate stays witnessed by the driver test, not by this box. Witnessing it also surfaced a leftover this slice created: backup ceilings lived in **two** tables and the bump updated one — now one `KXM_BACKUP_CEILINGS` table read by both discovery and restore, pinned by `restore ceilings track every store's own schema version` (see the recorded gap below for the larger backup-coverage hole it exposed) | P3, P5 | driver green; live witness records both run ids, the sync cursor and the refused push | `two runtimes synchronize independent offline runs and a conflicting shared push is refused without the lease` in `test/core/driver.test.ts`, plus `a hub that durably refuses a row takes it out of the pending queue and says why`, `one row the hub cannot carry is refused on its own instead of parking the queue behind it`, `the supervisor sync tick pushes under the identity its own sync events carry` and `a hub this Runtime cannot reach is reported by the sync status, not swallowed` in `test/core/runtime.test.ts` |
+  | P5 **(delivered; deployed restore witness re-run after v5→v6 + v4→v5 bumps: passed — old v3 hub refused, fresh v5 hub created, services active)** | Runtime→hub sync-event outbox with Runtime presence (event store **v5→v6**): event store `outbox` table, sync-transform deriving `kxmd.sync-event.v1` per the synchronization contract, supervisor push with cursor ack; hub store **v4→v5** (`sync_events`, `runtime_presence`); snapshot lists runs by home Runtime with `orphaned` on lease expiry | P1, P3 | a run on box B appears in hub A's snapshot with bounded fields; replay idempotent; altered bytes under a used sequence refused | `outbox rows are sync-safe and the hub accepts each project-run-sequence exactly once` in `test/core/runtime.test.ts` (landed; box-B→hub-A witness and deployed restore witness still to run) |
+  | P6 **(delivered: PR #277; Phase 8 gate witness closed 2026-09-23)** | Phase 8 gate witness: two Runtimes execute independent offline runs, reconnect, sync through P5, and attempt the same shared push; the second is refused without the P3 lease. Driver green. Live witness on kxmd-dev-svr: **finding 1 (#280, landed)** presence was registered under the npm package name while sync events carry the `project.yaml` id, so the snapshot could not join them. **Finding 2 (this slice)** — the report that "the sync push loop silently doesn't push pending outbox rows" was wrong about the mechanism and right about the symptom: the loop *was* pushing every tick, and the hub refused all 23 rows with `sync_project_mismatch`, because the pre-#280 push had already let hub project `@kontextmind/kxmd` claim `prj_kxmd_project` and the hub pins a project id to its first claimant. A durable refusal was treated as transient: the same 23 rows were re-pushed every 10 s for ~35 h (hub `kxmd_sync_events_refused_total` reached **30,406**), `syncKxmdOutbox`'s conflict/reject counters were discarded by the tick, the tick's `catch {}` logged nothing, and the supervisor has no stdio — so a stampede was indistinguishable from a loop that never ran. **Fixed** in event store **v6→v7** (`outbox.attempt_count`, `refused_code`, `refused_at`): a durable refusal leaves the pending queue carrying the hub's own code (revivable only by `kxmd runtime sync-retry`, never by the Runtime itself); an oversized row is isolated instead of parking every row behind it; a hub answer must describe the row it acks; a transient failure records its reason and backs off exponentially; and each project's sync state is served at `GET /v1/sync/status`, printed by `kxmd runtime status`, and logged once per state change to `$S/runtime/logs/kxmd-runtime.jsonl`. **Deployed witness (kxmd-dev-svr):** the hub's 23 mislabeled rows were relabeled to `prj_kxmd_project` from a file backup — same content hashes, same home Runtime, so a claim correction, not a rewrite — and the pending 23 synced inside one tick: hub holds 46 events, both runs listed under home runtime `rtm_8c48121cef7192c5f9f226d0` with `lastSequence 23`, `pendingGap false`, `orphaned false`, presence online under the same label. The two-Runtime *offline* half of the gate stays witnessed by the driver test, not by this box. Witnessing it also surfaced a leftover this slice created: backup ceilings lived in **two** tables and the bump updated one — now one `KXMD_BACKUP_CEILINGS` table read by both discovery and restore, pinned by `restore ceilings track every store's own schema version` (see the recorded gap below for the larger backup-coverage hole it exposed) | P3, P5 | driver green; live witness records both run ids, the sync cursor and the refused push | `two runtimes synchronize independent offline runs and a conflicting shared push is refused without the lease` in `test/core/driver.test.ts`, plus `a hub that durably refuses a row takes it out of the pending queue and says why`, `one row the hub cannot carry is refused on its own instead of parking the queue behind it`, `the supervisor sync tick pushes under the identity its own sync events carry` and `a hub this Runtime cannot reach is reported by the sync status, not swallowed` in `test/core/runtime.test.ts` |
 - **Operator decisions implemented on PR #298 with the recommended default; operator
   confirmation pending (2026-09-23).** The operator asked Claude to implement the
   self-improvement, task-relevance and coded-repeat work directly, so the runner path
@@ -2938,7 +2974,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   - **Q-C, schema identity:** the engine reserves four routing `providerMetadata` keys
     (`workflowId`, `askSha256`, `objectiveSha256`, `stepWrites`), written last so they
     override a producer key of the same name. These keys, the hub packet's unpersisted
-    `evidence` section and the additive `kxm.improvement-report.v2` fields ship without a
+    `evidence` section and the additive `kxmd.improvement-report.v2` fields ship without a
     new schema revision under the single-operator rule, which is the answer to the
     compatibility rule in `docs/contracts/README.md` ("Additive changes require a new
     compatible schema revision").
@@ -2952,7 +2988,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   - **Q-H, coded-repeat candidacy:** the same ask decided in at least 2 runs, accepted on at
     least 0.75 of decided attempts, and a step that writes no repository; otherwise the row
     reports `writes-repository` or `ask-not-repeated`.
-  - **Q-I, readers:** `kxm improve` and `kxm routing report` are new direct read-only readers
+  - **Q-I, readers:** `kxmd improve` and `kxmd routing report` are new direct read-only readers
     of the current checkout's `run-events.db` (one `SELECT` over `events`). Any storage
     change under ruling (4) of the per-tenant hosting decision has to count them among the
     direct readers.
@@ -2979,7 +3015,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   and stays pending until the operator confirms or changes it; none is a Decided entry.
   - **D-1, KontextMind knowledge-plane skills:** delete them, or keep and rescope them.
     Implemented default: the nine skills are kept, their descriptions trigger only when
-    the user names KontextMind, and `kxm-setup` is renamed `kxm-mind-setup` with no alias.
+    the user names KontextMind, and `kxmd-setup` is renamed `kxmd-mind-setup` with no alias.
     Deleting them would also lower the always-on skill description cost (about 2,072
     tokens).
   - **D-2, plugin version bump:** `plugin.json` and `marketplace.json` stay at 0.7.1, so
@@ -2987,7 +3023,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
     SessionStart hook and MCP behaviour only through the uninstall and reinstall in the
     plugin README. A bump delivers them through a normal update.
   - **A0, failure-hook witness:** run the live Claude Code witness for the
-    `PostToolUseFailure` hook tool (`kxm_hook_tool_failure`) in a logged-in, isolated
+    `PostToolUseFailure` hook tool (`kxmd_hook_tool_failure`) in a logged-in, isolated
     Claude config (`CLAUDE_CONFIG_DIR`). The tool does not ship until that witness passes;
     `commands-drift.test.ts` pins that no hook-only tool is published.
 
@@ -2996,10 +3032,10 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   plugin/skills PR.
 
 - **Recorded gap, not scheduled (2026-09-23, found while implementing PR #298): Runtime runs
-  have no journal or retrospective.** `kxm_workflow_record` and `kxm workflow record` post
+  have no journal or retrospective.** `kxmd_workflow_record` and `kxmd workflow record` post
   to `POST /v1/workflows/:id/journal`, which looks the id up among the hub's webhook runs
-  (`hub.ts`, the journal route), so a `kxm run` id answers `workflow_not_found`. Terminal
-  Runtime runs export no retrospective, and the ranked `signals` in `kxm_improvement_report`
+  (`hub.ts`, the journal route), so a `kxmd run` id answers `workflow_not_found`. Terminal
+  Runtime runs export no retrospective, and the ranked `signals` in `kxmd_improvement_report`
   cover hub webhook runs only. A Runtime journal needs a new store, which the queue forbids
   while S5 is open (zero event-store or hub-store schema change in S0–S5). **Owner:** the
   current writer route (per Decided), with Fable planning. **Trigger:** S5 closes and a
@@ -3007,23 +3043,23 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
 
 - **Recorded gap, not scheduled (2026-09-23, found while implementing PR #298): the hub's
   context pool reads memory and skills from the hub's own checkout.** `projectContextPool`
-  loads `.kxm/memory` from `hubRepoRoot` (`options.repoRoot`, else two directories above
+  loads `.kxmd/memory` from `hubRepoRoot` (`options.repoRoot`, else two directories above
   the data path, else `process.cwd()`) and relabels every record with the caller's
-  project; the skill lifecycle reads `process.cwd()/.kxm/skills` and serves working-tree
+  project; the skill lifecycle reads `process.cwd()/.kxmd/skills` and serves working-tree
   promoted skills after a hash check but without the Git gate that Runtime dispatch applies
   (`hub.ts:491`, `hub.ts:517-518`, `hub.ts:1743`). Relevance ranking now surfaces that
-  memory actively in `kxm context get` and recall. No guard was added because hub project
+  memory actively in `kxmd context get` and recall. No guard was added because hub project
   names are supplied by the caller and do not map to `project.yaml` ids, so a guard keyed
   on `project.yaml` would withhold memory unpredictably. **Owner:** the current writer
   route (per Decided), with Fable planning. **Trigger:** before any hub serves a second
   project, including the hosted per-account kxmd hub.
 
 - **Recorded gap, not scheduled (2026-09-23, found while running the P7 deployed restore witness):**
-  **`kxm backup` cannot see the stores the Runtime actually owns.** `discoverProjectStores`
+  **`kxmd backup` cannot see the stores the Runtime actually owns.** `discoverProjectStores`
   (`database.ts`) looks for `registry.db`, `bindings.db` and event stores under
-  `<projectRoot>/.kxm/runtime/…`, but the Runtime writes them to the **user state root**:
+  `<projectRoot>/.kxmd/runtime/…`, but the Runtime writes them to the **user state root**:
   `$S/runtime/registry.db` and `$S/runtime/projects/<projectKey>/run-events.db`. Observed on
-  kxm-dev-svr, on the real project, with the supervisor's own hub live: `kxm backup --json`
+  kxmd-dev-svr, on the real project, with the supervisor's own hub live: `kxmd backup --json`
   answered **`ok: true`** with a manifest holding exactly one store —
   `hub-store` (176 KB) — while the same box held `registry.db` (20 KB) and
   `projects/6d41c43d…/run-events.db` (303 KB, 46 outbox rows, including the 23 this slice exists
@@ -3034,27 +3070,27 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   (store id `registry`, or `runtime-registry` when the project-local id is taken) and
   `$S/runtime/projects/<projectKey>/run-events.db`, and copies each present
   `run-events.db.run-prompts.json` sidecar as a manifest file. A manifest that missed a
-  discovered store or sidecar sets `complete: false`; `kxm backup` exits 1 with `ok: false`,
-  and `kxm restore` refuses `complete: false`. Legacy manifests that omit `complete` still
+  discovered store or sidecar sets `complete: false`; `kxmd backup` exits 1 with `ok: false`,
+  and `kxmd restore` refuses `complete: false`. Legacy manifests that omit `complete` still
   restore. What remains: restore does not remap absolute `$S` paths onto another box, and the
   non-sqlite roots in `docs/operations.md` are still the stopped-state file copy. A green
-  `kxm backup` is not that whole-tree copy. The named test is
+  `kxmd backup` is not that whole-tree copy. The named test is
   `backup discovers user-state runtime stores and refuses a partial manifest`.
   **Consequence for P6:** the v6→v7 deployed witness still covers the brake and fresh creation
   only. Cross-box restore of the live event store is not claimed; the v7 round-trip in the
   suite now includes user-state discovery, not a second box.
 
-- **Pre-use must-fix slice (landed 2026-09-23):** live `kxm runs drive` write steps run only
+- **Pre-use must-fix slice (landed 2026-09-23):** live `kxmd runs drive` write steps run only
   on an audited writer profile (pi `-a` with extensions, skills, and session off; grok
   `--always-approve` with subagents and web search off). A live write that does not change
   the checkout settles `failed` (`authored: false`); a read-only step that changes the
   checkout cannot settle `passed`. The v4 init template drops `limits.maxAgentTimeMs`, names
-  admitted harness/model pairs, and writes `.kxm/routes.yaml` for those two models. Guide
+  admitted harness/model pairs, and writes `.kxmd/routes.yaml` for those two models. Guide
   setup admits only reviewed selectors and skips Google until drive can reach Pi
-  `antigravity`. `kxm run` and drive help match that behavior. Studio mutate without a
+  `antigravity`. `kxmd run` and drive help match that behavior. Studio mutate without a
   handler returns 501.
-  `kxm prices acknowledge` stamps the local list as today without fetching rates; routing
-  totals stay null when any cost is missing. `kxm improve` stays proposal-only. Wiki compile
+  `kxmd prices acknowledge` stamps the local list as today without fetching rates; routing
+  totals stay null when any cost is missing. `kxmd improve` stays proposal-only. Wiki compile
   stays a dry run unless `--out`. Wiki ingest stays unselected. The S4 cell above remains
   the historical template refusal; fresh init no longer carries that limit.
 
@@ -3084,7 +3120,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   intake release (same consumer, before sustained traffic); the internal intake consumer
   (trigger: queued intake actually needed, after the two above); one progress improvement
   then one supported control (trigger: polling proved insufficient); a reporting projection
-  on `kxm-dev-svr` (trigger below); intake digests, rare-contention reproductions and
+  on `kxmd-dev-svr` (trigger below); intake digests, rare-contention reproductions and
   rollback-handle hardening as **separate named items**, not one bundled v6; and the older
   Phase 6/7/8/9, M7 breadth, M8 integrations and platform-qualification backlog, which keeps
   its homes and is **not** a hidden chain in front of hosting.
@@ -3094,7 +3130,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   hub's store. Smallest cross-hub visibility is a portal-owned list of tenant endpoints read
   by each tenant's own portal backend; do not centralize raw events, prompts or credentials,
   and never expose hub or supervisor ports. A disposable per-hub reporting projection on
-  `kxm-dev-svr` is allowed **only** when a concrete report needs retained cross-hub history
+  `kxmd-dev-svr` is allowed **only** when a concrete report needs retained cross-hub history
   that bounded summaries cannot answer, or measured polling misses an agreed refresh target
   after bounding and caching — hub count alone is not a trigger. Planning allowance 2–5 days
   for one bounded report, discardable and rebuildable, no hub downtime on its failure. If the
@@ -3107,7 +3143,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   recommendation for each in [reviews/routing-rule-drift.md](reviews/routing-rule-drift.md)).**
   Each needs an admission or budget decision, so none was changed with the two bug fixes:
   (2) **Google route** — Decided routes Google through the `antigravity` Pi provider, but
-  `harness.ts`, guide setup, the helper's `agy` writer route and `.kxm/routes.yaml`
+  `harness.ts`, guide setup, the helper's `agy` writer route and `.kxmd/routes.yaml`
   (`google/gemini-*`) all still wire `agy`, and the Runtime Pi one-shot's `--no-extensions`
   cannot reach `antigravity`; `AGENTS.md` also claims a deprecated `gemini` catalog entry that
   does not exist. (3) **Two Pi allowlists** — `harness.ts`'s `PI_ALLOWED_PROVIDERS` is unused;
@@ -3131,11 +3167,11 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   floors remain the suite, esbuild still produces the bundles that
   `scripts/check-generated.mjs` and CI re-verify, nx drives per-package
   `build`/`test`/`typecheck` through `packages/*/project.json`, and the published
-  artifact stays one `@kontextmind/kxm` tarball (`npm pack`, Pi loads the
-  tracked `plugins/kxm/dist/extension.js` bundle) with `packages/core/*` as
+  artifact stays one `@kontextmind/kxmd` tarball (`npm pack`, Pi loads the
+  tracked `plugins/kxmd/dist/extension.js` bundle) with `packages/core/*` as
   internal workspaces.
   Remaining work, slice by slice, not in one sweep: move the flat
-  `plugins/kxm/src/*.ts` tree into `packages/<tier>/<name>` in the decided layer
+  `plugins/kxmd/src/*.ts` tree into `packages/<tier>/<name>` in the decided layer
   shape as each slice is picked up (`packages/core/tui` is the only package
   migrated so far). CI legs stay npm + Node 22.19.0/24 and must not require Bun
   (the runners have none); installing Bun on the runners is a separate change
@@ -3161,15 +3197,15 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   The same class surfaced two more instances in a loaded macOS full-suite run
   (2026-09-24, `--test-concurrency=4`): `async inventory probes yield to sibling
   timers instead of blocking spawnSync` (`harness.test.ts`) and `long-lived worker
-  ignores stale RPC responses and confirms abort during active kxm_await`
+  ignores stale RPC responses and confirms abort during active kxmd_await`
   (`worker.test.ts`). Both now have barrier fixes in this tree. This is the trigger
   firing for the worker transport test. The probe test counts event-loop turns while
   the probe is pending, where a spawnSync regression yields zero, and its `/bin/sh`
   fixture answers without a node cold start or the 120 ms delay. The worker test's
-  fixture asks for the stop through the worker's control file once `kxm_await` is
+  fixture asks for the stop through the worker's control file once `kxmd_await` is
   announced, rather than a 150 ms stop timer, so the 1000 ms drain window no longer
   covers a cold start. It confirms the abort only after the worker logs the new
-  `worker_abort_response_ignored` event (`scripts/kxm-worker.mjs`) for two in-drain
+  `worker_abort_response_ignored` event (`scripts/kxmd-worker.mjs`) for two in-drain
   stale responses, which replaces the 80 ms delay. The admission and supervisor
   instances above remain open.
 
@@ -3230,7 +3266,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   keeps it from contaminating another caller, but it is not a capability boundary.
 
 - **Unified capability delivery (M0–M9; proposed, consolidated 2026-09-14):**
-  [The unified plan](plan-unified-kxm-milestones.md) owns proposed scope,
+  [The unified plan](plan-unified-kxmd-milestones.md) owns proposed scope,
   contract-level dependencies and exit-evidence design. This is the sole active
   owner/trigger record. All ten packets remain proposed; selected slices must
   acquire their own evidence here. No existing gate changes to PASS.
@@ -3293,10 +3329,10 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   main (5ff9f64) and re-accepted at 96e8e0ac (task_p11-a1-forward-port, tree
   0391de95). Landed: async bounded auth/capability probes on all product
   dispatch paths in the new cli/ module layout (sync runner remains only for
-  injected tests and `kxm update`); SIGTERM→SIGKILL escalation survives
+  injected tests and `kxmd update`); SIGTERM→SIGKILL escalation survives
   direct-child close; unverified descendants settle conservatively (failed +
   effectUncertain, descendantEffects=unverified); private process evidence is
-  bounded, redacted, owner-only, and versioned `kxm.oneshot-evidence.v2` with
+  bounded, redacted, owner-only, and versioned `kxmd.oneshot-evidence.v2` with
   fail-closed brakes on retired v1/unknown ids; unaudited permission profiles
   refuse before spawn; the one-shot path verifies price-catalog hash and
   staleness before list estimates; the supervisor's post-202 detached drive
@@ -3306,7 +3342,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   (cli) PASS both accepted trees after three resolved BLOCKs (evidence schema
   versioning, async drive rejection, sync-throw orphan). The live Claude write-refusal witness is
   also accepted (2026-09-15, task_p11-claude-write-refusal, commit e3d8a64b,
-  tree eebef0e8): a KXM_SMOKE-gated live witness proves a Claude read-only
+  tree eebef0e8): a KXMD_SMOKE-gated live witness proves a Claude read-only
   one-shot reaches the model (processStatus completed, exit 0, tokensOut > 0 —
   the first draft passed vacuously on pre-model CLI errors and was BLOCKed by
   the arch critic) and still refuses a write in a temp sandbox; deterministic
@@ -3315,19 +3351,19 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   modes, and forged-pass refusal. Root ran the live witness with real Claude
   auth: 4/4 pass, live leg 7.6s. Price-catalog integrity beyond the
   one-shot path is also accepted (2026-09-15, task_p11-price-integrity,
-  commit 17efb783, tree bb9ff78d): the Pi producer and `kxm explain` now
+  commit 17efb783, tree bb9ff78d): the Pi producer and `kxmd explain` now
   hash-verify and staleness-gate catalogs, record listPriceSha256 with list
   estimates, keep costUsd null for list-only, preserve observed usage when a
   catalog fails after spend (priceCatalogUnavailable), and explain surfaces
   distinct bounded catalog-status reasons (stale-with-date / corrupt /
   missing / verified) in text and JSON. Note: this repo's own
-  `.kxm/prices.yaml` (2026-09-08) is stale under the gate, so explain against
+  `.kxmd/prices.yaml` (2026-09-08) is stale under the gate, so explain against
   this checkout reports unknown until a fresh snapshot exists. Drive
   decoupling B2 is accepted (2026-09-16, task_9076be56b581 slice B2, commits
   3ba990c+43d374b on feat/p11-b2-drive-receipts): `run.drive_opened` binds
   the driveId inside the log (fold-legal only while running/
-  blocked_uncertain; run-state stays kxm.run-state.v2 additive);
-  `kxm.drive-receipt.v1` records settlement (terminal/handoff/unsettled,
+  blocked_uncertain; run-state stays kxmd.run-state.v2 additive);
+  `kxmd.drive-receipt.v1` records settlement (terminal/handoff/unsettled,
   folded status only, logHash over eventId:sequence, 8 KiB bound, no
   prompts/producer output/evidence bodies) insert-once by driveId with
   shutdown grace-expiry writing `unsettled`; the poll path reports corrupt
@@ -3358,16 +3394,16 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   GET /v1/runs/:id/drive (session summary without token/controller, receipts
   newest-first capped at 20), GET /v1/drives/:driveId (receipt + verified +
   divergence, 404 drive_receipt_missing, corrupt rows reported not 500, fold
-  of the stored run with no persistProjection write), `kxm runs receipt
-  [--all]`, and `kxm runs drive --wait` (client-side poll, exit 0 only for
+  of the stored run with no persistProjection write), `kxmd runs receipt
+  [--all]`, and `kxmd runs drive --wait` (client-side poll, exit 0 only for
   verified completed settlement, timeout bounded to 600000 ms). Writer
   grok/grok-4.6 (one agy gemini-3.1-pro-high attempt abandoned as partial
   cost-only, findings transferred); witness `npm run verify` green on
   fea8760; critics Fable (arch) and Sol (cli) APPROVE after one resolved
-  round (write-on-GET via rebuildKxmRunProjection; CLI help/skill/runCli-
+  round (write-on-GET via rebuildKxmdRunProjection; CLI help/skill/runCli-
   boundary gaps). B2/B3/B4 each carry their own evidence;
   task_9076be56b581 slices are all accepted. Follow-up: GET /v1/runs/:id
-  retains the pre-existing B2 write-on-GET pattern (rebuildKxmRunProjection
+  retains the pre-existing B2 write-on-GET pattern (rebuildKxmdRunProjection
   → persistProjection) — same class as the B4 finding, ticketed separately;
   closed 2026-09-17 by the read-only projection (see Landed: stash
   reconciliation).
@@ -3377,38 +3413,38 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   2026-09-15, task_p11-drive-decoupling, commit d590d27f, tree a107f3e2:
   engine-owned drive sessions, driveId on 202, session-owned producer,
   admission-atomic pin+start, bounded truthful shutdown via
-  cancelKxmRun(runtime_shutdown) + bounded KXM_RUNTIME_STOP_GRACE_MS,
+  cancelKxmdRun(runtime_shutdown) + bounded KXMD_RUNTIME_STOP_GRACE_MS,
   fail-closed CLI drive output; three resolved critic rounds: orphaned
   settled rejection, inert bare-running brake, CLI fabricated success,
   unbounded grace knob) and the Fable ~219s failure. Issue-127
   retirement/acceptance contradictions are separate blockers; npm is not
   ready.
-- **Model inventory refresh command:** `kxm models refresh` writes the live
-  `.kxm/models/inventory.yaml` union from detected Pi/Grok/AGY catalogs and
+- **Model inventory refresh command:** `kxmd models refresh` writes the live
+  `.kxmd/models/inventory.yaml` union from detected Pi/Grok/AGY catalogs and
   OpenRouter/Nous `/v1/models` feeds. OpenRouter rates are recorded as
   standard and Nous rates as discount, each with source and fetch status;
   missing or dynamic rates remain null. Native catalogs do not establish
   authentication or dispatch eligibility.
 - **Interactive workflow-guide setup at init (working tree, not a release):**
-  after the completion offer, an interactive `kxm init` (created/joined only)
+  after the completion offer, an interactive `kxmd init` (created/joined only)
   offers to install software-engineering workflows and roles transcribed from
   `docs/workflow-guide.md`. Harnesses are probed at offer time; each role is
   bound to its first guide candidate whose harness is installed AND
   authenticated (fail closed — no candidate is admitted on detection alone).
   Native-vendor candidates never fall back to OpenRouter when their native
   harness is unavailable (no silent cross-billing). Non-native vendors route
-  via the Pi OpenRouter provider. The setup writes only current KXM project
-  resources: `.kxm/agents/<role>.yaml` (`kxm.agent.v1`) and
-  `.kxm/workflows/<slug>.yaml` (`kxm.workflow.v1`). It never writes retired
-  legacy authority (`.kxm/config`, `.kxm/roster.json`) and does not use the
-  `kxm.role.v1` subsystem. Uncovered stages are reported as skipped; existing
-  files are never overwritten. Suppress with `KXM_SKIP_GUIDE_SETUP_PROMPT=1`.
+  via the Pi OpenRouter provider. The setup writes only current KXMD project
+  resources: `.kxmd/agents/<role>.yaml` (`kxmd.agent.v1`) and
+  `.kxmd/workflows/<slug>.yaml` (`kxmd.workflow.v1`). It never writes retired
+  legacy authority (`.kxmd/config`, `.kxmd/roster.json`) and does not use the
+  `kxmd.role.v1` subsystem. Uncovered stages are reported as skipped; existing
+  files are never overwritten. Suppress with `KXMD_SKIP_GUIDE_SETUP_PROMPT=1`.
   Coverage: the five software-engineering guide workflows; extending the
   catalog to other areas is a data-only addition to
-  `plugins/kxm/src/init-guide-setup.ts`.
+  `plugins/kxmd/src/init-guide-setup.ts`.
 - **Legacy configuration retirement and harness discovery (2026-09-10):** Retired
-  tracked legacy `.kxm/config` agent/workflow authority and `.kxm/roster.json`
-  in favor of the initialized KXM project resources. `kxm init --dry-run`
+  tracked legacy `.kxmd/config` agent/workflow authority and `.kxmd/roster.json`
+  in favor of the initialized KXMD project resources. `kxmd init --dry-run`
   reports `ready` with no legacy inputs, and `workflow definitions` resolves
   the local `default.yaml`. Native discovery verified AGY (14 models), Claude
   (authenticated), Grok (2 models), Codex (authenticated), and Pi exact
@@ -3417,8 +3453,8 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   command; Pi global inventory remains intentionally unknown without exact
   provider/model context. These are explicit coverage limits, not fabricated
   three-model claims. Harness parser tests pass 22/22.
-- **Local KXM dispatch (implemented, not accepted):** Authenticated Runtime
-  `POST /v1/runs/:runId/drive` and `kxm runs drive` now exist; created runs pin
+- **Local KXMD dispatch (implemented, not accepted):** Authenticated Runtime
+  `POST /v1/runs/:runId/drive` and `kxmd runs drive` now exist; created runs pin
   their compiled plan before starting. Explicit simulation is not live evidence.
   Current writer must prove authoritative pinned agent/role/policy resolution
   on every dispatch path; a rejected route must not fall through to a default
@@ -3462,15 +3498,15 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
 - Coverage only lists modules some test loaded; a future source file with zero
   imports from tests will not drag the number down. A test that imports every
   non-excluded module belongs before the next ratchet raise, not as a B1 add.
-- Docs sweep: operator pages updated to `kxm hub start|view|stop` and `kxm dash`;
+- Docs sweep: operator pages updated to `kxmd hub start|view|stop` and `kxmd dash`;
   CHANGELOG history may still mention old names.
 - Remaining Mesh-named internals (`MeshHub`, `createMeshHub`, `MeshStore`,
   `MeshTui*`, `LocalMeshSnapshot`, `piMeshExtension`, `pi-mesh.*` schema ids,
   `X-Mesh-Delivery-ID`) rename together at the wire/schema bump, not piecemeal.
 - Slim live `default` workflow for this repo (no bulk migrate of jira/provenance/v04).
-- YAML-editing enable/disable UI (Phase 4 `/kxm` settings or `kxm dash` config
+- YAML-editing enable/disable UI (Phase 4 `/kxmd` settings or `kxmd dash` config
   tab). Do not add a preferences overlay.
-- Version 1 and 2 run event stores and `kxm.run-plan.v1` envelopes are refused
+- Version 1 and 2 run event stores and `kxmd.run-plan.v1` envelopes are refused
   with `runtime_schema_outdated` / `run_plan_corrupt`; there is no migration
   lane, and backup/restore remain E6. Coordinated rewriting of an envelope, its
   pin event and all gate rows is outside self-hash integrity; revision drift
@@ -3486,7 +3522,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   preferences overlay or catalog feed. Pi prefixes today: `openrouter`,
   `nous-portal` and `antigravity` (Gemini ids only, since d998b7c7). Grok is in the observational catalog
   (`mode: either`) and is not a supervised long-lived worker.
-- Confirm GitHub repository identity (`kontextmind/kxm` vs current remote).
+- Confirm GitHub repository identity (`kontextmind/kxmd` vs current remote).
 - **SCM and issue trackers:** detect from repo conventions (git remote, CI
   layout, issue-key patterns) and **confirm at workflow/project creation**.
   Do not hard-code GitHub. Implemented today: GitHub webhooks + `github watch`,
@@ -3494,7 +3530,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   are later adapters; an unimplemented choice fails closed. Git remotes stay
   forge-agnostic. Not a Phase 3 gate.
 - **Model catalog and pricing feed (post-MVP to land, design now):** refresh
-  available models via native harness updaters (`kxm update --models` and
+  available models via native harness updaters (`kxmd update --models` and
   peers). A dated, hashed catalog (vendor or aggregator JSON — not LLM
   guesswork) should carry model ids, context-tier list prices, and cache
   rates. “Top providers” = catalog ∩ authenticated harnesses, ranked by our
@@ -3521,7 +3557,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
   failing tests and workflow `gate` steps, not by asking the model to
   remember AGENTS.md. A loop without a gate will drift. Phase 3+ engines
   must fail closed when a required gate is skipped.
-- The v1 `configurations` block of `kxm routing report` still sums missing cost
+- The v1 `configurations` block of `kxmd routing report` still sums missing cost
   as zero and sorts by run count, so it is not a ranking source; the ranked v2
   report (D5, E3) is. Remaining gap in the v2 report: its rework column reads
   `transitions`, which engine records never set, so Runtime rework is visible
@@ -3537,7 +3573,7 @@ and [Playwright via Obscura](../.kxm/knowledge/runbooks/playwright-obscura.md).
 - Persisted Nous catalog via Pi `publish` is deferred.
 - **Claude experiment outcome (2026-09-07):** installed CLI 2.1.261 local mocked Messages streaming and model passthrough, dummy API-key and bearer auth, and unknown-tool rejection passed; no real tools executed. Official Nous implementation provides native Messages only for `anthropic/*`; Qwen is chat/completions, so direct Claude→Nous→Qwen is unsupported by the documented route ([hermes_cli/providers.py](https://github.com/NousResearch/hermes-agent/blob/main/hermes_cli/providers.py), observed 2026-09-07). Anthropic via Nous was not live-tested because the authenticated native subscription is preferred. No adapter/translation layer or role admission was built. Mocked env bearer support does not prove OAuth credential interchangeability.
 
-- **Left open by the 2026-09-23 docs-audit fixes.** (c) A CLI-based agent (`kxm peer
+- **Left open by the 2026-09-23 docs-audit fixes.** (c) A CLI-based agent (`kxmd peer
   send` from Codex) has no active inbound request in process, so its forwards still start
   a new hop chain. (d) Jira and GitHub deliveries carry no signed timestamp; the
   one-run-per-signed-body rule bounds their replay, and a replayed identical delivery
@@ -3578,7 +3614,7 @@ from planned behavior.
 ## Phase 1: project configuration and initialization
 
 Implement restricted YAML loading, project/repository discovery, resource
-resolution, templates, three-way reconciliation, and idempotent `kxm init`.
+resolution, templates, three-way reconciliation, and idempotent `kxmd init`.
 Support create, join, repair, and resume. Legacy JSON conversion was **removed**
 by the single-operator decision (see **Decided** below): nothing migrates, older
 state is refused.
@@ -3592,18 +3628,18 @@ and repair operations, and exact whole-file three-way template reconciliation.
 Automatic repair is limited to conflict-free changes whose conservative
 authority projection is unchanged; provenance-free files, overlapping edits,
 template deletions, and authority changes remain non-mutating plans. Bounded
-legacy JSON conversion was implemented earlier (`kxm migrate plan|apply|verify`
-plus `kxm.migration-plan.v1` / `-decision.v1` / `-receipt.v1`) and has since been
+legacy JSON conversion was implemented earlier (`kxmd migrate plan|apply|verify`
+plus `kxmd.migration-plan.v1` / `-decision.v1` / `-receipt.v1`) and has since been
 **deleted**: this build carries no conversion path, a tree with legacy
-`.kxm/config` JSON fails closed with `legacy_state_unsupported`, `kxm init`
+`.kxmd/config` JSON fails closed with `legacy_state_unsupported`, `kxmd init`
 reports such a tree as `mode: "legacy"` without writing, and an older stamped
 SQLite store is refused with `runtime_schema_outdated` instead of being upgraded.
 The permission-diff trust workflow is implemented:
 structured field-addressed authority projections per resource kind, a
-deterministic `kxm.permission-diff.v1` report classifying every change as
+deterministic `kxmd.permission-diff.v1` report classifying every change as
 expansion, narrowing, or neutral across conservative lattices (repository
 access, network, budgets, quorums, snapshots, secrets) with everything else
-fail-closed to expansion, `kxm trust diff|check` against a base Git revision,
+fail-closed to expansion, `kxmd trust diff|check` against a base Git revision,
 and template repair blocking issues enriched with the exact field-level diff.
 Database/WAL migration and active-run cutover are **out of scope by decision**,
 not deferred work; the Phase 1 gate passes for configuration and initialization.
@@ -3619,8 +3655,8 @@ outbox, auto-start, and crash recovery.
 
 **Implemented slices:** supervisor, local API, registry, per-project event
 store, command-idempotent run acceptance (prompt hashed, not stored), projection
-rebuild, cancel-to-terminal, crash recovery, `kxm runtime start|status|stop`,
-and `kxm run` create/recover with the hub absent. Runs remain `created`.
+rebuild, cancel-to-terminal, crash recovery, `kxmd runtime start|status|stop`,
+and `kxmd run` create/recover with the hub absent. Runs remain `created`.
 Concurrent first-open schema inspection and initialization are serialized for
 the registry and event store; schema compatibility brakes and the gate are unchanged.
 Operator bootstrap acceptance of that repair is a developer-process decision;
@@ -3629,7 +3665,7 @@ Compiled step execution is Phase 3. The outbox is listed in this phase but
 not landed; it lands with its only consumer in Phase 8. The gate stays as
 written.
 
-**Gate:** `kxm run` creates and recovers a local owned run with the hub absent.
+**Gate:** `kxmd run` creates and recovers a local owned run with the hub absent.
 
 ## Phase 3: ordered workflow engine
 
@@ -3666,7 +3702,7 @@ are checked on insert and replay.
 
 **D3 S3 (implemented, unreleased):** artifacts-exist gates run through drive,
 step, and scheduler on the admitted token. Paths are pinned portable relatives
-under control `.kxm/assets`; every path is checked, and a missing assets root
+under control `.kxmd/assets`; every path is checked, and a missing assets root
 is a complete failed result. Unsupported declarations and command gates refuse
 before intent. Recovery preflight enumerates durable project gate-attempt
 history without a row limit, unions orphan-visible issued/revoked
@@ -3692,7 +3728,7 @@ unverifiable, or closed-context hold still fails closed as
 proof, an exact in-process active hold may finish internally so admission
 can release; unresolved holds do not. D4 U1 (partial foundation, unreleased)
 keeps one assignment and one physical attempt, stores that pair in an
-authoritative bound-1 panel (`kxm.run-state.v2`), and looks up owners by
+authoritative bound-1 panel (`kxmd.run-state.v2`), and looks up owners by
 exact attempt id. D4 U2a-1 (unreleased, fold only) defines and tests
 panel join-all fold semantics. D4 U2a-2 (implemented, unreleased) dispatches
 model-free agent/moa join-all panels with target-bounded births, a
@@ -3721,14 +3757,14 @@ approval. The repair changes Phase 2 storage only; this exception does not
 satisfy, advance, or weaken the Phase 3 gate, D3 S2–S4, or issue #89.
 
 **Phase 3 engine recovery and model-free driver (implemented, unreleased):** D4
-`blocked_uncertain` recovery after S4 command execution (`recoverKxmRun`
+`blocked_uncertain` recovery after S4 command execution (`recoverKxmdRun`
 supporting `retry`, `fail`, `cancel`, `unblock`), gate hold resolution, and
 incomplete attempt exclusion in `gateRecoveryPreflight`. Step admission
 expanded for declared workflow kinds (`agent`, `moa`, `approval`, `wait`, `gate`),
 `all-settled` join evaluation with `minimumPassed`, `distinctBy: [provider]`,
 `maxAttemptsPerAssignment <= 2`, repository write declarations, and evidence
 types. The model-free driver in `test/core/driver.test.ts` completes and
-recovers `examples/project/.kxm/workflows/default.yaml` (plan → implement → verify → ready → completed;
+recovers `examples/project/.kxmd/workflows/default.yaml` (plan → implement → verify → ready → completed;
 rework loop; gate uncertainty recovery via retry, fail, cancel) and `fix.yaml`
 (all 13 stages; approval pass/rejection rework; two-producer MOA `all-settled` joins;
 critics rework back-edge to plan; approval rework back-edge to plan; command gates;
@@ -3736,7 +3772,7 @@ wait signal step) without illegal transitions or evidence reuse. Caller-authored
 replies fail closed. Fulfills the Phase 3 Gate sentence. Live Pi execution remains Phase 4.
 
 **Gate:** a model-free test driver completes and recovers
-`examples/project/.kxm/workflows/default.yaml` (plan → implement → verify → ready)
+`examples/project/.kxmd/workflows/default.yaml` (plan → implement → verify → ready)
 and `fix.yaml` (approval, two-producer join, rework) without illegal transitions
 or evidence reuse. Joins use driver-simulated identities. Caller-authored
 replies are rejected. Out of gate: live models, provider-distinctness,
@@ -3748,11 +3784,11 @@ Developer roster U1a/U1b add trusted policy loading, Git replay, live assignment
 
 Implement Pi model/auth discovery, supervised RPC sessions, per-run
 coordinators, scope epochs, tool presets, model profile/tag resolution, the Pi
-status line, `/kxm` menu, settings, and validated agent/workflow/model editors.
+status line, `/kxmd` menu, settings, and validated agent/workflow/model editors.
 
 **Config slice (landed, unreleased):** harness catalog with Pi as default
-headless; `kxm harness list` / `kxm update`; `kxm dash` as the operator peek;
-`kxm hub start|view|stop`. YAML remains the only enablement surface.
+headless; `kxmd harness list` / `kxmd update`; `kxmd dash` as the operator peek;
+`kxmd hub start|view|stop`. YAML remains the only enablement surface.
 Extension-registered opt-in Nous providers exist, with live public catalog
 normalization into labeled USD/M upper bounds (no Pi `cost.tiers` schedule)
 plus provenance on the discovery report; assignment-time provider/model
@@ -3762,11 +3798,11 @@ admission remains Phase 4 work.
 Unhosted harness/model pair rejection at assignment and exact-context Pi auth probing (`validateHarnessModelPair`, `probeHarnessAssignment`, `probeHarnessesForModel` in `harness.ts`) enforce provider hosting boundaries, reject native-provider Pi impersonation by model vendor (provider id, vendor-owned Pi provider, or aggregator vendor segment; `antigravity/gemini-*` is the decided exception), and probe exact requested provider/model credentials via `pi auth check`.
 
 **Routing records v2 and price catalog (implemented via D5 / issue #91, unreleased):**
-`routing.attempt.recorded` events carry `kxm.routing-record.v2` (harness, provider, model, tokens, latency, cost basis, cost USD); missing `costBasis` fails closed at attempt settlement; run plan enforces metered `limits.maxModelCost` cap before dispatch (`budget_model_cost`), which no live producer can trip today (Still open, routing and cost policy questions); dated and hashed price catalog `.kxm/prices.yaml` (`kxm.prices.v1`).
+`routing.attempt.recorded` events carry `kxmd.routing-record.v2` (harness, provider, model, tokens, latency, cost basis, cost USD); missing `costBasis` fails closed at attempt settlement; run plan enforces metered `limits.maxModelCost` cap before dispatch (`budget_model_cost`), which no live producer can trip today (Still open, routing and cost policy questions); dated and hashed price catalog `.kxmd/prices.yaml` (`kxmd.prices.v1`).
 
 **Still this phase (relabelled 2026-09-20: the Pi RPC adapter and the one-shot
 non-Pi adapters below already exist in tree — see Landed; what remains is exact-route
-live acceptance and specified UX gaps, not rebuilding them):** per-run sessions, the rest of the `/kxm`
+live acceptance and specified UX gaps, not rebuilding them):** per-run sessions, the rest of the `/kxmd`
 menu (hub/workflows/agents completions wrapping CLI), validated YAML editors
 (enable/disable harnesses and models by editing Git files, not a parallel
 store), and live assignment dispatch that binds harness from auth inventory
@@ -3777,15 +3813,15 @@ line are in tree with a deterministic `startup`/`new`/`fork` readiness test.
 The Phase 4 assignment probe supplies the exact requested provider/model
 before any Pi readiness claim.
 
-**Gate:** `kxm init` followed by `kxm run default "prompt"` resolves the
+**Gate:** `kxmd init` followed by `kxmd run default "prompt"` resolves the
 materialized `default.yaml` and completes a single-repository Pi workflow with
-visible local status (`kxm dash`). `fix.yaml` is not required to run live.
+visible local status (`kxmd dash`). `fix.yaml` is not required to run live.
 
 ## Phase 5: multi-repository local release
 
 Ship the local Runtime track publicly beside, not on top of, the legacy hub
-engine. Explicit `kxm init` receipts activate KXM resources per
-project; existing hub runs, `kxm hub …`, and the `kxm_*` tools remain on their current contracts.
+engine. Explicit `kxmd init` receipts activate KXMD resources per
+project; existing hub runs, `kxmd hub …`, and the `kxmd_*` tools remain on their current contracts.
 
 Implement worktrees, dirty snapshots, one-writer leases, multi-repository
 bindings, default-derived environments, host secret grants, local logs,
@@ -3799,7 +3835,7 @@ without a second asset; mismatch tag failed before install. Cleanup left
 published `v0.5.1` and tree `0.5.1` unchanged. `protect-main` `22251971`
 then required `Plugin validation`; `delete_branch_on_merge` is true. The
 required check is now `CI / required`. First
-published `kxm-<v>.tgz` and public npm remain later. Release automation was
+published `kxmd-<v>.tgz` and public npm remain later. Release automation was
 paused as of 2026-09-05 (job latch). That latch is gone: `Release` and
 `Auto-Release` are active. The Phase 5 gate sentence is unchanged.
 
@@ -3833,7 +3869,7 @@ quorum or hiding dissent. This is the first live multi-critic `/fix`. Until then
 two-producer joins are exercised only by the Phase 3 driver. Earlier phases fail
 closed on missing producers rather than degrade them.
 
-## Phase 8: multi-project hub KXM
+## Phase 8: multi-project hub KXMD
 
 Begin the hub compatibility release and cutover described in
 [Migration](../docs/contracts/migration.md). Implement project/runtime enrollment, immutable
@@ -3850,7 +3886,7 @@ cannot perform conflicting shared mutable actions without fencing.
 **Gate status (2026-09-23): held by the P6 driver witness, not yet by two boxes.**
 Proven: two Runtimes drive independent offline runs, sync through the P5 outbox, and a
 conflicting shared push is refused without the P3 lease — deterministically, in
-`test/core/driver.test.ts`. Live on kxm-dev-svr: a run's facts reached the hub, both runs
+`test/core/driver.test.ts`. Live on kxmd-dev-svr: a run's facts reached the hub, both runs
 are listed by home Runtime with a gapless cursor, and a conflicting push was refused. Not
 yet run live: a **second physical box** — and that box must be running the fixed supervisor,
 because the P6 sync-push finding (a durable hub refusal retried forever and never surfaced)
@@ -3875,7 +3911,7 @@ Implemented partial slices (2026-09-23, PR #298; the operator decisions they res
 are pending in Still open): role-aware packets rank by deterministic task relevance
 and deliver the evidence they select; journal learning becomes redacted, ranked
 cross-run signals and recall ranks by relevance; Runtime-dispatched agents receive
-committed, pinned project memory and hash-verified promoted skills; and `kxm improve`
+committed, pinned project memory and hash-verified promoted skills; and `kxmd improve`
 groups Runtime attempts by a stable ask identity into evidence-linked, review-only
 candidates whose promotion readiness never authorizes. Not implemented by PR #298:
 evaluating an improvement candidate, activating a reviewed candidate for a future run,
@@ -3901,7 +3937,7 @@ Add Claude Code, Codex, Grok, AGY (Google), Kimi, DeepSeek, and generic process 
 container/OS isolation; persistent outbound remote Runtimes; multi-user RBAC;
 and explicit high-availability/takeover fencing.
 
-`kxm harness list` may already show these CLIs. Dispatch is this phase. An
+`kxmd harness list` may already show these CLIs. Dispatch is this phase. An
 enabled-in-YAML harness without an adapter fails closed at assignment time.
 Earlier Claude CLI use is allowed; CLI output is not hub peer evidence.
 `scripts/harness-run.mjs` and `scripts/assignment-run.mjs` are not these

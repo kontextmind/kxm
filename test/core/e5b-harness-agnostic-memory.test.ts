@@ -19,9 +19,9 @@ import {
   syncHarnessMemory,
   type MemoryRecord,
   type MemoryScope,
-} from "../../plugins/kxm/src/memory.ts";
-import { computeKxmMemoryRevision } from "../../plugins/kxm/src/runtime-service.ts";
-import { loadKxmProject } from "../../plugins/kxm/src/project-config.ts";
+} from "../../plugins/kxmd/src/memory.ts";
+import { computeKxmdMemoryRevision } from "../../plugins/kxmd/src/runtime-service.ts";
+import { loadKxmdProject } from "../../plugins/kxmd/src/project-config.ts";
 import { makeGitRoot } from "../helpers/git-root.ts";
 import { committedProject } from "../helpers/project.ts";
 import { removeTempDir } from "../helpers.ts";
@@ -50,7 +50,7 @@ test("E5b: memory record YAML frontmatter parsing, validation, secret redaction,
 
   const formatted = formatMemoryRecord(validRecord);
   assert.ok(formatted.startsWith("---\n"));
-  assert.ok(formatted.includes("schema: kxm.memory.v1"));
+  assert.ok(formatted.includes("schema: kxmd.memory.v1"));
   assert.ok(formatted.includes("# Details"));
 
   const parsed = parseMemoryRecord(formatted, "test.md");
@@ -66,7 +66,7 @@ test("E5b: memory record YAML frontmatter parsing, validation, secret redaction,
 
   // 2. Control plane rejection
   for (const field of ["permissions", "tools", "allow", "deny", "grants", "approval", "policy", "scopes", "credentials", "secrets", "token", "apiKey", "password"]) {
-    const maliciousYaml = `---\nschema: kxm.memory.v1\nid: mem_bad\nscope: project\nkind: test\nsummary: bad\nprovenance:\n  sourceType: human\nauthority: instruction\nconfidence: verified\nlifecycle: active\nevidenceRefs: []\n${field}: smuggled_grant\n---\n`;
+    const maliciousYaml = `---\nschema: kxmd.memory.v1\nid: mem_bad\nscope: project\nkind: test\nsummary: bad\nprovenance:\n  sourceType: human\nauthority: instruction\nconfidence: verified\nlifecycle: active\nevidenceRefs: []\n${field}: smuggled_grant\n---\n`;
     assert.throws(
       () => parseMemoryRecord(maliciousYaml, "bad.md"),
       /may not carry control-plane field/,
@@ -75,7 +75,7 @@ test("E5b: memory record YAML frontmatter parsing, validation, secret redaction,
   }
 
   // 3. Secret redaction on summary and provenance
-  const rawWithSecrets = `---\nschema: kxm.memory.v1\nid: mem_secret\nscope: project\nkind: test\nsummary: Secret key is sk-1234567890abcdef and token is ghp_12345678901234567890\nprovenance:\n  sourceType: tool\n  sourceRef: Bearer sk-9876543210fedcba\nauthority: evidence\nconfidence: probable\nlifecycle: active\nevidenceRefs: []\n---\n`;
+  const rawWithSecrets = `---\nschema: kxmd.memory.v1\nid: mem_secret\nscope: project\nkind: test\nsummary: Secret key is sk-1234567890abcdef and token is ghp_12345678901234567890\nprovenance:\n  sourceType: tool\n  sourceRef: Bearer sk-9876543210fedcba\nauthority: evidence\nconfidence: probable\nlifecycle: active\nevidenceRefs: []\n---\n`;
   const parsedSecret = parseMemoryRecord(rawWithSecrets, "secret.md");
   assert.equal(parsedSecret.summary.includes("sk-1234567890abcdef"), false);
   assert.equal(parsedSecret.summary.includes("ghp_12345678901234567890"), false);
@@ -84,15 +84,15 @@ test("E5b: memory record YAML frontmatter parsing, validation, secret redaction,
   assert.equal(parsedSecret.provenance.sourceRef?.includes("[redacted]"), true);
 
   // 4. Invalid scope fails closed
-  const badScopeYaml = `---\nschema: kxm.memory.v1\nid: mem_bad_scope\nscope: invalid\nkind: test\nsummary: bad\nprovenance:\n  sourceType: human\nauthority: instruction\nconfidence: verified\nlifecycle: active\nevidenceRefs: []\n---\n`;
+  const badScopeYaml = `---\nschema: kxmd.memory.v1\nid: mem_bad_scope\nscope: invalid\nkind: test\nsummary: bad\nprovenance:\n  sourceType: human\nauthority: instruction\nconfidence: verified\nlifecycle: active\nevidenceRefs: []\n---\n`;
   assert.throws(
     () => parseMemoryRecord(badScopeYaml, "bad_scope.md"),
     /invalid scope: must be one of agent, project, run, operator/,
   );
 });
 
-test("E5b: kxm memory note writes candidate to candidates/ with evidence authority; candidates excluded from authored set until promoted", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-e5b-note-"));
+test("E5b: kxmd memory note writes candidate to candidates/ with evidence authority; candidates excluded from authored set until promoted", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-e5b-note-"));
   try {
     // 1. Record a note via createMemoryNote
     const { record, path } = createMemoryNote(dir, "Discovered optimal timeout is 5000ms", {
@@ -102,7 +102,7 @@ test("E5b: kxm memory note writes candidate to candidates/ with evidence authori
     });
 
     assert.ok(existsSync(path));
-    assert.ok(path.includes(join(".kxm", "memory", "candidates")));
+    assert.ok(path.includes(join(".kxmd", "memory", "candidates")));
     assert.equal(record.authority, "evidence");
     assert.equal(record.confidence, "probable");
     assert.equal(record.lifecycle, "active");
@@ -122,8 +122,8 @@ test("E5b: kxm memory note writes candidate to candidates/ with evidence authori
     assert.equal(brief.count, 0);
     assert.equal(brief.facts.length, 0);
 
-    // 5. Promote candidate by moving into .kxm/memory/ (simulating PR merge)
-    const promotedPath = join(dir, ".kxm", "memory", `${record.id}.md`);
+    // 5. Promote candidate by moving into .kxmd/memory/ (simulating PR merge)
+    const promotedPath = join(dir, ".kxmd", "memory", `${record.id}.md`);
     writeFileSync(promotedPath, formatMemoryRecord({ ...record, authority: "promoted", confidence: "verified" }));
 
     const afterPromotion = loadAuthoredMemory(dir);
@@ -138,8 +138,8 @@ test("E5b: kxm memory note writes candidate to candidates/ with evidence authori
   }
 });
 
-test("E5b: kxm memory sync generates marker-delimited blocks across AGENTS.md, CLAUDE.md, and GEMINI.md", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-e5b-sync-"));
+test("E5b: kxmd memory sync generates marker-delimited blocks across AGENTS.md, CLAUDE.md, and GEMINI.md", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-e5b-sync-"));
   try {
     // Create initial harness files
     const agentsPath = join(dir, "AGENTS.md");
@@ -170,7 +170,7 @@ test("E5b: kxm memory sync generates marker-delimited blocks across AGENTS.md, C
     assert.ok(gemini1.includes("*No active project memory.*"));
 
     // 2. Add an authored memory file
-    const memDir = join(dir, ".kxm", "memory");
+    const memDir = join(dir, ".kxmd", "memory");
     mkdirSync(memDir, { recursive: true });
     const fact: MemoryRecord = {
       schema: MEMORY_SCHEMA,
@@ -204,19 +204,19 @@ test("E5b: kxm memory sync generates marker-delimited blocks across AGENTS.md, C
 });
 
 test("E5b: memory sync into a fresh project creates no harness file and rewrites only its own block", () => {
-  const home = mkdtempSync(join(tmpdir(), "kxm-e5b-fresh-home-"));
-  const dir = mkdtempSync(join(tmpdir(), "kxm-e5b-fresh-"));
+  const home = mkdtempSync(join(tmpdir(), "kxmd-e5b-fresh-home-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-e5b-fresh-"));
   const env = {
     ...process.env,
     HOME: home,
-    KXM_STATE_HOME: join(home, "state"),
-    KXM_USER_CONFIG_DIR: join(home, "config"),
+    KXMD_STATE_HOME: join(home, "state"),
+    KXMD_USER_CONFIG_DIR: join(home, "config"),
     XDG_CONFIG_HOME: join(home, "xdg-config"),
     XDG_STATE_HOME: join(home, "xdg-state"),
     XDG_DATA_HOME: join(home, "xdg-data"),
     XDG_CACHE_HOME: join(home, "xdg-cache"),
   };
-  const sync = () => spawnSync(process.execPath, [resolve(repoRoot, "scripts/kxm.mjs"), "memory", "sync", "--json"], {
+  const sync = () => spawnSync(process.execPath, [resolve(repoRoot, "scripts/kxmd.mjs"), "memory", "sync", "--json"], {
     cwd: dir,
     env,
     encoding: "utf8",
@@ -250,7 +250,7 @@ test("E5b: memory sync into a fresh project creates no harness file and rewrites
     // A later sync replaces only the marked block; user text after it survives byte for byte.
     const userTail = "\n## Local notes\n\nKeep this paragraph.\n";
     writeFileSync(claudePath, `${readFileSync(claudePath, "utf8")}${userTail}`);
-    const memDir = join(dir, ".kxm", "memory");
+    const memDir = join(dir, ".kxmd", "memory");
     mkdirSync(memDir, { recursive: true });
     writeFileSync(join(memDir, "staging.md"), formatMemoryRecord({
       schema: MEMORY_SCHEMA,
@@ -275,7 +275,7 @@ test("E5b: memory sync into a fresh project creates no harness file and rewrites
 });
 
 test("E5b: memory sync refuses malformed memory markers, naming the file, and writes no file", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-e5b-markers-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-e5b-markers-"));
   const block = formatHarnessMemoryBlock([]);
   // Unmarked files sync would append to. GEMINI.md is checked last, so a sync that wrote as it
   // went would already have changed these two before reaching the malformed one.
@@ -306,9 +306,9 @@ test("E5b: memory sync refuses malformed memory markers, naming the file, and wr
 });
 
 test("E5b: gate - no fact in any harness view is absent from the authored set", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-e5b-views-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-e5b-views-"));
   try {
-    const memDir = join(dir, ".kxm", "memory");
+    const memDir = join(dir, ".kxmd", "memory");
     mkdirSync(memDir, { recursive: true });
 
     // 2 authored facts
@@ -348,7 +348,7 @@ test("E5b: gate - no fact in any harness view is absent from the authored set", 
     // Check each harness view
     for (const viewFile of ["AGENTS.md", "CLAUDE.md", "GEMINI.md"]) {
       const content = readFileSync(join(dir, viewFile), "utf8");
-      const markerBlockMatch = content.match(/<!-- kxm:memory:start -->([\s\S]*?)<!-- kxm:memory:end -->/);
+      const markerBlockMatch = content.match(/<!-- kxmd:memory:start -->([\s\S]*?)<!-- kxmd:memory:end -->/);
       assert.ok(markerBlockMatch, `${viewFile} must contain memory block`);
 
       // Extract all fact IDs `(`mem_...`)` referenced in the block
@@ -371,9 +371,9 @@ test("E5b: gate - no fact in any harness view is absent from the authored set", 
 });
 
 test("E5b: gate - brief returns the exact same facts from CLI, Pi extension, and Claude hook", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-e5b-brief-same-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-e5b-brief-same-"));
   try {
-    const memDir = join(dir, ".kxm", "memory");
+    const memDir = join(dir, ".kxmd", "memory");
     mkdirSync(memDir, { recursive: true });
 
     for (let index = 1; index <= 6; index++) {
@@ -398,7 +398,7 @@ test("E5b: gate - brief returns the exact same facts from CLI, Pi extension, and
     const expectedText = formatMemoryBriefText(coreBrief);
 
     // 2. CLI memory brief execution
-    const cliScript = resolve(repoRoot, "scripts/kxm.mjs");
+    const cliScript = resolve(repoRoot, "scripts/kxmd.mjs");
     const cliResult = spawnSync(process.execPath, [cliScript, "memory", "brief", "--workspace", dir], {
       cwd: dir,
       encoding: "utf8",
@@ -419,7 +419,7 @@ test("E5b: gate - brief returns the exact same facts from CLI, Pi extension, and
     // 3. Claude hook: the SessionStart command from the plugin manifest, run
     // in an isolated HOME, state and config with no reachable hub. Its
     // additionalContext carries the brief verbatim after the status sections.
-    const pluginRoot = resolve(repoRoot, "plugins/kxm");
+    const pluginRoot = resolve(repoRoot, "plugins/kxmd");
     const manifest = JSON.parse(readFileSync(join(pluginRoot, ".claude-plugin", "plugin.json"), "utf8")) as {
       hooks: { SessionStart: Array<{ hooks: Array<{ command: string; args: string[] }> }> };
     };
@@ -428,7 +428,7 @@ test("E5b: gate - brief returns the exact same facts from CLI, Pi extension, and
     const isolated = join(dir, "isolated");
     const hookEnv: NodeJS.ProcessEnv = { ...process.env };
     for (const key of Object.keys(hookEnv)) if (key.startsWith("CLAUDE_PLUGIN_")) delete hookEnv[key];
-    for (const key of ["KXM_SESSION_TOKEN", "KXM_ATTEMPT_TOKEN", "KXM_PROJECT", "KXM_STATE_DIR", "KXM_DATA_PATH"]) delete hookEnv[key];
+    for (const key of ["KXMD_SESSION_TOKEN", "KXMD_ATTEMPT_TOKEN", "KXMD_PROJECT", "KXMD_STATE_DIR", "KXMD_DATA_PATH"]) delete hookEnv[key];
     const hookResult = spawnSync(process.execPath, hook.args.map((arg) => arg.replaceAll("${CLAUDE_PLUGIN_ROOT}", pluginRoot)), {
       cwd: dir,
       encoding: "utf8",
@@ -436,8 +436,8 @@ test("E5b: gate - brief returns the exact same facts from CLI, Pi extension, and
       env: {
         ...hookEnv,
         HOME: join(isolated, "home"),
-        KXM_STATE_HOME: join(isolated, "state"),
-        KXM_USER_CONFIG_DIR: join(isolated, "config"),
+        KXMD_STATE_HOME: join(isolated, "state"),
+        KXMD_USER_CONFIG_DIR: join(isolated, "config"),
         CLAUDE_PROJECT_DIR: dir,
         CLAUDE_PLUGIN_OPTION_SERVER_URL: "http://127.0.0.1:1",
       },
@@ -457,13 +457,13 @@ test("E5b: gate - brief returns the exact same facts from CLI, Pi extension, and
   }
 });
 
-test("E5b: computeKxmMemoryRevision pins revision from authored memory and ignores candidates", () => {
-  const { root, stateRoot } = committedProject("kxm-e5b-memrev-");
+test("E5b: computeKxmdMemoryRevision pins revision from authored memory and ignores candidates", () => {
+  const { root, stateRoot } = committedProject("kxmd-e5b-memrev-");
   try {
-    const bundle = loadKxmProject(root);
-    const baseRevision = computeKxmMemoryRevision(bundle);
+    const bundle = loadKxmdProject(root);
+    const baseRevision = computeKxmdMemoryRevision(bundle);
 
-    const memDir = join(root, ".kxm", "memory");
+    const memDir = join(root, ".kxmd", "memory");
     mkdirSync(memDir, { recursive: true });
 
     // Adding authored fact changes the pinned revision
@@ -480,13 +480,13 @@ test("E5b: computeKxmMemoryRevision pins revision from authored memory and ignor
       evidenceRefs: [],
     };
     writeFileSync(join(memDir, "fact.md"), formatMemoryRecord(fact));
-    const revisionWithFact = computeKxmMemoryRevision(bundle);
+    const revisionWithFact = computeKxmdMemoryRevision(bundle);
     assert.notEqual(revisionWithFact, baseRevision);
     assert.match(revisionWithFact, /^ctxrev_[a-f0-9]{64}$/);
 
     // Adding candidate note does NOT change the pinned revision
     createMemoryNote(root, "Unreviewed candidate fact");
-    const revisionWithCandidate = computeKxmMemoryRevision(bundle);
+    const revisionWithCandidate = computeKxmdMemoryRevision(bundle);
     assert.equal(revisionWithCandidate, revisionWithFact, "candidates must not affect memoryRevision");
   } finally {
     removeTempDir(root, stateRoot);
@@ -503,7 +503,7 @@ test("E5b: gate - generated-file check fails when a harness block drifts", () =>
     ], { cwd: repoRoot, encoding: "utf8" }).stdout,
   ) as { STATIC_GENERATED_ARTIFACTS: string[] };
 
-  const dir = mkdtempSync(join(tmpdir(), "kxm-e5b-drift-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-e5b-drift-"));
   const write = (path: string, body: string): void => {
     const target = join(dir, path);
     mkdirSync(resolve(target, ".."), { recursive: true });
@@ -516,7 +516,7 @@ test("E5b: gate - generated-file check fails when a harness block drifts", () =>
     }
     const skillBody = "---\nname: alpha\ndescription: Alpha fixture skill\n---\n\n# Alpha\n";
     const noteBody = "note\n";
-    write("plugins/kxm/skill-suite.json", `${JSON.stringify({
+    write("plugins/kxmd/skill-suite.json", `${JSON.stringify({
       id: "fixture-suite",
       version: "1.0.0",
       name: "Fixture suite",
@@ -528,15 +528,15 @@ test("E5b: gate - generated-file check fails when a harness block drifts", () =>
         intent: "Fixture skill alpha for generated checks",
       }],
     }, null, 2)}\n`);
-    write("plugins/kxm/skills/alpha/SKILL.md", skillBody);
-    write("plugins/kxm/skills/alpha/references/note.md", noteBody);
+    write("plugins/kxmd/skills/alpha/SKILL.md", skillBody);
+    write("plugins/kxmd/skills/alpha/references/note.md", noteBody);
     write(".agents/skills/alpha/SKILL.md", skillBody);
     write(".agents/skills/alpha/references/note.md", noteBody);
     const tracked = [
       ...staticArtifacts,
-      "plugins/kxm/skill-suite.json",
-      "plugins/kxm/skills/alpha/SKILL.md",
-      "plugins/kxm/skills/alpha/references/note.md",
+      "plugins/kxmd/skill-suite.json",
+      "plugins/kxmd/skills/alpha/SKILL.md",
+      "plugins/kxmd/skills/alpha/references/note.md",
       ".agents/skills/alpha/SKILL.md",
       ".agents/skills/alpha/references/note.md",
     ];

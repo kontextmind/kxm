@@ -8,12 +8,12 @@ import test from "node:test";
 import { parse } from "yaml";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { NATIVE_PI_BRAKE_PROVIDERS, PI_ALLOWED_PROVIDERS, PI_NATIVE_VENDOR_PROVIDERS, ROUTES } from "../../scripts/harness-run.mjs";
-import { KxmSchemaRegistry } from "../../plugins/kxm/src/project-config.ts";
+import { KxmdSchemaRegistry } from "../../plugins/kxmd/src/project-config.ts";
 import {
   POLICY_DRAFT_MODEL_SCHEMA,
   POLICY_DRAFT_ROLE_SCHEMA,
   validatePolicyDraft,
-} from "../../plugins/kxm/src/policy-draft.mjs";
+} from "../../plugins/kxmd/src/policy-draft.mjs";
 
 const evidenceText = "Reviewed exact-model evidence for draft validation only.\n";
 const evidenceHash = createHash("sha256").update(evidenceText).digest("hex");
@@ -46,7 +46,7 @@ function currentDraft(overrides: { models?: Record<string, unknown>; roles?: Rec
     models: {
       "grok-native": model("grok-native", { harness: "grok", model: "grok-4.7", vendor: "xai", status: "admitted", permissions: ["edit"] }),
       "qwen-openrouter-pi": model("qwen-openrouter-pi", {
-        harness: "pi",
+        harness: "opencode",
         model: "openrouter/qwen/qwen3-coder-plus",
         vendor: "alibaba",
         status: "admitted",
@@ -76,7 +76,7 @@ test("draft schemas compile closed and reject unknown fields", () => {
   const validateModel = ajv.compile(modelSchema);
   const validateRole = ajv.compile(roleSchema);
   assert.equal(validateModel({
-    schema: "kxm.model.v2",
+    schema: "kxmd.model.v2",
     harness: "grok",
     model: "grok-4.7",
     vendor: "xai",
@@ -84,7 +84,7 @@ test("draft schemas compile closed and reject unknown fields", () => {
     permissions: ["edit"],
   }), true, ajv.errorsText(validateModel.errors));
   assert.equal(validateModel({
-    schema: "kxm.model.v2",
+    schema: "kxmd.model.v2",
     harness: "grok",
     model: "grok-4.7",
     vendor: "xai",
@@ -93,7 +93,7 @@ test("draft schemas compile closed and reject unknown fields", () => {
     extra: true,
   }), false);
   assert.equal(validateRole({
-    schema: "kxm.role.v2",
+    schema: "kxmd.role.v2",
     purpose: "writer",
     permission: "edit",
     description: "writer",
@@ -101,7 +101,7 @@ test("draft schemas compile closed and reject unknown fields", () => {
     roster: [{ route: "grok-native" }],
   }), true, ajv.errorsText(validateRole.errors));
   assert.equal(validateRole({
-    schema: "kxm.role.v2",
+    schema: "kxmd.role.v2",
     purpose: "writer",
     permission: "edit",
     description: "writer",
@@ -109,7 +109,7 @@ test("draft schemas compile closed and reject unknown fields", () => {
     roster: [{ route: "grok-native" }],
   }), false);
   assert.equal(validateRole({
-    schema: "kxm.role.v2",
+    schema: "kxmd.role.v2",
     purpose: "writer",
     permission: "edit",
     description: "writer",
@@ -166,7 +166,7 @@ test("validatePolicyDraft rejects closed-shape, identity, reference, vendor, has
   assert.ok(codes(validatePolicyDraft({
     models: {
       "bad-pi": model("bad-pi", {
-        harness: "pi",
+        harness: "opencode",
         model: "openrouter/anthropic/claude",
         vendor: "anthropic",
         status: "candidate",
@@ -180,7 +180,7 @@ test("validatePolicyDraft rejects closed-shape, identity, reference, vendor, has
   assert.ok(codes(validatePolicyDraft({
     models: {
       "qwen-openrouter-pi": model("qwen-openrouter-pi", {
-        harness: "pi",
+        harness: "opencode",
         model: "openrouter/qwen/qwen3-coder-plus",
         vendor: "alibaba",
         status: "admitted",
@@ -244,7 +244,7 @@ test("draft validator does not read Git, cwd files, or live roster evidence path
   const result = validatePolicyDraft({
     models: {
       "qwen-openrouter-pi": model("qwen-openrouter-pi", {
-        harness: "pi",
+        harness: "opencode",
         model: "openrouter/qwen/qwen3-coder-plus",
         vendor: "alibaba",
         status: "admitted",
@@ -257,9 +257,9 @@ test("draft validator does not read Git, cwd files, or live roster evidence path
 });
 
 test("a v1 model document is a schema identity mismatch against the live model schema", () => {
-  const registry = new KxmSchemaRegistry();
+  const registry = new KxmdSchemaRegistry();
   const mismatch = registry.validate("model", {
-    schema: "kxm.model.v1",
+    schema: "kxmd.model.v1",
     provider: "xai",
     model: "grok-4.7",
   }, "v1-as-live.yaml");
@@ -270,7 +270,7 @@ test("validatePolicyDraft admits antigravity native-vendor Gemini routes and ref
   const admitted = validatePolicyDraft(currentDraft({
     models: {
       "gemini-antigravity-pi": model("gemini-antigravity-pi", {
-        harness: "pi",
+        harness: "opencode",
         model: "antigravity/gemini-3.8-flash",
         vendor: "google",
         status: "admitted",
@@ -284,7 +284,7 @@ test("validatePolicyDraft admits antigravity native-vendor Gemini routes and ref
   assert.ok(codes(validatePolicyDraft(currentDraft({
     models: {
       "gemini-antigravity-pi": model("gemini-antigravity-pi", {
-        harness: "pi",
+        harness: "opencode",
         model: "antigravity/gemini-3.8-flash",
         vendor: "anthropic",
         status: "admitted",
@@ -297,7 +297,7 @@ test("validatePolicyDraft admits antigravity native-vendor Gemini routes and ref
   assert.ok(codes(validatePolicyDraft(currentDraft({
     models: {
       "gemini-antigravity-pi": model("gemini-antigravity-pi", {
-        harness: "pi",
+        harness: "opencode",
         model: "antigravity/google/gemini-3.8-flash",
         vendor: "google",
         status: "admitted",
@@ -310,7 +310,7 @@ test("validatePolicyDraft admits antigravity native-vendor Gemini routes and ref
   assert.ok(codes(validatePolicyDraft(currentDraft({
     models: {
       "gemini-antigravity-pi": model("gemini-antigravity-pi", {
-        harness: "pi",
+        harness: "opencode",
         model: "antigravity/claude-sonnet-4-6",
         vendor: "google",
         status: "admitted",
@@ -322,12 +322,12 @@ test("validatePolicyDraft admits antigravity native-vendor Gemini routes and ref
 });
 
 test("policy-draft module ships as plain JS and does not import unshipped scripts", () => {
-  const source = readFileSync("plugins/kxm/src/policy-draft.mjs", "utf8");
+  const source = readFileSync("plugins/kxmd/src/policy-draft.mjs", "utf8");
   assert.doesNotMatch(source, /scripts\//);
   assert.doesNotMatch(source, /loadTrusted/);
   assert.doesNotMatch(source, /readFileSync|execFileSync|spawnSync/);
   const script = `
-    import { validatePolicyDraft } from ${JSON.stringify(pathToFileURL(resolve("plugins/kxm/src/policy-draft.mjs")).href)};
+    import { validatePolicyDraft } from ${JSON.stringify(pathToFileURL(resolve("plugins/kxmd/src/policy-draft.mjs")).href)};
     const result = validatePolicyDraft({ models: {} }, {
       ceilings: { grok: { provider: "xai", permissions: ["edit"], roles: ["writer"] } },
       nativePiBrakeProviders: ["anthropic"],
@@ -343,13 +343,13 @@ test("live role and model files pass validatePolicyDraft with developer ceilings
   const models: Record<string, unknown> = {};
   const roles: Record<string, unknown> = {};
   const evidence: Record<string, string> = {};
-  for (const name of readdirSync(".kxm/models")) {
+  for (const name of readdirSync(".kxmd/models")) {
     if (!name.endsWith(".yaml") || name === "inventory.yaml") continue;
-    models[name.slice(0, -5)] = parse(readFileSync(join(".kxm/models", name), "utf8"));
+    models[name.slice(0, -5)] = parse(readFileSync(join(".kxmd/models", name), "utf8"));
   }
-  for (const name of readdirSync(".kxm/roles")) {
+  for (const name of readdirSync(".kxmd/roles")) {
     if (!name.endsWith(".yaml")) continue;
-    roles[name.slice(0, -5)] = parse(readFileSync(join(".kxm/roles", name), "utf8"));
+    roles[name.slice(0, -5)] = parse(readFileSync(join(".kxmd/roles", name), "utf8"));
   }
   for (const model of Object.values(models)) {
     const origin = (model as { origin?: { source?: string } }).origin;
@@ -462,7 +462,7 @@ test("schema versus pure-validator parity: direct model length constraints", () 
     return currentDraft({
       models: {
         "qwen-openrouter-pi": model("qwen-openrouter-pi", {
-          harness: "pi",
+          harness: "opencode",
           model: modelValue,
           vendor: "alibaba",
           status: "admitted",
@@ -521,7 +521,7 @@ test("schema versus pure-validator parity: timeoutMs constraints", () => {
 
 test("a required critic may list a read-only fallback and refuses an edit route", () => {
   const fallback = model("pi-glm", {
-    harness: "pi",
+    harness: "opencode",
     model: "openrouter/z-ai/glm-5.3-flash",
     vendor: "z-ai",
     status: "admitted",
@@ -541,7 +541,7 @@ test("a required critic may list a read-only fallback and refuses an edit route"
   assert.equal(ok.ok, true, ok.ok ? "" : ok.issues.map((issue) => `${issue.code}:${issue.message}`).join("\n"));
 
   const editFallback = model("pi-glm-edit", {
-    harness: "pi",
+    harness: "opencode",
     model: "openrouter/z-ai/glm-5.3-flash",
     vendor: "z-ai",
     status: "admitted",
@@ -560,4 +560,33 @@ test("a required critic may list a read-only fallback and refuses an edit route"
   }), options());
   assert.equal(bad.ok, false);
   assert.ok(codes(bad).includes("permission_escalation"));
+});
+
+test("validatePolicyDraft rejects effort_not_supported_by_model when modelEfforts disallows an effort", () => {
+  const opts = {
+    ...options(),
+    modelEfforts: { "grok-4.7": ["low", "medium"] },
+  };
+  const ok = validatePolicyDraft(currentDraft({
+    roles: {
+      writer: role("writer", {
+        purpose: "writer",
+        permission: "edit",
+        roster: [{ route: "grok-native", effort: "medium" }],
+      }),
+    },
+  }), opts);
+  assert.equal(ok.ok, true, ok.ok ? "" : ok.issues.map((issue) => `${issue.code}:${issue.message}`).join("\n"));
+
+  const bad = validatePolicyDraft(currentDraft({
+    roles: {
+      writer: role("writer", {
+        purpose: "writer",
+        permission: "edit",
+        roster: [{ route: "grok-native", effort: "high" }],
+      }),
+    },
+  }), opts);
+  assert.equal(bad.ok, false);
+  assert.ok(codes(bad).includes("effort_not_supported_by_model"));
 });

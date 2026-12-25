@@ -12,7 +12,7 @@ test("plan link slugs match GitHub heading anchors", () => {
 });
 
 test("plan link check accepts a relative file and heading and reports the misses", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-plan-links-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-plan-links-"));
   try {
     mkdirSync(join(root, "plans"));
     writeFileSync(join(root, "plans", "other.md"), "---\ntitle: other\n---\n\n## Real heading\n\n## Real heading\n");
@@ -28,7 +28,7 @@ test("plan link check accepts a relative file and heading and reports the misses
       "See [other](other.md#real-heading) and [second](other.md#real-heading-1).",
       "Broken [file](gone.md) and [anchor](other.md#nope).",
       "Same file [here](#note).",
-      "Absolute [path](/Users/example/kxm/plans/other.md).",
+      "Absolute [path](/Users/example/kxmd/plans/other.md).",
       "Web [page](https://example.com/docs).",
       "",
       "```md",
@@ -41,7 +41,7 @@ test("plan link check accepts a relative file and heading and reports the misses
       "missing related missing.md",
       "missing gone.md",
       "missing anchor other.md#nope",
-      "absolute path is not a repository link: /Users/example/kxm/plans/other.md",
+      "absolute path is not a repository link: /Users/example/kxmd/plans/other.md",
     ]);
   } finally {
     rmSync(root, { recursive: true, force: true });

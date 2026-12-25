@@ -2,8 +2,8 @@
 description: Regenerate roadmap pages from state.json without reanalyzing
 ---
 
-From the repository root, run `kxm docs build` (`node plans/kxm-roadmap/update-dashboard.mjs` is the fallback).
+From the repository root, run `kxmd docs build` (`node plans/kxmd-roadmap/update-dashboard.mjs` is the fallback).
 
-Do not edit `plans/kxm-roadmap/state.json`. Do not reanalyze the roadmap.
+Do not edit `plans/kxmd-roadmap/state.json`. Do not reanalyze the roadmap.
 
 When the command finishes, show the Next section of `docs/roadmap/dashboard.md`.

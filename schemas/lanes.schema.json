@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/lanes.schema.json",
-  "title": "KXM worktree lanes",
+  "$id": "https://schemas.kxmd.dev/lanes.schema.json",
+  "title": "KXMD worktree lanes",
   "type": "object",
   "required": ["schema", "lanes"],
   "additionalProperties": false,
   "properties": {
     "schema": {
-      "const": "kxm.lanes.v1"
+      "const": "kxmd.lanes.v1"
     },
     "lanes": {
       "type": "object",

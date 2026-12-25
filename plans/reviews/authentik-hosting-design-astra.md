@@ -1,11 +1,11 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "REVIEW-AUTHENTIK-HOSTING-DESIGN-ASTRA"
 type: "architecture"
 title: "Codex gpt-6-astra design pass: hub + Studio auth for per-tenant hosting"
-project: "kxm"
+project: "kxmd"
 status: "draft"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-20"
 updated: "2026-10-17"
 authority: "hypothesis"
@@ -34,8 +34,8 @@ the verified-baseline corrections, the CLI transcripts, the UI/UX state list, th
 measurements. Nothing here was accepted because it was written down.
 
 The most load-bearing content in this record is not the architecture. It is the correction list:
-`kxm auth token` manages a **local session token**, not `KXM_AUTH_TOKEN`; Studio is a
-**separate server** today; `kxm dash` is a **terminal UI** that rejects `--json`; the hub store
+`kxmd auth token` manages a **local session token**, not `KXMD_AUTH_TOKEN`; Studio is a
+**separate server** today; `kxmd dash` is a **terminal UI** that rejects `--json`; the hub store
 is **v3** while the Runtime event store is **v5**; and the Studio mutation fallback answers
 `ok: true, mappedToCli: true` **without executing anything**. Four of those five were my
 assumptions in the brief below. The plan's MVP gate exists because of the last one.
@@ -49,16 +49,16 @@ You are the architect here, not a code critic. Produce a design I can hand to a 
 Read the repository first — every "current state" claim below is mine and must be checked;
 correct me where I am wrong, citing file:line.
 
-Repository: KXM (`/Users/eddieflores/source/clients/kxm`), branch `fix/intake-review-round2`.
+Repository: KXMD (`/Users/eddieflores/source/clients/kxmd`), branch `fix/intake-review-round2`.
 Read-only: do not edit files, do not run the suite.
 
 ## The requirement, as the operator stated it
 
-- KXM will be **hosted per tenant**. Each tenant gets **its own hub process and its own
-  `.kxm/state/kxm.db`**. The portal (`kontextmind/kxmd-portal`) is the multi-tenant,
+- KXMD will be **hosted per tenant**. Each tenant gets **its own hub process and its own
+  `.kxmd/state/kxmd.db`**. The portal (`kontextmind/kxmd-portal`) is the multi-tenant,
   multi-user surface; the hub is not.
 - Therefore the hub itself **does not need a user system**. It needs *admin* access for the
-  operator, and it must be usable from a browser (Studio, the live `kxm dash` screens) behind
+  operator, and it must be usable from a browser (Studio, the live `kxmd dash` screens) behind
   **Authentik**, which is an OIDC identity provider that will sit in front as the
   authentication proxy.
 - This must be **optional**: an unconfigured local hub behaves exactly as today.
@@ -68,17 +68,17 @@ Read-only: do not edit files, do not run the suite.
   tenant's own VM**. So the portal reaches the hub over loopback, the hub never needs a public
   listener, and Authentik terminates the browser session at the reverse proxy on (or in front
   of) that VM. Per-tenant VM **is** the tenancy boundary — the hub holds one tenant's state,
-  one `.kxm/state/kxm.db`, one admin.
+  one `.kxmd/state/kxmd.db`, one admin.
 - **Capacity framing:** the tenant VM is already provisioned for the portal, so the hub must
   **not** be counted as another VM in the plan. It is an **incremental** cost, and the only
   incremental costs that matter are **disk** and **bandwidth**. Treat any design that implies
   a new always-on service, container, or VM as out of scope.
 - **Hosting is OPTIONAL and additive. This is the constraint I most want designed well.** The
-  existing static-token model (`KXM_AUTH_TOKEN` admin bearer + `KXM_PROJECT_TOKENS`, plus the
+  existing static-token model (`KXMD_AUTH_TOKEN` admin bearer + `KXMD_PROJECT_TOKENS`, plus the
   generated-and-persisted token in the hub env record) is the **default and must keep working
-  unmodified** for anyone who does not deploy the kxmd VM. Concretely: `kxm hub start` with no
+  unmodified** for anyone who does not deploy the kxmd VM. Concretely: `kxmd hub start` with no
   hosting config must behave byte-for-byte as it does today — same env precedence, same
-  loopback no-auth convenience, same `kxm hub bind` flow, same `kxm auth token` verbs, same
+  loopback no-auth convenience, same `kxmd hub bind` flow, same `kxmd auth token` verbs, same
   Studio session-token input. Nothing may *require* Authentik, a proxy, a header, a browser
   login, or a new config file. If hosting config is present but wrong or half-configured, the
   hub must fail closed **with the fix named** — and it must never silently downgrade a hosted
@@ -91,27 +91,27 @@ Read-only: do not edit files, do not run the suite.
 
 ## What I believe exists today (verify all of it)
 
-- `plugins/kxm/src/hub-env.ts`: `resolveHubCredentials()` — precedence env `KXM_AUTH_TOKEN`
+- `plugins/kxmd/src/hub-env.ts`: `resolveHubCredentials()` — precedence env `KXMD_AUTH_TOKEN`
   → persisted record → **freshly generated and persisted**; `projectTokens` from
-  `KXM_PROJECT_TOKENS` (env or file); `resolveClientHubAuthToken(env, project)` for
+  `KXMD_PROJECT_TOKENS` (env or file); `resolveClientHubAuthToken(env, project)` for
   one-shot clients; a `HubEnvError` on a malformed record.
-- `plugins/kxm/src/hub.ts`: `expectedProjectToken(project)` = `projectTokens[project] ||
+- `plugins/kxmd/src/hub.ts`: `expectedProjectToken(project)` = `projectTokens[project] ||
   authToken`; `requireProjectAuth` (401 `invalid_auth`, `nextAction: check_project_token`);
   `requireAdminAuth` — **loopback with no configured token returns** (no auth);
   `requireConfiguredAdminAuth` (503 `admin_auth_not_configured`) for control-plane
-  operations; `requireAgent` (`x-kxm-agent-id` + `x-kxm-agent-key`, 401
+  operations; `requireAgent` (`x-kxmd-agent-id` + `x-kxmd-agent-key`, 401
   `invalid_agent_identity`); `contextCallerProject` (agent-scoped or admin-scoped, 403
   `context_isolation_violation`); constant-time compare in `safeTokenEqual`.
-- `plugins/kxm/src/hub.ts:470` — "KXM_AUTH_TOKEN is required when binding beyond localhost".
-- `plugins/kxm/src/cli/hub.ts:438` — `cmdAuthToken({status|clear|issue})`, surfaced as
-  `kxm auth token …` and near `kxm session …`.
-- `plugins/kxm/src/cli.ts` — `kxm hub start|view|stop|bind|unbind`, `kxm studio
+- `plugins/kxmd/src/hub.ts:470` — "KXMD_AUTH_TOKEN is required when binding beyond localhost".
+- `plugins/kxmd/src/cli/hub.ts:438` — `cmdAuthToken({status|clear|issue})`, surfaced as
+  `kxmd auth token …` and near `kxmd session …`.
+- `plugins/kxmd/src/cli.ts` — `kxmd hub start|view|stop|bind|unbind`, `kxmd studio
   serve --port 4242 --host --token <session token>`.
-- `plugins/kxm/src/studio-layout.ts` — the browser reads a `sessionTokenInput` field and
+- `plugins/kxmd/src/studio-layout.ts` — the browser reads a `sessionTokenInput` field and
   sends `Authorization: Bearer <token>` itself (around line 835–850).
-- `plugins/kxm/src/redact.ts` already redacts `KXM_AUTH_TOKEN=…` in logs.
-- `plugins/kxm/src/server.ts` reads `KXM_HOST`, `KXM_PORT`, `KXM_AUTH_TOKEN`,
-  `KXM_PROJECT_TOKENS`, state/data paths, rate-limit knobs.
+- `plugins/kxmd/src/redact.ts` already redacts `KXMD_AUTH_TOKEN=…` in logs.
+- `plugins/kxmd/src/server.ts` reads `KXMD_HOST`, `KXMD_PORT`, `KXMD_AUTH_TOKEN`,
+  `KXMD_PROJECT_TOKENS`, state/data paths, rate-limit knobs.
 
 ## What I want from you
 
@@ -134,7 +134,7 @@ short paragraph. The candidates, as I see them:
 
 Bias hard toward the option that (i) adds no user table, no session store, and no cookie
 crypto to a codebase whose event-store schema is already at v5 with a v6 slice pending,
-(ii) cannot be bypassed by forgetting to configure it, and (iii) leaves `kxm hub start` on a
+(ii) cannot be bypassed by forgetting to configure it, and (iii) leaves `kxmd hub start` on a
 laptop identical to today. If you recommend B, you must justify the session store and say
 what breaks without it; if you recommend A, say exactly what the hub still validates itself
 and where the fail-closed boundary is when someone puts the hub on a public interface with no
@@ -143,17 +143,17 @@ proxy in front.
 ### 1b. The two modes, spelled out
 
 Name them, and state for each: what authenticates a browser, what authenticates a CLI or agent,
-where the secret lives, what `kxm hub view`/`kxm dash`/`kxm session brief` report, and what
-`kxm doctor` refuses. Then answer these directly:
+where the secret lives, what `kxmd hub view`/`kxmd dash`/`kxmd session brief` report, and what
+`kxmd doctor` refuses. Then answer these directly:
 
 - **Local/token mode (today).** What stays literally untouched? Which of your new commands are
   usable here (`status`, `rotate`, `issue` viewer token?) and which must refuse with a message
   that says hosting config is absent — without implying anything is broken?
 - **Hosted mode (opt-in).** What becomes required, and at what moment does the hub decide it is
-  in this mode: config file present, a specific env var, an explicit `kxm hub auth setup`, or a
+  in this mode: config file present, a specific env var, an explicit `kxmd hub auth setup`, or a
   flag at start? Pick one, justify it, and specify what happens to a hub that was in local mode,
   gets `setup` run, and then has its proxy removed.
-- **The transition.** One operator runs `setup`, restarts, and their existing agents, `kxm
+- **The transition.** One operator runs `setup`, restarts, and their existing agents, `kxmd
   session brief`, MCP server, Pi extension and CI steps must keep working. Enumerate each client
   and say whether it needs a change, and if so what the migration command is. A silent breakage
   here is the worst outcome available.
@@ -171,14 +171,14 @@ reachable through a proxy that rewrites `Host`/`X-Forwarded-For`.
 
 ### 3. Configuration surface, and where it lives
 
-Per-tenant hub config today is env + a persisted hub record + `.kxm/` files. Say precisely:
+Per-tenant hub config today is env + a persisted hub record + `.kxmd/` files. Say precisely:
 - what the new config is called, where it lives, what is allowed in Git and what is never
   written to Git (this repo has a hard rule that tokens must not be copied into Git — see
   `docs/contracts/migration.md:21`);
 - how a **generated** secret is surfaced once and then never logged, and how rotation and
   revocation work with zero-downtime for already-running agents;
-- how `kxm hub bind <url>` and the client-side credential resolution change, if at all;
-- what happens on `kxm hub start` when config exists but the proxy is not there, and the
+- how `kxmd hub bind <url>` and the client-side credential resolution change, if at all;
+- what happens on `kxmd hub start` when config exists but the proxy is not there, and the
   reverse. Both directions must fail closed with a message that says what to run.
 
 ### 4. CLI grammar — this is where I want real effort
@@ -195,11 +195,11 @@ exact copy for each failure. Cover at minimum:
 - viewer vs admin credential issuing for portal embedding,
 - Studio: a browser session that a human can obtain **without pasting a token into a DOM
   field**, including the SSH/headless case where `localhost:4242` is not reachable,
-- doctor checks and what `kxm hub view` and `kxm dash` add.
+- doctor checks and what `kxmd hub view` and `kxmd dash` add.
 
 Rules: every command `--json`-able; secrets never echoed twice; every refusal names the
-command that fixes it; no new noun where an existing verb fits (`kxm auth token` already
-exists — say whether these hang off `kxm auth`, `kxm hub`, or a new `kxm hub auth`).
+command that fixes it; no new noun where an existing verb fits (`kxmd auth token` already
+exists — say whether these hang off `kxmd auth`, `kxmd hub`, or a new `kxmd hub auth`).
 Give a `--help` transcript for the new group, in this repo's voice.
 
 ### 5. UI/UX states — also real effort, and the part I will get wrong if you do not
@@ -226,14 +226,14 @@ hub-only, CLI-only, UI-only.
 
 Give numbers with the measurement that produces them, not vibes:
 
-- **Disk:** the hub's own state on that VM — `kxm.db` plus WAL, the JSONL hub log, retained
+- **Disk:** the hub's own state on that VM — `kxmd.db` plus WAL, the JSONL hub log, retained
   messages, artifacts and improvements, and what a `VACUUM INTO` backup adds at peak. Name
-  which existing knobs bound each one (`KXM_MESSAGE_TTL_MS`, `KXM_MESSAGE_RETENTION_MS`,
-  `KXM_DATA_PATH`, `KXM_STATE_DIR`, `KXM_LOG_PATH`, the rate-limit knobs), what their
+  which existing knobs bound each one (`KXMD_MESSAGE_TTL_MS`, `KXMD_MESSAGE_RETENTION_MS`,
+  `KXMD_DATA_PATH`, `KXMD_STATE_DIR`, `KXMD_LOG_PATH`, the rate-limit knobs), what their
   defaults imply after 30 days of a busy tenant, and what a hosted deployment should set.
   Include the growth driver this repo actually has: event-sourced runs and intake rows
   accumulate, and `intake_messages.content` stores plaintext unless classified.
-- **Bandwidth:** Studio and `kxm dash` polling versus streaming, the peer-traffic path between
+- **Bandwidth:** Studio and `kxmd dash` polling versus streaming, the peer-traffic path between
   the portal and the hub on the same box (loopback, so cost is syscalls, not egress), what
   leaves the VM at all, and a cheap ceiling per tenant that does not require a new
   rate-limit engine.
@@ -265,14 +265,14 @@ have a smaller surface that cannot be misconfigured than a complete design.
 
 ## 1. Architecture: choose A, with a separate browser boundary
 
-**Keep the existing machine-token API. Add an explicitly enabled, proxy-authenticated browser surface inside the existing hub process.** Authentik owns login and browser sessions. KXM owns tenant matching, validation of the proxy credential, browser read/write permissions, and existing command authorization.
+**Keep the existing machine-token API. Add an explicitly enabled, proxy-authenticated browser surface inside the existing hub process.** Authentik owns login and browser sessions. KXMD owns tenant matching, validation of the proxy credential, browser read/write permissions, and existing command authorization.
 
 Use the tenant’s existing reverse proxy and Authentik deployment. Add no outpost, container, Studio daemon, or VM as part of this feature. Authentik’s single-application forward-auth mode supports this arrangement and application-specific authorization. [Authentik proxy documentation](https://docs.goauthentik.io/add-secure-apps/providers/proxy/)
 
 ```text
 Browser
   → existing HTTPS reverse proxy + Authentik authentication
-  → 127.0.0.1:7331/kxm/…          hosted browser routes
+  → 127.0.0.1:7331/kxmd/…          hosted browser routes
 
 Portal backend / CLI / agents
   → 127.0.0.1:7331/v1/…          existing machine routes and credentials
@@ -286,27 +286,27 @@ References describe the working tree on `fix/intake-review-round2`, including it
 
 | Brief claim | Verified finding |
 |---|---|
-| Hub credential precedence and persistence | Correct: environment → persisted record → generated admin token; project tokens use environment or record. Malformed records throw. See [hub-env.ts:140](../../plugins/kxm/src/hub-env.ts). **The launcher also independently implements this resolution**, so changing only that TypeScript function would miss `kxm hub start`: [kxm-hub.mjs:122](../../scripts/kxm-hub.mjs). |
-| One-shot client resolution | Correct, with a qualification: explicit `KXM_AUTH_TOKEN` → persisted project token → persisted admin token. This function does **not** read `KXM_PROJECT_TOKENS` directly: [hub-env.ts:203](../../plugins/kxm/src/hub-env.ts). |
-| Hub auth guards | The stated project, admin, configured-admin, agent, and context-isolation guards are present: [hub.ts:495](../../plugins/kxm/src/hub.ts). `safeTokenEqual` delegates to the timing-safe helper: [hub.ts:126](../../plugins/kxm/src/hub.ts). |
-| Non-loopback requires a token | Correct: [hub.ts:468](../../plugins/kxm/src/hub.ts). The no-auth admin shortcut depends on the **configured listening host**, not request `Host`, source address, or forwarded headers: [hub.ts:533](../../plugins/kxm/src/hub.ts). |
-| Fresh local start can mean no auth | The lower-level server supports that convenience, but ordinary `kxm hub start` normally generates and persists an admin token first: [kxm-hub.mjs:129](../../scripts/kxm-hub.mjs). Preserve both behaviors. |
-| `kxm auth token` manages hub bearer credentials | **Correction:** it manages a separate **local session token**, including `KXM_SESSION_TOKEN`; it does not rotate `KXM_AUTH_TOKEN`. See [cli/hub.ts:438](../../plugins/kxm/src/cli/hub.ts). Existing flags are `--status`, `--clear`, `--issue`, rather than positional verbs: [cli.ts:439](../../plugins/kxm/src/cli.ts). |
-| Studio behavior | Correct about the DOM input and bearer header: [studio-layout.ts:835](../../plugins/kxm/src/studio-layout.ts). **Studio is a separate server today.** `--host` takes a value. Token precedence is flag → session-token environment → session-token disk file: [cli/tasks.ts:281](../../plugins/kxm/src/cli/tasks.ts). No `localStorage` or `sessionStorage` use was found in this implementation. |
-| Studio already executes audited mutations | **Correction:** the CLI supplies no `onMutation` callback, while the server’s fallback returns `ok: true` and `mappedToCli: true` without execution. See [cli/tasks.ts:302](../../plugins/kxm/src/cli/tasks.ts) and [studio-layout.ts:410](../../plugins/kxm/src/studio-layout.ts). Hosted Studio must not inherit that success path. |
-| Live dash is a browser surface | **Correction:** `kxm dash` is a terminal UI. It uses SSE and snapshots, and currently rejects `--json`: [cli/hub.ts:112](../../plugins/kxm/src/cli/hub.ts). Browser equivalents would be new views. |
-| Redaction and server configuration | Correct for `KXM_AUTH_TOKEN=…`: [redact.ts:13](../../plugins/kxm/src/redact.ts). Server environment inputs match the brief: [server.ts:13](../../plugins/kxm/src/server.ts). |
-| Hub database is v5 with v6 pending | **Correction:** the hub store is v3: [store.ts:13](../../plugins/kxm/src/store.ts). The **Runtime event store** is v5: [runtime-store.ts:553](../../plugins/kxm/src/runtime-store.ts), with v6 follow-ups in [implementation-plan.md:1403](../implementation-plan.md). |
+| Hub credential precedence and persistence | Correct: environment → persisted record → generated admin token; project tokens use environment or record. Malformed records throw. See [hub-env.ts:140](../../plugins/kxmd/src/hub-env.ts). **The launcher also independently implements this resolution**, so changing only that TypeScript function would miss `kxmd hub start`: [kxmd-hub.mjs:122](../../scripts/kxmd-hub.mjs). |
+| One-shot client resolution | Correct, with a qualification: explicit `KXMD_AUTH_TOKEN` → persisted project token → persisted admin token. This function does **not** read `KXMD_PROJECT_TOKENS` directly: [hub-env.ts:203](../../plugins/kxmd/src/hub-env.ts). |
+| Hub auth guards | The stated project, admin, configured-admin, agent, and context-isolation guards are present: [hub.ts:495](../../plugins/kxmd/src/hub.ts). `safeTokenEqual` delegates to the timing-safe helper: [hub.ts:126](../../plugins/kxmd/src/hub.ts). |
+| Non-loopback requires a token | Correct: [hub.ts:468](../../plugins/kxmd/src/hub.ts). The no-auth admin shortcut depends on the **configured listening host**, not request `Host`, source address, or forwarded headers: [hub.ts:533](../../plugins/kxmd/src/hub.ts). |
+| Fresh local start can mean no auth | The lower-level server supports that convenience, but ordinary `kxmd hub start` normally generates and persists an admin token first: [kxmd-hub.mjs:129](../../scripts/kxmd-hub.mjs). Preserve both behaviors. |
+| `kxmd auth token` manages hub bearer credentials | **Correction:** it manages a separate **local session token**, including `KXMD_SESSION_TOKEN`; it does not rotate `KXMD_AUTH_TOKEN`. See [cli/hub.ts:438](../../plugins/kxmd/src/cli/hub.ts). Existing flags are `--status`, `--clear`, `--issue`, rather than positional verbs: [cli.ts:439](../../plugins/kxmd/src/cli.ts). |
+| Studio behavior | Correct about the DOM input and bearer header: [studio-layout.ts:835](../../plugins/kxmd/src/studio-layout.ts). **Studio is a separate server today.** `--host` takes a value. Token precedence is flag → session-token environment → session-token disk file: [cli/tasks.ts:281](../../plugins/kxmd/src/cli/tasks.ts). No `localStorage` or `sessionStorage` use was found in this implementation. |
+| Studio already executes audited mutations | **Correction:** the CLI supplies no `onMutation` callback, while the server’s fallback returns `ok: true` and `mappedToCli: true` without execution. See [cli/tasks.ts:302](../../plugins/kxmd/src/cli/tasks.ts) and [studio-layout.ts:410](../../plugins/kxmd/src/studio-layout.ts). Hosted Studio must not inherit that success path. |
+| Live dash is a browser surface | **Correction:** `kxmd dash` is a terminal UI. It uses SSE and snapshots, and currently rejects `--json`: [cli/hub.ts:112](../../plugins/kxmd/src/cli/hub.ts). Browser equivalents would be new views. |
+| Redaction and server configuration | Correct for `KXMD_AUTH_TOKEN=…`: [redact.ts:13](../../plugins/kxmd/src/redact.ts). Server environment inputs match the brief: [server.ts:13](../../plugins/kxmd/src/server.ts). |
+| Hub database is v5 with v6 pending | **Correction:** the hub store is v3: [store.ts:13](../../plugins/kxmd/src/store.ts). The **Runtime event store** is v5: [runtime-store.ts:553](../../plugins/kxmd/src/runtime-store.ts), with v6 follow-ups in [implementation-plan.md:1403](../implementation-plan.md). |
 
-I found no general `kxm doctor` command or `--token-stdin` convention in the KXM CLI sources searched. Both below are explicitly proposed additions.
+I found no general `kxmd doctor` command or `--token-stdin` convention in the KXMD CLI sources searched. Both below are explicitly proposed additions.
 
 ### The cut
 
-Reserve `/kxm/` for hosted browser routes:
+Reserve `/kxmd/` for hosted browser routes:
 
-- `/kxm/studio/`: Studio.
-- `/kxm/dash/`: browser versions of the existing operator read models.
-- `/kxm/api/…`: a closed set of browser operations.
+- `/kxmd/studio/`: Studio.
+- `/kxmd/dash/`: browser versions of the existing operator read models.
+- `/kxmd/api/…`: a closed set of browser operations.
 - No generic “forward this URL” or “execute this CLI string” endpoint.
 
 Mount these handlers on the hub’s existing listener. Extract reusable Studio rendering without changing standalone local Studio behavior.
@@ -321,11 +321,11 @@ Every browser data request must validate:
 6. The credential permits the requested operation: `viewer` or `admin`.
 7. Mutations pass same-origin checks and the existing command/policy/evidence checks.
 
-Use `X-KXM-Proxy-Credential` for the credential and `X-KXM-Tenant-ID` for tenancy. Use Authentik’s `X-Authentik-Uid` and `X-Authentik-Username` for attribution. These are upstream assertions, not independently verified OIDC tokens. Authentik documents both identity headers. [Authentik headers](https://docs.goauthentik.io/add-secure-apps/providers/proxy/)
+Use `X-KXMD-Proxy-Credential` for the credential and `X-KXMD-Tenant-ID` for tenancy. Use Authentik’s `X-Authentik-Uid` and `X-Authentik-Username` for attribution. These are upstream assertions, not independently verified OIDC tokens. Authentik documents both identity headers. [Authentik headers](https://docs.goauthentik.io/add-secure-apps/providers/proxy/)
 
 The proxy must **remove client-supplied identity, tenant, credential, agent, caller, and Authorization headers**, then supply validated values after successful authentication. It must never inject the legacy hub admin token.
 
-A browser credential authenticates only `/kxm/`; it grants no agent identity and cannot satisfy `/v1/` authentication. Invalid browser assertions never fall back to machine bearer authentication.
+A browser credential authenticates only `/kxmd/`; it grants no agent identity and cannot satisfy `/v1/` authentication. Invalid browser assertions never fall back to machine bearer authentication.
 
 **Reject B.** Implementing an OIDC callback, refresh lifecycle, cookie protection, and session revocation duplicates the existing edge session owner. It adds no necessary capability for this deployment.
 
@@ -339,7 +339,7 @@ Name the modes **`local-token`** and **`hosted-proxy`**. Treat invalid configura
 | CLI/agent authentication | Existing admin/project bearer and agent identity checks | Exactly those same credentials and checks over loopback |
 | Secrets | Existing environment, hub-env record, and separate session-token file | Existing secrets plus dedicated proxy/browser credentials |
 | Tenant identity | No hosted tenant configured | Required immutable tenant ID, display name, canonical HTTPS URL |
-| Browser route availability | `/kxm/` is unavailable | `/kxm/` requires the complete hosted assertion |
+| Browser route availability | `/kxmd/` is unavailable | `/kxmd/` requires the complete hosted assertion |
 | `hub view`, dash, session brief | Existing default output preserved; explicit auth inspection reports local mode | Add tenant, mode, browser readiness, and last valid assertion time |
 | Doctor | Does not demand hosting configuration | Refuses a hosted-ready result for invalid config, public listener, incorrect tenant, absent identity, bad credential, or unverified edge |
 
@@ -356,13 +356,13 @@ Preserve the existing:
 
 New `auth status`, `doctor`, and footprint inspection work locally. Proxy rotation and scoped browser-token issuance refuse with:
 
-> Hosting config is absent; local-token mode is working normally. To enable browser access through Authentik, run `kxm auth setup --mode hosted-proxy`.
+> Hosting config is absent; local-token mode is working normally. To enable browser access through Authentik, run `kxmd auth setup --mode hosted-proxy`.
 
-The existing unscoped `kxm auth token --issue` remains usable.
+The existing unscoped `kxmd auth token --issue` remains usable.
 
 ### Explicit activation
 
-**`kxm auth setup --mode hosted-proxy` is the activation operation.** It writes a versioned record containing an explicit `mode` value. No environment variable or incoming header activates hosting.
+**`kxmd auth setup --mode hosted-proxy` is the activation operation.** It writes a versioned record containing an explicit `mode` value. No environment variable or incoming header activates hosting.
 
 The record is loaded before listening by all launch paths: wrapper, direct server, and extension autostart. Its path is fixed relative to the existing user-state root.
 
@@ -377,9 +377,9 @@ Unreadable/malformed record  → refuse startup; reason=config_invalid
 
 Running setup against a live local hub stages the next-start configuration. It reports:
 
-> Hosted configuration saved. Running hub is still local-token. Run `kxm hub stop`, then `kxm hub start`.
+> Hosted configuration saved. Running hub is still local-token. Run `kxmd hub stop`, then `kxmd hub start`.
 
-The supported proxy configuration targets only the new `/kxm/` routes, so an old or unconfigured hub cannot accidentally serve the browser application.
+The supported proxy configuration targets only the new `/kxmd/` routes, so an old or unconfigured hub cannot accidentally serve the browser application.
 
 Removing the proxy after activation leaves the hub in hosted mode. Browser access fails; machine clients continue. Restarting never converts it to token-only.
 
@@ -391,20 +391,20 @@ Removing the proxy after activation leaves the hub in hosted mode. Browser acces
 |---|---|
 | Existing agents/workers | None. Preserve tokens, project names, agent IDs and reconnect behavior. Setup never rotates their credentials. |
 | One-shot CLI | None. Existing resolver and loopback binding remain. |
-| `kxm session brief` | None for access. It reads local hub snapshots and probes health, rather than obtaining its work through a browser session: [session-work.ts:438](../../plugins/kxm/src/session-work.ts). Add hosted status separately from cached work data. |
-| MCP server | None. Its existing resolver remains: [mcp-server.ts:84](../../plugins/kxm/src/mcp-server.ts). |
-| Pi extension | None. It currently uses environment → autostart token → persisted admin token, not the one-shot project-token resolver: [extension.ts:707](../../plugins/kxm/src/extension.ts). Preserve that distinction. |
+| `kxmd session brief` | None for access. It reads local hub snapshots and probes health, rather than obtaining its work through a browser session: [session-work.ts:438](../../plugins/kxmd/src/session-work.ts). Add hosted status separately from cached work data. |
+| MCP server | None. Its existing resolver remains: [mcp-server.ts:84](../../plugins/kxmd/src/mcp-server.ts). |
+| Pi extension | None. It currently uses environment → autostart token → persisted admin token, not the one-shot project-token resolver: [extension.ts:707](../../plugins/kxmd/src/extension.ts). Preserve that distinction. |
 | CI running on the VM | None. Keep existing machine credentials and URL. |
-| CI/agents outside the VM | No automatic migration. If they currently use a public hub listener, setup must flag that deployment conflict. Use an existing SSH tunnel, then `kxm hub bind http://127.0.0.1:<forwarded-port>`; credentials stay unchanged. |
+| CI/agents outside the VM | No automatic migration. If they currently use a public hub listener, setup must flag that deployment conflict. Use an existing SSH tunnel, then `kxmd hub bind http://127.0.0.1:<forwarded-port>`; credentials stay unchanged. |
 | Portal backend | Keep its existing machine integration if present. New embedded browser access uses the scoped credentials below. Never deliver the hub admin bearer to JavaScript. |
-| Human browser | `kxm studio open`; authenticate at the canonical HTTPS URL. No token paste. |
+| Human browser | `kxmd studio open`; authenticate at the canonical HTTPS URL. No token paste. |
 
 The ordinary hub restart still interrupts connections briefly. This design promises credential continuity, not zero interruption during restart.
 
 ### Rollback
 
 ```bash
-kxm auth setup --mode local-token --apply --non-interactive --json
+kxmd auth setup --mode local-token --apply --non-interactive --json
 ```
 
 For a managed hub, this performs one controlled stop/start and:
@@ -412,7 +412,7 @@ For a managed hub, this performs one controlled stop/start and:
 - Replaces hosted configuration with a minimal explicit-local record.
 - Deletes all hosted credential hashes and managed secret-export files.
 - Removes managed proxy include content; reports whether the existing proxy reload succeeded.
-- Makes all `/kxm/` routes unavailable.
+- Makes all `/kxmd/` routes unavailable.
 - Preserves legacy hub and session credentials.
 
 It must refuse `--apply` for an unmanaged process rather than kill an arbitrary PID.
@@ -423,35 +423,35 @@ Externally copied proxy secrets cannot be recalled from disk, but rollback inval
 
 ## 2. Threat model
 
-- **Forged headers and exposed ports:** identity headers alone prove nothing. Hosted routes require the independent proxy credential, tenant match, validated subject, and loopback transport; hosted startup refuses public binds even with `KXM_AUTH_TOKEN`. Compromise of the VM, proxy, or its credential remains outside this boundary.
+- **Forged headers and exposed ports:** identity headers alone prove nothing. Hosted routes require the independent proxy credential, tenant match, validated subject, and loopback transport; hosted startup refuses public binds even with `KXMD_AUTH_TOKEN`. Compromise of the VM, proxy, or its credential remains outside this boundary.
 - **URL leakage:** never place bearer credentials in query strings, fragments, redirects, iframe URLs, or SSE URLs. Use same-origin edge sessions; redact headers and set `Referrer-Policy: no-referrer`. URL cleanup after navigation cannot undo proxy-log leakage.
 - **Wrong-tenant routing:** each VM has a distinct browser credential and pinned tenant ID. A misrouted assertion fails before returning tenant data. The portal must derive expected tenant from its authenticated routing context, not from whatever hub answers; copying both another tenant’s credential and identity remains a portal/VM compromise.
-- **Loopback proxy bypass:** today’s admin shortcut trusts the configured loopback listener, regardless of rewritten `Host` or `X-Forwarded-For`. Hosted browser routes never invoke that shortcut. The proxy exposes only `/kxm/`, never a catch-all to legacy `/v1/`, `/metrics`, `/health`, or standalone Studio.
+- **Loopback proxy bypass:** today’s admin shortcut trusts the configured loopback listener, regardless of rewritten `Host` or `X-Forwarded-For`. Hosted browser routes never invoke that shortcut. The proxy exposes only `/kxmd/`, never a catch-all to legacy `/v1/`, `/metrics`, `/health`, or standalone Studio.
 
 ## 3. Configuration and secret lifecycle
 
 ### Files
 
-Use **`hub-auth.json`**, schema `kxm.hub-auth.v1`, beside the existing `hub-env.json`.
+Use **`hub-auth.json`**, schema `kxmd.hub-auth.v1`, beside the existing `hub-env.json`.
 
-On Linux the default directory is `$XDG_STATE_HOME/kxm` or `~/.local/state/kxm`; existing `KXM_STATE_HOME` overrides it. These paths follow [hub-env.ts:23](../../plugins/kxm/src/hub-env.ts).
+On Linux the default directory is `$XDG_STATE_HOME/kxmd` or `~/.local/state/kxmd`; existing `KXMD_STATE_HOME` overrides it. These paths follow [hub-env.ts:23](../../plugins/kxmd/src/hub-env.ts).
 
 Example shape; placeholders below are not credentials:
 
 ```json
 {
-  "schema": "kxm.hub-auth.v1",
+  "schema": "kxmd.hub-auth.v1",
   "mode": "hosted-proxy",
   "revision": 1,
   "tenant": {"id": "tenant_123", "name": "Acme"},
-  "publicUrl": "https://acme.example/kxm/",
+  "publicUrl": "https://acme.example/kxmd/",
   "adminSubject": "authentik-stable-uid",
   "upstream": "http://127.0.0.1:7331",
   "credentials": [
     {
       "id": "cred_123",
       "role": "admin",
-      "audience": "kxm-browser",
+      "audience": "kxmd-browser",
       "sha256": "<digest>",
       "expiresAt": null,
       "revokedAt": null
@@ -474,7 +474,7 @@ Setup writes the plaintext **once** to the requested protected output file, or o
 
 Interactive setup defaults to a protected file. It never asks the operator to type a secret as an argument. Imported credentials use `--token-stdin`; minimum entropy/length requirements apply, and the managed default remains generation.
 
-There is one deliberate compatibility exception: existing unscoped `auth token` can re-echo its persisted session token today, at [cli/hub.ts:512](../../plugins/kxm/src/cli/hub.ts). Leave that untouched. “Never echoed twice” applies to the new hosted credentials.
+There is one deliberate compatibility exception: existing unscoped `auth token` can re-echo its persisted session token today, at [cli/hub.ts:512](../../plugins/kxmd/src/cli/hub.ts). Leave that untouched. “Never echoed twice” applies to the new hosted credentials.
 
 ### Rotation and revocation
 
@@ -489,28 +489,28 @@ Do not present this as legacy admin-token rotation. That would require a separat
 
 ### Binding and startup
 
-`kxm hub bind <url>` remains a URL binding, with no credential import or new precedence. Today it persists the URL and probes health: [cli/hub.ts:194](../../plugins/kxm/src/cli/hub.ts).
+`kxmd hub bind <url>` remains a URL binding, with no credential import or new precedence. Today it persists the URL and probes health: [cli/hub.ts:194](../../plugins/kxmd/src/cli/hub.ts).
 
 | Condition | Result |
 |---|---|
 | Hosted config malformed or partial | No listener. Name the field and the exact setup command that repairs it. |
 | Hosted config requests public bind | No listener, even with a valid machine token. |
 | Hosted config valid; proxy absent | Machine listener may run on loopback. Browser readiness is false; no browser authentication fallback. Print the proxy-install/reload instructions. |
-| Proxy present; hosted config absent | Supported proxy requests to `/kxm/` receive `404 hosting_not_configured`; the proxy shows an operator error page. |
+| Proxy present; hosted config absent | Supported proxy requests to `/kxmd/` receive `404 hosting_not_configured`; the proxy shows an operator error page. |
 | Proxy sends bad credential or no subject | Reject before data access. Never use an accompanying legacy bearer as fallback. |
 
 **Proxy presence is not knowable from configuration alone.** Status distinguishes configuration validation, an anonymous public-route probe, and the timestamp of the last valid identity-bearing request. A historical successful request is not proof that the proxy is currently healthy.
 
 ## 4. CLI grammar and operator workflow
 
-Use the existing **`kxm auth`** group. Keep its current token flags. Do not introduce `kxm hub auth`.
+Use the existing **`kxmd auth`** group. Keep its current token flags. Do not introduce `kxmd hub auth`.
 
 All new commands support `--json`; JSON mode never prompts.
 
 ### Proposed help transcript
 
 ```text
-Usage: kxm auth [options] [command]
+Usage: kxmd auth [options] [command]
 
 Manage credentials, tokens, and authorization
 
@@ -534,18 +534,18 @@ Local hubs need no setup. Hosted setup preserves existing machine credentials.
 
 | Command | Grammar and behavior |
 |---|---|
-| Setup | `kxm auth setup --mode hosted-proxy --tenant <id> --name <name> --public-url <https-url>/kxm/ --admin-subject <uid> --authentik-url <https-url> [--upstream http://127.0.0.1:7331] [--proxy nginx] [--proxy-include <absolute-file>] [--secret-out <absolute-file> \| --secret-stdout \| --token-stdin] [--non-interactive] [--apply] [--json]` |
-| Local rollback | `kxm auth setup --mode local-token [--apply] [--non-interactive] [--json]` |
-| Status | `kxm auth status [--probe] [--timeout-ms 3000] [--json]`; read-only, no token generation. |
-| Rotate | `kxm auth rotate --credential <id> [--overlap 10m] (--secret-out <file> \| --secret-stdout) [--json]`; overlap range `0s–1h`, no implicit legacy-token target. |
-| Revoke | `kxm auth revoke (--credential <id> \| --all --scope browser) [--json]`; immediate and idempotent. |
-| Issue browser credential | `kxm auth token --issue --scope browser --role viewer\|admin [--ttl <duration>] (--secret-out <file> \| --secret-stdout) [--json]` |
-| Scoped token inventory | `kxm auth token --status --scope browser [--json]`; IDs, roles, expirations, last-use timestamps; no secrets. |
-| Studio launch | `kxm studio open [--screen studio\|agents\|tasks\|workflows\|plans\|inbox\|procs\|spend] [--no-open] [--json]`; default screen `studio`. |
+| Setup | `kxmd auth setup --mode hosted-proxy --tenant <id> --name <name> --public-url <https-url>/kxmd/ --admin-subject <uid> --authentik-url <https-url> [--upstream http://127.0.0.1:7331] [--proxy nginx] [--proxy-include <absolute-file>] [--secret-out <absolute-file> \| --secret-stdout \| --token-stdin] [--non-interactive] [--apply] [--json]` |
+| Local rollback | `kxmd auth setup --mode local-token [--apply] [--non-interactive] [--json]` |
+| Status | `kxmd auth status [--probe] [--timeout-ms 3000] [--json]`; read-only, no token generation. |
+| Rotate | `kxmd auth rotate --credential <id> [--overlap 10m] (--secret-out <file> \| --secret-stdout) [--json]`; overlap range `0s–1h`, no implicit legacy-token target. |
+| Revoke | `kxmd auth revoke (--credential <id> \| --all --scope browser) [--json]`; immediate and idempotent. |
+| Issue browser credential | `kxmd auth token --issue --scope browser --role viewer\|admin [--ttl <duration>] (--secret-out <file> \| --secret-stdout) [--json]` |
+| Scoped token inventory | `kxmd auth token --status --scope browser [--json]`; IDs, roles, expirations, last-use timestamps; no secrets. |
+| Studio launch | `kxmd studio open [--screen studio\|agents\|tasks\|workflows\|plans\|inbox\|procs\|spend] [--no-open] [--json]`; default screen `studio`. |
 | Existing Studio | Preserve `studio serve --port 4242 --host 127.0.0.1 --token …`; add optional `--token-stdin`. In hosted mode, refuse standalone serving and direct to `studio open`. |
-| Doctor | `kxm doctor [--hosted] [--probe] [--timeout-ms 3000] [--json]`; no repairs or automatic login. |
-| Hub status | Existing `kxm hub view`; add `--auth` for explicit inspection in either mode and `--footprint --sample <duration>` for §8. |
-| Dash JSON | Define `kxm dash --json` as one snapshot using the current screen/read model. Interactive terminal behavior remains unchanged. |
+| Doctor | `kxmd doctor [--hosted] [--probe] [--timeout-ms 3000] [--json]`; no repairs or automatic login. |
+| Hub status | Existing `kxmd hub view`; add `--auth` for explicit inspection in either mode and `--footprint --sample <duration>` for §8. |
+| Dash JSON | Define `kxmd dash --json` as one snapshot using the current screen/read model. Interactive terminal behavior remains unchanged. |
 
 For issued credentials, default viewer lifetime is **1 hour**, maximum **24 hours**. Explicit admin issuance requires `--role admin`, defaults to **15 minutes**, and is capped at **1 hour**. The deployment proxy credential created by setup is separately marked as nonexpiring and operator-rotated.
 
@@ -556,31 +556,31 @@ Viewer/admin credentials are **server-side credentials for the proxy or portal b
 Noninteractive example:
 
 ```bash
-kxm auth setup \
+kxmd auth setup \
   --mode hosted-proxy \
   --tenant tenant_123 \
   --name Acme \
-  --public-url https://acme.example/kxm/ \
+  --public-url https://acme.example/kxmd/ \
   --admin-subject authentik-stable-uid \
   --authentik-url https://auth.example \
   --proxy nginx \
-  --proxy-include /etc/nginx/kxm/acme.conf \
-  --secret-out /etc/nginx/kxm/acme.secret.conf \
+  --proxy-include /etc/nginx/kxmd/acme.conf \
+  --secret-out /etc/nginx/kxmd/acme.secret.conf \
   --non-interactive \
   --json
 ```
 
 Setup validates paths and configuration before writing. Same inputs are a no-op; changed tenant IDs require returning to local mode first. Updates to display name or deployment URL produce a new revision.
 
-Interactive `kxm auth setup` asks for mode, tenant identity, public URL, admin subject, and output paths. It generates the secret, displays only the destination, and prints the precise commands for the existing proxy:
+Interactive `kxmd auth setup` asks for mode, tenant identity, public URL, admin subject, and output paths. It generates the secret, displays only the destination, and prints the precise commands for the existing proxy:
 
 ```text
 Hosted configuration saved for Acme (tenant_123).
-Proxy credential written to /etc/nginx/kxm/acme.secret.conf.
+Proxy credential written to /etc/nginx/kxmd/acme.secret.conf.
 Install the generated include in this tenant's HTTPS server block.
 Run nginx -t, then nginx -s reload.
-Run kxm hub stop, then kxm hub start.
-Open https://acme.example/kxm/studio/ to verify browser access.
+Run kxmd hub stop, then kxmd hub start.
+Open https://acme.example/kxmd/studio/ to verify browser access.
 ```
 
 The nginx include is an adapter for the **existing** proxy. It must use the authenticated subrequest result, strip incoming assertion headers, deny legacy hub routes, constrain the canonical host, and return JSON 401 responses for API calls instead of an HTML login redirect. Authentik supplies the base forward-auth integration pattern. [Authentik nginx configuration](https://docs.goauthentik.io/add-secure-apps/providers/proxy/server_nginx)
@@ -598,8 +598,8 @@ New commands use:
   "error": "proxy_identity_unverified",
   "message": "Hosted auth is configured, but no authenticated browser request has been observed.",
   "nextAction": {
-    "command": "kxm studio open",
-    "detail": "Sign in, then run kxm auth status --probe."
+    "command": "kxmd studio open",
+    "detail": "Sign in, then run kxmd auth status --probe."
   }
 }
 ```
@@ -614,7 +614,7 @@ Successful status:
     "mode": "hosted-proxy",
     "reason": "explicit_setup",
     "revision": 4,
-    "path": "/home/kxm/.local/state/kxm/hub-auth.json"
+    "path": "/home/kxmd/.local/state/kxmd/hub-auth.json"
   },
   "running": {
     "mode": "hosted-proxy",
@@ -633,7 +633,7 @@ Successful status:
   "reachability": {
     "listener": "127.0.0.1:7331",
     "listenerScope": "loopback",
-    "publicUrl": "https://acme.example/kxm/",
+    "publicUrl": "https://acme.example/kxmd/",
     "externalFirewall": "unknown"
   }
 }
@@ -653,21 +653,21 @@ Preserve exit codes of existing invocations. New commands use:
 
 | Condition | Code | Exact operator copy |
 |---|---:|---|
-| Hosting-only operation locally | 2 | “Hosting config is absent; local-token mode is working normally. Run `kxm auth setup --mode hosted-proxy` to use this command.” |
-| Missing noninteractive inputs | 2 | “Hosted setup needs: `<missing flags>`. Run `kxm auth setup --help`, or rerun without `--non-interactive` in a terminal.” |
-| Invalid record | 2 | “Hosted auth config is invalid at `<path>`: `<field reason>`. Run `kxm auth setup --mode hosted-proxy` with the required fields, or `kxm auth setup --mode local-token --apply` to roll back.” |
-| Public bind | 2 | “Hosted auth requires a numeric loopback listener; configured host is `<host>`. Set `KXM_HOST=127.0.0.1`, then run `kxm hub start`.” |
-| Proxy credential mismatch | 1 | “Proxy credential rejected. Run `kxm auth status`; install the current credential in the proxy, or run `kxm auth rotate --credential <id> --secret-out <file>`.” |
+| Hosting-only operation locally | 2 | “Hosting config is absent; local-token mode is working normally. Run `kxmd auth setup --mode hosted-proxy` to use this command.” |
+| Missing noninteractive inputs | 2 | “Hosted setup needs: `<missing flags>`. Run `kxmd auth setup --help`, or rerun without `--non-interactive` in a terminal.” |
+| Invalid record | 2 | “Hosted auth config is invalid at `<path>`: `<field reason>`. Run `kxmd auth setup --mode hosted-proxy` with the required fields, or `kxmd auth setup --mode local-token --apply` to roll back.” |
+| Public bind | 2 | “Hosted auth requires a numeric loopback listener; configured host is `<host>`. Set `KXMD_HOST=127.0.0.1`, then run `kxmd hub start`.” |
+| Proxy credential mismatch | 1 | “Proxy credential rejected. Run `kxmd auth status`; install the current credential in the proxy, or run `kxmd auth rotate --credential <id> --secret-out <file>`.” |
 | Missing identity | 1 | “Proxy authentication supplied no identity. Restore the Authentik identity headers in the generated include, run `nginx -t`, then `nginx -s reload`.” |
-| Wrong tenant | 1 | “Tenant mismatch. No tenant data was returned. Run `kxm auth status` and correct the portal route before retrying.” |
-| No public-route response | 1 | “Hosted browser route is unreachable. Run `nginx -t`, then `nginx -s reload`; verify with `kxm doctor --hosted --probe`.” |
-| Unknown credential ID | 2 | “Credential `<id>` was not found. Run `kxm auth token --status --scope browser`.” |
+| Wrong tenant | 1 | “Tenant mismatch. No tenant data was returned. Run `kxmd auth status` and correct the portal route before retrying.” |
+| No public-route response | 1 | “Hosted browser route is unreachable. Run `nginx -t`, then `nginx -s reload`; verify with `kxmd doctor --hosted --probe`.” |
+| Unknown credential ID | 2 | “Credential `<id>` was not found. Run `kxmd auth token --status --scope browser`.” |
 | Secret output exists | 2 | “Secret output `<path>` already exists and will not be overwritten. Choose a new `--secret-out` path.” |
 | Secret output inside Git | 2 | “Secret output must be outside a Git worktree. Rerun with `--secret-out <absolute-private-path>`.” |
-| Legacy token rotation requested | 2 | “This command rotates hosted browser credentials. Run `kxm auth token --status` to inspect the existing local session token.” |
-| Hosted standalone Studio | 2 | “Hosted Studio runs inside the hub. Run `kxm studio open`; no separate Studio server is needed.” |
-| Unmanaged process with `--apply` | 2 | “The running hub is not managed by this CLI. Stop it with its existing supervisor, then run `kxm hub start`.” |
-| Hub unreachable | 1 | “Hub is unreachable at `<url>`. Run `kxm hub view`; start the tenant hub with `kxm hub start` if it is stopped.” |
+| Legacy token rotation requested | 2 | “This command rotates hosted browser credentials. Run `kxmd auth token --status` to inspect the existing local session token.” |
+| Hosted standalone Studio | 2 | “Hosted Studio runs inside the hub. Run `kxmd studio open`; no separate Studio server is needed.” |
+| Unmanaged process with `--apply` | 2 | “The running hub is not managed by this CLI. Stop it with its existing supervisor, then run `kxmd hub start`.” |
+| Hub unreachable | 1 | “Hub is unreachable at `<url>`. Run `kxmd hub view`; start the tenant hub with `kxmd hub start` if it is stopped.” |
 
 HTTP codes are separate: 401 for missing/expired authentication, 403 for viewer mutation or disallowed subject, 409 for tenant mismatch, 503 for unusable hosted configuration, and 404 for unavailable hosted routes.
 
@@ -676,7 +676,7 @@ HTTP codes are separate: 401 for missing/expired authentication, 403 for viewer 
 On the VM:
 
 ```bash
-kxm studio open --no-open
+kxmd studio open --no-open
 ```
 
 It prints the canonical HTTPS URL. Open that URL on the laptop and authenticate normally. The browser never needs to reach the VM’s `localhost:4242`.
@@ -693,7 +693,7 @@ Fetch this identity from the validated browser bootstrap endpoint. Compare it wi
 
 | State | Visible copy and action | Terminal equivalent |
 |---|---|---|
-| Signed out | “Sign in to open Acme’s KXM workspace.” **Sign in** navigates to the protected canonical route. No tenant data renders. | `studio open` prints URL; CLI does not initiate a token exchange. |
+| Signed out | “Sign in to open Acme’s KXMD workspace.” **Sign in** navigates to the protected canonical route. No tenant data renders. | `studio open` prints URL; CLI does not initiate a token exchange. |
 | Just authenticated | “Signed in. Checking tenant and access…” Keep mutations disabled until bootstrap succeeds. | `auth status`: identity `unverified` until the request arrives. |
 | Proxied with identity | “Signed in as Eddie · Admin.” Show tenant continuously. **Sign out** uses Authentik’s configured endpoint. | “hosted-proxy · Acme · identity observed `<time>`.” |
 | Proxied anonymously | “Sign-in could not be verified. The proxy supplied no identity.” **Retry** and expandable operator instructions. No anonymous viewer fallback. | Missing-identity error from §4. |
@@ -702,7 +702,7 @@ Fetch this identity from the validated browser bootstrap endpoint. Compare it wi
 | Wrong tenant | Full-page “Tenant mismatch. No data loaded and no changes sent.” Show expected tenant; reveal actual identity only after valid credential verification. **Return to portal**. | Tenant-mismatch error. |
 | Hub unreachable | “Acme’s hub is unavailable. Last updated `<time>`.” Mark existing data stale; disable mutations. **Retry**. | Hub-unreachable error. |
 | Auth disabled on loopback | Existing local Studio token field remains. Explicit status says “Local hub — loopback callers are trusted.” Do not show a hosted login button. | `auth status`: `local-token`, `machine.auth: none`, listener scope. |
-| Proxy secret mismatch | “KXM could not verify this proxy. Ask the operator to check its credential.” No login loop. **Retry** and operator command. | Proxy-credential error. |
+| Proxy secret mismatch | “KXMD could not verify this proxy. Ask the operator to check its credential.” No login loop. **Retry** and operator command. | Proxy-credential error. |
 
 If a request loses its response after dispatch, say:
 
@@ -710,7 +710,7 @@ If a request loses its response after dispatch, say:
 
 Only safe, existing idempotent command contracts may support a deliberate retry. An auth feature must not invent mutation idempotency.
 
-Hosted browser code holds **no bearer token**: none in a DOM field, local storage, session storage, URL, or generated HTML. The browser sends the edge-owned cookie; the proxy adds its credential upstream. Use same-origin JSON mutations, verify `Origin` against the configured HTTPS origin, require a non-simple application header, and omit wildcard CORS. Existing standalone Studio currently permits wildcard CORS at [studio-layout.ts:314](../../plugins/kxm/src/studio-layout.ts); do not reuse that policy for hosted requests.
+Hosted browser code holds **no bearer token**: none in a DOM field, local storage, session storage, URL, or generated HTML. The browser sends the edge-owned cookie; the proxy adds its credential upstream. Use same-origin JSON mutations, verify `Origin` against the configured HTTPS origin, require a non-simple application header, and omit wildcard CORS. Existing standalone Studio currently permits wildcard CORS at [studio-layout.ts:314](../../plugins/kxmd/src/studio-layout.ts); do not reuse that policy for hosted requests.
 
 `hub view` adds separate **machine ready** and **browser verified/unverified** indicators in hosted mode. Terminal dash adds tenant and auth status to its existing connection line. Session brief refreshes these indicators independently of cached task summaries.
 
@@ -729,7 +729,7 @@ Every slice runs the existing **`npm run verify`** gate. New tests below belong 
 | Slice | Scope and files | Named deterministic proof | Event-store schema |
 |---|---|---|---|
 | 1. Mode inspection | **CLI/config only.** New `hub-auth.ts`; `cli.ts`, new `cli/auth.ts`; docs. No activation yet. | `hub-auth-mode.test.ts`: absent, explicit local, malformed, unknown version; inspect never generates credentials. | None |
-| 2. Hosted request boundary and setup | **Hub + CLI.** `hub.ts`, `server.ts`, `hub-autostart.ts`, `scripts/kxm-hub.mjs`, auth module, redaction, proxy template. `/kxm/` initially provides bootstrap/status only. | `hub-hosted-auth.test.ts`: public-bind refusal, forged headers, secret mismatch, wrong tenant, missing subject, no bearer fallback. `hub-local-auth-compat.test.ts`: unchanged local outputs, credential precedence and file bytes across launch paths. | None |
+| 2. Hosted request boundary and setup | **Hub + CLI.** `hub.ts`, `server.ts`, `hub-autostart.ts`, `scripts/kxmd-hub.mjs`, auth module, redaction, proxy template. `/kxmd/` initially provides bootstrap/status only. | `hub-hosted-auth.test.ts`: public-bind refusal, forged headers, secret mismatch, wrong tenant, missing subject, no bearer fallback. `hub-local-auth-compat.test.ts`: unchanged local outputs, credential precedence and file bytes across launch paths. | None |
 | 3. Credential lifecycle and rollback | **Hub + CLI.** Auth module and CLI, managed proxy output. | `hub-browser-credentials.test.ts`: one-time output, idempotent setup, overlap, expiry, revocation, rollback, interruption-safe file replacement; machine clients retain access. | None |
 | 4. Hosted Studio and browser dash | **Hub + UI.** Extract Studio handler from `studio-layout.ts`; mount in `hub.ts`; shared read-model adapter; `cli/tasks.ts` for `studio open`. Start read-only. | `studio-hosted.test.ts`: one hub listener, no second server, no bearer in HTML/storage/URLs, tenant bootstrap, all listed failure states, bounded snapshots. | None |
 | 5. Real admin actions | **Hub command adapter + UI.** Closed typed mapping to existing command services; shared principal/audit context. Add only operations with complete current contracts. | `studio-command-parity.test.ts`: viewer rejected before side effect, admin subject checked, actual command receipt required, no placeholder success, expired edge response never replayed. | None |
@@ -758,22 +758,22 @@ Cut:
 
 **Incremental VM count: zero. Incremental always-on service count for this auth/Studio design: zero.** Disk and external bandwidth are the cost dimensions. Process measurements are feasibility checks on the already provisioned VM.
 
-No live tenant workload or memory sample was available, so the numbers below are explicit workload calculations and proposed acceptance budgets—not observed KXM benchmarks.
+No live tenant workload or memory sample was available, so the numbers below are explicit workload calculations and proposed acceptance budgets—not observed KXMD benchmarks.
 
 ### Disk: what is bounded today
 
 | Component | Existing control and verified behavior | Hosted setting / implication |
 |---|---|---|
-| Hub DB | `KXM_DATA_PATH`; default `.kxm/state/kxm.db`. `KXM_STATE_DIR` changes its default directory, not its size. [server.ts:20](../../plugins/kxm/src/server.ts) | Pin absolute paths under the tenant’s existing data allocation. Path knobs impose no byte quota. |
-| Pending peer messages | Default TTL **24 hours**; requests may choose up to **7 days**. [protocol.ts:6](../../plugins/kxm/src/protocol.ts) | Keep `KXM_MESSAGE_TTL_MS=86400000` initially. Lowering it changes work-delivery semantics and needs workload evidence. |
-| Terminal peer messages | Default retention **7 days**; purge uses terminal timestamps. [store.ts:438](../../plugins/kxm/src/store.ts) | Set `KXM_MESSAGE_RETENTION_MS=604800000` explicitly. This is not a hard maximum message lifetime or DB size. |
-| Legacy hub runs/journal | Completed/failed runs have a **hardcoded seven-day** retention default; related journal entries are removed. [store.ts:483](../../plugins/kxm/src/store.ts) | No server environment knob for this retention was found. Active runs and live context can keep growing. |
-| Runtime events and intake | Separate per-project stores, outside the hub v3 DB. Event insertions and intake records accumulate. [runtime-store.ts:1026](../../plugins/kxm/src/runtime-store.ts) | Include only Runtime stores actually colocated on this VM. Peer-message retention does not prune them. |
-| Intake plaintext | **There is no `intake_messages.content` SQL column.** Content is inside the JSON `record`. Only classification `secret` omits it; `sensitive` still persists plaintext. Default is `project`, and classification is caller-supplied. [runtime-store.ts:761](../../plugins/kxm/src/runtime-store.ts), [intake.ts:273](../../plugins/kxm/src/intake.ts) | Count these bytes and protect backups accordingly. Intake input is capped at **16 KiB**: [intake.ts:28](../../plugins/kxm/src/intake.ts). No 30-day retention guarantee. |
-| WAL and shared memory | Database helper enables WAL. [database.ts:114](../../plugins/kxm/src/database.ts) | Measure `-wal`/`-shm`; no existing hard WAL byte ceiling was found. Long readers can prevent reclamation. |
-| Hub JSONL log | Default **10 MiB per file**, three rotated files plus active file: approximately **40 MiB**, allowing an oversized-entry overshoot. [logger.ts:14](../../plugins/kxm/src/logger.ts), [logger.ts:44](../../plugins/kxm/src/logger.ts) | Keep defaults. `KXM_LOG_PATH` sets location, not retention. Count supervisor stdout logs separately; the logger can also emit stdout. |
-| Artifacts, retrospectives, improvements | Asset path controls location; terminal retrospectives export files, and improvement reports use timestamped filenames. [hub.ts:457](../../plugins/kxm/src/hub.ts), [improve.ts:339](../../plugins/kxm/src/improve.ts) | No general size/retention bound found. Preserve evidence; alert on growth rather than silently delete. |
-| Backup | Checkpoint attempt, integrity check, then `VACUUM INTO` a separate file. [database.ts:478](../../plugins/kxm/src/database.ts) | Reserve space for the new compact copies while originals, WAL, earlier backups, and ongoing writes remain. SQLite backup does not include artifact directories automatically. |
+| Hub DB | `KXMD_DATA_PATH`; default `.kxmd/state/kxmd.db`. `KXMD_STATE_DIR` changes its default directory, not its size. [server.ts:20](../../plugins/kxmd/src/server.ts) | Pin absolute paths under the tenant’s existing data allocation. Path knobs impose no byte quota. |
+| Pending peer messages | Default TTL **24 hours**; requests may choose up to **7 days**. [protocol.ts:6](../../plugins/kxmd/src/protocol.ts) | Keep `KXMD_MESSAGE_TTL_MS=86400000` initially. Lowering it changes work-delivery semantics and needs workload evidence. |
+| Terminal peer messages | Default retention **7 days**; purge uses terminal timestamps. [store.ts:438](../../plugins/kxmd/src/store.ts) | Set `KXMD_MESSAGE_RETENTION_MS=604800000` explicitly. This is not a hard maximum message lifetime or DB size. |
+| Legacy hub runs/journal | Completed/failed runs have a **hardcoded seven-day** retention default; related journal entries are removed. [store.ts:483](../../plugins/kxmd/src/store.ts) | No server environment knob for this retention was found. Active runs and live context can keep growing. |
+| Runtime events and intake | Separate per-project stores, outside the hub v3 DB. Event insertions and intake records accumulate. [runtime-store.ts:1026](../../plugins/kxmd/src/runtime-store.ts) | Include only Runtime stores actually colocated on this VM. Peer-message retention does not prune them. |
+| Intake plaintext | **There is no `intake_messages.content` SQL column.** Content is inside the JSON `record`. Only classification `secret` omits it; `sensitive` still persists plaintext. Default is `project`, and classification is caller-supplied. [runtime-store.ts:761](../../plugins/kxmd/src/runtime-store.ts), [intake.ts:273](../../plugins/kxmd/src/intake.ts) | Count these bytes and protect backups accordingly. Intake input is capped at **16 KiB**: [intake.ts:28](../../plugins/kxmd/src/intake.ts). No 30-day retention guarantee. |
+| WAL and shared memory | Database helper enables WAL. [database.ts:114](../../plugins/kxmd/src/database.ts) | Measure `-wal`/`-shm`; no existing hard WAL byte ceiling was found. Long readers can prevent reclamation. |
+| Hub JSONL log | Default **10 MiB per file**, three rotated files plus active file: approximately **40 MiB**, allowing an oversized-entry overshoot. [logger.ts:14](../../plugins/kxmd/src/logger.ts), [logger.ts:44](../../plugins/kxmd/src/logger.ts) | Keep defaults. `KXMD_LOG_PATH` sets location, not retention. Count supervisor stdout logs separately; the logger can also emit stdout. |
+| Artifacts, retrospectives, improvements | Asset path controls location; terminal retrospectives export files, and improvement reports use timestamped filenames. [hub.ts:457](../../plugins/kxmd/src/hub.ts), [improve.ts:339](../../plugins/kxmd/src/improve.ts) | No general size/retention bound found. Preserve evidence; alert on growth rather than silently delete. |
+| Backup | Checkpoint attempt, integrity check, then `VACUUM INTO` a separate file. [database.ts:478](../../plugins/kxmd/src/database.ts) | Reserve space for the new compact copies while originals, WAL, earlier backups, and ongoing writes remain. SQLite backup does not include artifact directories automatically. |
 
 Deleting rows generally makes SQLite pages reusable; it does not promise that the main DB file shrinks.
 
@@ -808,9 +808,9 @@ The measurement that replaces the assumed factor of two is physical database all
 
 Current behavior differs materially:
 
-- Standalone Studio fetches layout every **3 seconds**: [studio-layout.ts:874](../../plugins/kxm/src/studio-layout.ts).
-- Terminal dash uses SSE, with **15-second heartbeat** frames: [hub.ts:1419](../../plugins/kxm/src/hub.ts).
-- Each ops event can trigger a fresh snapshot cycle, including health, readiness, and metadata requests: [tui.ts:820](../../plugins/kxm/src/tui.ts), [tui.ts:1129](../../plugins/kxm/src/tui.ts). “SSE” does not mean constant low bandwidth.
+- Standalone Studio fetches layout every **3 seconds**: [studio-layout.ts:874](../../plugins/kxmd/src/studio-layout.ts).
+- Terminal dash uses SSE, with **15-second heartbeat** frames: [hub.ts:1419](../../plugins/kxmd/src/hub.ts).
+- Each ops event can trigger a fresh snapshot cycle, including health, readiness, and metadata requests: [tui.ts:820](../../plugins/kxmd/src/tui.ts), [tui.ts:1129](../../plugins/kxmd/src/tui.ts). “SSE” does not mean constant low bandwidth.
 
 At **20 KiB per layout response**, a continuously open three-second polling tab transfers:
 
@@ -841,17 +841,17 @@ Portal-to-hub peer traffic on the same VM is loopback traffic, not external egre
 Keep the existing hub defaults explicit:
 
 ```text
-KXM_RATE_LIMIT_MAX=600
-KXM_RATE_LIMIT_WINDOW_MS=60000
+KXMD_RATE_LIMIT_MAX=600
+KXMD_RATE_LIMIT_WINDOW_MS=60000
 ```
 
-These are per agent-header/address bucket, not a tenant-wide byte limit; bucket selection precedes authentication. [hub.ts:572](../../plugins/kxm/src/hub.ts) They cannot substantiate a global bandwidth ceiling. The existing proxy’s fixed tenant bucket supplies the public-browser ceiling.
+These are per agent-header/address bucket, not a tenant-wide byte limit; bucket selection precedes authentication. [hub.ts:572](../../plugins/kxmd/src/hub.ts) They cannot substantiate a global bandwidth ceiling. The existing proxy’s fixed tenant bucket supplies the public-browser ceiling.
 
 ### Process and RAM
 
-There is one hub server process, but **the normal launcher is also a resident wrapper process**: [kxm-hub.mjs:247](../../scripts/kxm-hub.mjs). Count both PIDs when measuring the managed hub.
+There is one hub server process, but **the normal launcher is also a resident wrapper process**: [kxmd-hub.mjs:247](../../scripts/kxmd-hub.mjs). Count both PIDs when measuring the managed hub.
 
-The store loads agents, workflow runs, journal, and context records into memory: [store.ts:614](../../plugins/kxm/src/store.ts). Therefore a constant “RAM per hub” number cannot be established from source.
+The store loads agents, workflow runs, journal, and context records into memory: [store.ts:614](../../plugins/kxmd/src/store.ts). Therefore a constant “RAM per hub” number cannot be established from source.
 
 Proposed feasibility budgets:
 
@@ -866,7 +866,7 @@ These are acceptance targets, not measured consumption or additional VM cost. Ho
 Propose:
 
 ```bash
-kxm hub view --footprint --sample 60s --json
+kxmd hub view --footprint --sample 60s --json
 ```
 
 It should perform read-only file accounting and sample existing-process counters. It must not vacuum, checkpoint, create a backup, scan message contents into output, or start another service.
@@ -878,7 +878,7 @@ Example output shape, with deliberately unmeasured values:
   "ok": true,
   "command": "hub view",
   "footprint": {
-    "schema": "kxm.hub-footprint.v1",
+    "schema": "kxmd.hub-footprint.v1",
     "tenantId": "tenant_123",
     "sampleSeconds": 60,
     "disk": {
@@ -926,9 +926,9 @@ Example output shape, with deliberately unmeasured values:
 Implementation details that keep the numbers honest:
 
 - Count distinct files/inodes once; report apparent size and allocated blocks separately.
-- Include configured paths outside `.kxm/`; list inaccessible or undiscovered paths.
+- Include configured paths outside `.kxmd/`; list inaccessible or undiscovered paths.
 - Discover colocated Runtime stores separately from the hub DB.
-- Add inexpensive in-memory byte counters at HTTP writes, including streaming writes. Current `kxm_requests_total` counts requests but is not a wire-byte metric: [hub.ts:1059](../../plugins/kxm/src/hub.ts).
+- Add inexpensive in-memory byte counters at HTTP writes, including streaming writes. Current `kxmd_requests_total` counts requests but is not a wire-byte metric: [hub.ts:1059](../../plugins/kxmd/src/hub.ts).
 - Report counter resets using process-start identity. Do not extrapolate across a restart.
 - Treat hub byte counts as application bytes before edge compression/TLS. Proxy and provider billing remain `unknown` unless their existing counters/logs are available.
 - Backup-size estimates are estimates: free pages, checkpoint contention, concurrent writes, and multiple retained backups alter peak space.

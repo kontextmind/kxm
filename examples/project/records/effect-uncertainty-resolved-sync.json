@@ -1,5 +1,5 @@
 {
-  "schema": "kxm.sync-event.v1",
+  "schema": "kxmd.sync-event.v1",
   "sourceEventId": "evt_01JUNCERTAINTY000000000000",
   "eventType": "effect.uncertainty_resolved",
   "projectId": "prj_01JPROJECT00000000000000000",

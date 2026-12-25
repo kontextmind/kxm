@@ -10,7 +10,7 @@ function docs(dir: string, skipInventory: boolean) {
 }
 
 export const ADMITTED_ROSTER_POLICY = Object.freeze(
-  assembleRosterPolicy(docs(".kxm/models", true), docs(".kxm/roles", false)),
+  assembleRosterPolicy(docs(".kxmd/models", true), docs(".kxmd/roles", false)),
 );
 
 export function withRosterPolicy<T extends object>(deps: T = {} as T): T {

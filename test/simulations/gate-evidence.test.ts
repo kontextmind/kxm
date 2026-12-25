@@ -6,9 +6,9 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { removeTempDir } from "../helpers.ts";
 import { engineProject } from "../helpers/project.ts";
-import { loadKxmProject, validateRunEvent, type JsonValue } from "../../plugins/kxm/src/project-config.ts";
-import { kxmCanonicalJson } from "../../plugins/kxm/src/project-config.ts";
-import { createKxmSimulatedProducer, driveKxmRun, pinKxmCompiledPlan, startKxmRun } from "../../plugins/kxm/src/engine.ts";
+import { loadKxmdProject, validateRunEvent, type JsonValue } from "../../plugins/kxmd/src/project-config.ts";
+import { kxmdCanonicalJson } from "../../plugins/kxmd/src/project-config.ts";
+import { createKxmdSimulatedProducer, driveKxmdRun, pinKxmdCompiledPlan, startKxmdRun } from "../../plugins/kxmd/src/engine.ts";
 import {
   recordGateCancelObserved,
   recordGateIntent,
@@ -16,38 +16,38 @@ import {
   recordGateSettlement,
   recordGateSpawned,
   recordGateUncertain,
-  type KxmGateObservationInput,
-} from "../../plugins/kxm/src/engine-gate-records.ts";
+  type KxmdGateObservationInput,
+} from "../../plugins/kxmd/src/engine-gate-records.ts";
 import {
-  hashKxmRunPlanEnvelope,
-  loadKxmRunPlanEnvelope,
-  parseKxmRunPlanEnvelope,
-  type KxmRunPlanEnvelope,
-} from "../../plugins/kxm/src/engine-plan.ts";
-import { gateDefinitionHash, gateRegistryHash } from "../../plugins/kxm/src/gate-hash.ts";
+  hashKxmdRunPlanEnvelope,
+  loadKxmdRunPlanEnvelope,
+  parseKxmdRunPlanEnvelope,
+  type KxmdRunPlanEnvelope,
+} from "../../plugins/kxmd/src/engine-plan.ts";
+import { gateDefinitionHash, gateRegistryHash } from "../../plugins/kxmd/src/gate-hash.ts";
 import {
-  KXM_EVENT_STORE_SCHEMA_VERSION,
-  KxmRunEventStore,
+  KXMD_EVENT_STORE_SCHEMA_VERSION,
+  KxmdRunEventStore,
   gateRowContentHash,
-  newKxmEventId,
-  type KxmGateAttemptRow,
-  type KxmGateObservationRow,
-  type KxmRunEvent,
-  type KxmRunRecord,
-} from "../../plugins/kxm/src/runtime-store.ts";
+  newKxmdEventId,
+  type KxmdGateAttemptRow,
+  type KxmdGateObservationRow,
+  type KxmdRunEvent,
+  type KxmdRunRecord,
+} from "../../plugins/kxmd/src/runtime-store.ts";
 import {
-  acceptKxmRun,
-  cancelKxmRun,
-  closeKxmRuntimeContext,
-  foldStoredKxmRun,
-  openKxmRuntimeContext,
-  readKxmRunStatus,
-  rebuildKxmRunProjection,
-  kxmEventBase,
-  kxmMonotonicNs,
-  kxmPolicyRevisions,
-  type KxmRuntimeContext,
-} from "../../plugins/kxm/src/runtime-service.ts";
+  acceptKxmdRun,
+  cancelKxmdRun,
+  closeKxmdRuntimeContext,
+  foldStoredKxmdRun,
+  openKxmdRuntimeContext,
+  readKxmdRunStatus,
+  rebuildKxmdRunProjection,
+  kxmdEventBase,
+  kxmdMonotonicNs,
+  kxmdPolicyRevisions,
+  type KxmdRuntimeContext,
+} from "../../plugins/kxmd/src/runtime-service.ts";
 
 const HOME = "rtm_01JENGINE00000000000000000";
 const WORKFLOWS = [
@@ -64,7 +64,7 @@ const WORKFLOWS = [
 
 function gateProject(prefix: string) {
   const created = engineProject(prefix, WORKFLOWS);
-  writeFileSync(join(created.root, ".kxm", "gates.yaml"), `schema: kxm.gate-registry.v1
+  writeFileSync(join(created.root, ".kxmd", "gates.yaml"), `schema: kxmd.gate-registry.v1
 gates:
   test:
     kind: command
@@ -82,7 +82,7 @@ function streamHash(tag: string): string {
   return `sha256:${hex}`;
 }
 
-function commandComplete(exitCode: number): KxmGateObservationInput {
+function commandComplete(exitCode: number): KxmdGateObservationInput {
   const now = new Date().toISOString();
   return {
     completeness: "complete",
@@ -109,7 +109,7 @@ function commandComplete(exitCode: number): KxmGateObservationInput {
   };
 }
 
-function artifactsComplete(failedCount: number): KxmGateObservationInput {
+function artifactsComplete(failedCount: number): KxmdGateObservationInput {
   const now = new Date().toISOString();
   return {
     completeness: "complete",
@@ -136,7 +136,7 @@ function artifactsComplete(failedCount: number): KxmGateObservationInput {
   };
 }
 
-function noStartProof(stopCause: "none" | "cancel", errorClass: KxmGateObservationInput["errorClass"]): KxmGateObservationInput {
+function noStartProof(stopCause: "none" | "cancel", errorClass: KxmdGateObservationInput["errorClass"]): KxmdGateObservationInput {
   const now = new Date().toISOString();
   return {
     completeness: "no-start",
@@ -163,7 +163,7 @@ function noStartProof(stopCause: "none" | "cancel", errorClass: KxmGateObservati
   };
 }
 
-function incompleteProof(stopCause: KxmGateObservationInput["stopCause"]): KxmGateObservationInput {
+function incompleteProof(stopCause: KxmdGateObservationInput["stopCause"]): KxmdGateObservationInput {
   const now = new Date().toISOString();
   return {
     completeness: "incomplete",
@@ -199,7 +199,7 @@ function sql(path: string, work: (db: DatabaseSync) => void): void {
   }
 }
 
-function observationFromSql(row: Record<string, unknown>): KxmGateObservationRow {
+function observationFromSql(row: Record<string, unknown>): KxmdGateObservationRow {
   return {
     observationId: row.observation_id as string,
     attemptId: row.attempt_id as string,
@@ -210,16 +210,16 @@ function observationFromSql(row: Record<string, unknown>): KxmGateObservationRow
     stepAttempt: row.step_attempt as number,
     assignmentId: row.assignment_id as string,
     effectId: row.effect_id as string,
-    completeness: row.completeness as KxmGateObservationRow["completeness"],
+    completeness: row.completeness as KxmdGateObservationRow["completeness"],
     spawned: row.spawned === 1 ? 1 : 0,
     pid: row.pid as number | null,
     exitCode: row.exit_code as number | null,
     signal: row.signal as string | null,
     exitObserved: row.exit_observed === 1 ? 1 : 0,
     closeObserved: row.close_observed === 1 ? 1 : 0,
-    stopCause: row.stop_cause as KxmGateObservationRow["stopCause"],
-    signalsAttempted: row.signals_attempted as KxmGateObservationRow["signalsAttempted"],
-    errorClass: row.error_class as KxmGateObservationRow["errorClass"],
+    stopCause: row.stop_cause as KxmdGateObservationRow["stopCause"],
+    signalsAttempted: row.signals_attempted as KxmdGateObservationRow["signalsAttempted"],
+    errorClass: row.error_class as KxmdGateObservationRow["errorClass"],
     stdoutSha256: row.stdout_sha256 as string | null,
     stdoutBytes: row.stdout_bytes as number | null,
     stdoutComplete: row.stdout_complete === null ? null : row.stdout_complete === 1 ? 1 : 0,
@@ -236,7 +236,7 @@ function observationFromSql(row: Record<string, unknown>): KxmGateObservationRow
   };
 }
 
-function rewriteObservation(path: string, mutate: (row: KxmGateObservationRow) => void): void {
+function rewriteObservation(path: string, mutate: (row: KxmdGateObservationRow) => void): void {
   sql(path, (db) => {
     const raw = db.prepare("SELECT * FROM gate_observations").get() as Record<string, unknown>;
     const mapped = observationFromSql(raw);
@@ -276,25 +276,25 @@ function assertCode(error: unknown, code: string): void {
   assert.match(issues(error), new RegExp(code));
 }
 
-async function assertReadsFail(context: KxmRuntimeContext, run: KxmRunRecord, code: string): Promise<void> {
+async function assertReadsFail(context: KxmdRuntimeContext, run: KxmdRunRecord, code: string): Promise<void> {
   const matches = (error: unknown) => {
     assertCode(error, code);
     return true;
   };
-  assert.throws(() => readKxmRunStatus(context, run), matches);
-  assert.throws(() => cancelKxmRun(context, run.runId), matches);
-  assert.throws(() => rebuildKxmRunProjection(context, run.runId), matches);
+  assert.throws(() => readKxmdRunStatus(context, run), matches);
+  assert.throws(() => cancelKxmdRun(context, run.runId), matches);
+  assert.throws(() => rebuildKxmdRunProjection(context, run.runId), matches);
   await assert.rejects(
-    () => driveKxmRun(context, run.runId, createKxmSimulatedProducer(async () => ({ outcome: "passed" }))),
+    () => driveKxmdRun(context, run.runId, createKxmdSimulatedProducer(async () => ({ outcome: "passed" }))),
     matches,
   );
 }
 
-function scanSecrets(events: readonly KxmRunEvent[]): string[] {
+function scanSecrets(events: readonly KxmdRunEvent[]): string[] {
   const hits: string[] = [];
   const walk = (value: unknown, path: string): void => {
     if (typeof value === "string") {
-      if (value.includes("kxmcap_") || value.includes("stdout text") || value.includes("stderr dump")) hits.push(path);
+      if (value.includes("kxmdcap_") || value.includes("stdout text") || value.includes("stderr dump")) hits.push(path);
       return;
     }
     if (!value || typeof value !== "object") return;
@@ -312,36 +312,36 @@ async function withRun(
   workflowId: string,
   prompt: string,
   fn: (args: {
-    context: KxmRuntimeContext;
-    bundle: ReturnType<typeof loadKxmProject>;
-    run: KxmRunRecord;
-    envelope: KxmRunPlanEnvelope;
+    context: KxmdRuntimeContext;
+    bundle: ReturnType<typeof loadKxmdProject>;
+    run: KxmdRunRecord;
+    envelope: KxmdRunPlanEnvelope;
   }) => Promise<void> | void,
 ): Promise<void> {
-  const { root, stateRoot } = gateProject(`kxm-gate-${prompt}-`);
+  const { root, stateRoot } = gateProject(`kxmd-gate-${prompt}-`);
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId, prompt });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      startKxmRun(context, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId, prompt });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      startKxmdRun(context, accepted.run.runId);
       const run = context.eventStore.run(accepted.run.runId)!;
-      const envelope = loadKxmRunPlanEnvelope(context.eventStore, run);
+      const envelope = loadKxmdRunPlanEnvelope(context.eventStore, run);
       await fn({ context, bundle, run, envelope });
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
   }
 }
 
-function appendRaw(context: KxmRuntimeContext, run: KxmRunRecord, eventType: string, payload: Record<string, unknown>): KxmRunEvent {
+function appendRaw(context: KxmdRuntimeContext, run: KxmdRunRecord, eventType: string, payload: Record<string, unknown>): KxmdRunEvent {
   const now = new Date().toISOString();
-  const event: KxmRunEvent = {
-    ...kxmEventBase(context, run, now, kxmMonotonicNs()),
-    eventId: newKxmEventId(),
+  const event: KxmdRunEvent = {
+    ...kxmdEventBase(context, run, now, kxmdMonotonicNs()),
+    eventId: newKxmdEventId(),
     eventType,
     sequence: context.eventStore.nextSequence(run.runId),
     payload,
@@ -351,39 +351,39 @@ function appendRaw(context: KxmRuntimeContext, run: KxmRunRecord, eventType: str
 }
 
 test("G1 store brake refuses v2 files and missing gate tables", () => {
-  const directory = mkdtempSync(join(tmpdir(), "kxm-gate-store-brake-"));
+  const directory = mkdtempSync(join(tmpdir(), "kxmd-gate-store-brake-"));
   try {
     const outdated = join(directory, "v2.db");
     const db = new DatabaseSync(outdated);
     db.exec("PRAGMA user_version = 2");
     db.close();
     assert.throws(
-      () => new KxmRunEventStore(outdated),
+      () => new KxmdRunEventStore(outdated),
       /runtime_schema_outdated[\s\S]*is schema version 2; this build requires/,
     );
 
     const shaped = join(directory, "v3.db");
-    const store = new KxmRunEventStore(shaped);
-    assert.equal(KXM_EVENT_STORE_SCHEMA_VERSION, 7);
+    const store = new KxmdRunEventStore(shaped);
+    assert.equal(KXMD_EVENT_STORE_SCHEMA_VERSION, 7);
     store.close();
     sql(shaped, (database) => database.exec("DROP TABLE gate_attempts"));
-    assert.throws(() => new KxmRunEventStore(shaped), /runtime_schema_shape_invalid[\s\S]*gate_attempts/);
+    assert.throws(() => new KxmdRunEventStore(shaped), /runtime_schema_shape_invalid[\s\S]*gate_attempts/);
   } finally {
     removeTempDir(directory);
   }
 });
 
 test("G2 envelope v2 pin and corrupt parse cases", () => {
-  const { root, stateRoot } = gateProject("kxm-gate-envelope-");
+  const { root, stateRoot } = gateProject("kxmd-gate-envelope-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "gate-command", prompt: "pin" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "gate-command", prompt: "pin" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       const run = context.eventStore.run(accepted.run.runId)!;
-      const envelope = loadKxmRunPlanEnvelope(context.eventStore, run);
-      assert.equal(envelope.schema, "kxm.run-plan.v2");
+      const envelope = loadKxmdRunPlanEnvelope(context.eventStore, run);
+      assert.equal(envelope.schema, "kxmd.run-plan.v2");
       assert.ok(envelope.gates.registry);
       assert.equal(envelope.gates.registry.hash, gateRegistryHash(bundle.gateRegistry!.value));
       assert.deepEqual(Object.keys(envelope.gates.definitions), ["test"]);
@@ -394,9 +394,9 @@ test("G2 envelope v2 pin and corrupt parse cases", () => {
         3_600_000,
       );
 
-      const agent = acceptKxmRun(context, bundle, { workflowId: "agent-only", prompt: "nongate" });
-      pinKxmCompiledPlan(context, bundle, agent.run.runId);
-      const agentEnvelope = loadKxmRunPlanEnvelope(context.eventStore, context.eventStore.run(agent.run.runId)!);
+      const agent = acceptKxmdRun(context, bundle, { workflowId: "agent-only", prompt: "nongate" });
+      pinKxmdCompiledPlan(context, bundle, agent.run.runId);
+      const agentEnvelope = loadKxmdRunPlanEnvelope(context.eventStore, context.eventStore.run(agent.run.runId)!);
       assert.equal(Object.keys(agentEnvelope.gates.definitions).length, 0);
 
       const raw = context.eventStore.runPlan(run.runId)!.envelope;
@@ -404,7 +404,7 @@ test("G2 envelope v2 pin and corrupt parse cases", () => {
       const corrupt = (mutate: (value: Record<string, unknown>) => void, pattern: RegExp) => {
         const copy = JSON.parse(JSON.stringify(parsed)) as Record<string, unknown>;
         mutate(copy);
-        assert.throws(() => parseKxmRunPlanEnvelope(JSON.stringify(copy), run, "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), pattern);
+        assert.throws(() => parseKxmdRunPlanEnvelope(JSON.stringify(copy), run, "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), pattern);
       };
       corrupt((value) => {
         const gates = value.gates as { definitions: Record<string, unknown> };
@@ -426,8 +426,8 @@ test("G2 envelope v2 pin and corrupt parse cases", () => {
         gates.definitions.test.timeoutMs = 2_147_483_648;
       }, /timeoutMs is invalid/);
       corrupt((value) => {
-        value.schema = "kxm.run-plan.v1";
-      }, /schema is not kxm.run-plan.v2/);
+        value.schema = "kxmd.run-plan.v1";
+      }, /schema is not kxmd.run-plan.v2/);
       corrupt((value) => {
         (value.gates as { registry: unknown }).registry = null;
       }, /gate steps require a non-null registry pin/);
@@ -436,7 +436,7 @@ test("G2 envelope v2 pin and corrupt parse cases", () => {
         gates.controlRoot.repositoryId = "project";
       }, /repositoryId must be control/);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -460,7 +460,7 @@ test("G3 legal command and artifact roundtrips through production builders", asy
     for (const event of events) validateRunEvent(event, "run-event");
     assert.deepEqual(scanSecrets(events), []);
     assert.equal(context.eventStore.capabilityByAttempt(evidence.attemptId)?.state, "settled");
-    assert.equal(context.eventStore.runState(run.runId)!.state, kxmCanonicalJson(first.state as unknown as JsonValue));
+    assert.equal(context.eventStore.runState(run.runId)!.state, kxmdCanonicalJson(first.state as unknown as JsonValue));
     assert.equal(envelope.gates.registry?.hash, gateRegistryHash(bundle.gateRegistry!.value));
     assert.equal(
       context.eventStore.gateAttemptsForRun(run.runId)[0]!.gateDefinitionHash,
@@ -493,35 +493,35 @@ test("G3 legal command and artifact roundtrips through production builders", asy
 });
 
 test("G3 reopen keeps run_state bytes and hashes", async () => {
-  const { root, stateRoot } = gateProject("kxm-gate-reopen-");
+  const { root, stateRoot } = gateProject("kxmd-gate-reopen-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     let runId = "";
     let bytes = "";
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "gate-command", prompt: "reopen" });
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "gate-command", prompt: "reopen" });
       runId = accepted.run.runId;
-      pinKxmCompiledPlan(context, bundle, runId);
-      startKxmRun(context, runId);
+      pinKxmdCompiledPlan(context, bundle, runId);
+      startKxmdRun(context, runId);
       const run = context.eventStore.run(runId)!;
-      const envelope = loadKxmRunPlanEnvelope(context.eventStore, run);
+      const envelope = loadKxmdRunPlanEnvelope(context.eventStore, run);
       recordGateIntent(context, run, envelope, "check");
       recordGateSpawned(context, run, envelope, "check");
       recordGateSettlement(context, run, envelope, "check", commandComplete(0));
       bytes = context.eventStore.runState(runId)!.state;
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
-    const reopened = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const reopened = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
       const run = reopened.eventStore.run(runId)!;
-      assert.equal(readKxmRunStatus(reopened, run), "completed");
+      assert.equal(readKxmdRunStatus(reopened, run), "completed");
       assert.equal(reopened.eventStore.runState(runId)!.state, bytes);
       const observation = reopened.eventStore.gateObservationForAttempt(reopened.eventStore.gateAttemptsForRun(runId)[0]!.attemptId)!;
       assert.equal(gateRowContentHash("gate_observations", observation), observation.contentHash);
     } finally {
-      closeKxmRuntimeContext(reopened);
+      closeKxmdRuntimeContext(reopened);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -539,16 +539,16 @@ test("G4 row validation refuses extra keys, hashes, identity, and artifacts expe
       assert.deepEqual(context.eventStore.gateRowCounts(run.runId), before);
       assert.equal(context.eventStore.events(run.runId, 0, 10_000).length, eventCount);
     };
-    expectInvalid(() => context.eventStore.insertGateAttempt({ ...attempt, extra: 1 } as KxmGateAttemptRow & { extra: number }));
+    expectInvalid(() => context.eventStore.insertGateAttempt({ ...attempt, extra: 1 } as KxmdGateAttemptRow & { extra: number }));
     const missing = { ...attempt } as Record<string, unknown>;
     delete missing.contentHash;
-    expectInvalid(() => context.eventStore.insertGateAttempt(missing as unknown as KxmGateAttemptRow));
+    expectInvalid(() => context.eventStore.insertGateAttempt(missing as unknown as KxmdGateAttemptRow));
     expectInvalid(() => context.eventStore.insertGateAttempt({ ...attempt, attemptId: "nope_notopaque" }));
     expectInvalid(() => context.eventStore.insertGateAttempt({
       ...attempt,
       contentHash: "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     }));
-    const observation: KxmGateObservationRow = {
+    const observation: KxmdGateObservationRow = {
       observationId: "obs_cccccccccccccccccccccccccccccccc",
       attemptId: attempt.attemptId,
       runId: attempt.runId,
@@ -566,7 +566,7 @@ test("G4 row validation refuses extra keys, hashes, identity, and artifacts expe
     expectInvalid(() => context.eventStore.insertGateObservation(hashed));
     expectInvalid(() => context.eventStore.insertGateObservation({ ...hashed, stepId: "other", recordedEventId: attempt.intentEventId }));
     expectInvalid(() => context.eventStore.insertGateAttempt({ ...attempt, gateKind: "artifacts-exist", expect: "fail" }));
-    expectInvalid(() => context.eventStore.insertGateObservation({ ...hashed, stdout: "secret dump" } as KxmGateObservationRow & { stdout: string }));
+    expectInvalid(() => context.eventStore.insertGateObservation({ ...hashed, stdout: "secret dump" } as KxmdGateObservationRow & { stdout: string }));
   });
 });
 
@@ -580,7 +580,7 @@ test("G5 injected failures roll back events and rows", async () => {
     assert.throws(() => recordGateIntent(context, run, envelope, "check"), /inject-attempt/);
     assert.deepEqual(store.gateRowCounts(run.runId), { attempts: 0, observations: 0, evidence: 0 });
     assert.equal(store.events(run.runId, 0, 200).some((event) => event.eventType === "effect.intent_recorded"), false);
-    foldStoredKxmRun(context, run);
+    foldStoredKxmdRun(context, run);
     store.insertGateAttempt = originalAttempt;
 
     recordGateIntent(context, run, envelope, "check");
@@ -603,7 +603,7 @@ test("G5 injected failures roll back events and rows", async () => {
     assert.equal(store.events(run.runId, 0, 200).length, afterSpawn);
     assert.deepEqual(store.gateRowCounts(run.runId), { attempts: 1, observations: 0, evidence: 0 });
     store.upsertRunState = originalState;
-    foldStoredKxmRun(context, run);
+    foldStoredKxmdRun(context, run);
   });
 });
 
@@ -686,25 +686,25 @@ test("G6 on-disk corruption fails every production read", async () => {
     await assertReadsFail(context, context.eventStore.run(run.runId)!, "gate_evidence_orphan");
   });
 
-  const { root, stateRoot } = gateProject("kxm-gate-repoint-");
+  const { root, stateRoot } = gateProject("kxmd-gate-repoint-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const first = acceptKxmRun(context, bundle, { workflowId: "gate-command", prompt: "one" });
-      pinKxmCompiledPlan(context, bundle, first.run.runId);
-      startKxmRun(context, first.run.runId);
+      const first = acceptKxmdRun(context, bundle, { workflowId: "gate-command", prompt: "one" });
+      pinKxmdCompiledPlan(context, bundle, first.run.runId);
+      startKxmdRun(context, first.run.runId);
       const run1 = context.eventStore.run(first.run.runId)!;
-      const envelope1 = loadKxmRunPlanEnvelope(context.eventStore, run1);
+      const envelope1 = loadKxmdRunPlanEnvelope(context.eventStore, run1);
       recordGateIntent(context, run1, envelope1, "check");
       recordGateSpawned(context, run1, envelope1, "check");
       recordGateSettlement(context, run1, envelope1, "check", commandComplete(0));
 
-      const second = acceptKxmRun(context, bundle, { workflowId: "gate-command", prompt: "two" });
-      pinKxmCompiledPlan(context, bundle, second.run.runId);
-      startKxmRun(context, second.run.runId);
+      const second = acceptKxmdRun(context, bundle, { workflowId: "gate-command", prompt: "two" });
+      pinKxmdCompiledPlan(context, bundle, second.run.runId);
+      startKxmdRun(context, second.run.runId);
       const run2 = context.eventStore.run(second.run.runId)!;
-      const envelope2 = loadKxmRunPlanEnvelope(context.eventStore, run2);
+      const envelope2 = loadKxmdRunPlanEnvelope(context.eventStore, run2);
       recordGateIntent(context, run2, envelope2, "check");
       const attempt2 = context.eventStore.gateAttemptsForRun(run2.runId)[0]!;
       sql(context.eventStore.path, (db) => {
@@ -712,7 +712,7 @@ test("G6 on-disk corruption fails every production read", async () => {
       });
       await assertReadsFail(context, context.eventStore.run(run1.runId)!, "gate_evidence");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -724,7 +724,7 @@ test("G7 stale attempt evidence cannot satisfy a retry", async () => {
     recordGateIntent(context, run, envelope, "check");
     recordGateSpawned(context, run, envelope, "check");
     recordGateSettlement(context, run, envelope, "check", commandComplete(1));
-    assert.equal(readKxmRunStatus(context, context.eventStore.run(run.runId)!), "running");
+    assert.equal(readKxmdRunStatus(context, context.eventStore.run(run.runId)!), "running");
     const first = context.eventStore.gateAttemptsForRun(run.runId)[0]!;
     recordGateIntent(context, context.eventStore.run(run.runId)!, envelope, "check");
     const second = context.eventStore.gateAttemptsForRun(run.runId)[1]!;
@@ -797,7 +797,7 @@ test("G7 copied attempt-1 evidence cannot satisfy attempt 2", async () => {
     const second = context.eventStore.gateAttemptsForRun(run.runId)[1]!;
     const sourceObservation = context.eventStore.gateObservationForAttempt(first.attemptId)!;
     const sourceEvidence = context.eventStore.gateEvidenceForAttempt(first.attemptId)!;
-    const copiedObservation: KxmGateObservationRow = {
+    const copiedObservation: KxmdGateObservationRow = {
       ...sourceObservation,
       observationId: "obs_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
       attemptId: second.attemptId,
@@ -862,7 +862,7 @@ test("G8 uncertainty freeze, no-start proof, and refusal after complete observat
     assert.equal(blocked.state.status, "running");
     assert.equal(blocked.state.currentStep?.effectState, "blocked_uncertain");
     assert.equal(context.eventStore.gateRowCounts(run.runId).evidence, 0);
-    const cancelled = cancelKxmRun(context, run.runId);
+    const cancelled = cancelKxmdRun(context, run.runId);
     assert.equal(cancelled.run.status, "cancelling");
     const attempt = context.eventStore.gateAttemptsForRun(run.runId)[0]!;
     appendRaw(context, context.eventStore.run(run.runId)!, "effect.settled", {
@@ -874,14 +874,14 @@ test("G8 uncertainty freeze, no-start proof, and refusal after complete observat
       outcome: "passed",
       evidenceRefs: [{ id: "gev_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", kind: "gate", hash: streamHash("ev"), status: "settled" }],
     });
-    assert.throws(() => foldStoredKxmRun(context, context.eventStore.run(run.runId)!), /blocked_uncertain|run_events_illegal/);
+    assert.throws(() => foldStoredKxmdRun(context, context.eventStore.run(run.runId)!), /blocked_uncertain|run_events_illegal/);
   });
 
   await withRun("gate-command", "uncertain-dispatch", ({ context, run, envelope }) => {
     recordGateIntent(context, run, envelope, "check");
     recordGateSpawned(context, run, envelope, "check");
     recordGateUncertain(context, run, envelope, "check", "stream-error", incompleteProof("error"));
-    assert.equal(readKxmRunStatus(context, context.eventStore.run(run.runId)!), "running");
+    assert.equal(readKxmdRunStatus(context, context.eventStore.run(run.runId)!), "running");
     assert.equal(context.eventStore.gateRowCounts(run.runId).evidence, 0);
   });
 
@@ -907,9 +907,9 @@ test("G8 uncertainty freeze, no-start proof, and refusal after complete observat
       stepAttempt: 1,
       assignmentId: attempt.assignmentId,
       attemptId: attempt.attemptId,
-      receipt: { provider: "kxm-gate", kind: "command", id: observationId, hash: streamHash("tmp"), observedAt: now },
+      receipt: { provider: "kxmd-gate", kind: "command", id: observationId, hash: streamHash("tmp"), observedAt: now },
     });
-    const observation: KxmGateObservationRow = {
+    const observation: KxmdGateObservationRow = {
       observationId,
       attemptId: attempt.attemptId,
       runId: attempt.runId,
@@ -929,7 +929,7 @@ test("G8 uncertainty freeze, no-start proof, and refusal after complete observat
       db.prepare("UPDATE events SET payload = ? WHERE event_id = ?").run(JSON.stringify(observed.payload), observed.eventId);
     });
     context.eventStore.insertGateObservation(hashed);
-    foldStoredKxmRun(context, context.eventStore.run(run.runId)!);
+    foldStoredKxmdRun(context, context.eventStore.run(run.runId)!);
     assert.throws(
       () => recordGateUncertain(context, context.eventStore.run(run.runId)!, envelope, "check", "cancel", incompleteProof("cancel")),
       /blocked_uncertain after an observation is illegal/,
@@ -992,15 +992,15 @@ test("G8 uncertainty freeze, no-start proof, and refusal after complete observat
       stepAttempt: 1,
       assignmentId: attempt.assignmentId,
       attemptId: attempt.attemptId,
-      receipt: { provider: "kxm-gate", kind: "command", id: "obs_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", hash: streamHash("nope"), observedAt: new Date().toISOString() },
+      receipt: { provider: "kxmd-gate", kind: "command", id: "obs_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", hash: streamHash("nope"), observedAt: new Date().toISOString() },
     });
-    assert.throws(() => readKxmRunStatus(context, context.eventStore.run(run.runId)!), /run_events_illegal|gate_observation_missing/);
+    assert.throws(() => readKxmdRunStatus(context, context.eventStore.run(run.runId)!), /run_events_illegal|gate_observation_missing/);
   });
 
   await withRun("gate-command", "executing-unrecorded", ({ context, run, envelope }) => {
     recordGateIntent(context, run, envelope, "check");
     appendRaw(context, context.eventStore.run(run.runId)!, "run.status_changed", { status: "failed", reason: "executing_unrecorded", stepId: "check" });
-    assert.throws(() => readKxmRunStatus(context, context.eventStore.run(run.runId)!), /executing_unrecorded is illegal on a gate step/);
+    assert.throws(() => readKxmdRunStatus(context, context.eventStore.run(run.runId)!), /executing_unrecorded is illegal on a gate step/);
   });
 });
 
@@ -1009,7 +1009,7 @@ test("G8 proof-only settlement cannot count as evaluated success", async () => {
     recordGateIntent(context, run, envelope, "check");
     recordGateNoStart(context, run, envelope, "check", noStartProof("none", "validation"));
     assert.equal(context.eventStore.gateRowCounts(run.runId).evidence, 0);
-    assert.equal(readKxmRunStatus(context, context.eventStore.run(run.runId)!), "failed");
+    assert.equal(readKxmdRunStatus(context, context.eventStore.run(run.runId)!), "failed");
     const settled = context.eventStore.events(run.runId, 0, 200).find((event) => event.eventType === "effect.settled")!;
     assert.notEqual(settled.payload.outcome, "passed");
     assert.equal(Array.isArray(settled.payload.evidenceRefs), false);
@@ -1100,7 +1100,7 @@ test("G8 cancel and no-start builders refuse contradictory facts", async () => {
 });
 
 test("G8 rehashed on-disk contradictions fail replay independently of insertion", async () => {
-  const cases: Array<{ name: string; setup: "complete" | "no-start"; mutate: (row: KxmGateObservationRow) => void }> = [
+  const cases: Array<{ name: string; setup: "complete" | "no-start"; mutate: (row: KxmdGateObservationRow) => void }> = [
     { name: "replay-timeout", setup: "complete", mutate: (row) => { row.stopCause = "timeout"; } },
     { name: "replay-signal", setup: "complete", mutate: (row) => { row.signal = "SIGTERM"; } },
     { name: "replay-missing-close", setup: "complete", mutate: (row) => { row.closeObserved = 0; } },
@@ -1132,7 +1132,7 @@ test("G8 proof-only wrong hash, outcome-after-proof, and orphan evidence fail cl
       payload.receipt.hash = "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
       db.prepare("UPDATE events SET payload = ? WHERE event_id = ?").run(JSON.stringify(payload), row.event_id);
     });
-    assert.throws(() => readKxmRunStatus(context, context.eventStore.run(run.runId)!), /run_events_illegal|gate_observation_missing/);
+    assert.throws(() => readKxmdRunStatus(context, context.eventStore.run(run.runId)!), /run_events_illegal|gate_observation_missing/);
   });
 
   await withRun("gate-command", "outcome-after-proof", ({ context, run, envelope }) => {
@@ -1146,9 +1146,9 @@ test("G8 proof-only wrong hash, outcome-after-proof, and orphan evidence fail cl
       stepAttempt: 1,
       assignmentId: attempt.assignmentId,
       attemptId: attempt.attemptId,
-      receipt: { provider: "kxm-gate", kind: "command", id: observationId, hash: streamHash("tmp"), observedAt: now },
+      receipt: { provider: "kxmd-gate", kind: "command", id: observationId, hash: streamHash("tmp"), observedAt: now },
     });
-    const observation: KxmGateObservationRow = {
+    const observation: KxmdGateObservationRow = {
       observationId,
       attemptId: attempt.attemptId,
       runId: attempt.runId,
@@ -1174,7 +1174,7 @@ test("G8 proof-only wrong hash, outcome-after-proof, and orphan evidence fail cl
       stepAttempt: 1,
       assignmentId: attempt.assignmentId,
       attemptId: attempt.attemptId,
-      receipt: { provider: "kxm-gate", kind: "command", id: observationId, hash: hashed.contentHash, observedAt: now },
+      receipt: { provider: "kxmd-gate", kind: "command", id: observationId, hash: hashed.contentHash, observedAt: now },
     });
     appendRaw(context, context.eventStore.run(run.runId)!, "assignment.result_recorded", {
       assignmentId: attempt.assignmentId,
@@ -1182,7 +1182,7 @@ test("G8 proof-only wrong hash, outcome-after-proof, and orphan evidence fail cl
       outcome: "passed",
       status: "result_recorded",
     });
-    assert.throws(() => readKxmRunStatus(context, context.eventStore.run(run.runId)!), /gate outcome requires evaluated effect.settled|run_events_illegal/);
+    assert.throws(() => readKxmdRunStatus(context, context.eventStore.run(run.runId)!), /gate outcome requires evaluated effect.settled|run_events_illegal/);
   });
 
   await withRun("gate-command", "orphan-evidence-nonssettled", async ({ context, run, envelope }) => {
@@ -1197,9 +1197,9 @@ test("G8 proof-only wrong hash, outcome-after-proof, and orphan evidence fail cl
       stepAttempt: 1,
       assignmentId: attempt.assignmentId,
       attemptId: attempt.attemptId,
-      receipt: { provider: "kxm-gate", kind: "command", id: observationId, hash: streamHash("tmp"), observedAt: now },
+      receipt: { provider: "kxmd-gate", kind: "command", id: observationId, hash: streamHash("tmp"), observedAt: now },
     });
-    const observation: KxmGateObservationRow = {
+    const observation: KxmdGateObservationRow = {
       observationId,
       attemptId: attempt.attemptId,
       runId: attempt.runId,
@@ -1268,32 +1268,32 @@ test("G8 artifacts cancel uses read-only policy and complete facts", async () =>
 });
 
 test("G6 observation owned by this run with a foreign attempt is visible", async () => {
-  const { root, stateRoot } = gateProject("kxm-gate-foreign-obs-");
+  const { root, stateRoot } = gateProject("kxmd-gate-foreign-obs-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const first = acceptKxmRun(context, bundle, { workflowId: "gate-command", prompt: "owner" });
-      pinKxmCompiledPlan(context, bundle, first.run.runId);
-      startKxmRun(context, first.run.runId);
+      const first = acceptKxmdRun(context, bundle, { workflowId: "gate-command", prompt: "owner" });
+      pinKxmdCompiledPlan(context, bundle, first.run.runId);
+      startKxmdRun(context, first.run.runId);
       const run1 = context.eventStore.run(first.run.runId)!;
-      const envelope1 = loadKxmRunPlanEnvelope(context.eventStore, run1);
+      const envelope1 = loadKxmdRunPlanEnvelope(context.eventStore, run1);
       recordGateIntent(context, run1, envelope1, "check");
       recordGateSpawned(context, run1, envelope1, "check");
       recordGateSettlement(context, run1, envelope1, "check", commandComplete(0));
 
-      const second = acceptKxmRun(context, bundle, { workflowId: "gate-command", prompt: "other" });
-      pinKxmCompiledPlan(context, bundle, second.run.runId);
-      startKxmRun(context, second.run.runId);
+      const second = acceptKxmdRun(context, bundle, { workflowId: "gate-command", prompt: "other" });
+      pinKxmdCompiledPlan(context, bundle, second.run.runId);
+      startKxmdRun(context, second.run.runId);
       const run2 = context.eventStore.run(second.run.runId)!;
-      const envelope2 = loadKxmRunPlanEnvelope(context.eventStore, run2);
+      const envelope2 = loadKxmdRunPlanEnvelope(context.eventStore, run2);
       recordGateIntent(context, run2, envelope2, "check");
       sql(context.eventStore.path, (db) => {
         db.prepare("UPDATE gate_observations SET run_id = ? WHERE run_id = ?").run(run2.runId, run1.runId);
       });
       await assertReadsFail(context, context.eventStore.run(run2.runId)!, "gate_evidence_orphan");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -1360,26 +1360,26 @@ test("G9 pin drift and coordinated rewrite trust boundary", async () => {
       parsed.gates.controlRoot.projectKey = "mutated";
       db.prepare("UPDATE run_plans SET envelope = ? WHERE run_id = ?").run(JSON.stringify(parsed), run.runId);
     });
-    assert.throws(() => loadKxmRunPlanEnvelope(context.eventStore, context.eventStore.run(run.runId)!), /run_plan_corrupt/);
+    assert.throws(() => loadKxmdRunPlanEnvelope(context.eventStore, context.eventStore.run(run.runId)!), /run_plan_corrupt/);
   });
 
   await withRun("gate-command", "pin-and-envelope", ({ context, run, envelope }) => {
     recordGateIntent(context, run, envelope, "check");
     sql(context.eventStore.path, (db) => {
       const row = db.prepare("SELECT envelope, pinned_sequence FROM run_plans WHERE run_id = ?").get(run.runId) as { envelope: string; pinned_sequence: number };
-      const parsed = JSON.parse(row.envelope) as KxmRunPlanEnvelope;
+      const parsed = JSON.parse(row.envelope) as KxmdRunPlanEnvelope;
       const mutated = {
         ...parsed,
         gates: { ...parsed.gates, controlRoot: { ...parsed.gates.controlRoot, projectKey: "drifted-key" } },
       };
-      const hash = hashKxmRunPlanEnvelope(mutated);
-      db.prepare("UPDATE run_plans SET envelope = ?, run_plan_hash = ? WHERE run_id = ?").run(kxmCanonicalJson(mutated as unknown as JsonValue), hash, run.runId);
+      const hash = hashKxmdRunPlanEnvelope(mutated);
+      db.prepare("UPDATE run_plans SET envelope = ?, run_plan_hash = ? WHERE run_id = ?").run(kxmdCanonicalJson(mutated as unknown as JsonValue), hash, run.runId);
       const pin = db.prepare("SELECT event_id, payload FROM events WHERE sequence = ? AND run_id = ?").get(row.pinned_sequence, run.runId) as { event_id: string; payload: string };
       const payload = JSON.parse(pin.payload) as { runPlanHash: string };
       payload.runPlanHash = hash;
       db.prepare("UPDATE events SET payload = ? WHERE event_id = ?").run(JSON.stringify(payload), pin.event_id);
     });
-    assert.throws(() => foldStoredKxmRun(context, context.eventStore.run(run.runId)!), /gate_attempt_pin_mismatch/);
+    assert.throws(() => foldStoredKxmdRun(context, context.eventStore.run(run.runId)!), /gate_attempt_pin_mismatch/);
   });
 
   await withRun("gate-command", "coordinated-rewrite", ({ context, run, envelope }) => {
@@ -1388,19 +1388,19 @@ test("G9 pin drift and coordinated rewrite trust boundary", async () => {
     recordGateSettlement(context, run, envelope, "check", commandComplete(0));
     sql(context.eventStore.path, (db) => {
       const row = db.prepare("SELECT envelope, pinned_sequence FROM run_plans WHERE run_id = ?").get(run.runId) as { envelope: string; pinned_sequence: number };
-      const parsed = JSON.parse(row.envelope) as KxmRunPlanEnvelope;
+      const parsed = JSON.parse(row.envelope) as KxmdRunPlanEnvelope;
       const mutated = {
         ...parsed,
         gates: { ...parsed.gates, controlRoot: { ...parsed.gates.controlRoot, projectKey: "rewritten-together" } },
       };
-      const hash = hashKxmRunPlanEnvelope(mutated);
-      db.prepare("UPDATE run_plans SET envelope = ?, run_plan_hash = ? WHERE run_id = ?").run(kxmCanonicalJson(mutated as unknown as JsonValue), hash, run.runId);
+      const hash = hashKxmdRunPlanEnvelope(mutated);
+      db.prepare("UPDATE run_plans SET envelope = ?, run_plan_hash = ? WHERE run_id = ?").run(kxmdCanonicalJson(mutated as unknown as JsonValue), hash, run.runId);
       const pin = db.prepare("SELECT event_id, payload FROM events WHERE sequence = ? AND run_id = ?").get(row.pinned_sequence, run.runId) as { event_id: string; payload: string };
       const payload = JSON.parse(pin.payload) as { runPlanHash: string };
       payload.runPlanHash = hash;
       db.prepare("UPDATE events SET payload = ? WHERE event_id = ?").run(JSON.stringify(payload), pin.event_id);
       const attempt = db.prepare("SELECT * FROM gate_attempts WHERE run_id = ?").get(run.runId) as Record<string, unknown>;
-      const tsAttempt: KxmGateAttemptRow = {
+      const tsAttempt: KxmdGateAttemptRow = {
         attemptId: attempt.attempt_id as string,
         runId: attempt.run_id as string,
         projectId: attempt.project_id as string,
@@ -1410,13 +1410,13 @@ test("G9 pin drift and coordinated rewrite trust boundary", async () => {
         assignmentId: attempt.assignment_id as string,
         effectId: attempt.effect_id as string,
         gateId: attempt.gate_id as string,
-        gateKind: attempt.gate_kind as KxmGateAttemptRow["gateKind"],
-        expect: attempt.expect as KxmGateAttemptRow["expect"],
+        gateKind: attempt.gate_kind as KxmdGateAttemptRow["gateKind"],
+        expect: attempt.expect as KxmdGateAttemptRow["expect"],
         gateDefinitionHash: attempt.gate_definition_hash as string,
         registryHash: attempt.registry_hash as string,
         runPlanHash: hash,
         controlProjectKey: "rewritten-together",
-        producerId: "kxm-gate",
+        producerId: "kxmd-gate",
         intentEventId: attempt.intent_event_id as string,
         contentHash: "",
       };
@@ -1428,18 +1428,18 @@ test("G9 pin drift and coordinated rewrite trust boundary", async () => {
         tsAttempt.attemptId,
       );
     });
-    assert.equal(readKxmRunStatus(context, context.eventStore.run(run.runId)!), "completed");
+    assert.equal(readKxmdRunStatus(context, context.eventStore.run(run.runId)!), "completed");
   });
 
-  const { root, stateRoot } = gateProject("kxm-gate-revision-");
+  const { root, stateRoot } = gateProject("kxmd-gate-revision-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "gate-command", prompt: "timeout-edit" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      const before = loadKxmRunPlanEnvelope(context.eventStore, context.eventStore.run(accepted.run.runId)!);
-      writeFileSync(join(root, ".kxm", "gates.yaml"), `schema: kxm.gate-registry.v1
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "gate-command", prompt: "timeout-edit" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      const before = loadKxmdRunPlanEnvelope(context.eventStore, context.eventStore.run(accepted.run.runId)!);
+      writeFileSync(join(root, ".kxmd", "gates.yaml"), `schema: kxmd.gate-registry.v1
 gates:
   test:
     kind: command
@@ -1449,9 +1449,9 @@ gates:
     kind: artifacts-exist
     paths: [dist/index.js]
 `);
-      const drifted = loadKxmProject(root);
-      const beforeRev = kxmPolicyRevisions(bundle);
-      const afterRev = kxmPolicyRevisions(drifted);
+      const drifted = loadKxmdProject(root);
+      const beforeRev = kxmdPolicyRevisions(bundle);
+      const afterRev = kxmdPolicyRevisions(drifted);
       assert.notEqual(drifted.configRevision, bundle.configRevision);
       assert.notEqual(afterRev.toolPolicyRevision, beforeRev.toolPolicyRevision);
       const driftedDef = (drifted.gateRegistry!.value.gates as { test: JsonValue }).test;
@@ -1459,9 +1459,9 @@ gates:
         gateDefinitionHash("test", driftedDef),
         gateDefinitionHash("test", before.gates.definitions.test as unknown as JsonValue),
       );
-      assert.throws(() => pinKxmCompiledPlan(context, drifted, accepted.run.runId), /run_revision_drift/);
+      assert.throws(() => pinKxmdCompiledPlan(context, drifted, accepted.run.runId), /run_revision_drift/);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -1469,16 +1469,16 @@ gates:
 });
 
 test("G10 agent-only regressions still fold through the single production path", async () => {
-  const { root, stateRoot } = engineProject("kxm-gate-agent-regression-");
+  const { root, stateRoot } = engineProject("kxmd-gate-agent-regression-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "agent-only", prompt: "agent" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "agent-only", prompt: "agent" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let index = 0;
       const outcomes = ["passed", "failed", "passed", "passed", "passed"];
-      const driven = await driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer(async () => {
+      const driven = await driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer(async () => {
         const outcome = outcomes[index];
         index += 1;
         assert.ok(outcome);
@@ -1487,14 +1487,14 @@ test("G10 agent-only regressions still fold through the single production path",
       assert.equal(driven.state.status, "completed");
       assert.equal(context.eventStore.gateRowCounts(accepted.run.runId).attempts, 0);
       const stored = context.eventStore.runState(accepted.run.runId)!.state;
-      assert.equal(kxmCanonicalJson(foldStoredKxmRun(context, context.eventStore.run(accepted.run.runId)!) as unknown as JsonValue), stored);
-      const gated = acceptKxmRun(context, bundle, { workflowId: "unsupported-gate", prompt: "still-refused" });
-      pinKxmCompiledPlan(context, bundle, gated.run.runId);
-      startKxmRun(context, gated.run.runId);
-      const blocked = await driveKxmRun(context, gated.run.runId, createKxmSimulatedProducer(async () => ({ outcome: "passed" })));
+      assert.equal(kxmdCanonicalJson(foldStoredKxmdRun(context, context.eventStore.run(accepted.run.runId)!) as unknown as JsonValue), stored);
+      const gated = acceptKxmdRun(context, bundle, { workflowId: "unsupported-gate", prompt: "still-refused" });
+      pinKxmdCompiledPlan(context, bundle, gated.run.runId);
+      startKxmdRun(context, gated.run.runId);
+      const blocked = await driveKxmdRun(context, gated.run.runId, createKxmdSimulatedProducer(async () => ({ outcome: "passed" })));
       assert.equal(blocked.handoff?.reason, "step_unsupported");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);

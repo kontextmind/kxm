@@ -1,13 +1,13 @@
 // packages/core/tui/src/types/surface.ts
-var KXM_TUI_CONTRACT_SCHEMA = "kxm.tui-contract.v1";
-var KXM_TUI_FIELD_KINDS = ["text", "enum", "choice", "info"];
-var KXM_TUI_STATUSES = ["ready", "available", "blocked"];
-var KXM_TUI_STEP_STATES = ["pending", "satisfied", "running", "done", "failed"];
-var KXM_TUI_NOTICE_LEVELS = ["info", "error"];
-var KXM_TUI_SET_ACTION = "set";
-var KXM_TUI_CLEAR_ACTION = "clear";
-var KXM_TUI_ABORT_ACTION = "abort";
-var KXM_TUI_LIMITS = Object.freeze({
+var KXMD_TUI_CONTRACT_SCHEMA = "kxmd.tui-contract.v1";
+var KXMD_TUI_FIELD_KINDS = ["text", "enum", "choice", "info"];
+var KXMD_TUI_STATUSES = ["ready", "available", "blocked"];
+var KXMD_TUI_STEP_STATES = ["pending", "satisfied", "running", "done", "failed"];
+var KXMD_TUI_NOTICE_LEVELS = ["info", "error"];
+var KXMD_TUI_SET_ACTION = "set";
+var KXMD_TUI_CLEAR_ACTION = "clear";
+var KXMD_TUI_ABORT_ACTION = "abort";
+var KXMD_TUI_LIMITS = Object.freeze({
   sourceMax: 128,
   idMax: 128,
   choiceIdMax: 256,
@@ -72,16 +72,16 @@ function validateChoice(issues, path, raw) {
     issues.push(issue(path, "invalid_object", `${path} must be an object`));
     return;
   }
-  boundedText(issues, `${path}.id`, raw.id, KXM_TUI_LIMITS.choiceIdMax, true);
+  boundedText(issues, `${path}.id`, raw.id, KXMD_TUI_LIMITS.choiceIdMax, true);
   if (typeof raw.id === "string" && /[\s]/u.test(raw.id)) {
     issues.push(issue(`${path}.id`, "invalid_choice_id", `${path}.id must not contain whitespace`));
   }
-  boundedText(issues, `${path}.label`, raw.label, KXM_TUI_LIMITS.choiceLabelMax, true);
-  boundedText(issues, `${path}.detail`, raw.detail, KXM_TUI_LIMITS.shortDetailMax, false);
-  boundedText(issues, `${path}.group`, raw.group, KXM_TUI_LIMITS.shortDetailMax, false);
-  boundedText(issues, `${path}.statusText`, raw.statusText, KXM_TUI_LIMITS.shortDetailMax, false);
-  boundedText(issues, `${path}.action`, raw.action, KXM_TUI_LIMITS.idMax, false);
-  optionalEnum(issues, `${path}.status`, raw.status, KXM_TUI_STATUSES);
+  boundedText(issues, `${path}.label`, raw.label, KXMD_TUI_LIMITS.choiceLabelMax, true);
+  boundedText(issues, `${path}.detail`, raw.detail, KXMD_TUI_LIMITS.shortDetailMax, false);
+  boundedText(issues, `${path}.group`, raw.group, KXMD_TUI_LIMITS.shortDetailMax, false);
+  boundedText(issues, `${path}.statusText`, raw.statusText, KXMD_TUI_LIMITS.shortDetailMax, false);
+  boundedText(issues, `${path}.action`, raw.action, KXMD_TUI_LIMITS.idMax, false);
+  optionalEnum(issues, `${path}.status`, raw.status, KXMD_TUI_STATUSES);
 }
 function validateAction(issues, path, raw) {
   if (!isPlainObject(raw)) {
@@ -91,17 +91,17 @@ function validateAction(issues, path, raw) {
   if (typeof raw.key !== "string" || !ACTION_KEY_PATTERN.test(raw.key)) {
     issues.push(issue(`${path}.key`, "invalid_action_key", `${path}.key must be a single alphanumeric key`));
   }
-  boundedText(issues, `${path}.label`, raw.label, KXM_TUI_LIMITS.shortDetailMax, true);
-  boundedText(issues, `${path}.action`, raw.action, KXM_TUI_LIMITS.idMax, true);
+  boundedText(issues, `${path}.label`, raw.label, KXMD_TUI_LIMITS.shortDetailMax, true);
+  boundedText(issues, `${path}.action`, raw.action, KXMD_TUI_LIMITS.idMax, true);
 }
 function validateStep(issues, path, raw) {
   if (!isPlainObject(raw)) {
     issues.push(issue(path, "invalid_object", `${path} must be an object`));
     return;
   }
-  boundedText(issues, `${path}.label`, raw.label, KXM_TUI_LIMITS.shortDetailMax, true);
-  boundedText(issues, `${path}.detail`, raw.detail, KXM_TUI_LIMITS.stepDetailMax, false);
-  optionalEnum(issues, `${path}.state`, raw.state, KXM_TUI_STEP_STATES);
+  boundedText(issues, `${path}.label`, raw.label, KXMD_TUI_LIMITS.shortDetailMax, true);
+  boundedText(issues, `${path}.detail`, raw.detail, KXMD_TUI_LIMITS.stepDetailMax, false);
+  optionalEnum(issues, `${path}.state`, raw.state, KXMD_TUI_STEP_STATES);
   if (raw.state === void 0) issues.push(issue(`${path}.state`, "required", `${path}.state is required`));
 }
 function validateField(issues, path, raw) {
@@ -109,29 +109,29 @@ function validateField(issues, path, raw) {
     issues.push(issue(path, "invalid_object", `${path} must be an object`));
     return;
   }
-  boundedText(issues, `${path}.id`, raw.id, KXM_TUI_LIMITS.idMax, true);
+  boundedText(issues, `${path}.id`, raw.id, KXMD_TUI_LIMITS.idMax, true);
   if (typeof raw.id === "string" && !ID_PATTERN.test(raw.id)) {
     issues.push(issue(`${path}.id`, "invalid_id", `${path}.id must match ${ID_PATTERN}`));
   }
-  boundedText(issues, `${path}.label`, raw.label, KXM_TUI_LIMITS.labelMax, true);
+  boundedText(issues, `${path}.label`, raw.label, KXMD_TUI_LIMITS.labelMax, true);
   if (raw.kind === void 0) {
     issues.push(issue(`${path}.kind`, "required", `${path}.kind is required`));
   } else {
-    optionalEnum(issues, `${path}.kind`, raw.kind, KXM_TUI_FIELD_KINDS);
+    optionalEnum(issues, `${path}.kind`, raw.kind, KXMD_TUI_FIELD_KINDS);
   }
-  boundedText(issues, `${path}.value`, raw.value, KXM_TUI_LIMITS.valueMax, false);
-  boundedText(issues, `${path}.placeholder`, raw.placeholder, KXM_TUI_LIMITS.shortDetailMax, false);
-  boundedText(issues, `${path}.detail`, raw.detail, KXM_TUI_LIMITS.detailMax, false);
-  boundedText(issues, `${path}.statusText`, raw.statusText, KXM_TUI_LIMITS.statusTextMax, false);
+  boundedText(issues, `${path}.value`, raw.value, KXMD_TUI_LIMITS.valueMax, false);
+  boundedText(issues, `${path}.placeholder`, raw.placeholder, KXMD_TUI_LIMITS.shortDetailMax, false);
+  boundedText(issues, `${path}.detail`, raw.detail, KXMD_TUI_LIMITS.detailMax, false);
+  boundedText(issues, `${path}.statusText`, raw.statusText, KXMD_TUI_LIMITS.statusTextMax, false);
   if (raw.updatedAt !== void 0) {
     boundedText(issues, `${path}.updatedAt`, raw.updatedAt, 64, false);
     if (typeof raw.updatedAt === "string" && !Number.isFinite(Date.parse(raw.updatedAt))) {
       issues.push(issue(`${path}.updatedAt`, "invalid_timestamp", `${path}.updatedAt must be an ISO timestamp`));
     }
   }
-  optionalEnum(issues, `${path}.status`, raw.status, KXM_TUI_STATUSES);
+  optionalEnum(issues, `${path}.status`, raw.status, KXMD_TUI_STATUSES);
   if (raw.keyPath !== void 0) {
-    boundedText(issues, `${path}.keyPath`, raw.keyPath, KXM_TUI_LIMITS.keyPathMax, false);
+    boundedText(issues, `${path}.keyPath`, raw.keyPath, KXMD_TUI_LIMITS.keyPathMax, false);
     if (typeof raw.keyPath === "string" && !KEY_PATH_PATTERN.test(raw.keyPath)) {
       issues.push(issue(`${path}.keyPath`, "invalid_key_path", `${path}.keyPath must be a dotted config key`));
     }
@@ -145,14 +145,14 @@ function validateField(issues, path, raw) {
     if (!isPlainObject(raw.progress)) {
       issues.push(issue(`${path}.progress`, "invalid_object", `${path}.progress must be an object`));
     } else {
-      boundedText(issues, `${path}.progress.label`, raw.progress.label, KXM_TUI_LIMITS.shortDetailMax, true);
+      boundedText(issues, `${path}.progress.label`, raw.progress.label, KXMD_TUI_LIMITS.shortDetailMax, true);
       ratioField(issues, `${path}.progress.ratio`, raw.progress.ratio);
     }
   }
   for (const [listKey, max, check] of [
-    ["choices", KXM_TUI_LIMITS.choicesMax, validateChoice],
-    ["actions", KXM_TUI_LIMITS.actionsMax, validateAction],
-    ["steps", KXM_TUI_LIMITS.stepsMax, validateStep]
+    ["choices", KXMD_TUI_LIMITS.choicesMax, validateChoice],
+    ["actions", KXMD_TUI_LIMITS.actionsMax, validateAction],
+    ["steps", KXMD_TUI_LIMITS.stepsMax, validateStep]
   ]) {
     const list = raw[listKey];
     if (list === void 0) continue;
@@ -164,12 +164,12 @@ function validateField(issues, path, raw) {
   }
   const output = raw.output;
   if (output !== void 0) {
-    if (!Array.isArray(output) || output.length > KXM_TUI_LIMITS.outputMaxLines) {
-      issues.push(issue(`${path}.output`, "invalid_list", `${path}.output must be an array of at most ${KXM_TUI_LIMITS.outputMaxLines} lines`));
+    if (!Array.isArray(output) || output.length > KXMD_TUI_LIMITS.outputMaxLines) {
+      issues.push(issue(`${path}.output`, "invalid_list", `${path}.output must be an array of at most ${KXMD_TUI_LIMITS.outputMaxLines} lines`));
     } else {
       output.forEach((line, index) => {
         if (typeof line !== "string") issues.push(issue(`${path}.output[${index}]`, "invalid_string", "output lines must be strings"));
-        else if (line.length > KXM_TUI_LIMITS.outputLineMax) issues.push(issue(`${path}.output[${index}]`, "too_long", "output line is too long"));
+        else if (line.length > KXMD_TUI_LIMITS.outputLineMax) issues.push(issue(`${path}.output[${index}]`, "too_long", "output line is too long"));
       });
     }
   }
@@ -179,19 +179,19 @@ function validateSection(issues, path, raw) {
     issues.push(issue(path, "invalid_object", `${path} must be an object`));
     return;
   }
-  boundedText(issues, `${path}.id`, raw.id, KXM_TUI_LIMITS.idMax, true);
+  boundedText(issues, `${path}.id`, raw.id, KXMD_TUI_LIMITS.idMax, true);
   if (typeof raw.id === "string" && !ID_PATTERN.test(raw.id)) {
     issues.push(issue(`${path}.id`, "invalid_id", `${path}.id must match ${ID_PATTERN}`));
   }
-  boundedText(issues, `${path}.title`, raw.title, KXM_TUI_LIMITS.labelMax, true);
-  boundedText(issues, `${path}.detail`, raw.detail, KXM_TUI_LIMITS.shortDetailMax, false);
-  boundedText(issues, `${path}.notice`, raw.notice, KXM_TUI_LIMITS.detailMax, false);
-  optionalEnum(issues, `${path}.noticeLevel`, raw.noticeLevel, KXM_TUI_NOTICE_LEVELS);
-  if (typeof raw.order !== "number" || !Number.isInteger(raw.order) || raw.order < 0 || raw.order > KXM_TUI_LIMITS.orderMax) {
-    issues.push(issue(`${path}.order`, "invalid_order", `${path}.order must be an integer between 0 and ${KXM_TUI_LIMITS.orderMax}`));
+  boundedText(issues, `${path}.title`, raw.title, KXMD_TUI_LIMITS.labelMax, true);
+  boundedText(issues, `${path}.detail`, raw.detail, KXMD_TUI_LIMITS.shortDetailMax, false);
+  boundedText(issues, `${path}.notice`, raw.notice, KXMD_TUI_LIMITS.detailMax, false);
+  optionalEnum(issues, `${path}.noticeLevel`, raw.noticeLevel, KXMD_TUI_NOTICE_LEVELS);
+  if (typeof raw.order !== "number" || !Number.isInteger(raw.order) || raw.order < 0 || raw.order > KXMD_TUI_LIMITS.orderMax) {
+    issues.push(issue(`${path}.order`, "invalid_order", `${path}.order must be an integer between 0 and ${KXMD_TUI_LIMITS.orderMax}`));
   }
-  if (!Array.isArray(raw.fields) || raw.fields.length > KXM_TUI_LIMITS.fieldsMax) {
-    issues.push(issue(`${path}.fields`, "invalid_list", `${path}.fields must be an array of at most ${KXM_TUI_LIMITS.fieldsMax}`));
+  if (!Array.isArray(raw.fields) || raw.fields.length > KXMD_TUI_LIMITS.fieldsMax) {
+    issues.push(issue(`${path}.fields`, "invalid_list", `${path}.fields must be an array of at most ${KXMD_TUI_LIMITS.fieldsMax}`));
     return;
   }
   const seen = /* @__PURE__ */ new Set();
@@ -204,10 +204,10 @@ function validateSection(issues, path, raw) {
     }
   });
 }
-function validateKxmTuiSurface(sections) {
+function validateKxmdTuiSurface(sections) {
   if (!Array.isArray(sections)) return [issue("sections", "invalid_list", "sections must be an array")];
-  if (sections.length > KXM_TUI_LIMITS.sectionsMax) {
-    return [issue("sections", "too_many", `sections must number at most ${KXM_TUI_LIMITS.sectionsMax}`)];
+  if (sections.length > KXMD_TUI_LIMITS.sectionsMax) {
+    return [issue("sections", "too_many", `sections must number at most ${KXMD_TUI_LIMITS.sectionsMax}`)];
   }
   const issues = [];
   const seenSources = /* @__PURE__ */ new Map();
@@ -215,7 +215,7 @@ function validateKxmTuiSurface(sections) {
     const path = `sections[${index}]`;
     validateSection(issues, path, section);
     if (!isPlainObject(section)) return;
-    boundedText(issues, `${path}.source`, section.source, KXM_TUI_LIMITS.sourceMax, true);
+    boundedText(issues, `${path}.source`, section.source, KXMD_TUI_LIMITS.sourceMax, true);
     if (typeof section.source === "string" && !SOURCE_PATTERN.test(section.source)) {
       issues.push(issue(`${path}.source`, "invalid_source", `${path}.source must be an addressable owner id`));
     }
@@ -228,11 +228,11 @@ function validateKxmTuiSurface(sections) {
   });
   return issues;
 }
-function assertKxmTuiSurface(sections) {
-  const issues = validateKxmTuiSurface(sections);
+function assertKxmdTuiSurface(sections) {
+  const issues = validateKxmdTuiSurface(sections);
   if (issues.length > 0) {
     const first = issues[0];
-    throw new Error(`kxm tui surface refused (${issues.length} issue(s)): ${first.path} ${first.code}: ${first.message}`);
+    throw new Error(`kxmd tui surface refused (${issues.length} issue(s)): ${first.path} ${first.code}: ${first.message}`);
   }
   return sections.slice().sort((a, b) => sectionOrder(a) - sectionOrder(b));
 }
@@ -247,7 +247,7 @@ function fieldIsEditable(field) {
   const editable = field;
   return editable.kind === "text" || editable.kind === "enum" || editable.kind === "choice" && (editable.choices?.length ?? 0) > 0;
 }
-function groupedKxmTuiChoices(field) {
+function groupedKxmdTuiChoices(field) {
   const choices = field.choices ?? [];
   if (choices.length === 0) return [];
   if (choices.every((choice) => choice.group === void 0)) return [{ group: "", choices }];
@@ -268,7 +268,7 @@ function groupedKxmTuiChoices(field) {
 
 // packages/core/tui/src/tui/keys.ts
 import { decodeKittyPrintable, parseKey } from "@earendil-works/pi-tui";
-var KXM_TUI_INPUT_MAX_LENGTH = 4096;
+var KXMD_TUI_INPUT_MAX_LENGTH = 4096;
 var CONTROL_BYTES = /[\u0000-\u0008\u000a-\u001f\u007f\u0080-\u009f]/u;
 var NAMED_KEYS = Object.freeze({
   up: "up",
@@ -289,7 +289,7 @@ var NAMED_KEYS = Object.freeze({
 });
 var CONTROL_BYTES_GLOBAL = /[\u0000-\u0008\u000a-\u001f\u007f\u0080-\u009f]/gu;
 function normalizeInputText(value) {
-  return value.replace(CONTROL_BYTES_GLOBAL, " ").replace(/ {2,}/gu, " ").trim().slice(0, KXM_TUI_INPUT_MAX_LENGTH);
+  return value.replace(CONTROL_BYTES_GLOBAL, " ").replace(/ {2,}/gu, " ").trim().slice(0, KXMD_TUI_INPUT_MAX_LENGTH);
 }
 function isControlInput(data) {
   for (let index = 0; index < data.length; index += 1) {
@@ -298,7 +298,7 @@ function isControlInput(data) {
   }
   return false;
 }
-function decodeKxmTuiInput(data) {
+function decodeKxmdTuiInput(data) {
   if (typeof data !== "string" || data.length === 0) return { kind: "ignored" };
   const named = parseKey(data);
   if (named === "ctrl+c") return { kind: "ctrlC" };
@@ -325,7 +325,7 @@ function deleteBackward(text) {
   units.pop();
   return units.join("");
 }
-function insertAt(text, caret, insert, maxLength = KXM_TUI_INPUT_MAX_LENGTH) {
+function insertAt(text, caret, insert, maxLength = KXMD_TUI_INPUT_MAX_LENGTH) {
   const units = Array.from(text);
   const at = Math.max(0, Math.min(caret, units.length));
   const added = Array.from(insert);
@@ -336,19 +336,19 @@ function insertAt(text, caret, insert, maxLength = KXM_TUI_INPUT_MAX_LENGTH) {
 
 // packages/core/tui/src/tui/layout.ts
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
-var KXM_TUI_ELLIPSIS = "\u2026";
+var KXMD_TUI_ELLIPSIS = "\u2026";
 function fitText(text, width) {
   if (width <= 0) return "";
   if (visibleWidth(text) <= width) return text;
   if (!text.includes("\x1B")) {
     let out = "";
     for (const unit of Array.from(text)) {
-      if (visibleWidth(out) + visibleWidth(unit) > width - KXM_TUI_ELLIPSIS.length) break;
+      if (visibleWidth(out) + visibleWidth(unit) > width - KXMD_TUI_ELLIPSIS.length) break;
       out += unit;
     }
-    return out + KXM_TUI_ELLIPSIS;
+    return out + KXMD_TUI_ELLIPSIS;
   }
-  return truncateToWidth(text, width, KXM_TUI_ELLIPSIS);
+  return truncateToWidth(text, width, KXMD_TUI_ELLIPSIS);
 }
 function alignRight(left, right, width) {
   if (width <= 0) return "";
@@ -398,7 +398,7 @@ function progressBar(ratio, width = 10) {
   const filled = Math.round(Math.max(0, Math.min(1, ratio)) * cells);
   return "\u2588".repeat(filled) + "\u2591".repeat(Math.max(0, cells - filled));
 }
-var KXM_TUI_MARKS = Object.freeze({
+var KXMD_TUI_MARKS = Object.freeze({
   pending: "\u25CB",
   active: "\u25B6",
   waiting: "\u29D7",
@@ -423,7 +423,7 @@ var SGR = Object.freeze({
   warning: "1;33",
   border: "90"
 });
-function createPlainKxmTuiTheme() {
+function createPlainKxmdTuiTheme() {
   const passthrough = (text) => text;
   return {
     colored: false,
@@ -442,8 +442,8 @@ function createPlainKxmTuiTheme() {
     panelBg: passthrough
   };
 }
-function createKxmTuiAnsiTheme(color) {
-  if (!color) return createPlainKxmTuiTheme();
+function createKxmdTuiAnsiTheme(color) {
+  if (!color) return createPlainKxmdTuiTheme();
   const fg = (token, text) => `\x1B[${SGR[token]}m${text}\x1B[0m`;
   return {
     colored: true,
@@ -462,11 +462,11 @@ function createKxmTuiAnsiTheme(color) {
     panelBg: (text) => `\x1B[48;5;236m${text}\x1B[0m`
   };
 }
-function createDefaultKxmTuiTheme(env = process.env) {
-  return createKxmTuiAnsiTheme(!(env.NO_COLOR || env.KXM_TUI_NO_COLOR));
+function createDefaultKxmdTuiTheme(env = process.env) {
+  return createKxmdTuiAnsiTheme(!(env.NO_COLOR || env.KXMD_TUI_NO_COLOR));
 }
-function createKxmTuiThemeFromPi(theme, colored = true) {
-  if (!colored) return createPlainKxmTuiTheme();
+function createKxmdTuiThemeFromPi(theme, colored = true) {
+  if (!colored) return createPlainKxmdTuiTheme();
   const fg = (token, text) => theme.fg(token === "dim" ? "muted" : token, text);
   return {
     colored: true,
@@ -488,7 +488,7 @@ function createKxmTuiThemeFromPi(theme, colored = true) {
 
 // packages/core/tui/src/tui/panel.ts
 var PANE_KEYS = /* @__PURE__ */ new Set(["j", "k", "h", "l"]);
-function initialKxmTuiPanelState(sections) {
+function initialKxmdTuiPanelState(sections) {
   return {
     pane: "sections",
     mode: "browse",
@@ -524,7 +524,7 @@ function currentSection(sections, state) {
 function currentField(sections, state) {
   return currentSection(sections, state)?.fields[state.fieldIndex];
 }
-function reconcileKxmTuiPanelState(state, sections) {
+function reconcileKxmdTuiPanelState(state, sections) {
   const sectionIndex = Math.min(state.sectionIndex, Math.max(0, sections.length - 1));
   const fields = sections[sectionIndex]?.fields ?? [];
   let fieldIndex = Math.min(state.fieldIndex, Math.max(0, fields.length - 1));
@@ -543,8 +543,8 @@ function reconcileKxmTuiPanelState(state, sections) {
 function focusedFieldIsEditable(sections, state) {
   return fieldIsEditable(currentField(sections, state));
 }
-function reduceKxmTuiInput(state, sections, input) {
-  return reduceDecoded(state, sections, decodeKxmTuiInput(input));
+function reduceKxmdTuiInput(state, sections, input) {
+  return reduceDecoded(state, sections, decodeKxmdTuiInput(input));
 }
 function invokeEffect(state, section, field, action, value) {
   const invocation = {
@@ -618,7 +618,7 @@ function enterField(state, section, field) {
     if (next.status === "blocked") {
       return { state, effects: [{ type: "notice", message: next.statusText ?? `${next.label} is unavailable` }] };
     }
-    return invokeEffect(state, section, field, next.action ?? KXM_TUI_SET_ACTION, next.id);
+    return invokeEffect(state, section, field, next.action ?? KXMD_TUI_SET_ACTION, next.id);
   }
   if (field.kind !== "text") return { state, effects: [] };
   return { state: { ...state, mode: "edit", draft: field.value ?? "", caret: (field.value ?? "").length }, effects: [] };
@@ -628,7 +628,7 @@ function reduceDecoded(state, sections, decoded) {
   const field = currentField(sections, state);
   if (decoded.kind === "ctrlC") {
     if (field?.busy && section) {
-      return invokeEffect(state, section, field, KXM_TUI_ABORT_ACTION);
+      return invokeEffect(state, section, field, KXMD_TUI_ABORT_ACTION);
     }
     return { state, effects: [{ type: "quit" }] };
   }
@@ -648,7 +648,7 @@ function reduceEdit(state, section, field, decoded) {
     case "enter": {
       const value = normalizeInputText(state.draft).trim();
       if (!value) return { state: { ...state, mode: "browse", draft: "", caret: 0 }, effects: [] };
-      const step = invokeEffect(state, section, field, KXM_TUI_SET_ACTION, value);
+      const step = invokeEffect(state, section, field, KXMD_TUI_SET_ACTION, value);
       return { state: { ...step.state, mode: "browse", draft: "", caret: 0 }, effects: step.effects };
     }
     case "backspace": {
@@ -701,12 +701,12 @@ function reduceChoices(state, section, field, decoded) {
       if (choice.status === "blocked") {
         return { state, effects: [{ type: "notice", message: choice.statusText ?? `${choice.label} is unavailable` }] };
       }
-      const clearing = (choice.action ?? KXM_TUI_SET_ACTION) === KXM_TUI_CLEAR_ACTION;
+      const clearing = (choice.action ?? KXMD_TUI_SET_ACTION) === KXMD_TUI_CLEAR_ACTION;
       const step = invokeEffect(
         state,
         section,
         field,
-        choice.action ?? KXM_TUI_SET_ACTION,
+        choice.action ?? KXMD_TUI_SET_ACTION,
         clearing ? void 0 : choice.id
       );
       return { state: { ...step.state, mode: "browse", filter: "", filtering: false }, effects: step.effects };
@@ -736,7 +736,7 @@ function reduceBrowse(state, sections, section, field, decoded) {
     const action = field?.actions?.find((candidate) => candidate.key === key);
     if (action && field) return invokeEffect(state, section, field, action.action);
     if ((key === "x" || key === "d") && field && field.value !== void 0 && field.kind !== "info") {
-      return invokeEffect(state, section, field, KXM_TUI_CLEAR_ACTION);
+      return invokeEffect(state, section, field, KXMD_TUI_CLEAR_ACTION);
     }
     if (PANE_KEYS.has(key)) {
       if (key === "h") return { state: { ...state, pane: "sections" }, effects: [] };
@@ -783,17 +783,17 @@ var SPLIT_MIN_WIDTH = 76;
 function statusMark(status, theme, fallback) {
   switch (status) {
     case "ready":
-      return theme.fg("success", KXM_TUI_MARKS.ready);
+      return theme.fg("success", KXMD_TUI_MARKS.ready);
     case "available":
-      return theme.fg("accent", KXM_TUI_MARKS.available);
+      return theme.fg("accent", KXMD_TUI_MARKS.available);
     case "blocked":
-      return theme.fg("error", KXM_TUI_MARKS.blocked);
+      return theme.fg("error", KXMD_TUI_MARKS.blocked);
     default:
       return theme.dim(fallback);
   }
 }
 function cursorMark(active, theme) {
-  return active ? theme.cursor(KXM_TUI_MARKS.cursor) : KXM_TUI_MARKS.blankCursor;
+  return active ? theme.cursor(KXMD_TUI_MARKS.cursor) : KXMD_TUI_MARKS.blankCursor;
 }
 function paneSplit(width) {
   const third = Math.max(MIN_PANE_WIDTH, Math.floor(width * SECTION_PANE_RATIO));
@@ -828,7 +828,7 @@ function choiceRows(field, state, theme, width) {
     return lines;
   }
   let position = -1;
-  for (const group of groupedKxmTuiChoices(field)) {
+  for (const group of groupedKxmdTuiChoices(field)) {
     const filtered = shown.filter((choice) => (choice.group ?? "") === group.group);
     if (filtered.length === 0) continue;
     if (group.group) lines.push(fitText(`   ${theme.key(group.group.toUpperCase())}`, width));
@@ -837,7 +837,7 @@ function choiceRows(field, state, theme, width) {
       lines.push(
         fitText(
           alignRight(
-            `${cursorMark(position === state.choiceIndex, theme)} ${statusMark(choice.status, theme, KXM_TUI_MARKS.pending)} ${choice.label}`,
+            `${cursorMark(position === state.choiceIndex, theme)} ${statusMark(choice.status, theme, KXMD_TUI_MARKS.pending)} ${choice.label}`,
             choiceSuffix(choice),
             width
           ),
@@ -850,10 +850,10 @@ function choiceRows(field, state, theme, width) {
 }
 var STEP_MARKS = {
   pending: "\xB7",
-  satisfied: KXM_TUI_MARKS.passed,
-  running: KXM_TUI_MARKS.active,
-  done: KXM_TUI_MARKS.passed,
-  failed: KXM_TUI_MARKS.failed
+  satisfied: KXMD_TUI_MARKS.passed,
+  running: KXMD_TUI_MARKS.active,
+  done: KXMD_TUI_MARKS.passed,
+  failed: KXMD_TUI_MARKS.failed
 };
 function stepColor(state, theme) {
   switch (state) {
@@ -914,7 +914,7 @@ function fieldRows(section, state, theme, width, nowMs) {
       return;
     }
     const pending = fieldIsPending(state, section, field);
-    const mark = statusMark(field.status, theme, pending ? "\u25CC" : KXM_TUI_MARKS.pending);
+    const mark = statusMark(field.status, theme, pending ? "\u25CC" : KXMD_TUI_MARKS.pending);
     const value = pending && field.value === void 0 ? theme.dim("saving\u2026") : field.value;
     const shown = value ?? theme.dim(field.placeholder ?? "not set");
     const age = field.updatedAt ? theme.dim(` (${formatAge(field.updatedAt, nowMs)})`) : "";
@@ -964,7 +964,7 @@ function twoPaneLines(sections, state, theme, width, nowMs) {
   }
   return rows;
 }
-function renderKxmTuiPanel(sections, state, theme, options, width = 120) {
+function renderKxmdTuiPanel(sections, state, theme, options, width = 120) {
   const nowMs = options.nowMs ?? Date.now();
   const title = `${theme.cursor(options.title)}${options.breadcrumb ? `  ${theme.dim(options.breadcrumb)}` : ""}`;
   const header = [fitText(title, width)];
@@ -976,14 +976,14 @@ function renderKxmTuiPanel(sections, state, theme, options, width = 120) {
   const footer = options.footer ? [fitText(theme.dim(options.footer), width)] : [];
   return [...header, ...body, ...footer];
 }
-function renderKxmTuiPanelText(sections, state, options, width = 120) {
-  return `${renderKxmTuiPanel(sections, state, createPlainKxmTuiTheme(), options, width).map((line) => stripTerminalSequences(line)).join("\n")}
+function renderKxmdTuiPanelText(sections, state, options, width = 120) {
+  return `${renderKxmdTuiPanel(sections, state, createPlainKxmdTuiTheme(), options, width).map((line) => stripTerminalSequences(line)).join("\n")}
 `;
 }
 
 // packages/core/tui/src/tui/panelComponent.ts
 import { Box, HStack, ScrollView, Text, TruncatedText, VStack, Key, matchesKey } from "@earendil-works/pi-tui";
-var KXM_TUI_PANEL_HELP = Object.freeze([
+var KXMD_TUI_PANEL_HELP = Object.freeze([
   "\u2191\u2193 move \xB7 \u2190\u2192 or Tab panes \xB7 PgUp/PgDn section \xB7 enter edit or open list",
   "type to filter a list \xB7 x clears a value \xB7 esc backs out \xB7 q quit \xB7 h help"
 ]);
@@ -996,7 +996,7 @@ function rowsComponent() {
   };
   return { stack, scroll, fill };
 }
-var KxmTuiPanelComponent = class {
+var KxmdTuiPanelComponent = class {
   root = new VStack([], { gap: 0 });
   options;
   body = rowsComponent();
@@ -1007,7 +1007,7 @@ var KxmTuiPanelComponent = class {
   constructor(options) {
     this.options = options;
     this.sections = options.registry.getSections();
-    this.state = initialKxmTuiPanelState(this.sections);
+    this.state = initialKxmdTuiPanelState(this.sections);
     this.unsubscribe = options.registry.subscribe(() => this.refresh());
     this.rebuild();
   }
@@ -1035,7 +1035,7 @@ var KxmTuiPanelComponent = class {
   refresh() {
     const next = this.options.registry.getSections();
     this.sections = next;
-    this.state = reconcileKxmTuiPanelState(this.state, next);
+    this.state = reconcileKxmdTuiPanelState(this.state, next);
     this.rebuild();
     this.options.requestRender();
   }
@@ -1050,7 +1050,7 @@ var KxmTuiPanelComponent = class {
       this.options.requestRender();
       return;
     }
-    const step = reduceKxmTuiInput(this.state, this.sections, data);
+    const step = reduceKxmdTuiInput(this.state, this.sections, data);
     this.state = step.state;
     for (const effect of step.effects) this.run(effect);
     this.rebuild();
@@ -1098,10 +1098,10 @@ var KxmTuiPanelComponent = class {
       }
     ], { gap: 2 }));
     this.body.fill(
-      renderKxmTuiPanel(this.sections, this.state, theme, {
+      renderKxmdTuiPanel(this.sections, this.state, theme, {
         title: this.options.title,
         ...this.options.breadcrumb ? { breadcrumb: this.options.breadcrumb } : {},
-        helpLines: this.options.helpLines ?? KXM_TUI_PANEL_HELP,
+        helpLines: this.options.helpLines ?? KXMD_TUI_PANEL_HELP,
         footer: this.footer()
       }, width)
     );
@@ -1125,8 +1125,8 @@ var KxmTuiPanelComponent = class {
     this.unsubscribe = () => void 0;
   }
 };
-function createKxmTuiPanelComponent(options) {
-  return new KxmTuiPanelComponent(options);
+function createKxmdTuiPanelComponent(options) {
+  return new KxmdTuiPanelComponent(options);
 }
 
 // packages/core/tui/src/tui/optimizer.ts
@@ -1146,7 +1146,7 @@ function evaluatePlanOptimizations(tasks) {
           id: `opt_fanout_${stageId}`,
           category: "concurrency",
           title: `Parallelize ${independent.length} tasks in stage "${stageId}"`,
-          description: `Tasks [${independent.map((t) => t.id).join(", ")}] have zero mutual dependencies and can execute concurrently via kxm_fanout.`,
+          description: `Tasks [${independent.map((t) => t.id).join(", ")}] have zero mutual dependencies and can execute concurrently via kxmd_fanout.`,
           targetTaskIds: independent.map((t) => t.id),
           projectedTimeSavingsSeconds: Math.round(independent.length * 15),
           projectedCostSavingsPercent: 0,
@@ -1237,7 +1237,7 @@ function renderWorkflowHistoryMarkdown(runId, events) {
   const totalSpend = events.reduce((acc, ev) => acc + (ev.costUsd ?? 0), 0);
   const passedCount = events.filter((ev) => ev.status === "passed").length;
   const failedCount = events.filter((ev) => ev.status === "failed").length;
-  let mdContent = `# KXM Workflow Retrospective: ${runId}
+  let mdContent = `# KXMD Workflow Retrospective: ${runId}
 
 `;
   mdContent += `**Total Events:** ${events.length} (Passed: ${passedCount}, Failed: ${failedCount})
@@ -1277,7 +1277,7 @@ function renderWorkflowHistoryMarkdown(runId, events) {
 }
 function formatWorkflowHistoryJsonl(runId, events) {
   return events.map((ev) => JSON.stringify({
-    schema: "kxm.workflow-history-event.v1",
+    schema: "kxmd.workflow-history-event.v1",
     runId,
     ...ev
   })).join("\n") + "\n";
@@ -1393,16 +1393,16 @@ function filterModelOptions(models, query, providerFilter) {
 
 // packages/core/tui/src/services/registry.ts
 function describe(error) {
-  if (error instanceof Error && error.message) return error.message.split(/\r?\n/u)[0].slice(0, KXM_TUI_LIMITS.detailMax);
-  return String(error).split(/\r?\n/u)[0].slice(0, KXM_TUI_LIMITS.detailMax);
+  if (error instanceof Error && error.message) return error.message.split(/\r?\n/u)[0].slice(0, KXMD_TUI_LIMITS.detailMax);
+  return String(error).split(/\r?\n/u)[0].slice(0, KXMD_TUI_LIMITS.detailMax);
 }
 function normalizeSource(source) {
-  if (!/^[A-Za-z0-9@][A-Za-z0-9@/._:-]*$/u.test(source) || source.length > KXM_TUI_LIMITS.sourceMax) {
-    throw new Error(`invalid kxm tui surface source: ${source.slice(0, 64)}`);
+  if (!/^[A-Za-z0-9@][A-Za-z0-9@/._:-]*$/u.test(source) || source.length > KXMD_TUI_LIMITS.sourceMax) {
+    throw new Error(`invalid kxmd tui surface source: ${source.slice(0, 64)}`);
   }
   return source;
 }
-function createKxmTuiRegistry(options = {}) {
+function createKxmdTuiRegistry(options = {}) {
   const contributions = /* @__PURE__ */ new Map();
   const notices = /* @__PURE__ */ new Map();
   const listeners = /* @__PURE__ */ new Set();
@@ -1436,7 +1436,7 @@ function createKxmTuiRegistry(options = {}) {
     let sections;
     try {
       const raw = contribution.listSections();
-      const ownerIssues = validateKxmTuiSurface(raw);
+      const ownerIssues = validateKxmdTuiSurface(raw);
       if (ownerIssues.length > 0) {
         issues.set(source, ownerIssues);
         sections = raw.filter((section) => Boolean(section) && typeof section === "object").map((section) => ({
@@ -1465,7 +1465,7 @@ function createKxmTuiRegistry(options = {}) {
   }
   return {
     register(contribution) {
-      if (disposed) throw new Error("kxm tui registry is disposed");
+      if (disposed) throw new Error("kxmd tui registry is disposed");
       const source = normalizeSource(contribution.source);
       notices.delete(source);
       published.delete(source);
@@ -1487,7 +1487,7 @@ function createKxmTuiRegistry(options = {}) {
       return [...issues.values()].flat();
     },
     async invoke(invocation) {
-      if (disposed) return { ok: false, message: "kxm tui registry is disposed" };
+      if (disposed) return { ok: false, message: "kxmd tui registry is disposed" };
       const contribution = contributions.get(invocation.source);
       if (!contribution) {
         emit({ reason: "refused", source: invocation.source, message: "unknown owner" });
@@ -1550,17 +1550,17 @@ function createKxmTuiRegistry(options = {}) {
     }
   };
 }
-function checkedKxmTuiSections(sections) {
-  return assertKxmTuiSurface(sections);
+function checkedKxmdTuiSections(sections) {
+  return assertKxmdTuiSurface(sections);
 }
 
 // packages/core/tui/src/adapters/terminal.ts
 import { ProcessTerminal, TuiAltScreen, stripTerminalSequences as stripTerminalSequences2 } from "@earendil-works/pi-tui";
-function renderKxmTuiPanelFrame(input) {
-  const theme = input.theme ?? createPlainKxmTuiTheme();
-  const lines = renderKxmTuiPanel(
+function renderKxmdTuiPanelFrame(input) {
+  const theme = input.theme ?? createPlainKxmdTuiTheme();
+  const lines = renderKxmdTuiPanel(
     input.registry.getSections(),
-    initialKxmTuiPanelState(input.registry.getSections()),
+    initialKxmdTuiPanelState(input.registry.getSections()),
     theme,
     { title: input.title, footer: input.footer ?? "non-interactive frame", nowMs: input.nowMs ?? Date.now() },
     input.width ?? 100
@@ -1568,11 +1568,11 @@ function renderKxmTuiPanelFrame(input) {
   return `${lines.map((line) => stripTerminalSequences2(line)).join("\n")}
 `;
 }
-async function runKxmTuiPanel(input) {
-  const theme = input.theme ?? createDefaultKxmTuiTheme();
+async function runKxmdTuiPanel(input) {
+  const theme = input.theme ?? createDefaultKxmdTuiTheme();
   const tty = input.isTty ?? Boolean(process.stdin.isTTY && process.stdout.isTTY);
   if (!tty) {
-    input.stdout(renderKxmTuiPanelFrame({
+    input.stdout(renderKxmdTuiPanelFrame({
       registry: input.registry,
       title: input.title,
       theme,
@@ -1598,7 +1598,7 @@ async function runKxmTuiPanel(input) {
     tui.stop();
     finished();
   };
-  const panel = new KxmTuiPanelComponent({
+  const panel = new KxmdTuiPanelComponent({
     registry: input.registry,
     theme,
     title: input.title,
@@ -1619,18 +1619,18 @@ async function runKxmTuiPanel(input) {
 }
 
 // packages/core/tui/src/adapters/omp.ts
-function resolveKxmTheme(theme) {
+function resolveKxmdTheme(theme) {
   if ("headerBg" in theme && typeof theme.headerBg === "function") {
     return theme;
   }
-  return createKxmTuiThemeFromPi(theme);
+  return createKxmdTuiThemeFromPi(theme);
 }
-function createKxmTuiOmpOverlay(options) {
+function createKxmdTuiOmpOverlay(options) {
   let closed = false;
   let mode = options.initialMode ?? "expanded";
   let autoDispatch = Boolean(options.autoDispatch);
-  const theme = resolveKxmTheme(options.theme);
-  const panel = new KxmTuiPanelComponent({
+  const theme = resolveKxmdTheme(options.theme);
+  const panel = new KxmdTuiPanelComponent({
     registry: options.registry,
     theme,
     title: options.title,
@@ -1651,7 +1651,7 @@ function createKxmTuiOmpOverlay(options) {
     const goalText = options.goal ? `Goal: ${options.goal}` : options.title;
     const modeBadge = autoDispatch ? theme.accent("[AUTO: ON]") : theme.dim("[STEP MODE]");
     const hint = theme.dim("[Ctrl+O to Expand]");
-    const content = ` [KXM] ${goalText} \u2500\u2500 ${modeBadge} \u2500\u2500 ${hint}`;
+    const content = ` [KXMD] ${goalText} \u2500\u2500 ${modeBadge} \u2500\u2500 ${hint}`;
     const pad = Math.max(0, width - content.length);
     return [content + " ".repeat(pad)];
   }
@@ -1729,20 +1729,20 @@ function createKxmTuiOmpOverlay(options) {
 }
 
 // packages/core/tui/src/adapters/pi.ts
-var createKxmTuiPiOverlay = createKxmTuiOmpOverlay;
+var createKxmdTuiPiOverlay = createKxmdTuiOmpOverlay;
 function renderPiWorkflowWidget(options) {
   const filled = Math.min(10, Math.max(0, Math.round(options.progressPercent / 100 * 10)));
   const bar = `[${"\u2588".repeat(filled)}${"\u2591".repeat(10 - filled)}] ${options.progressPercent}%`;
   const mode = options.autoDispatch ? "AUTO" : "STEP";
-  const line1 = `[KXM] Goal: ${options.goal} \u2500\u2500 Stage: ${options.stage} (${bar}) [${mode}]`;
-  const line2 = options.activeTask ? `  Active: ${options.activeTask}` : `  Waiting for next dispatch (use /kxm progress)`;
+  const line1 = `[KXMD] Goal: ${options.goal} \u2500\u2500 Stage: ${options.stage} (${bar}) [${mode}]`;
+  const line2 = options.activeTask ? `  Active: ${options.activeTask}` : `  Waiting for next dispatch (use /kxmd progress)`;
   return [line1, line2];
 }
-function createKxmTuiPiPanel(options) {
+function createKxmdTuiPiPanel(options) {
   let closed = false;
-  const panel = new KxmTuiPanelComponent({
+  const panel = new KxmdTuiPanelComponent({
     registry: options.registry,
-    theme: createKxmTuiThemeFromPi(options.theme),
+    theme: createKxmdTuiThemeFromPi(options.theme),
     title: options.title,
     ...options.breadcrumb === void 0 ? {} : { breadcrumb: options.breadcrumb },
     ...options.helpLines === void 0 ? {} : { helpLines: options.helpLines },
@@ -1775,12 +1775,12 @@ function formatClaudeTaskHud(options, compact = false) {
   const attemptTag = options.attempt && options.attempt > 1 ? ` (Attempt ${options.attempt}/${options.maxAttempts ?? 3})` : "";
   const timeTag = options.elapsedSeconds !== void 0 ? ` \u23F1 ${options.elapsedSeconds}s` : "";
   if (compact) {
-    return `[KXM ${modeTag}] ${options.goal} \u2500\u2500 Stage ${options.stageIndex}/${options.totalStages} ${bar}${attemptTag}${timeTag}`;
+    return `[KXMD ${modeTag}] ${options.goal} \u2500\u2500 Stage ${options.stageIndex}/${options.totalStages} ${bar}${attemptTag}${timeTag}`;
   }
   const activeTask = options.activeTaskTitle ? `
 \u2502  Active Task: ${options.activeTaskTitle}${attemptTag} [${options.activeRole ?? "agent"} (${options.activeModel ?? "default"})]` : "";
   return [
-    `\u250C\u2500\u2500 KXM TASK HUD \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510`,
+    `\u250C\u2500\u2500 KXMD TASK HUD \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510`,
     `\u2502  Goal: ${options.goal}`,
     `\u2502  Stage ${options.stageIndex}/${options.totalStages}: ${options.stageName}  \u2502 Progress: ${bar}${timeTag} \u2502 Mode: ${modeTag}${activeTask}`,
     `\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518`
@@ -1788,7 +1788,7 @@ function formatClaudeTaskHud(options, compact = false) {
 }
 function formatClaudeUpcomingQueue(tasks) {
   if (tasks.length === 0) return "No upcoming tasks in queue.";
-  const lines = ["### KXM Upcoming Task Queue:"];
+  const lines = ["### KXMD Upcoming Task Queue:"];
   for (let i = 0; i < tasks.length; i++) {
     const t = tasks[i];
     const deps = t.dependencies.length > 0 ? ` (Requires: ${t.dependencies.join(", ")})` : " (Ready)";
@@ -1802,7 +1802,7 @@ function formatClaudeOptimizerReport(result) {
     return "Plan Optimizer: No pending optimization proposals.";
   }
   const lines = [
-    `### KXM Plan Optimizer Proposals:`,
+    `### KXMD Plan Optimizer Proposals:`,
     `Total Projected Savings: -${result.totalProjectedTimeSavingsSeconds}s execution time, -${result.totalProjectedCostSavingsPercent}% token cost`,
     ""
   ];
@@ -1846,36 +1846,36 @@ function exportWorkflowHistory(runId, events, destinationDir) {
   return { mdPath, jsonlPath };
 }
 export {
-  KXM_TUI_ABORT_ACTION,
-  KXM_TUI_CLEAR_ACTION,
-  KXM_TUI_CONTRACT_SCHEMA,
-  KXM_TUI_ELLIPSIS,
-  KXM_TUI_FIELD_KINDS,
-  KXM_TUI_INPUT_MAX_LENGTH,
-  KXM_TUI_LIMITS,
-  KXM_TUI_MARKS,
-  KXM_TUI_NOTICE_LEVELS,
-  KXM_TUI_PANEL_HELP,
-  KXM_TUI_SET_ACTION,
-  KXM_TUI_STATUSES,
-  KXM_TUI_STEP_STATES,
-  KxmTuiPanelComponent,
+  KXMD_TUI_ABORT_ACTION,
+  KXMD_TUI_CLEAR_ACTION,
+  KXMD_TUI_CONTRACT_SCHEMA,
+  KXMD_TUI_ELLIPSIS,
+  KXMD_TUI_FIELD_KINDS,
+  KXMD_TUI_INPUT_MAX_LENGTH,
+  KXMD_TUI_LIMITS,
+  KXMD_TUI_MARKS,
+  KXMD_TUI_NOTICE_LEVELS,
+  KXMD_TUI_PANEL_HELP,
+  KXMD_TUI_SET_ACTION,
+  KXMD_TUI_STATUSES,
+  KXMD_TUI_STEP_STATES,
+  KxmdTuiPanelComponent,
   alignRight,
   applyPlanOptimizations,
-  assertKxmTuiSurface,
-  checkedKxmTuiSections,
-  createDefaultKxmTuiTheme,
-  createKxmTuiAnsiTheme,
-  createKxmTuiOmpOverlay,
-  createKxmTuiPanelComponent,
-  createKxmTuiPiOverlay,
-  createKxmTuiPiPanel,
-  createKxmTuiRegistry,
-  createKxmTuiThemeFromPi,
-  createPlainKxmTuiTheme,
+  assertKxmdTuiSurface,
+  checkedKxmdTuiSections,
+  createDefaultKxmdTuiTheme,
+  createKxmdTuiAnsiTheme,
+  createKxmdTuiOmpOverlay,
+  createKxmdTuiPanelComponent,
+  createKxmdTuiPiOverlay,
+  createKxmdTuiPiPanel,
+  createKxmdTuiRegistry,
+  createKxmdTuiThemeFromPi,
+  createPlainKxmdTuiTheme,
   currentField,
   currentSection,
-  decodeKxmTuiInput,
+  decodeKxmdTuiInput,
   deleteBackward,
   evaluatePlanOptimizations,
   evaluateRoleBudget,
@@ -1893,8 +1893,8 @@ export {
   formatClaudeUpcomingQueue,
   formatClaudeWorkflowHistory,
   formatWorkflowHistoryJsonl,
-  groupedKxmTuiChoices,
-  initialKxmTuiPanelState,
+  groupedKxmdTuiChoices,
+  initialKxmdTuiPanelState,
   insertAt,
   isControlInput,
   isSelectableField,
@@ -1902,16 +1902,16 @@ export {
   padRight,
   pendingKey,
   progressBar,
-  reconcileKxmTuiPanelState,
-  reduceKxmTuiInput,
-  renderKxmTuiPanel,
-  renderKxmTuiPanelFrame,
-  renderKxmTuiPanelText,
+  reconcileKxmdTuiPanelState,
+  reduceKxmdTuiInput,
+  renderKxmdTuiPanel,
+  renderKxmdTuiPanelFrame,
+  renderKxmdTuiPanelText,
   renderPiWorkflowWidget,
   renderWorkflowHistoryMarkdown,
   reorderQueuedTasks,
-  runKxmTuiPanel,
-  validateKxmTuiSurface,
+  runKxmdTuiPanel,
+  validateKxmdTuiSurface,
   visibleChoices,
   wrapPlain
 };

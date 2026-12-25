@@ -63,11 +63,11 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: main
-          path: .kxm-release-tools
+          path: .kxmd-release-tools
           fetch-depth: 1
           sparse-checkout: |
-            scripts/kxm-bump-version.mjs
-            scripts/kxm-release-github.mjs
+            scripts/kxmd-bump-version.mjs
+            scripts/kxmd-release-github.mjs
 
       - name: Use Node.js 22.19.0
         uses: actions/setup-node@v7
@@ -91,27 +91,27 @@ jobs:
         run: |
           set -euo pipefail
           version="${TAG#v}"
-          node .kxm-release-tools/scripts/kxm-bump-version.mjs "$version"
+          node .kxmd-release-tools/scripts/kxmd-bump-version.mjs "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "KXM_ASSET=kxm-${version}.tgz" >> "$GITHUB_ENV"
+          echo "KXMD_ASSET=kxmd-${version}.tgz" >> "$GITHUB_ENV"
 
       - name: Test with coverage, type-check, and inspect package
         run: npm run validate:ci
 
-      - name: Pack kxm-<v>.tgz
+      - name: Pack kxmd-<v>.tgz
         env:
           VERSION: ${{ steps.pkg.outputs.version }}
         run: |
           set -euo pipefail
           npm pack --pack-destination "$RUNNER_TEMP"
-          mv "$RUNNER_TEMP/kontextmind-kxm-${VERSION}.tgz" "$RUNNER_TEMP/${KXM_ASSET}"
-          digest=$(node -e "const fs=require('fs');const c=require('crypto');process.stdout.write(c.createHash('sha256').update(fs.readFileSync(process.argv[1])).digest('hex'))" "$RUNNER_TEMP/${KXM_ASSET}")
-          echo "KXM_ASSET_PATH=$RUNNER_TEMP/${KXM_ASSET}" >> "$GITHUB_ENV"
-          echo "KXM_ASSET_SHA256=$digest" >> "$GITHUB_ENV"
+          mv "$RUNNER_TEMP/kontextmind-kxmd-${VERSION}.tgz" "$RUNNER_TEMP/${KXMD_ASSET}"
+          digest=$(node -e "const fs=require('fs');const c=require('crypto');process.stdout.write(c.createHash('sha256').update(fs.readFileSync(process.argv[1])).digest('hex'))" "$RUNNER_TEMP/${KXMD_ASSET}")
+          echo "KXMD_ASSET_PATH=$RUNNER_TEMP/${KXMD_ASSET}" >> "$GITHUB_ENV"
+          echo "KXMD_ASSET_SHA256=$digest" >> "$GITHUB_ENV"
           {
             echo "### Release asset"
             echo ""
-            echo "- name: \`${KXM_ASSET}\`"
+            echo "- name: \`${KXMD_ASSET}\`"
             echo "- sha256: \`${digest}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -133,7 +133,7 @@ jobs:
             headers: {
               Authorization: `Bearer ${token}`,
               Accept: "application/vnd.github+json",
-              "User-Agent": "kxm-release",
+              "User-Agent": "kxmd-release",
             },
           });
           if (response.status === 404) {
@@ -154,8 +154,8 @@ jobs:
         if: steps.existing.outputs.published != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          KXM_RELEASE_TAG: ${{ steps.tag.outputs.tag }}
-        run: node .kxm-release-tools/scripts/kxm-release-github.mjs
+          KXMD_RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+        run: node .kxmd-release-tools/scripts/kxmd-release-github.mjs
 
       - name: Publish draft release
         if: steps.existing.outputs.published != 'true'
@@ -173,7 +173,7 @@ jobs:
             Authorization: `Bearer ${token}`,
             Accept: "application/vnd.github+json",
             "Content-Type": "application/json",
-            "User-Agent": "kxm-release",
+            "User-Agent": "kxmd-release",
           };
           async function releaseForTag() {
             const lookup = await fetch(`https://api.github.com/repos/${repo}/releases/tags/${tag}`, { headers });
@@ -226,11 +226,11 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: main
-          path: .kxm-release-tools
+          path: .kxmd-release-tools
           fetch-depth: 1
           sparse-checkout: |
-            scripts/kxm-bump-version.mjs
-            scripts/kxm-publish-npm.mjs
+            scripts/kxmd-bump-version.mjs
+            scripts/kxmd-publish-npm.mjs
 
       - name: Use Node.js 22.19.0
         uses: actions/setup-node@v7
@@ -246,9 +246,9 @@ jobs:
         run: |
           set -euo pipefail
           version="${TAG#v}"
-          node .kxm-release-tools/scripts/kxm-bump-version.mjs "$version"
+          node .kxmd-release-tools/scripts/kxmd-bump-version.mjs "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "KXM_ASSET=kxm-${version}.tgz" >> "$GITHUB_ENV"
+          echo "KXMD_ASSET=kxmd-${version}.tgz" >> "$GITHUB_ENV"
 
       - name: Skip if this version is already on npm
         id: published
@@ -260,7 +260,7 @@ jobs:
           import { appendFileSync } from "node:fs";
           const version = process.env.VERSION;
           const output = process.env.GITHUB_OUTPUT;
-          const url = `https://registry.npmjs.org/@kontextmind%2fkxm/${encodeURIComponent(version)}`;
+          const url = `https://registry.npmjs.org/@kontextmind%2fkxmd/${encodeURIComponent(version)}`;
           let response;
           try {
             response = await fetch(url, { headers: { Accept: "application/json" } });
@@ -269,10 +269,10 @@ jobs:
           }
           if (response.status === 200) {
             appendFileSync(output, "already=true\n");
-            console.log(`@kontextmind/kxm@${version} is already published; skipping duplicate publish`);
+            console.log(`@kontextmind/kxmd@${version} is already published; skipping duplicate publish`);
           } else if (response.status === 404) {
             appendFileSync(output, "already=false\n");
-            console.log(`@kontextmind/kxm@${version} is not published yet`);
+            console.log(`@kontextmind/kxmd@${version} is not published yet`);
           } else {
             throw new Error(`npm registry lookup failed: HTTP ${response.status}`);
           }
@@ -282,12 +282,12 @@ jobs:
         if: steps.published.outputs.already != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          KXM_RELEASE_TAG: ${{ needs.release.outputs.tag }}
+          KXMD_RELEASE_TAG: ${{ needs.release.outputs.tag }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: node .kxm-release-tools/scripts/kxm-publish-npm.mjs
+        run: node .kxmd-release-tools/scripts/kxmd-publish-npm.mjs
 
       - name: Report idempotent npm publish
         if: steps.published.outputs.already == 'true'
         env:
           VERSION: ${{ steps.pkg.outputs.version }}
-        run: echo "npm publish already completed for @kontextmind/kxm@${VERSION}"
+        run: echo "npm publish already completed for @kontextmind/kxmd@${VERSION}"

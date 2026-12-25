@@ -1,16 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { canonicalWorkflowEvidenceKey, workflowWebhookHeaders } from "../plugins/kxm/src/workflow.ts";
+import { canonicalWorkflowEvidenceKey, workflowWebhookHeaders } from "../plugins/kxmd/src/workflow.ts";
 
 const [runId, signalKey, status, summary, ...evidenceArgs] = process.argv.slice(2);
-const serverUrl = process.env.KXM_SERVER_URL?.trim() || "http://127.0.0.1:7331";
-const definitionId = process.env.KXM_WORKFLOW_ID?.trim();
-const secret = process.env.KXM_WORKFLOW_SIGNAL_SECRET?.trim();
+const serverUrl = process.env.KXMD_SERVER_URL?.trim() || "http://127.0.0.1:7331";
+const definitionId = process.env.KXMD_WORKFLOW_ID?.trim();
+const secret = process.env.KXMD_WORKFLOW_SIGNAL_SECRET?.trim();
 
 if (!runId || !signalKey || !status || !summary || !definitionId || !secret) {
   console.error([
     "Usage: workflow-signal <runId> <signalKey> <passed|warning|failed> <summary> [<required-key>=<evidence> ...]",
-    "Required environment: KXM_WORKFLOW_ID, KXM_WORKFLOW_SIGNAL_SECRET",
-    "Optional environment: KXM_SERVER_URL, KXM_SIGNAL_DELIVERY_ID",
+    "Required environment: KXMD_WORKFLOW_ID, KXMD_WORKFLOW_SIGNAL_SECRET",
+    "Optional environment: KXMD_SERVER_URL, KXMD_SIGNAL_DELIVERY_ID",
   ].join("\n"));
   process.exitCode = 2;
 } else if (status !== "passed" && status !== "warning" && status !== "failed") {
@@ -31,7 +31,7 @@ if (!runId || !signalKey || !status || !summary || !definitionId || !secret) {
   }
   const evidence = Object.fromEntries(evidenceEntries);
   const body = JSON.stringify({ status, summary, evidence });
-  const deliveryId = process.env.KXM_SIGNAL_DELIVERY_ID?.trim() || `example-${randomUUID()}`;
+  const deliveryId = process.env.KXMD_SIGNAL_DELIVERY_ID?.trim() || `example-${randomUUID()}`;
   const endpoint = [
     serverUrl.replace(/\/$/, ""),
     "v1/webhooks",

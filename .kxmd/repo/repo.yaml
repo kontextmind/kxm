@@ -1,0 +1,5 @@
+schema: kxmd.repository.v1
+projectId: prj_kxmd_project
+repositoryId: control
+description: Authoritative project configuration and repository content.
+defaultAccess: write

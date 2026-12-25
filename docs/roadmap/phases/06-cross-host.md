@@ -1,1 +1,1 @@
-../../../plans/kxm-roadmap/phases/06-cross-host.md
+../../../plans/kxmd-roadmap/phases/06-cross-host.md

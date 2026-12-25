@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/template-provenance.schema.json",
-  "title": "KXM managed-template provenance v1",
+  "$id": "https://schemas.kxmd.dev/template-provenance.schema.json",
+  "title": "KXMD managed-template provenance v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "templateId", "templateRevision", "inputs", "files"],
   "properties": {
-    "schema": { "const": "kxm.template-provenance.v1" },
+    "schema": { "const": "kxmd.template-provenance.v1" },
     "templateId": { "const": "builtin-minimal" },
     "templateRevision": { "$ref": "common.schema.json#/$defs/sha256" },
     "inputs": {

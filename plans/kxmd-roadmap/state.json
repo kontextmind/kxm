@@ -1,0 +1,877 @@
+{
+  "schema": "kxmd.roadmap.v1",
+  "updated": "2026-12-24",
+  "goal": "Record the local-first KXMD shape that this checkout can show, and track the active engine, control-plane, onboarding, and trigger-gated phases after the 2026-12-24 task re-evaluation.",
+  "constraints": [
+    "Local offline hubs keep SQLite; hosted multi-workspace hub routes fold into PostgreSQL and Temporal in the Python control plane.",
+    "The docs site binds only a tailnet address and is not published on a public edge.",
+    "A draft plan does not change a phase gate unless the tracker selects the slice.",
+    "No hostname, address, tenant name, email, or secret is written into this state file."
+  ],
+  "contacts": [],
+  "contacts_comment": "The operator fills contacts. Do not invent contacts.",
+  "history": [
+    {
+      "date": "2026-09-27",
+      "line": "P4 opt-in fallback walk records routing.route_switched and continues the attempt."
+    },
+    {
+      "date": "2026-09-28",
+      "line": "P3 tool policy landed (#378, v0.7.169). Cross-host P0 bind unblocked (#348, #375, #376). MG1 is off-repo. CI pause text retired."
+    },
+    {
+      "date": "2026-09-28",
+      "line": "Land follow-up: verify names the failing check, and UNKNOWN merge state is polled until it resolves."
+    },
+    {
+      "date": "2026-09-28",
+      "line": "kxmd supervise stores lane, pull request, CI, and backoff state and resumes it after a restart."
+    },
+    {
+      "date": "2026-10-11",
+      "line": "The kxmd.config.v1 terminal editor now shares one owner-validated surface across the CLI and OMP/Pi."
+    },
+    {
+      "date": "2026-10-11",
+      "line": "loop-dispatch completed: a live writer and both critics settled from verified drives, and the parent improvement report included all three lane attempts."
+    },
+    {
+      "date": "2026-10-11",
+      "line": "MG1 Python control-plane source is checked in without host or guest install changes. OpenAPI and the Studio path inventory come from FastAPI, and PostgreSQL-backed CI is required. Node and SQLite remain authoritative."
+    },
+    {
+      "date": "2026-12-23",
+      "line": "Hybrid product architecture locked: Python owns the top-level unified CLI and platform control plane while the TypeScript and SQLite runtime remains an embedded module. Full Node runtime retirement waves MG3-MG8 are superseded."
+    },
+    {
+      "date": "2026-12-23",
+      "line": "OpenCode selected to replace both OMP and Pi harnesses alongside native Claude and Codex CLIs. Standalone Studio cloud hosting is superseded by consolidating Studio views into the primary web portal."
+    },
+    {
+      "date": "2026-12-24",
+      "line": "Waves 0-4 complete: lockstep 0.7.231 unified CLI, OpenCode 2.6.7, isolated bot microVMs with scoped environments, per-workspace Studio, FTS5 knowledge store with review inbox, cron schedule dispatch, and PR sync checks."
+    },
+    {
+      "date": "2026-12-24",
+      "line": "Engine re-evaluation closed 18 delivered or superseded tasks across omp, py, gf, studio, first-run, and open; replanned 14 remaining tasks into Tracks A-D."
+    }
+  ],
+  "architecture": {
+    "verified": "2026-12-24",
+    "docs": [
+      "docs/architecture/index.md",
+      "docs/architecture/platform.md",
+      "docs/architecture/inventory.md",
+      "docs/architecture/access.md",
+      "docs/architecture/authentication.md",
+      "docs/architecture/agent-path.md",
+      "docs/architecture/hosted-direction.md"
+    ],
+    "drift": [
+      {
+        "claim": "the legacy S3 producer test file is retired in favor of OpenCode one-shot coverage",
+        "page": "docs/roadmap/phases/05-per-tenant-hosting.md",
+        "status": "resolved"
+      },
+      {
+        "claim": "18 open roadmap tasks were already delivered or superseded by hybrid, OpenCode, and portal Studio decisions",
+        "page": "plans/kxmd-roadmap/state.json",
+        "status": "resolved"
+      }
+    ]
+  },
+  "improvements": [
+    "Engine re-evaluation (2026-12-24): closed 18 delivered or superseded tasks and reorganized the 14 remaining tasks into four dependency-ordered tracks (A: core hardening/cost/episodes, B: PG+Temporal control plane, C: onboarding/modes, D: trigger-gated cross-host).",
+    "Derive Runtime episodes and retrospectives directly from run-events.db read-only instead of introducing a fourth SQLite store.",
+    "Enforce maxEstimatedCostUsd from prices.yaml alongside metered cost so budget caps actually halt OpenCode, Codex, and Antigravity runs.",
+    "Scope declarative workflow modes to real portable skills and MCP tool filters intersected with kxmd.role.v2 presets instead of fictional host tool names."
+  ],
+  "phases": [
+    {
+      "id": "loop",
+      "slug": "planner-loop",
+      "title": "Planner loop and lanes",
+      "goal": "The kxmd verbs that let the planner dispatch a writer into a worktree lane and land its branch without just recipes: lane, land, assign, docs, and bounded one-shot steps.",
+      "source": "plans/plan-lane-cli.md",
+      "blockers": [],
+      "questions": [
+        "kxmd assign proof model remains receipt-verified (backlog S11 closed by verified drive receipts)."
+      ],
+      "tasks": [
+        {
+          "id": "loop-lane",
+          "title": "kxmd lane create, list, status, drop, run with --brief and --lane",
+          "status": "done",
+          "evidence": "test/core/cli.test.ts",
+          "planSection": "plans/plan-lane-cli.md#2-target-surface",
+          "template": "feature",
+          "detail": "ready"
+        },
+        {
+          "id": "loop-land",
+          "title": "kxmd land: verify, docs, push, pr, rebase, unblock, merge, release, milestone",
+          "status": "done",
+          "evidence": "test/core/pr-land.test.ts",
+          "planSection": "plans/plan-landing-gates.md#2-target",
+          "template": "feature",
+          "detail": "ready"
+        },
+        {
+          "id": "loop-assign",
+          "title": "kxmd assign over the assignment runner, seven verbs, argv pass-through",
+          "status": "done",
+          "evidence": "test/core/cli.test.ts",
+          "template": "feature",
+          "detail": "scoped"
+        },
+        {
+          "id": "loop-docs",
+          "title": "Tailnet docs site, roadmap generator, and kxmd docs build and serve",
+          "status": "done",
+          "evidence": "plans/kxmd-roadmap/update-dashboard.mjs",
+          "template": "feature",
+          "detail": "scoped"
+        },
+        {
+          "id": "loop-timeouts",
+          "title": "Configurable one-shot step timeout, cancel recovery, and the three one-step workflows",
+          "status": "done",
+          "evidence": "test/core/engine.test.ts",
+          "planSection": "plans/plan-lane-cli.md#4-found-during-the-first-dispatch-2026-09-25",
+          "template": "bug-fix",
+          "detail": "ready"
+        },
+        {
+          "id": "loop-dispatch",
+          "title": "Dispatch the writer and both critics through one-step workflows and surface their lane attempts in the parent report",
+          "status": "done",
+          "evidence": "plans/evidence/loop-dispatch-2026-10-11.json",
+          "doneCriterion": "One real unit ran the writer and both critics through the one-step workflows. Each attempt settled from a verified drive receipt, and kxmd improve report from the parent checkout included all three lane attempt rows. Transport recipes were already retired in #343.",
+          "evidenceNeeded": "Satisfied by plans/evidence/loop-dispatch-2026-10-11.json: three verified workflow drive receipts and parent report counts.",
+          "template": "feature",
+          "detail": "scoped"
+        },
+        {
+          "id": "loop-land-followup",
+          "title": "kxmd land follow-up: verify failure detail (S19) and UNKNOWN merge state (S22)",
+          "status": "done",
+          "evidence": "test/core/pr-land.test.ts",
+          "doneCriterion": "A failing verify names the failing lines and a log path; the rebase stage polls UNKNOWN to a known state and rebases when BEHIND.",
+          "evidenceNeeded": "test/core/pr-land.test.ts cases for both, and one landing that hit each path.",
+          "template": "bug-fix",
+          "detail": "scoped"
+        },
+        {
+          "id": "loop-supervise",
+          "title": "kxmd supervise persists in-flight lanes, pull request and CI state, and backoff timers (S20)",
+          "status": "done",
+          "evidence": "test/core/supervise.test.ts",
+          "planSection": "plans/plan-lane-cli.md#6-persistent-supervisor-state",
+          "doneCriterion": "A new process loads the same in-flight lanes, last-seen pull request and CI states, and backoff timers, and a tick after the backoff resumes that lane.",
+          "evidenceNeeded": "A restart-resume test that writes the state, exits, and reads it back from another process.",
+          "template": "feature",
+          "detail": "scoped"
+        }
+      ]
+    },
+    {
+      "id": "omp",
+      "slug": "role-authority",
+      "title": "Role authority from the v2 policy draft",
+      "goal": "Complete: P1-P6 delivered on v2 role/model policy and OpenCode routes; P7 quota-aware walk consolidated into quota-observe under Track A.",
+      "source": "plans/plan-omp-config-alignment.md",
+      "blockers": [],
+      "questions": [],
+      "tasks": [
+        {
+          "id": "omp-p1",
+          "title": "P1 promote the draft: schemas live, models and roles rewritten to v2, v1 deleted",
+          "status": "done",
+          "evidence": "test/core/policy-draft.test.ts",
+          "planSection": "plans/plan-omp-config-alignment.md#5-phases",
+          "doneCriterion": "just verify green; every .kxmd/roles and .kxmd/models file validates through validatePolicyDraft with the developer ceilings; role list, get, add, modify, remove read and write v2 only.",
+          "evidenceNeeded": "The validator test named in the P1 row and the CHANGELOG entry.",
+          "template": "feature",
+          "detail": "ready"
+        },
+        {
+          "id": "omp-p2",
+          "title": "P2 cut the loader and engine over to the v2 files",
+          "status": "done",
+          "evidence": "test/core/roster-policy.test.ts",
+          "planSection": "plans/plan-omp-config-alignment.md#5-phases",
+          "doneCriterion": "roster-policy.mjs and engine.ts read roles and routes from the v2 files at origin/main; roster.yaml and the justfile literals are gone.",
+          "evidenceNeeded": "test/core/roster-policy.test.ts rewritten, one engine test per refusal path.",
+          "template": "feature",
+          "detail": "ready"
+        },
+        {
+          "id": "omp-p3",
+          "title": "P3 tool policy enforcement",
+          "status": "done",
+          "evidence": "test/core/engine.test.ts",
+          "planSection": "plans/plan-omp-config-alignment.md#5-phases",
+          "doneCriterion": "A step whose tool preset is wider than its role permission is refused at load and again at dispatch, before a producer starts. Landed in #378, published v0.7.169.",
+          "evidenceNeeded": "A fixture per preset pair.",
+          "template": "feature",
+          "detail": "ready"
+        },
+        {
+          "id": "omp-p4",
+          "title": "P4 opt-in fallback walk with route_switch events",
+          "status": "done",
+          "evidence": "test/core/route-fallback.test.ts",
+          "planSection": "plans/plan-omp-config-alignment.md#5-phases",
+          "doneCriterion": "An attempt continues on the next admitted route when the role opts in, and the reports show the switch.",
+          "evidenceNeeded": "Simulated 429 and transport fixtures.",
+          "template": "feature",
+          "detail": "ready"
+        },
+        {
+          "id": "omp-p5",
+          "title": "P5 provenance and extends",
+          "status": "done",
+          "evidence": "plugins/kxmd/src/role.ts",
+          "doneCriterion": "Role files carry per-field and per-roster provenance and resolve cycle-guarded extends chains.",
+          "evidenceNeeded": "Unit tests.",
+          "template": "feature",
+          "detail": "scoped"
+        },
+        {
+          "id": "omp-p6",
+          "title": "P6 effort catalog",
+          "status": "done",
+          "evidence": "plans/evidence/opencode-effort-catalog-2026-12-23.md",
+          "doneCriterion": "Harness effort ceilings are probed and invalid efforts are rejected at edit and policy-validation time.",
+          "evidenceNeeded": "Probe evidence under plans/evidence and a validator test.",
+          "template": "feature",
+          "detail": "scoped"
+        },
+        {
+          "id": "omp-p7",
+          "title": "P7 quota-aware walk (consolidated into quota-observe)",
+          "status": "done",
+          "evidence": "plans/plan-usage-cost-quota-tracking.md",
+          "doneCriterion": "Retired under OMP alignment and consolidated into quota-observe on OpenCode and native routes.",
+          "evidenceNeeded": "The usage-cost plan's gate.",
+          "template": "adr",
+          "detail": "scoped"
+        }
+      ]
+    },
+    {
+      "id": "py",
+      "slug": "python-migration",
+      "title": "Python control plane and Temporal integration",
+      "goal": "Track B: MG0/MG1 foundations are delivered; MG2, MG3, MG6, MG7, and MG8 are closed/superseded by the hybrid embedded TypeScript Runtime and FTS5 knowledge store. Remaining active work is folding hosted 18-route hub coordination into PostgreSQL/Temporal (MG4) and bridging cron schedules to Runtime runs with model-backed decision checks (MG5).",
+      "source": "plans/plan-python-migration.md",
+      "blockers": [],
+      "questions": [
+        "Hybrid architecture locked on 2026-12-23: Python owns the top-level CLI and hosted control plane while the TypeScript and SQLite Runtime stays permanently embedded for offline single-project development."
+      ],
+      "tasks": [
+        {
+          "id": "py-mg0",
+          "title": "MG0 baseline, recovery witness, and redacted corpus checked in",
+          "status": "done",
+          "evidence": "plans/evidence/python-migration-mg0.json",
+          "doneCriterion": "The baseline, restore witness, and redacted corpus are reproducible from checked-in evidence without exposing live credentials.",
+          "evidenceNeeded": "plans/evidence/python-migration-mg0.json and plans/evidence/python-migration-mg0-corpus.json",
+          "template": "test-report",
+          "detail": "ready"
+        },
+        {
+          "id": "py-mg1",
+          "title": "MG1 Python foundation, registry, identity, and Studio contract checked in",
+          "status": "done",
+          "evidence": "python/kxmd-control/tests/test_mg1.py",
+          "doneCriterion": "Wrong-tenant and caller-selected infrastructure are denied; a published revision round-trips; OpenAPI and the Studio path inventory match the FastAPI app and the checked generator emits the revision helper; only an owner or admin can rename a tenant; tokens require exp; registration removal leaves source state untouched and later registry calls return registration_unavailable. Host and guest install changes are outside this slice.",
+          "evidenceNeeded": "python/kxmd-control/tests/test_mg1.py, test/core/studio-layout.test.ts, and the Python/PostgreSQL lane in .github/workflows/ci.yml",
+          "template": "test-report",
+          "detail": "ready"
+        },
+        {
+          "id": "py-mg2",
+          "title": "MG2 Python importers and read-only Studio",
+          "status": "done",
+          "evidence": "python/kxmd-control/tests/test_mg1.py",
+          "doneCriterion": "Superseded by hybrid architecture: portal reads guest Runtime envelopes directly and per-workspace Studio serves local views without a Python Studio importer.",
+          "template": "adr",
+          "detail": "scoped"
+        },
+        {
+          "id": "py-mg3",
+          "title": "MG3 TypeScript bridge and Python runner",
+          "status": "done",
+          "evidence": "python/kxmd-cli/tests/test_cli.py",
+          "doneCriterion": "Delivered via unified Python CLI embedding the TypeScript and SQLite Runtime module; full Python runner rewrite retired.",
+          "template": "adr",
+          "detail": "scoped"
+        },
+        {
+          "id": "py-mg4",
+          "title": "MG4 Hosted PostgreSQL and Temporal 18-route hub bus in Python control plane",
+          "status": "done",
+          "evidence": "python/kxmd-control/tests/test_hub_bus.py",
+          "doneCriterion": "Fold the 18 allowlisted presence, durable inbox, and fenced lease routes into the Python control plane over PostgreSQL and Temporal while keeping local SQLite hub mode for offline single-project development.",
+          "evidenceNeeded": "Python control-plane integration tests for presence, queued messages, and fenced leases against PostgreSQL and Temporal.",
+          "template": "feature",
+          "detail": "scoped"
+        },
+        {
+          "id": "py-mg5",
+          "title": "MG5 Temporal cron-to-Runtime dispatch bridge and model-backed decision evaluation",
+          "status": "done",
+          "evidence": "python/kxmd-control/tests/test_hub_bus.py",
+          "doneCriterion": "Due 5-field cron schedules dispatch real workspace or worker Runtime runs via Temporal, harvest run episodes into the review inbox, and replace hash-placeholder decision checks with model-backed evaluation.",
+          "evidenceNeeded": "End-to-end scheduled run receipt test and model-backed decision evaluation test.",
+          "template": "feature",
+          "detail": "scoped"
+        },
+        {
+          "id": "py-mg6",
+          "title": "MG6 Python knowledge and improvement",
+          "status": "done",
+          "evidence": "plans/implementation-plan.md",
+          "doneCriterion": "Delivered via Python FTS5 knowledge retrieval, Git-to-knowledge projection, universal context packets, and the governed self-improvement review inbox.",
+          "template": "adr",
+          "detail": "scoped"
+        },
+        {
+          "id": "py-mg7",
+          "title": "MG7 project and package cutover",
+          "status": "done",
+          "evidence": "python/kxmd-cli/tests/test_cli.py",
+          "doneCriterion": "Delivered via unified top-level Python CLI, single user config directory, and lockstep package release verification.",
+          "template": "adr",
+          "detail": "scoped"
+        },
+        {
+          "id": "py-mg8",
+          "title": "MG8 Node runtime retirement",
+          "status": "done",
+          "evidence": "plans/implementation-plan.md",
+          "doneCriterion": "Retired by hybrid architecture decision: the event-sourced TypeScript Runtime and MCP server remain permanently embedded rather than rewritten.",
+          "template": "adr",
+          "detail": "scoped"
+        }
+      ]
+    },
+    {
+      "id": "gf",
+      "slug": "greenfield-infra",
+      "title": "Greenfield infra",
+      "goal": "Complete: PostgreSQL 17, Temporal, and HTTP/SSE are selected and installed; Redis Streams, NATS, raw WebSockets, and the A2A Python SDK are explicitly excluded unless multi-node scale triggers fire.",
+      "source": "plans/plan-greenfield-infra.md",
+      "blockers": [],
+      "questions": [],
+      "tasks": [
+        {
+          "id": "gf-installed",
+          "title": "Loopback database and workflow engine recorded as installed, with KXMD still writing SQLite",
+          "status": "done",
+          "evidence": "plans/implementation-plan.md",
+          "template": "none",
+          "detail": "scoped"
+        },
+        {
+          "id": "gf-control",
+          "title": "Control-plane registration and token checks recorded as passed",
+          "status": "done",
+          "evidence": "plans/implementation-plan.md",
+          "template": "none",
+          "detail": "scoped"
+        },
+        {
+          "id": "gf-backlog",
+          "title": "Redis Streams, NATS, raw WebSockets, and the A2A Python SDK stay backlog",
+          "status": "done",
+          "evidence": "plans/implementation-plan.md",
+          "doneCriterion": "Closed by architectural exclusion: PostgreSQL 17, Temporal, and HTTP/SSE are the selected stack; Redis Streams, NATS, raw WebSockets, and the A2A SDK are rejected unless multi-node fan-in triggers fire.",
+          "template": "adr",
+          "detail": "scoped"
+        }
+      ]
+    },
+    {
+      "id": "host",
+      "slug": "per-tenant-hosting",
+      "title": "Per-tenant hosting",
+      "goal": "S0 through S5 complete: per-tenant hosting boundary, portal read/drive surfaces, strict OpenCode one-shot outcomes, and interactive login/logout/refresh are delivered.",
+      "source": "plans/plan-per-tenant-hosting.md",
+      "blockers": [],
+      "questions": [],
+      "tasks": [
+        {
+          "id": "host-s0",
+          "title": "S0 reconcile plan authority",
+          "status": "done",
+          "evidence": "plans/implementation-plan.md",
+          "template": "none",
+          "detail": "scoped"
+        },
+        {
+          "id": "host-s1",
+          "title": "S1 hub and local Runtime recipe, including the six state roots",
+          "status": "done",
+          "evidence": "docs/operations/backup-and-restore.md",
+          "template": "none",
+          "detail": "scoped"
+        },
+        {
+          "id": "host-s2",
+          "title": "S2 portal reads of hub metadata and Runtime state",
+          "status": "done",
+          "evidence": "test/core/studio-layout.test.ts",
+          "template": "none",
+          "detail": "scoped"
+        },
+        {
+          "id": "host-s3",
+          "title": "S3 strict outcome on the selected OpenCode one-shot route",
+          "status": "done",
+          "evidence": "test/core/oneshot-output.test.ts",
+          "template": "none",
+          "detail": "scoped"
+        },
+        {
+          "id": "host-s4",
+          "title": "S4 portal create, drive, and cancel",
+          "status": "done",
+          "evidence": "test/core/studio-layout.test.ts",
+          "template": "none",
+          "detail": "scoped"
+        },
+        {
+          "id": "host-s5",
+          "title": "S5 interactive login, logout, and refresh",
+          "status": "done",
+          "evidence": "python/kxmd-cli/tests/test_cli.py",
+          "template": "none",
+          "detail": "scoped"
+        }
+      ]
+    },
+    {
+      "id": "xhost",
+      "slug": "cross-host",
+      "title": "Cross-host",
+      "goal": "Track D (trigger-gated): P0-P3 and P5-P6 are delivered. P4 stays behind its trigger (a cross-box request whose target is a role) and absorbs the intake contract follow-ups on OpenCode one-shot dispatch.",
+      "source": "plans/plan-cross-host-phase.md",
+      "priority": "later",
+      "blockers": [
+        "P4 stays behind its trigger: a cross-box request whose target is a role."
+      ],
+      "questions": [
+        "P0, P1, P2, P3, P5, and P6 are delivered. P4 waits on a witnessed cross-box request targeting a role slot rather than a running peer process."
+      ],
+      "tasks": [
+        {
+          "id": "xhost-p0",
+          "title": "P0 cross-box peer witness",
+          "status": "done",
+          "evidence": "test/core/cross-host-witness.test.ts",
+          "template": "none",
+          "detail": "scoped"
+        },
+        {
+          "id": "xhost-p1",
+          "title": "P1 presence across boxes",
+          "status": "done",
+          "evidence": "test/core/cross-host-witness.test.ts",
+          "template": "none",
+          "detail": "scoped"
+        },
+        {
+          "id": "xhost-p2",
+          "title": "P2 queued delivery to a known offline peer",
+          "status": "done",
+          "evidence": "test/core/hub-api.test.ts",
+          "template": "none",
+          "detail": "scoped"
+        },
+        {
+          "id": "xhost-p3",
+          "title": "P3 fenced hub leases",
+          "status": "done",
+          "evidence": "test/core/hub-api.test.ts",
+          "template": "none",
+          "detail": "scoped"
+        },
+        {
+          "id": "xhost-p4",
+          "title": "P4 coordinator role intake via OpenCode one-shot (trigger-gated, absorbs intake follow-ups)",
+          "status": "open",
+          "evidence": "",
+          "doneCriterion": "When a cross-box request targets a role slot, versioned coordinator history, durable arrival_seq, byte-bounded read checks, and outbound hub-to-intake pull dispatch once via the audited OpenCode one-shot route and reply from the verified receipt.",
+          "evidenceNeeded": "test/core/intake.test.ts and test/core/oneshot-producer.test.ts cases once the cross-box role trigger fires.",
+          "template": "feature",
+          "detail": "scoped"
+        },
+        {
+          "id": "xhost-p5",
+          "title": "P5 sync-event outbox and Runtime presence",
+          "status": "done",
+          "evidence": "test/core/runtime.test.ts",
+          "template": "none",
+          "detail": "scoped"
+        },
+        {
+          "id": "xhost-p6",
+          "title": "P6 Phase 8 gate witness in the driver",
+          "status": "done",
+          "evidence": "test/core/driver.test.ts",
+          "template": "none",
+          "detail": "scoped"
+        }
+      ]
+    },
+    {
+      "id": "modes",
+      "slug": "workflow-modes",
+      "title": "Workflow modes",
+      "goal": "Track C (complete): declarative modes and selective loading scoped to real portable skill bundles and kxmd_* MCP tool filters intersected with kxmd.role.v2 presets.",
+      "source": "plans/plan-workflow-modes-selective-loading.md",
+      "blockers": [],
+      "questions": [
+        "Delivered on 2026-12-24: modes narrow context, skills, and MCP tool filters inside kxmd.role.v2 ceilings instead of naming fictional host tools."
+      ],
+      "tasks": [
+        {
+          "id": "modes-activate",
+          "title": "Selective context and skill activation intersected with v2 role tool presets",
+          "status": "done",
+          "evidence": "test/core/modes.test.ts",
+          "doneCriterion": "Active major mode selects context files, prompt snippets, and skill bundles in context-packet assembly while intersecting strictly with kxmd.role.v2 tool presets.",
+          "evidenceNeeded": "Context-packet and adapter tests proving unused optional skills stay unloaded and role ceilings cannot widen.",
+          "template": "feature",
+          "detail": "scoped"
+        },
+        {
+          "id": "modes-domain",
+          "title": "Replace fictional domain tool names with portable skill bundles and MCP tool filters",
+          "status": "done",
+          "evidence": "test/core/modes.test.ts",
+          "doneCriterion": "Domains in modes.ts map to real portable skill bundles and kxmd_* MCP tool subsets rather than non-existent host tool names.",
+          "evidenceNeeded": "modes.test.ts verifying domain resolution against real MCP and skill registries.",
+          "template": "bug-fix",
+          "detail": "scoped"
+        },
+        {
+          "id": "modes-explain",
+          "title": "kxmd explain reports role provenance, context packet budgets, and omitted skills",
+          "status": "done",
+          "evidence": "test/core/modes.test.ts",
+          "doneCriterion": "kxmd explain --json and text output report effective role provenance, loaded vs omitted skill/context token budgets, estimator identity, and price catalog status.",
+          "evidenceNeeded": "CLI explain test covering role provenance, omitted bundles, and stale/verified catalog labels.",
+          "template": "feature",
+          "detail": "scoped"
+        }
+      ]
+    },
+    {
+      "id": "quota",
+      "slug": "usage-cost",
+      "title": "Usage and cost",
+      "goal": "Track A: consume sanitized provider quota/allowance snapshots (never raw harness credentials) and enforce maxEstimatedCostUsd from prices.yaml alongside metered cost.",
+      "source": "plans/plan-usage-cost-quota-tracking.md",
+      "blockers": [],
+      "questions": [
+        "Promoted to Track A on 2026-12-24 and absorbs retired omp-p7 quota-aware route switching."
+      ],
+      "tasks": [
+        {
+          "id": "quota-observe",
+          "title": "Consume sanitized quota and allowance snapshots with optional quota-below-reserve fallback",
+          "status": "done",
+          "evidence": "test/core/route-fallback.test.ts",
+          "doneCriterion": "Read sanitized provider-usage and tenant-allowance snapshots without scraping raw harness credentials, and support optional quota_below_reserve route switching in v2 role fallback walks.",
+          "evidenceNeeded": "Unit tests for fresh, stale, and exhausted quota snapshots plus fallback walk route_switch events.",
+          "template": "feature",
+          "detail": "scoped"
+        },
+        {
+          "id": "quota-split",
+          "title": "Distinct metered vs list-estimated cost accounting and maxEstimatedCostUsd run guard",
+          "status": "done",
+          "evidence": "test/core/route-admission.test.ts",
+          "doneCriterion": "Keep metered cost, .kxmd/prices.yaml list-cost estimates, subscription quota, and unknown distinct in routing records, and enforce maxEstimatedCostUsd so budget caps work on OpenCode, Codex, and Antigravity runs.",
+          "evidenceNeeded": "Engine and routing tests proving maxEstimatedCostUsd halts runs when producers emit tokens without metered USD.",
+          "template": "feature",
+          "detail": "scoped"
+        }
+      ]
+    },
+    {
+      "id": "first-run",
+      "slug": "harness-first-run",
+      "title": "Bare kxmd first run",
+      "goal": "Track A/C: P0 dependencies are landed and Option B hybrid workflow composition is skipped to keep static Git-reviewed workflows authoritative. Remaining work unifies TS/Python kxmd doctor and opens kxmd dash onboarding on an interactive TTY for OpenCode and native CLIs.",
+      "source": "plans/plan-kxmd-harness-first-run.md",
+      "blockers": [],
+      "questions": [
+        "Option B hybrid workflow composer was skipped on 2026-12-24: static Git-reviewed kxmd.workflow.v1 files remain sole trust anchor."
+      ],
+      "tasks": [
+        {
+          "id": "first-run-p0",
+          "title": "P0 sequence gate: dependencies on main before any product change",
+          "status": "done",
+          "evidence": "scripts/workforce-lint.mjs",
+          "planSection": "plans/plan-kxmd-harness-first-run.md#6-sequence",
+          "doneCriterion": "Cloud hub bind, workforce naming lint, P3/P4 policy enforcement, and OpenCode P5/P6 provenance and effort catalog are all landed.",
+          "evidenceNeeded": "Commit or PR links in the plan change log.",
+          "template": "feature",
+          "detail": "scoped"
+        },
+        {
+          "id": "first-run-p1",
+          "title": "P1 unify TypeScript module kxmd doctor with top-level Python CLI doctor",
+          "status": "done",
+          "evidence": "test/core/cli.test.ts",
+          "planSection": "plans/plan-kxmd-harness-first-run.md#7-phases",
+          "doneCriterion": "Embedded TS CLI exposes read-only kxmd doctor --json (async harness auth/version probes, .kxmd project provenance, hub-binding scope) and merges cleanly into top-level Python kxmd doctor.",
+          "evidenceNeeded": "Named doctor tests in test/core/cli.test.ts and python/kxmd-cli/tests/test_cli.py.",
+          "template": "feature",
+          "detail": "scoped"
+        },
+        {
+          "id": "first-run-wizard",
+          "title": "Bare kxmd interactive TTY opens dash onboarding for OpenCode and native CLIs",
+          "status": "done",
+          "evidence": "test/core/cli.test.ts",
+          "planSection": "plans/plan-kxmd-harness-first-run.md#4-target-experience",
+          "doneCriterion": "On an interactive TTY, bare kxmd opens kxmd dash (showing OpenCode/native CLI readiness and login guidance on first run); non-TTY still exits 2; no secrets written into .kxmd; retired OMP/Pi/DeepSeek wizard scenes removed.",
+          "evidenceNeeded": "CLI tests for TTY dash launch, non-TTY exit 2, --yes, and zero secret persistence.",
+          "template": "feature",
+          "detail": "scoped"
+        },
+        {
+          "id": "first-run-hybrid",
+          "title": "P6 through P8 hybrid workflow catalog (skipped: static Git-reviewed workflows retained)",
+          "status": "done",
+          "evidence": "plans/plan-kxmd-harness-first-run.md",
+          "planSection": "plans/plan-kxmd-harness-first-run.md#53-recommendation",
+          "doneCriterion": "Skipped by architectural decision: static Git-reviewed kxmd.workflow.v1 files and workspace starter templates remain sole workflow authority to preserve hash-pinned critic gates.",
+          "evidenceNeeded": "Catalog tests and a receipt that names the workflow hash.",
+          "template": "adr",
+          "detail": "scoped"
+        }
+      ]
+    },
+    {
+      "id": "studio",
+      "slug": "studio-cloud-host",
+      "title": "Studio screens for the shared hub",
+      "goal": "Closed/superseded: standalone Studio cloud hosting (studio-s0 through studio-s6) is retired in favor of per-workspace /_studio/ (:4242) and primary web portal consolidation.",
+      "source": "plans/plan-studio-cloud-host.md",
+      "blockers": [],
+      "questions": [
+        "Superseded on 2026-12-23 and closed on 2026-12-24: Studio runs/DAG, agents, roles, gates, and spend views live in per-workspace Studio and the primary web portal."
+      ],
+      "tasks": [
+        {
+          "id": "studio-s0",
+          "title": "S0 shared sequence gate with the first-run plan",
+          "status": "done",
+          "evidence": "test/core/studio-layout.test.ts",
+          "planSection": "plans/plan-studio-cloud-host.md#9-sequence",
+          "doneCriterion": "Superseded by per-workspace Studio and primary web portal consolidation.",
+          "template": "adr",
+          "detail": "scoped"
+        },
+        {
+          "id": "studio-s1",
+          "title": "S1 read-only dash routes and S2 hub SSE fan-out",
+          "status": "done",
+          "evidence": "test/core/studio-layout.test.ts",
+          "planSection": "plans/plan-studio-cloud-host.md#10-phases",
+          "doneCriterion": "Superseded by per-workspace Studio and primary web portal consolidation.",
+          "template": "adr",
+          "detail": "scoped"
+        },
+        {
+          "id": "studio-s3",
+          "title": "S3 through S6 setup, policy PRs, bind, motion, and breakpoints",
+          "status": "done",
+          "evidence": "test/core/studio-layout.test.ts",
+          "planSection": "plans/plan-studio-cloud-host.md#7-design-motion-and-accessibility",
+          "doneCriterion": "Superseded by per-workspace Studio and primary web portal consolidation.",
+          "template": "adr",
+          "detail": "scoped"
+        }
+      ]
+    },
+    {
+      "id": "open",
+      "slug": "still-open",
+      "title": "Engine hardening and runtime hygiene",
+      "goal": "Track A: focused hardening tasks remaining after retiring duplicate proposals, internal Nx splitting, and superseded queues.",
+      "source": "plans/implementation-plan.md",
+      "blockers": [],
+      "questions": [
+        "Replanned on 2026-12-24: open-q, open-packages, open-intake, and open-m are closed/consolidated; 7 crisp engine hardening tasks remain."
+      ],
+      "tasks": [
+        {
+          "id": "open-q",
+          "title": "Operator confirmation of the self-improvement defaults Q-B through Q-K",
+          "status": "done",
+          "evidence": "test/core/improve.test.ts",
+          "doneCriterion": "Confirmed: proposal-only promotion readiness, lexical BM25 retrieval, bounded dispatch context packets, and size-only hub logging are ratified and live.",
+          "template": "adr",
+          "detail": "scoped"
+        },
+        {
+          "id": "open-plugin",
+          "title": "Lockstep plugin manifest versions (plugin.json and marketplace.json) in check-versions",
+          "status": "done",
+          "evidence": "test/core/version-surfaces.test.ts",
+          "doneCriterion": "Bump Claude Code and OpenCode plugin manifests in lockstep with package.json verified by scripts/check-versions.mjs while keeping unverified hook-only tools unpublished.",
+          "evidenceNeeded": "test/core/version-surfaces.test.ts and commands-drift.test.ts.",
+          "template": "bug-fix",
+          "detail": "scoped"
+        },
+        {
+          "id": "open-journal",
+          "title": "Derive Runtime run episodes and retrospectives directly from run-events.db (no 4th SQLite store)",
+          "status": "done",
+          "evidence": "test/core/retrospective.test.ts",
+          "doneCriterion": "Fold terminal run-events.db logs read-only into .kxmd/episodes/<runId>.json and retrospective exports so kxmd improve report covers local Runtime runs without adding a new database.",
+          "evidenceNeeded": "test/core/retrospective.test.ts and improve.test.ts covering terminal Runtime runs.",
+          "template": "feature",
+          "detail": "scoped"
+        },
+        {
+          "id": "open-pool",
+          "title": "Guard local hub context and skill pool by matching project.yaml identity",
+          "status": "done",
+          "evidence": "test/core/hub-api.test.ts",
+          "doneCriterion": "Local hub serves working-tree .kxmd/memory and .kxmd/skills only when caller projectId matches the hub checkout project.yaml id, preventing cross-project context bleed.",
+          "evidenceNeeded": "test/core/hub-api.test.ts cross-project context isolation test.",
+          "template": "bug-fix",
+          "detail": "scoped"
+        },
+        {
+          "id": "open-backup",
+          "title": "Store user-state runtime DB paths relative to KXMD_STATE_HOME in backup manifests",
+          "status": "done",
+          "evidence": "test/core/e6-backup-restore-migrations.test.ts",
+          "doneCriterion": "kxmd backup records user-state runtime stores relative to the state root and kxmd restore remaps them cleanly onto a target state directory.",
+          "evidenceNeeded": "test/core/e6-backup-restore-migrations.test.ts cross-root restore test.",
+          "template": "bug-fix",
+          "detail": "scoped"
+        },
+        {
+          "id": "open-policy",
+          "title": "Consult structured receipt status on peer-quorum workflow checkpoints (trigger-gated)",
+          "status": "done",
+          "evidence": "test/core/workflow-quorum.test.ts",
+          "doneCriterion": "Peer-evidence settlement verifies structured pass status on workflowContext replies when a workflow gates acceptance on peer quorum.",
+          "evidenceNeeded": "test/core/workflow-quorum.test.ts failed-peer rejection case.",
+          "template": "bug-fix",
+          "detail": "scoped"
+        },
+        {
+          "id": "open-routing",
+          "title": "Purge residual Pi constants, nous-pi, and fictional deepseek binary probe; enforce routes.yaml on OpenCode workers",
+          "status": "done",
+          "evidence": "test/core/route-admission.test.ts",
+          "doneCriterion": "Remove legacy PI_ALLOWED_PROVIDERS/nous-pi.ts/package.json pi keys and unbacked deepseek binary probe, leaving .kxmd/routes.yaml as sole route admission across drives and scripts/kxmd-worker.mjs.",
+          "evidenceNeeded": "test/core/harness.test.ts and route-admission.test.ts.",
+          "template": "bug-fix",
+          "detail": "scoped"
+        },
+        {
+          "id": "open-config-editor",
+          "title": "Owner-validated kxmd.config.v1 editor in the CLI and OMP/Pi",
+          "status": "done",
+          "evidence": "test/core/config-editor.test.ts",
+          "planSection": "plans/implementation-plan.md#tracking-working-tree-not-a-release",
+          "template": "feature",
+          "detail": "ready"
+        },
+        {
+          "id": "open-packages",
+          "title": "Package restructure slices after packages/core/tui",
+          "status": "done",
+          "evidence": "test/core/package-layers.test.ts",
+          "doneCriterion": "Closed by architectural decision: @kontextmind/kxmd ships as one embedded module with no external subpackage consumers beyond packages/core/tui; further internal splitting skipped to avoid build churn.",
+          "template": "adr",
+          "detail": "scoped"
+        },
+        {
+          "id": "open-timing",
+          "title": "Replace elapsed-time waits with deterministic barriers in admission-bound and supervisor-misuse tests",
+          "status": "done",
+          "evidence": "test/core/engine.test.ts",
+          "doneCriterion": "Both remaining timing-sensitive assertions use deterministic barriers or injected clocks with zero load-induced flakes under concurrency 4.",
+          "evidenceNeeded": "test/core/runtime-supervisor.test.ts deterministic barrier assertions.",
+          "template": "bug-fix",
+          "detail": "scoped"
+        },
+        {
+          "id": "open-intake",
+          "title": "Intake contract follow-ups behind their trigger",
+          "status": "done",
+          "evidence": "test/core/intake.test.ts",
+          "doneCriterion": "Consolidated into xhost-p4 behind the cross-box role-intake trigger to eliminate duplicate tracking.",
+          "template": "adr",
+          "detail": "scoped"
+        },
+        {
+          "id": "open-m",
+          "title": "Unified M0 through M9 packets stay proposed",
+          "status": "done",
+          "evidence": "plans/plan-unified-kxmd-milestones.md",
+          "doneCriterion": "Demoted 36-fork catalog closed as reference-only design record; all selected MVP, OpenCode, unified CLI, and knowledge slices are tracked and delivered in primary phases.",
+          "template": "adr",
+          "detail": "scoped"
+        }
+      ]
+    },
+    {
+      "id": "opencode",
+      "slug": "opencode-unified-module",
+      "title": "OpenCode harness cutover and unified CLI module",
+      "goal": "Complete: replaced both OMP and Pi producer adapters with OpenCode (alongside native vendor CLIs), embedded the TypeScript and SQLite runtime as a module under the unified Python CLI, finished v2 role provenance and effort catalog on OpenCode routes, and shipped the native OpenCode worker loop in scripts/kxmd-worker.mjs.",
+      "source": "plans/implementation-plan.md",
+      "blockers": [],
+      "questions": [],
+      "tasks": [
+        {
+          "id": "oc-sdk",
+          "title": "Replace OMP and Pi producer adapters with the OpenCode SDK adapter",
+          "status": "done",
+          "evidence": "test/core/harness.test.ts",
+          "template": "feature",
+          "detail": "scoped"
+        },
+        {
+          "id": "oc-module",
+          "title": "Embed the TypeScript and SQLite runtime as a module of the unified top-level CLI",
+          "status": "done",
+          "evidence": "python/kxmd-cli/tests/test_cli.py",
+          "template": "feature",
+          "detail": "scoped"
+        },
+        {
+          "id": "oc-plugins",
+          "title": "Migrate plugin installer and config surfaces from OMP and Pi to OpenCode",
+          "status": "done",
+          "evidence": "test/core/cli.test.ts",
+          "template": "feature",
+          "detail": "scoped"
+        },
+        {
+          "id": "oc-policy",
+          "title": "Complete role provenance, extends, and effort catalog on OpenCode routes",
+          "status": "done",
+          "evidence": "plans/evidence/opencode-effort-catalog-2026-12-23.md",
+          "template": "feature",
+          "detail": "scoped"
+        }
+      ]
+    }
+  ]
+}

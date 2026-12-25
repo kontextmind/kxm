@@ -7,33 +7,33 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { createTestMesh } from "../helpers.ts";
 import { makeGitRoot } from "../helpers/git-root.ts";
-import { RuntimeHubClient, type HubHttpError } from "../../plugins/kxm/src/client.ts";
+import { RuntimeHubClient, type HubHttpError } from "../../plugins/kxmd/src/client.ts";
 import {
   ExternalEffectsLedger,
   claimSharedEffect,
   commitSharedEffect,
   computeEffectKey,
-} from "../../plugins/kxm/src/external-effects.ts";
-import { loadKxmProject, syncEventSchemaErrors } from "../../plugins/kxm/src/project-config.ts";
-import { syncKxmOutbox } from "../../plugins/kxm/src/runtime-supervisor.ts";
-import type { KxmSyncEvent } from "../../plugins/kxm/src/sync-transform.ts";
+} from "../../plugins/kxmd/src/external-effects.ts";
+import { loadKxmdProject, syncEventSchemaErrors } from "../../plugins/kxmd/src/project-config.ts";
+import { syncKxmdOutbox } from "../../plugins/kxmd/src/runtime-supervisor.ts";
+import type { KxmdSyncEvent } from "../../plugins/kxmd/src/sync-transform.ts";
 import {
-  createKxmSimulatedProducer,
-  driveKxmRun,
+  createKxmdSimulatedProducer,
+  driveKxmdRun,
   gateRecoveryPreflight,
-  pinKxmCompiledPlan,
-  recoverKxmRun,
-  stepKxmRun,
-  type KxmProducerRequest,
-  type KxmProducerResult,
-} from "../../plugins/kxm/src/engine.ts";
+  pinKxmdCompiledPlan,
+  recoverKxmdRun,
+  stepKxmdRun,
+  type KxmdProducerRequest,
+  type KxmdProducerResult,
+} from "../../plugins/kxmd/src/engine.ts";
 import {
-  acceptKxmRun,
-  closeKxmRuntimeContext,
-  foldStoredKxmRun,
-  openKxmRuntimeContext,
-  type KxmRuntimeContext,
-} from "../../plugins/kxm/src/runtime-service.ts";
+  acceptKxmdRun,
+  closeKxmdRuntimeContext,
+  foldStoredKxmdRun,
+  openKxmdRuntimeContext,
+  type KxmdRuntimeContext,
+} from "../../plugins/kxmd/src/runtime-service.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const HOME = "rtm_01JDRIVER0000000000000000";
@@ -50,7 +50,7 @@ interface DriverEnv {
   cleanup: () => void;
 }
 
-function setupDriverEnv(prefix = "kxm-driver-"): DriverEnv {
+function setupDriverEnv(prefix = "kxmd-driver-"): DriverEnv {
   const root = mkdtempSync(join(tmpdir(), prefix));
   const stateRoot = mkdtempSync(join(tmpdir(), `${prefix}state-`));
   cpSync(join(repoRoot, "examples/project"), root, { recursive: true });
@@ -63,8 +63,8 @@ function setupDriverEnv(prefix = "kxm-driver-"): DriverEnv {
   writeFileSync(gateScriptPath, "process.exit(0);\n");
 
   writeFileSync(
-    join(root, ".kxm", "gates.yaml"),
-    `schema: kxm.gate-registry.v1
+    join(root, ".kxmd", "gates.yaml"),
+    `schema: kxmd.gate-registry.v1
 gates:
   test:
     kind: command
@@ -102,21 +102,21 @@ gates:
 }
 
 test("Phase 3 Driver: default.yaml normal completion (plan -> implement -> verify -> ready -> completed)", async () => {
-  const env = setupDriverEnv("kxm-driver-default-normal-");
+  const env = setupDriverEnv("kxmd-driver-default-normal-");
   try {
-    const bundle = loadKxmProject(env.root);
-    const context = openKxmRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(env.root);
+    const context = openKxmdRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "default run" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "default run" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
 
       const visitedSteps: string[] = [];
-      const producer = createKxmSimulatedProducer(async (req) => {
+      const producer = createKxmdSimulatedProducer(async (req) => {
         visitedSteps.push(req.stepId);
         return { outcome: "passed" };
       });
 
-      const result = await driveKxmRun(context, accepted.run.runId, producer, { allowLimits: true });
+      const result = await driveKxmdRun(context, accepted.run.runId, producer, { allowLimits: true });
       assert.equal(result.state.status, "completed");
       assert.equal(result.handoff, undefined);
 
@@ -131,7 +131,7 @@ test("Phase 3 Driver: default.yaml normal completion (plan -> implement -> verif
       );
       assert.equal(events.some((e) => e.eventType === "effect.settled" && e.payload.outcome === "passed"), true);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     env.cleanup();
@@ -139,7 +139,7 @@ test("Phase 3 Driver: default.yaml normal completion (plan -> implement -> verif
 });
 
 test("Phase 3 Driver: default.yaml implementation-failure rework loop (verify -> implement -> verify -> ready -> completed)", async () => {
-  const env = setupDriverEnv("kxm-driver-default-rework-");
+  const env = setupDriverEnv("kxmd-driver-default-rework-");
   try {
     let gateAttempts = 0;
     // On first gate attempt, exit with 1 (implementation-failure). On subsequent, exit with 0.
@@ -154,19 +154,19 @@ process.exit(count === 0 ? 1 : 0);
 `,
     );
 
-    const bundle = loadKxmProject(env.root);
-    const context = openKxmRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(env.root);
+    const context = openKxmdRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "default rework" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "default rework" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
 
       const visitedSteps: Array<{ stepId: string; stepAttempt: number }> = [];
-      const producer = createKxmSimulatedProducer(async (req) => {
+      const producer = createKxmdSimulatedProducer(async (req) => {
         visitedSteps.push({ stepId: req.stepId, stepAttempt: req.stepAttempt });
         return { outcome: "passed" };
       });
 
-      const result = await driveKxmRun(context, accepted.run.runId, producer, { allowLimits: true });
+      const result = await driveKxmdRun(context, accepted.run.runId, producer, { allowLimits: true });
       assert.equal(result.state.status, "completed");
 
       // Verify implement ran twice: stepAttempt 1 and stepAttempt 2
@@ -194,7 +194,7 @@ process.exit(count === 0 ? 1 : 0);
       // Verify edge transition verify:implementation-failure was recorded
       assert.equal(result.state.edgeTransitions["verify:implementation-failure"], 1);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     env.cleanup();
@@ -208,20 +208,20 @@ test("Phase 3 Driver: default.yaml command gate uncertainty and recovery via ret
     t.skip("process signals are not reported for Windows children; this uncertainty contract runs on Linux");
     return;
   }
-  const env = setupDriverEnv("kxm-driver-default-uncertain-retry-");
+  const env = setupDriverEnv("kxmd-driver-default-uncertain-retry-");
   try {
     env.setGateKill();
 
-    const bundle = loadKxmProject(env.root);
-    const context = openKxmRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(env.root);
+    const context = openKxmdRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "default uncertain" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "default uncertain" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
 
-      const producer = createKxmSimulatedProducer(async () => ({ outcome: "passed" }));
+      const producer = createKxmdSimulatedProducer(async () => ({ outcome: "passed" }));
 
       // Run until uncertain gate blocks
-      const blocked = await driveKxmRun(context, accepted.run.runId, producer, { allowLimits: true });
+      const blocked = await driveKxmdRun(context, accepted.run.runId, producer, { allowLimits: true });
       assert.equal(blocked.handoff?.reason, "attempt_unsettled");
       assert.equal(blocked.state.currentStep?.effectState, "blocked_uncertain");
 
@@ -231,7 +231,7 @@ test("Phase 3 Driver: default.yaml command gate uncertainty and recovery via ret
       assert.equal(preflight.blocking[0]?.runId, accepted.run.runId);
 
       // Recover the run with action "retry"
-      const recovered = recoverKxmRun(context, accepted.run.runId, { action: "retry", reason: "operator retry" });
+      const recovered = recoverKxmdRun(context, accepted.run.runId, { action: "retry", reason: "operator retry" });
       assert.equal(recovered.unblocked, true);
       assert.equal(recovered.state.status, "running");
       assert.equal(recovered.state.pendingStepId, "verify");
@@ -245,14 +245,14 @@ test("Phase 3 Driver: default.yaml command gate uncertainty and recovery via ret
       env.setGateExit(0);
 
       // Drive to completion
-      const completed = await driveKxmRun(context, accepted.run.runId, producer, { allowLimits: true });
+      const completed = await driveKxmdRun(context, accepted.run.runId, producer, { allowLimits: true });
       assert.equal(completed.state.status, "completed");
 
       const events = context.eventStore.events(accepted.run.runId, 0, 10_000);
       assert.equal(events.some((e) => e.eventType === "run.status_changed" && e.payload.status === "blocked_uncertain"), true);
       assert.equal(events.some((e) => e.eventType === "run.status_changed" && e.payload.status === "running" && e.payload.previousStatus === "blocked_uncertain"), true);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     env.cleanup();
@@ -264,23 +264,23 @@ test("Phase 3 Driver: default.yaml command gate uncertainty and terminal recover
     t.skip("process signals are not reported for Windows children; this uncertainty contract runs on Linux");
     return;
   }
-  const env = setupDriverEnv("kxm-driver-default-terminal-recovery-");
+  const env = setupDriverEnv("kxmd-driver-default-terminal-recovery-");
   try {
     env.setGateKill();
 
-    const bundle = loadKxmProject(env.root);
-    const context = openKxmRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(env.root);
+    const context = openKxmdRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
     try {
-      const producer = createKxmSimulatedProducer(async () => ({ outcome: "passed" }));
+      const producer = createKxmdSimulatedProducer(async () => ({ outcome: "passed" }));
 
       // 1. Terminal recovery via "fail"
-      const failRun = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "fail run" });
-      pinKxmCompiledPlan(context, bundle, failRun.run.runId);
-      const blockedFail = await driveKxmRun(context, failRun.run.runId, producer, { allowLimits: true });
+      const failRun = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "fail run" });
+      pinKxmdCompiledPlan(context, bundle, failRun.run.runId);
+      const blockedFail = await driveKxmdRun(context, failRun.run.runId, producer, { allowLimits: true });
       assert.equal(blockedFail.handoff?.reason, "attempt_unsettled");
       assert.equal(blockedFail.state.currentStep?.effectState, "blocked_uncertain");
 
-      const failedRecovery = recoverKxmRun(context, failRun.run.runId, { action: "fail", reason: "operator aborted" });
+      const failedRecovery = recoverKxmdRun(context, failRun.run.runId, { action: "fail", reason: "operator aborted" });
       assert.equal(failedRecovery.unblocked, true);
       assert.equal(failedRecovery.state.status, "failed");
 
@@ -288,20 +288,20 @@ test("Phase 3 Driver: default.yaml command gate uncertainty and terminal recover
       assert.equal(gateRecoveryPreflight(context).blocking.length, 0);
 
       // 2. Terminal recovery via "cancel"
-      const cancelRun = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "cancel run" });
-      pinKxmCompiledPlan(context, bundle, cancelRun.run.runId);
-      const blockedCancel = await driveKxmRun(context, cancelRun.run.runId, producer, { allowLimits: true });
+      const cancelRun = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "cancel run" });
+      pinKxmdCompiledPlan(context, bundle, cancelRun.run.runId);
+      const blockedCancel = await driveKxmdRun(context, cancelRun.run.runId, producer, { allowLimits: true });
       assert.equal(blockedCancel.handoff?.reason, "attempt_unsettled");
       assert.equal(blockedCancel.state.currentStep?.effectState, "blocked_uncertain");
 
-      const cancelRecovery = recoverKxmRun(context, cancelRun.run.runId, { action: "cancel", reason: "operator cancelled" });
+      const cancelRecovery = recoverKxmdRun(context, cancelRun.run.runId, { action: "cancel", reason: "operator cancelled" });
       assert.equal(cancelRecovery.unblocked, true);
       assert.equal(cancelRecovery.state.status, "cancelled");
 
       // Verify both terminated runs remain excluded
       assert.equal(gateRecoveryPreflight(context).blocking.length, 0);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     env.cleanup();
@@ -309,21 +309,21 @@ test("Phase 3 Driver: default.yaml command gate uncertainty and terminal recover
 });
 
 test("Phase 3 Driver: fix.yaml full drive (approval, two-producer join, rework loops on critics and approval)", async () => {
-  const env = setupDriverEnv("kxm-driver-fix-full-");
+  const env = setupDriverEnv("kxmd-driver-fix-full-");
   try {
     env.setGateExit(0);
 
-    const bundle = loadKxmProject(env.root);
-    const context = openKxmRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(env.root);
+    const context = openKxmdRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "fix", prompt: "fix run" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "fix", prompt: "fix run" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
 
       let criticsVisit = 0;
       let approvalVisit = 0;
       const stepInvocations: Array<{ stepId: string; stepAttempt: number; agentId: string }> = [];
 
-      const producer = createKxmSimulatedProducer(async (req) => {
+      const producer = createKxmdSimulatedProducer(async (req) => {
         stepInvocations.push({
           stepId: req.stepId,
           stepAttempt: req.stepAttempt,
@@ -357,7 +357,7 @@ test("Phase 3 Driver: fix.yaml full drive (approval, two-producer join, rework l
         return { outcome: "passed" };
       });
 
-      const result = await driveKxmRun(context, accepted.run.runId, producer, { allowLimits: true });
+      const result = await driveKxmdRun(context, accepted.run.runId, producer, { allowLimits: true });
       assert.equal(result.state.status, "completed");
       assert.equal(result.handoff, undefined);
 
@@ -401,7 +401,7 @@ test("Phase 3 Driver: fix.yaml full drive (approval, two-producer join, rework l
         ["preparing", "running", "completed"],
       );
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     env.cleanup();
@@ -409,13 +409,13 @@ test("Phase 3 Driver: fix.yaml full drive (approval, two-producer join, rework l
 });
 
 test("Phase 3 Driver: Caller-authored and untrusted producers are rejected", async () => {
-  const env = setupDriverEnv("kxm-driver-untrusted-");
+  const env = setupDriverEnv("kxmd-driver-untrusted-");
   try {
-    const bundle = loadKxmProject(env.root);
-    const context = openKxmRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(env.root);
+    const context = openKxmdRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "untrusted" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "untrusted" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
 
       const fakeProducer = {
         id: "driver-simulated" as const,
@@ -425,11 +425,11 @@ test("Phase 3 Driver: Caller-authored and untrusted producers are rejected", asy
       };
 
       await assert.rejects(
-        () => driveKxmRun(context, accepted.run.runId, fakeProducer, { allowLimits: true }),
+        () => driveKxmdRun(context, accepted.run.runId, fakeProducer, { allowLimits: true }),
         /engine_producer_untrusted/,
       );
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     env.cleanup();
@@ -439,25 +439,25 @@ test("Phase 3 Driver: Caller-authored and untrusted producers are rejected", asy
 test("two runtimes synchronize independent offline runs and a conflicting shared push is refused without the lease", async (t) => {
   const homeA = "rtm_01JDRIVERA000000000000000";
   const homeB = "rtm_01JDRIVERB000000000000000";
-  const envA = setupDriverEnv("kxm-driver-gate-a-");
-  const envB = setupDriverEnv("kxm-driver-gate-b-");
-  const contextA = openKxmRuntimeContext(envA.root, { stateRoot: envA.stateRoot, homeRuntimeId: homeA });
-  const contextB = openKxmRuntimeContext(envB.root, { stateRoot: envB.stateRoot, homeRuntimeId: homeB });
+  const envA = setupDriverEnv("kxmd-driver-gate-a-");
+  const envB = setupDriverEnv("kxmd-driver-gate-b-");
+  const contextA = openKxmdRuntimeContext(envA.root, { stateRoot: envA.stateRoot, homeRuntimeId: homeA });
+  const contextB = openKxmdRuntimeContext(envB.root, { stateRoot: envB.stateRoot, homeRuntimeId: homeB });
   t.after(() => {
-    closeKxmRuntimeContext(contextA);
-    closeKxmRuntimeContext(contextB);
+    closeKxmdRuntimeContext(contextA);
+    closeKxmdRuntimeContext(contextB);
     envA.cleanup();
     envB.cleanup();
   });
 
   // 1. Offline: no hub exists yet. Each Runtime drives its own run to completion
   //    and the outbox simply accumulates.
-  const producer = createKxmSimulatedProducer(async () => ({ outcome: "passed" }));
-  const offlineRun = async (context: KxmRuntimeContext, root: string, prompt: string): Promise<string> => {
-    const bundle = loadKxmProject(root);
-    const accepted = acceptKxmRun(context, bundle, { workflowId: "default", prompt });
-    pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-    const result = await driveKxmRun(context, accepted.run.runId, producer, { allowLimits: true });
+  const producer = createKxmdSimulatedProducer(async () => ({ outcome: "passed" }));
+  const offlineRun = async (context: KxmdRuntimeContext, root: string, prompt: string): Promise<string> => {
+    const bundle = loadKxmdProject(root);
+    const accepted = acceptKxmdRun(context, bundle, { workflowId: "default", prompt });
+    pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+    const result = await driveKxmdRun(context, accepted.run.runId, producer, { allowLimits: true });
     assert.equal(result.state.status, "completed");
     return accepted.run.runId;
   };
@@ -471,8 +471,8 @@ test("two runtimes synchronize independent offline runs and a conflicting shared
     assert.equal(rows.length, events.length, "every committed event has one outbox row");
     assert.deepEqual(context.eventStore.pendingOutbox(10_000).map((row) => row.sequence), events.map((event) => event.sequence));
     for (const row of rows) {
-      const sync = JSON.parse(row.syncEvent) as KxmSyncEvent;
-      assert.equal(syncEventSchemaErrors(sync), undefined, `${runId} row ${row.sequence} must validate kxm.sync-event.v1`);
+      const sync = JSON.parse(row.syncEvent) as KxmdSyncEvent;
+      assert.equal(syncEventSchemaErrors(sync), undefined, `${runId} row ${row.sequence} must validate kxmd.sync-event.v1`);
       assert.equal(sync.homeRuntimeId, context.homeRuntimeId);
       assert.equal(row.ackedAt, undefined, "nothing is acknowledged while offline");
     }
@@ -491,7 +491,7 @@ test("two runtimes synchronize independent offline runs and a conflicting shared
   const cursors = new Map<string, number>();
   for (const [context, client, runId] of [[contextA, runtimeA, runA], [contextB, runtimeB, runB]] as const) {
     const total = context.eventStore.outboxForRun(runId).length;
-    const pushed = await syncKxmOutbox(context.eventStore, client);
+    const pushed = await syncKxmdOutbox(context.eventStore, client);
     assert.deepEqual(pushed, { pushed: total, acked: total, refused: 0, refusals: [], unconfirmed: 0, blocked: false });
     assert.deepEqual(context.eventStore.pendingOutbox(), [], "acknowledged rows advance the cursor");
     cursors.set(runId, total);

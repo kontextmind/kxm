@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "TEST-0001"
 type: "test_plan"
 title: "Test plan: <feature or refactor>"
-project: "kxm"
+project: "kxmd"
 status: "draft" # draft | in_review | approved | superseded | archived | blocked
 owner: "@owner"
 created: "2026-09-08"
@@ -42,7 +42,7 @@ details:
 
 - **Database Fixture:** In-memory `:memory:` SQLite, or a database under a `mkdtemp` directory
 
-- **Harness Preflight:** `kxm harness list` verifying mock or native CLI status
+- **Harness Preflight:** `kxmd harness list` verifying mock or native CLI status
 
 ## Detailed test cases
 

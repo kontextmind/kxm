@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/sync-event.schema.json",
-  "title": "KXM sync-safe run event",
+  "$id": "https://schemas.kxmd.dev/sync-event.schema.json",
+  "title": "KXMD sync-safe run event",
   "type": "object",
   "required": [
     "schema",
@@ -21,7 +21,7 @@
     "payload"
   ],
   "properties": {
-    "schema": { "const": "kxm.sync-event.v1" },
+    "schema": { "const": "kxmd.sync-event.v1" },
     "sourceEventId": { "$ref": "common.schema.json#/$defs/opaqueId" },
     "eventType": { "$ref": "common.schema.json#/$defs/runEventType" },
     "projectId": { "$ref": "common.schema.json#/$defs/opaqueId" },

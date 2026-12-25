@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/roadmap-state.schema.json",
-  "title": "KXM roadmap state",
+  "$id": "https://schemas.kxmd.dev/roadmap-state.schema.json",
+  "title": "KXMD roadmap state",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "updated", "goal", "phases"],
   "properties": {
-    "schema": { "const": "kxm.roadmap.v1" },
+    "schema": { "const": "kxmd.roadmap.v1" },
     "updated": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
     "goal": { "type": "string", "minLength": 1 },
     "constraints": {

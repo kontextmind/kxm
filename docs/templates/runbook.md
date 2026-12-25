@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "RB-0001"
 type: "runbook"
 title: "Operational runbook title"
-project: "kxm"
+project: "kxmd"
 status: "draft" # draft | in_review | approved | superseded | archived | blocked
 owner: "@ops"
 created: "2026-09-08"
@@ -31,52 +31,52 @@ Check the hub first, then the Runtime, then the workers.
 
 ```mermaid
 flowchart TD
-    Detect[Signal detected] --> Hub{kxm hub view healthy?}
+    Detect[Signal detected] --> Hub{kxmd hub view healthy?}
     Hub -->|No| Start[Restart the hub]
-    Hub -->|Yes| Runtime{kxm runtime status running?}
-    Runtime -->|No| RtStart[kxm runtime start]
-    Runtime -->|Yes| Procs["Inspect workers in kxm dash --screen procs"]
-    Procs --> Logs[Read .kxm/logs/ for the failing component]
+    Hub -->|Yes| Runtime{kxmd runtime status running?}
+    Runtime -->|No| RtStart[kxmd runtime start]
+    Runtime -->|Yes| Procs["Inspect workers in kxmd dash --screen procs"]
+    Procs --> Logs[Read .kxmd/logs/ for the failing component]
 ```
 
 1. Check hub health and readiness:
 
    ```bash
-   kxm hub view
+   kxmd hub view
    ```
 
 2. Check the Runtime supervisor:
 
    ```bash
-   kxm runtime status
+   kxmd runtime status
    ```
 
 3. Inspect supervised worker processes:
 
    ```bash
-   kxm dash --screen procs
+   kxmd dash --screen procs
    ```
 
 4. Check SQLite integrity, read-only, after taking a backup:
 
    ```bash
-   kxm backup --out <backup-dir>
-   sqlite3 -readonly .kxm/state/kxm.db "PRAGMA integrity_check;"
+   kxmd backup --out <backup-dir>
+   sqlite3 -readonly .kxmd/state/kxmd.db "PRAGMA integrity_check;"
    ```
 
 ## Safe mitigation commands
 
 | Issue | Command | Expected outcome |
 |---|---|---|
-| Hub unhealthy or wedged | `kxm hub stop`, then `kxm hub start` | Hub restarts; queued messages are pushed again until acknowledged, and delivered messages are not replayed |
-| Runtime run stuck | `kxm runs cancel <run-id>` | A durable cancellation request is recorded for the run |
-| Model route misbehaving | `kxm routes disable --model <provider/model>` | The route moves to the disabled list in `.kxm/routes.yaml`; commit it |
-| Sync rows refused by the hub | Fix the hub-side cause, then `kxm runtime sync-retry` | Refused outbox rows are queued again |
-| Hub workflow waiting on a lost callback | `kxm gate signal <run-id> <signal-key> failed "<summary>"` | The wait settles with a `failed` result; needs the callback secret |
+| Hub unhealthy or wedged | `kxmd hub stop`, then `kxmd hub start` | Hub restarts; queued messages are pushed again until acknowledged, and delivered messages are not replayed |
+| Runtime run stuck | `kxmd runs cancel <run-id>` | A durable cancellation request is recorded for the run |
+| Model route misbehaving | `kxmd routes disable --model <provider/model>` | The route moves to the disabled list in `.kxmd/routes.yaml`; commit it |
+| Sync rows refused by the hub | Fix the hub-side cause, then `kxmd runtime sync-retry` | Refused outbox rows are queued again |
+| Hub workflow waiting on a lost callback | `kxmd gate signal <run-id> <signal-key> failed "<summary>"` | The wait settles with a `failed` result; needs the callback secret |
 
 ## Rollback and escalation
 
 - **Rollback:** restore the last verified backup with
-  `kxm restore <manifest>` while the hub and the Runtime are stopped; it
+  `kxmd restore <manifest>` while the hub and the Runtime are stopped; it
   refuses while either is running.
 - **Escalation:** <primary on-call or human operator contact>

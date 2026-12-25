@@ -3,9 +3,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { runCli, type CliIo } from "../../plugins/kxm/src/cli.ts";
-import { createMeshHub, type MeshHub } from "../../plugins/kxm/src/hub.ts";
-import { writeHubEnvRecord } from "../../plugins/kxm/src/hub-env.ts";
+import { runCli, type CliIo } from "../../plugins/kxmd/src/cli.ts";
+import { createMeshHub, type MeshHub } from "../../plugins/kxmd/src/hub.ts";
+import { writeHubEnvRecord } from "../../plugins/kxmd/src/hub-env.ts";
 
 const YAML_ID = "prj_yamlidentity0001";
 const CONFIG_ID = "prj_configkey0000001";
@@ -13,7 +13,7 @@ const LEGACY = "@acme/legacy";
 const CONFIG_TOKEN = "config-project-token-value";
 const LEGACY_TOKEN = "legacy-package-token-value";
 const ADMIN = "local-admin-token-value";
-const OP = "op://Private/kxm/local-project-token";
+const OP = "op://Private/kxmd/local-project-token";
 const CLOUD_OP = "op://Private/kxmd/project-token";
 
 function capture(): CliIo & { read(): { stdout: string; stderr: string } } {
@@ -58,19 +58,19 @@ async function startHub(tokens: Record<string, string>, authToken = ADMIN): Prom
 }
 
 function checkout(url: string): { cwd: string; state: string; home: string; env: NodeJS.ProcessEnv } {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-hub-config-project-"));
-  const state = mkdtempSync(join(tmpdir(), "kxm-hub-config-state-"));
-  const home = mkdtempSync(join(tmpdir(), "kxm-hub-config-home-"));
-  mkdirSync(join(cwd, ".kxm"), { recursive: true });
-  writeFileSync(join(cwd, ".kxm", "project.yaml"), `schema: kxm.project.v1\nid: ${YAML_ID}\n`);
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-hub-config-project-"));
+  const state = mkdtempSync(join(tmpdir(), "kxmd-hub-config-state-"));
+  const home = mkdtempSync(join(tmpdir(), "kxmd-hub-config-home-"));
+  mkdirSync(join(cwd, ".kxmd"), { recursive: true });
+  writeFileSync(join(cwd, ".kxmd", "project.yaml"), `schema: kxmd.project.v1\nid: ${YAML_ID}\n`);
   writeFileSync(join(cwd, "package.json"), `${JSON.stringify({ name: LEGACY })}\n`);
   const env: NodeJS.ProcessEnv = {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
-    KXM_STATE_HOME: state,
-    KXM_USER_CONFIG_DIR: home,
-    KXM_SERVER_URL: url,
-    KXM_AGENT_NAME: "reviewer",
+    KXMD_STATE_HOME: state,
+    KXMD_USER_CONFIG_DIR: home,
+    KXMD_SERVER_URL: url,
+    KXMD_AGENT_NAME: "reviewer",
   };
   return { cwd, state, home, env };
 }
@@ -85,7 +85,7 @@ test("local mode uses the config project and a legacy package key via override",
   const watch = watchFetch();
   try {
     writeHubEnvRecord({
-      schema: "kxm.hub-env.v1",
+      schema: "kxmd.hub-env.v1",
       createdAt: "2026-09-28T00:00:00.000Z",
       authToken: ADMIN,
       projectTokens: { [LEGACY]: LEGACY_TOKEN },
@@ -108,7 +108,7 @@ test("local mode uses the config project and a legacy package key via override",
     watch.reset();
     assert.equal(await runCli(
       ["peer", "--json", "list"],
-      { ...env, KXM_PROJECT: LEGACY },
+      { ...env, KXMD_PROJECT: LEGACY },
       { ...legacy, fetchImpl: watch.fetchImpl },
       cwd,
     ), 0, legacy.read().stderr);
@@ -117,7 +117,7 @@ test("local mode uses the config project and a legacy package key via override",
     const legacyBody = watch.bodies.map((body) => JSON.parse(body) as { project?: string }).find((body) => body.project);
     assert.equal(legacyBody?.project, LEGACY);
 
-    writeFileSync(join(cwd, ".kxm", "config.yaml"), [
+    writeFileSync(join(cwd, ".kxmd", "config.yaml"), [
       "hub:",
       "  mode: local",
       "  local:",
@@ -126,15 +126,15 @@ test("local mode uses the config project and a legacy package key via override",
     ].join("\n"));
     const bound = capture();
     assert.equal(await runCli(
-      ["hub", "--json", "bind", "--token-env", "KXM_LOCAL_PROJECT_TOKEN", "--key-op", OP, url],
-      { ...env, KXM_LOCAL_PROJECT_TOKEN: CONFIG_TOKEN },
+      ["hub", "--json", "bind", "--token-env", "KXMD_LOCAL_PROJECT_TOKEN", "--key-op", OP, url],
+      { ...env, KXMD_LOCAL_PROJECT_TOKEN: CONFIG_TOKEN },
       { ...bound, fetchImpl: watch.fetchImpl },
       cwd,
     ), 0, bound.read().stderr);
-    const configText = readFileSync(join(cwd, ".kxm", "config.yaml"), "utf8");
+    const configText = readFileSync(join(cwd, ".kxmd", "config.yaml"), "utf8");
     const bindingText = readFileSync(join(state, "hub-binding.json"), "utf8");
     assert.match(configText, new RegExp(`project: ${CONFIG_ID}`));
-    assert.match(configText, /env: KXM_LOCAL_PROJECT_TOKEN/);
+    assert.match(configText, /env: KXMD_LOCAL_PROJECT_TOKEN/);
     assert.match(configText, new RegExp(OP.replaceAll("/", "\\/")));
     assert.equal(configText.includes(CONFIG_TOKEN), false);
     assert.equal(configText.includes(LEGACY_TOKEN), false);
@@ -145,7 +145,7 @@ test("local mode uses the config project and a legacy package key via override",
     watch.reset();
     assert.equal(await runCli(
       ["peer", "--json", "list"],
-      { ...env, KXM_LOCAL_PROJECT_TOKEN: CONFIG_TOKEN },
+      { ...env, KXMD_LOCAL_PROJECT_TOKEN: CONFIG_TOKEN },
       { ...listed, fetchImpl: watch.fetchImpl },
       cwd,
     ), 0, listed.read().stderr);
@@ -158,14 +158,14 @@ test("local mode uses the config project and a legacy package key via override",
     const viewed = capture();
     assert.equal(await runCli(
       ["hub", "--json", "view"],
-      { ...env, KXM_LOCAL_PROJECT_TOKEN: CONFIG_TOKEN },
+      { ...env, KXMD_LOCAL_PROJECT_TOKEN: CONFIG_TOKEN },
       { ...viewed, fetchImpl: watch.fetchImpl },
       cwd,
     ), 0, viewed.read().stderr);
     const view = JSON.parse(viewed.read().stdout) as { identity?: { mode?: string; project?: string; keySource?: string } };
     assert.equal(view.identity?.mode, "local");
     assert.equal(view.identity?.project, CONFIG_ID);
-    assert.equal(view.identity?.keySource, "env:KXM_LOCAL_PROJECT_TOKEN");
+    assert.equal(view.identity?.keySource, "env:KXMD_LOCAL_PROJECT_TOKEN");
     assert.equal(`${viewed.read().stdout}${viewed.read().stderr}`.includes(CONFIG_TOKEN), false);
   } finally {
     await hub.close();
@@ -180,9 +180,9 @@ test("cloud mode binds a key reference and does not fall back to the local token
   const { cwd, state, home, env } = checkout(url);
   const watch = watchFetch();
   try {
-    writeFileSync(join(cwd, ".kxm", "config.yaml"), `hub:\n  local:\n    project: ${CONFIG_ID}\n`);
+    writeFileSync(join(cwd, ".kxmd", "config.yaml"), `hub:\n  local:\n    project: ${CONFIG_ID}\n`);
     writeHubEnvRecord({
-      schema: "kxm.hub-env.v1",
+      schema: "kxmd.hub-env.v1",
       createdAt: "2026-09-28T00:00:00.000Z",
       authToken: ADMIN,
       projectTokens: { [CONFIG_ID]: CONFIG_TOKEN },
@@ -191,11 +191,11 @@ test("cloud mode binds a key reference and does not fall back to the local token
     const bound = capture();
     assert.equal(await runCli(
       ["hub", "--json", "bind", "--cloud", "--token-env", "KXMD_HUB_TOKEN", "--key-op", CLOUD_OP, url],
-      { ...env, KXM_AUTH_TOKEN: ADMIN, KXMD_HUB_TOKEN: CONFIG_TOKEN },
+      { ...env, KXMD_AUTH_TOKEN: ADMIN, KXMD_HUB_TOKEN: CONFIG_TOKEN },
       { ...bound, fetchImpl: watch.fetchImpl },
       cwd,
     ), 0, bound.read().stderr);
-    const configText = readFileSync(join(cwd, ".kxm", "config.yaml"), "utf8");
+    const configText = readFileSync(join(cwd, ".kxmd", "config.yaml"), "utf8");
     const bindingText = readFileSync(join(state, "hub-binding.cloud.json"), "utf8");
     assert.match(configText, /mode: cloud/);
     assert.match(configText, /env: KXMD_HUB_TOKEN/);
@@ -210,7 +210,7 @@ test("cloud mode binds a key reference and does not fall back to the local token
     watch.reset();
     assert.equal(await runCli(
       ["hub", "--json", "view"],
-      { ...env, KXM_AUTH_TOKEN: ADMIN, KXMD_HUB_TOKEN: CONFIG_TOKEN },
+      { ...env, KXMD_AUTH_TOKEN: ADMIN, KXMD_HUB_TOKEN: CONFIG_TOKEN },
       { ...viewed, fetchImpl: watch.fetchImpl },
       cwd,
     ), 0, viewed.read().stderr);
@@ -226,7 +226,7 @@ test("cloud mode binds a key reference and does not fall back to the local token
     watch.reset();
     assert.equal(await runCli(
       ["peer", "--json", "list"],
-      { ...env, KXM_AUTH_TOKEN: ADMIN, KXMD_HUB_TOKEN: CONFIG_TOKEN },
+      { ...env, KXMD_AUTH_TOKEN: ADMIN, KXMD_HUB_TOKEN: CONFIG_TOKEN },
       { ...listed, fetchImpl: watch.fetchImpl },
       cwd,
     ), 0, listed.read().stderr);
@@ -237,8 +237,8 @@ test("cloud mode binds a key reference and does not fall back to the local token
     assert.equal(registered?.project, CONFIG_ID);
 
     const unbound = capture();
-    assert.equal(await runCli(["hub", "unbind"], { ...env, KXM_AUTH_TOKEN: ADMIN, KXMD_HUB_TOKEN: CONFIG_TOKEN }, unbound, cwd), 0);
-    const after = readFileSync(join(cwd, ".kxm", "config.yaml"), "utf8");
+    assert.equal(await runCli(["hub", "unbind"], { ...env, KXMD_AUTH_TOKEN: ADMIN, KXMD_HUB_TOKEN: CONFIG_TOKEN }, unbound, cwd), 0);
+    const after = readFileSync(join(cwd, ".kxmd", "config.yaml"), "utf8");
     assert.equal(after.includes("mode:"), false);
     assert.match(after, /KXMD_HUB_TOKEN/);
 

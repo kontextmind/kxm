@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { removeTempDir } from "../helpers.ts";
 // @ts-expect-error The bumper is a workflow script with no declaration artifact.
-import { applyVersionBump } from "../../scripts/kxm-bump-version.mjs";
+import { applyVersionBump } from "../../scripts/kxmd-bump-version.mjs";
 // @ts-expect-error The scanner is a workflow script with no declaration artifact.
 import { workspaceManifestPaths } from "../../scripts/package-surfaces.mjs";
 
@@ -41,25 +41,25 @@ function readJson<T>(path: string): T {
  * cannot pass unnoticed.
  */
 function versionFixture(): string {
-  const root = mkdtempSync(join(tmpdir(), "kxm-version-surfaces-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-version-surfaces-"));
   const write = (rel: string, value: unknown) => {
     const path = join(root, rel);
     mkdirSync(join(path, ".."), { recursive: true });
     writeFileSync(path, typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`, "utf8");
   };
 
-  write("package.json", { name: "@kontextmind/kxm", version: CURRENT });
-  write("plugins/kxm/package.json", { name: "@kontextmind/kxm-plugin", version: CURRENT });
-  write("plugins/kxm/.claude-plugin/plugin.json", { name: "kxm", version: CURRENT });
-  write(".claude-plugin/marketplace.json", { plugins: [{ name: "kxm", version: CURRENT }] });
-  write("plugins/kxm/src/mcp-server.ts", `const VERSION = "${CURRENT}";\nexport { VERSION };\n`);
+  write("package.json", { name: "@kontextmind/kxmd", version: CURRENT });
+  write("plugins/kxmd/package.json", { name: "@kontextmind/kxmd-plugin", version: CURRENT });
+  write("plugins/kxmd/.claude-plugin/plugin.json", { name: "kxmd", version: CURRENT });
+  write(".claude-plugin/marketplace.json", { plugins: [{ name: "kxmd", version: CURRENT }] });
+  write("plugins/kxmd/src/mcp-server.ts", `const VERSION = "${CURRENT}";\nexport { VERSION };\n`);
   write("packages/core/tui/package.json", { name: "@kontextmind/tui", version: CURRENT });
   write("package-lock.json", {
-    name: "@kontextmind/kxm",
+    name: "@kontextmind/kxmd",
     version: CURRENT,
     lockfileVersion: 3,
     packages: {
-      "": { name: "@kontextmind/kxm", version: CURRENT },
+      "": { name: "@kontextmind/kxmd", version: CURRENT },
       "packages/core/tui": { name: "@kontextmind/tui", version: CURRENT },
       // Same version string as the product, different artifact. Must survive.
       "node_modules/left-pad": { name: "left-pad", version: CURRENT },
@@ -74,11 +74,11 @@ test("version bump writes every workspace package manifest, not just the root", 
     assert.deepEqual(applyVersionBump(root, NEXT), { oldVersion: CURRENT, newVersion: NEXT });
 
     assert.equal(readJson<Manifest>(join(root, "package.json")).version, NEXT);
-    assert.equal(readJson<Manifest>(join(root, "plugins/kxm/package.json")).version, NEXT);
-    assert.equal(readJson<Manifest>(join(root, "plugins/kxm/.claude-plugin/plugin.json")).version, NEXT);
+    assert.equal(readJson<Manifest>(join(root, "plugins/kxmd/package.json")).version, NEXT);
+    assert.equal(readJson<Manifest>(join(root, "plugins/kxmd/.claude-plugin/plugin.json")).version, NEXT);
     const marketplace = readJson<Marketplace>(join(root, ".claude-plugin/marketplace.json"));
     assert.equal(marketplace.plugins?.[0]?.version, NEXT);
-    assert.match(readFileSync(join(root, "plugins/kxm/src/mcp-server.ts"), "utf8"), new RegExp(`const VERSION = "${NEXT}"`));
+    assert.match(readFileSync(join(root, "plugins/kxmd/src/mcp-server.ts"), "utf8"), new RegExp(`const VERSION = "${NEXT}"`));
 
     // The surface that broke the 0.7.41 and 0.7.42 release jobs.
     assert.equal(readJson<Manifest>(join(root, "packages/core/tui/package.json")).version, NEXT);
@@ -120,7 +120,7 @@ test("version bump fails loudly when a workspace package has no lock entry", () 
 });
 
 test("the package scan finds tiered and flat packages and skips non-packages", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-package-scan-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-package-scan-"));
   try {
     mkdirSync(join(root, "packages/flat"), { recursive: true });
     mkdirSync(join(root, "packages/tier/nested"), { recursive: true });
@@ -150,4 +150,8 @@ test("the real repository carries one version across every scanned surface", () 
     assert.equal(readJson<Manifest>(join(root, rel, "package.json")).version, rootVersion, `${rel} must share the repository version`);
     assert.equal(lock.packages?.[rel]?.version, rootVersion, `${rel} must have a matching lock entry at the repository version`);
   }
+  const pyCli = readFileSync(join(root, "python/kxmd-cli/src/kxmd_cli/cli.py"), "utf8");
+  assert.equal(pyCli.match(/^CLI_VERSION = "([^"]+)"/m)?.[1], rootVersion, "python kxmd-cli CLI_VERSION must match root version");
+  const pyProj = readFileSync(join(root, "python/kxmd-cli/pyproject.toml"), "utf8");
+  assert.equal(pyProj.match(/^version = "([^"]+)"/m)?.[1], rootVersion, "python kxmd-cli pyproject.toml must match root version");
 });

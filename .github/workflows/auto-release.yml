@@ -91,8 +91,8 @@ jobs:
           MERGE_SHA: ${{ steps.classify.outputs.merge_sha }}
         run: |
           set -euo pipefail
-          git config user.name "kxm-release[bot]"
-          git config user.email "kxm-release[bot]@users.noreply.github.com"
+          git config user.name "kxmd-release[bot]"
+          git config user.email "kxmd-release[bot]@users.noreply.github.com"
 
           if git rev-parse "$TAG" >/dev/null 2>&1; then
             existing=$(git rev-list -n 1 "$TAG")
@@ -124,7 +124,7 @@ jobs:
             -H "Authorization: Bearer ${GITHUB_TOKEN}" \
             -H "Accept: application/vnd.github+json" \
             -H "Content-Type: application/json" \
-            -H "User-Agent: kxm-auto-release" \
+            -H "User-Agent: kxmd-auto-release" \
             -d "$payload" \
             "https://api.github.com/repos/${REPO}/actions/workflows/release.yml/dispatches")
           if [ "$status" != "204" ]; then

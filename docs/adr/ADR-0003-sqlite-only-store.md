@@ -1,16 +1,16 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "ADR-0003"
 type: "adr"
 title: "SQLite as the only store"
-project: "kxm"
+project: "kxmd"
 status: "accepted"
 owner: "@operator"
 created: "2026-09-17"
 updated: "2026-09-23"
 authority: "decision"
 confidence: "verified"
-summary: "Every KXM store is a local SQLite database owned by one process; DuckDB and database servers are rejected as the system of record."
+summary: "Every KXMD store is a local SQLite database owned by one process; DuckDB and database servers are rejected as the system of record."
 tags: ["architecture", "decision", "storage", "sqlite"]
 related: ["docs/concepts/data-and-storage.md", "docs/concepts/architecture.md", "docs/contracts/architecture.md"]
 details:
@@ -31,14 +31,14 @@ Accepted. This record replaces the research note "Storage engine: SQLite vs Duck
 
 ## Context
 
-KXM persists state in three places: the hub store (agents, messages, workflow runs, the journal, context, leases, and sync events), the Runtime registry, and one Runtime event store per project. All three are written by a single owning process and read by a few local readers.
+KXMD persists state in three places: the hub store (agents, messages, workflow runs, the journal, context, leases, and sync events), the Runtime registry, and one Runtime event store per project. All three are written by a single owning process and read by a few local readers.
 
-The question came up whether KXM should use DuckDB. The premise was inverted: KXM already used SQLite everywhere, and no DuckDB code existed. The real question was whether DuckDB, or any other engine, should become the system of record.
+The question came up whether KXMD should use DuckDB. The premise was inverted: KXMD already used SQLite everywhere, and no DuckDB code existed. The real question was whether DuckDB, or any other engine, should become the system of record.
 
 The workload has a clear shape:
 
 - **Transactional, not analytical.** Sending, delivering, and replying to messages, advancing cursors, appending run events, and moving run state are small point reads and writes by ID.
-- **One owner per database.** The hub owns its file, and the Runtime owns the registry and each event store. KXM's production boundary is one process per database, with no clustering, leader election, or shared-state failover.
+- **One owner per database.** The hub owns its file, and the Runtime owns the registry and each event store. KXMD's production boundary is one process per database, with no clustering, leader election, or shared-state failover.
 - **Two JavaScript runtimes.** The CLI, hub, and Runtime run on Node.js. The Pi extension runs inside Pi's embedded Bun runtime, which has no `node:sqlite`.
 
 ## Decision drivers
@@ -56,10 +56,10 @@ The workload has a clear shape:
 
 ### Option A: SQLite (chosen)
 
-- Good, because its design center is embedded, transactional, single-writer storage with point queries, which is KXM's workload.
+- Good, because its design center is embedded, transactional, single-writer storage with point queries, which is KXMD's workload.
 - Good, because the supported Node.js versions and Bun ship it built in: no native dependency and no build step.
 - Good, because WAL mode gives concurrent local readers while one process writes.
-- Bad, because one database cannot be shared by several hub processes. KXM accepts that; it is the single-node boundary.
+- Bad, because one database cannot be shared by several hub processes. KXMD accepts that; it is the single-node boundary.
 
 ### Option B: DuckDB
 
@@ -71,11 +71,11 @@ The workload has a clear shape:
 
 - Good, because it could serve several hub processes.
 - Bad, because it adds a service to install, secure, and back up, which contradicts a local-first tool that runs on one machine.
-- Bad, because KXM does not cluster hubs, so the extra capability would go unused.
+- Bad, because KXMD does not cluster hubs, so the extra capability would go unused.
 
 ## Decision
 
-Every KXM store is a SQLite database owned by exactly one process:
+Every KXMD store is a SQLite database owned by exactly one process:
 
 - The hub store, the Runtime registry, and each Runtime event store use `STRICT` tables and record their schema version in `user_version`.
 - Every store opens in WAL mode with a busy timeout, `synchronous=NORMAL`, and foreign keys on, and refuses a database or sidecar that is a symbolic link.
@@ -83,7 +83,7 @@ Every KXM store is a SQLite database owned by exactly one process:
 
 ## Consequences
 
-- KXM installs anywhere a supported Node.js runs, with no database service to operate.
+- KXMD installs anywhere a supported Node.js runs, with no database service to operate.
 - A backup is a consistent file copy made with SQLite's `VACUUM INTO`, with no dump format to maintain.
 - Scaling out means running more independent hubs, one per trust domain, not more processes per hub.
 - Upgrading across a store version discards that store's history unless the operator backs it up first. [Data and storage](../concepts/data-and-storage.md#schema-versions-refuse-do-not-migrate) describes the procedure.

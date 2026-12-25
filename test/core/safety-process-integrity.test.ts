@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { oneShotReadOnlyArgs } from "../../plugins/kxm/src/harness.ts";
+import { oneShotReadOnlyArgs } from "../../plugins/kxmd/src/harness.ts";
 import {
   assertCommandSeatbelt,
   DESTRUCTIVE_COMMAND_PATTERNS,
   isRtkBypassRequired,
   assertPinnedSshHostKeyPolicy,
-} from "../../plugins/kxm/src/safety-integrity.ts";
-import { killProcessTree } from "../../plugins/kxm/src/oneshot-process.ts";
+} from "../../plugins/kxmd/src/safety-integrity.ts";
+import { killProcessTree } from "../../plugins/kxmd/src/oneshot-process.ts";
 
 test("Stage 1: oneShotReadOnlyArgs exposes pinned sandboxed flags for agy and kimi", () => {
   const agyArgs = oneShotReadOnlyArgs("agy");
@@ -31,13 +31,10 @@ test("Stage 1: oneShotReadOnlyArgs exposes pinned sandboxed flags for agy and ki
   assert.ok(oneShotReadOnlyArgs("codex")?.includes("read-only"));
   assert.ok(oneShotReadOnlyArgs("grok")?.includes("read-only"));
 
-  // Pi is audited for one-shot since S5: total containment — no tools, no ambient
-  // extension/hook/skill/template/context discovery, ephemeral session. It remains the
-  // long-lived RPC worker too; both shapes exist, and this profile is what a live drive
-  // uses on a tenant box.
-  assert.deepEqual(oneShotReadOnlyArgs("pi"), [
-    "--no-tools", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files", "--no-session",
-  ]);
+  // OpenCode is the audited default one-shot harness (non-interactive without `--auto`,
+  // isolated `--standalone --archived`). Legacy `pi` has no audited read-only one-shot profile.
+  assert.deepEqual(oneShotReadOnlyArgs("opencode"), ["--standalone", "--archived"]);
+  assert.equal(oneShotReadOnlyArgs("pi"), undefined);
   assert.equal(oneShotReadOnlyArgs("unknown_harness"), undefined);
 });
 
@@ -61,7 +58,7 @@ test("Stage 2: assertCommandSeatbelt blocks destructive shell mutations and allo
     assert.throws(
       () => assertCommandSeatbelt(cmd),
       (err: Error) => {
-        assert.match(err.message, /Command blocked by KXM safety seatbelt/);
+        assert.match(err.message, /Command blocked by KXMD safety seatbelt/);
         return true;
       },
       `Expected seatbelt to block: ${cmd}`,
@@ -153,7 +150,7 @@ test("Stage 6: assertPinnedSshHostKeyPolicy rejects TOFU and disabled verificati
   const secureArgs = [
     "-o", "StrictHostKeyChecking=yes",
     "-o", "BatchMode=yes",
-    "-o", "UserKnownHostsFile=.kxm/known_hosts",
+    "-o", "UserKnownHostsFile=.kxmd/known_hosts",
   ];
 
   assert.doesNotThrow(() => assertPinnedSshHostKeyPolicy(secureArgs));

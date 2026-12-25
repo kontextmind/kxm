@@ -13,11 +13,11 @@ Replace writer #2 `pi-qwen3-coder-plus-openrouter` with `pi-qwen3-coder-next-ope
 **Fallback if tool support is not shown:** `qwen/qwen3.7-plus` is the second choice. It would need the same check, and the premium tier must be recorded.
 
 ## Files
-- `.kxm/models/pi-qwen3-coder-next-openrouter.yaml`: schema `kxm.model.v2`, harness pi, vendor alibaba, permissions include edit. Add alias `qwen-next-openrouter-pi`.
+- `.kxmd/models/pi-qwen3-coder-next-openrouter.yaml`: schema `kxmd.model.v2`, harness pi, vendor alibaba, permissions include edit. Add alias `qwen-next-openrouter-pi`.
 - Model inventory file: add the new id. This must come before the routes change.
 - Routes file: add the new route as admitted. Mark `pi-qwen3-coder-plus-openrouter` retired in a comment, remove it from the admitted list, and remove it from the writer roster so #2 is the new route. Keep the old alias out of the active lists.
 - Inventory: keep the old id with a retired comment. Do not reuse its alias.
-- `.kxm/prices.yaml`: add the `qwen/qwen3-coder-next` row at 0.12 / 0.80. Keep the `qwen/qwen3-coder-plus` row at its last list price. Update the date and sha256 together.
+- `.kxmd/prices.yaml`: add the `qwen/qwen3-coder-next` row at 0.12 / 0.80. Keep the `qwen/qwen3-coder-plus` row at its last list price. Update the date and sha256 together.
 - Writer roster definition (assignment runner): swap #2 only.
 - `plans/evidence/<date>-writer-2-qwen3-coder-next.md`: evidence note.
 
@@ -27,7 +27,7 @@ Replace writer #2 `pi-qwen3-coder-plus-openrouter` with `pi-qwen3-coder-next-ope
 - Add a test that the new id exists in inventory before routes admit it. This should fail if the order is wrong.
 - Prices loader test: the sha256 and date match, and the old row is still present.
 - Brake test: no `moonshotai/*` route through Pi/OpenRouter.
-- Model file schema test: `kxm.model.v2`, vendor alibaba, edit permission.
+- Model file schema test: `kxmd.model.v2`, vendor alibaba, edit permission.
 - Run `npm run verify`.
 
 ## Docs

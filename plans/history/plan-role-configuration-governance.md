@@ -1,16 +1,16 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "FEAT-ROLE-GOVERNANCE"
 type: "feature"
 title: "Role configuration, host decoupling, and typed governance"
-project: "kxm"
+project: "kxmd"
 status: "archived"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-11"
 updated: "2026-09-12"
 authority: "evidence"
 confidence: "verified"
-summary: "Archived after #192 (role hosts, TerminalReceipt, autoResumeLimit / audit escalation, kxm role resume / hosts)."
+summary: "Archived after #192 (role hosts, TerminalReceipt, autoResumeLimit / audit escalation, kxmd role resume / hosts)."
 tags: ["roles", "governance"]
 related:
   - ../implementation-plan.md
@@ -27,11 +27,12 @@ details:
 
 # Plan: Role Configuration, Host Decoupling, and Typed Governance
 
-Task Reference: [`task_d3e634858295`](../../.kxm/tasks/task_d3e634858295.yaml)  
+Task Reference: [`task_d3e634858295`](../../.kxmd/tasks/task_d3e634858295.yaml)  
+
 Status: Archived 2026-09-12 (Eddie); #192 implemented role hosts,
-TerminalReceipt, autoResumeLimit / audit escalation, `kxm role resume` /
-`kxm role hosts`. Task remains `in_progress`; no committed
-`.kxm/role-hosts.yaml` on main.  
+TerminalReceipt, autoResumeLimit / audit escalation, `kxmd role resume` /
+`kxmd role hosts`. Task remains `in_progress`; no committed
+`.kxmd/role-hosts.yaml` on main.  
 Tracking: [`plans/implementation-plan.md`](../implementation-plan.md)
 
 **Related plans:** [`implementation-plan.md`](../implementation-plan.md) (execution tracker);
@@ -44,13 +45,13 @@ Tracking: [`plans/implementation-plan.md`](../implementation-plan.md)
 
 ## 1. Objective
 
-Establish an institutional role governance layer in KXM inspired by `ak-pi-workflow-roles`: decouple role seats from runtime execution hosts (`--host`), replace conversational markdown parsing with strictly typed machine-readable receipts, and introduce bounded in-place retries (`autoResumeLimit`) with clean escalation checkpoints.
+Establish an institutional role governance layer in KXMD inspired by `ak-pi-workflow-roles`: decouple role seats from runtime execution hosts (`--host`), replace conversational markdown parsing with strictly typed machine-readable receipts, and introduce bounded in-place retries (`autoResumeLimit`) with clean escalation checkpoints.
 
 ---
 
 ## 2. Background and Architectural Gap
 
-In KXM today:
+In KXMD today:
 
 - Roles are declared primarily as static agent configurations in `AGENTS.md` (rotation: writer `grok`, planner/architecture critic `fable`, CLI critic `sol`).
 - Role execution is bound tightly to specific CLI commands or runner scripts (`scripts/harness-run.mjs` and `just assign|witness|accept`).
@@ -78,13 +79,13 @@ In KXM today:
 
 ---
 
-## 4. Proposed Changes in KXM
+## 4. Proposed Changes in KXMD
 
 ```mermaid
 flowchart TD
     subgraph RoleConfig["Role Configuration & Seats"]
         Seats[Role Seats: planner, writer, critic-arch, critic-cli, auditor]
-        HostMap["Host Mapping: .kxm/role-hosts.yaml<br/>(--host flag or persistent binding)"]
+        HostMap["Host Mapping: .kxmd/role-hosts.yaml<br/>(--host flag or persistent binding)"]
         Seats --> HostMap
     end
 
@@ -102,7 +103,7 @@ flowchart TD
     Escalate --> OperatorWait[Pause & Await Operator Ruling]
 ```
 
-### 1. Decoupled Role Seats & Configuration (`plugins/kxm/src/role.ts`)
+### 1. Decoupled Role Seats & Configuration (`plugins/kxmd/src/role.ts`)
 
 Define formal role seats with explicit tool, permission, and validation requirements:
 
@@ -117,10 +118,10 @@ export interface RoleSeatDefinition {
 }
 ```
 
-Store persistent host and provider bindings in `.kxm/role-hosts.yaml` (with backward-compatible fallback for `.json`):
+Store persistent host and provider bindings in `.kxmd/role-hosts.yaml` (with backward-compatible fallback for `.json`):
 
 ```yaml
-schema: kxm.role-hosts.v1
+schema: kxmd.role-hosts.v1
 seats:
   planner:
     model: anthropic/claude-fable-5.1
@@ -139,7 +140,7 @@ hostProviders:
   remote-worker: pi
 ```
 
-### 2. Typed Terminal Receipts (`plugins/kxm/src/protocol.ts`)
+### 2. Typed Terminal Receipts (`plugins/kxmd/src/protocol.ts`)
 
 Define the standard receipt envelope emitted by every role stage:
 
@@ -168,7 +169,7 @@ export interface TerminalReceipt {
 }
 ```
 
-### 3. Bounded Retries with In-Place Escalation (`plugins/kxm/src/engine.ts`)
+### 3. Bounded Retries with In-Place Escalation (`plugins/kxmd/src/engine.ts`)
 
 - Add `autoResumeLimit` (configurable in workflow, default 2) to stage execution loops.
 - When an agent generates a malformed or failing result, re-invoke within the same session context with the specific gate error message.
@@ -176,7 +177,7 @@ export interface TerminalReceipt {
 - Support resuming with an operator directive via:
 
   ```bash
-  kxm role resume <runId> "Waive lint error on line 42; proceed with build"
+  kxmd role resume <runId> "Waive lint error on line 42; proceed with build"
   ```
 
 ---
@@ -185,10 +186,10 @@ export interface TerminalReceipt {
 
 | Stage | Action | Target Files | Verification Gate |
 | :--- | :--- | :--- | :--- |
-| **Stage 1** | Implement `RoleSeatDefinition` and host configuration parser | [`plugins/kxm/src/role.ts`](../../plugins/kxm/src/role.ts) | Unit tests verify seat resolution and `--host` override precedence |
-| **Stage 2** | Implement `TerminalReceipt` schema and validation | [`plugins/kxm/src/protocol.ts`](../../plugins/kxm/src/protocol.ts) | Schemas validate against sample pass and escalation payloads |
-| **Stage 3** | Implement `autoResumeLimit` loop in workflow runner | [`plugins/kxm/src/engine.ts`](../../plugins/kxm/src/engine.ts) | Test verifies run halts at 2 retries and transitions to `audit_escalation` |
-| **Stage 4** | Implement `kxm role resume <runId> [message]` command | [`plugins/kxm/src/commands.ts`](../../plugins/kxm/src/commands.ts) | Test confirms run reopens and continues to completion after ruling |
+| **Stage 1** | Implement `RoleSeatDefinition` and host configuration parser | [`plugins/kxmd/src/role.ts`](../../plugins/kxmd/src/role.ts) | Unit tests verify seat resolution and `--host` override precedence |
+| **Stage 2** | Implement `TerminalReceipt` schema and validation | [`plugins/kxmd/src/protocol.ts`](../../plugins/kxmd/src/protocol.ts) | Schemas validate against sample pass and escalation payloads |
+| **Stage 3** | Implement `autoResumeLimit` loop in workflow runner | [`plugins/kxmd/src/engine.ts`](../../plugins/kxmd/src/engine.ts) | Test verifies run halts at 2 retries and transitions to `audit_escalation` |
+| **Stage 4** | Implement `kxmd role resume <runId> [message]` command | [`plugins/kxmd/src/commands.ts`](../../plugins/kxmd/src/commands.ts) | Test confirms run reopens and continues to completion after ruling |
 
 ---
 

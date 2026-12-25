@@ -13,17 +13,17 @@ import {
   type GuideSetupPlan,
   resolveCandidate,
   writeGuideSetupFiles,
-} from "../../plugins/kxm/src/init-guide-setup.ts";
-import { validateHarnessModelPair, type HarnessInventory, type HarnessStatus } from "../../plugins/kxm/src/harness.ts";
-import { loadKxmProject } from "../../plugins/kxm/src/project-config.ts";
-import { isRouteAdmitted } from "../../plugins/kxm/src/routes.ts";
+} from "../../plugins/kxmd/src/init-guide-setup.ts";
+import { validateHarnessModelPair, type HarnessInventory, type HarnessStatus } from "../../plugins/kxmd/src/harness.ts";
+import { loadKxmdProject } from "../../plugins/kxmd/src/project-config.ts";
+import { isRouteAdmitted } from "../../plugins/kxmd/src/routes.ts";
 import { parse } from "yaml";
 
 function harnessStatus(id: string, authenticated: boolean | null, detected = true): HarnessStatus {
   return {
     id,
     label: id,
-    default: id === "pi",
+    default: id === "opencode",
     mode: "either",
     detected,
     authenticated,
@@ -33,9 +33,9 @@ function harnessStatus(id: string, authenticated: boolean | null, detected = tru
 }
 
 function inventory(authenticated: readonly string[]): HarnessInventory {
-  const ids = ["pi", "claude", "codex", "grok", "agy", "kimi", "deepseek"];
+  const ids = ["opencode", "claude", "codex", "grok", "agy", "kimi"];
   return {
-    defaultHarness: "pi",
+    defaultHarness: "opencode",
     harnesses: ids.map((id) => harnessStatus(id, authenticated.includes(id) ? true : null, true)),
   };
 }
@@ -58,33 +58,33 @@ test("resolveCandidate prefers an admitted harness in guide order", () => {
   assert.deepEqual(binding, { harness: "grok", provider: "xai", model: "grok-4.7" });
 });
 
-test("resolveCandidate routes non-native vendors through pi/openrouter", () => {
-  const binding = resolveCandidate([{ vendor: "qwen", model: "qwen3.7-plus" }], new Set(["pi"]));
-  assert.deepEqual(binding, { harness: "pi", provider: "openrouter", model: "qwen/qwen3.7-plus" });
+test("resolveCandidate routes non-native vendors through opencode/openrouter", () => {
+  const binding = resolveCandidate([{ vendor: "qwen", model: "qwen3.7-plus" }], new Set(["opencode"]));
+  assert.deepEqual(binding, { harness: "opencode", provider: "openrouter", model: "qwen/qwen3.7-plus" });
 });
 
 test("resolveCandidate fails closed for unadmitted ids", () => {
-  assert.equal(resolveCandidate([{ vendor: "deepseek", model: "deepseek-v4-pro-0813" }], new Set(["pi"])), undefined);
-  assert.equal(resolveCandidate([{ vendor: "x-ai", model: "grok-4.7" }], new Set(["pi"])), undefined);
+  assert.equal(resolveCandidate([{ vendor: "deepseek", model: "deepseek-v4-pro-0813" }], new Set(["opencode"])), undefined);
+  assert.equal(resolveCandidate([{ vendor: "x-ai", model: "grok-4.7" }], new Set(["opencode"])), undefined);
   assert.equal(resolveCandidate([{ vendor: "qwen", model: "qwen3.7-plus" }], new Set()), undefined);
   assert.equal(resolveCandidate([{ vendor: "anthropic", model: "claude-opus-5" }], new Set(["claude"])), undefined);
 });
 
 test("resolveCandidate skips Google: drive cannot reach antigravity and agy is not the decided route", () => {
-  const all = new Set(["pi", "claude", "codex", "grok", "agy", "kimi", "deepseek"]);
+  const all = new Set(["opencode", "claude", "codex", "grok", "agy", "kimi"]);
   for (const model of ["gemini-3.8-flash", "gemini-3.8-flash-high"]) {
     assert.equal(resolveCandidate([{ vendor: "google", model }], all), undefined, model);
   }
   // A Google candidate ahead of an admitted one falls through to it.
   assert.deepEqual(
-    resolveCandidate([{ vendor: "google", model: "gemini-3.8-flash" }, { vendor: "qwen", model: "qwen3.7-plus" }], new Set(["pi"])),
-    { harness: "pi", provider: "openrouter", model: "qwen/qwen3.7-plus" },
+    resolveCandidate([{ vendor: "google", model: "gemini-3.8-flash" }, { vendor: "qwen", model: "qwen3.7-plus" }], new Set(["opencode"])),
+    { harness: "opencode", provider: "openrouter", model: "qwen/qwen3.7-plus" },
   );
 });
 
 test("guided setup writes and admits no Google route, and every binding passes the harness/model check", () => {
   const plan = planGuideSetup({
-    inventory: inventory(["pi", "claude", "codex", "grok", "agy", "kimi", "deepseek"]),
+    inventory: inventory(["opencode", "claude", "codex", "grok", "agy", "kimi"]),
     selected: GUIDE_WORKFLOWS.map((workflow) => workflow.slug),
   });
   assert.ok(plan.agents.size > 0);
@@ -93,7 +93,7 @@ test("guided setup writes and admits no Google route, and every binding passes t
     assert.notEqual(binding.harness, "agy", role);
     assert.deepEqual(validateHarnessModelPair(binding.harness, { provider: binding.provider, model: binding.model }), { valid: true }, role);
   }
-  const root = mkdtempSync(join(tmpdir(), "kxm-guide-routes-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-guide-routes-"));
   try {
     const added = mergeGuideRouteAdmission(root, plan);
     assert.ok(added.length > 0);
@@ -115,18 +115,18 @@ test("planGuideSetup skips workflows with uncovered stages and reports reasons",
   assert.equal(plan.agents.has("concurrency-flakiness-detective"), false);
 });
 
-test("rendered files load as a valid KXM project bundle", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-guide-setup-"));
+test("rendered files load as a valid KXMD project bundle", () => {
+  const root = mkdtempSync(join(tmpdir(), "kxmd-guide-setup-"));
   try {
-    const kxm = join(root, ".kxm");
-    mkdirSync(join(kxm, "repo"), { recursive: true });
-    writeFileSync(join(kxm, "project.yaml"), [
-      "schema: kxm.project.v1",
-      "id: kxmtest_prj-guide01",
+    const kxmd = join(root, ".kxmd");
+    mkdirSync(join(kxmd, "repo"), { recursive: true });
+    writeFileSync(join(kxmd, "project.yaml"), [
+      "schema: kxmd.project.v1",
+      "id: kxmdtest_prj-guide01",
       "name: guide-setup-test",
       "defaultWorkflow: default",
       "defaultExecutor: local",
-      "defaultHarness: pi",
+      "defaultHarness: opencode",
       "repositories:",
       "  - id: control",
       "    role: control",
@@ -134,17 +134,17 @@ test("rendered files load as a valid KXM project bundle", () => {
       "    pathHint: .",
       "",
     ].join("\n"));
-    writeFileSync(join(kxm, "repo", "repo.yaml"), [
-      "schema: kxm.repository.v1",
-      "projectId: kxmtest_prj-guide01",
+    writeFileSync(join(kxmd, "repo", "repo.yaml"), [
+      "schema: kxmd.repository.v1",
+      "projectId: kxmdtest_prj-guide01",
       "repositoryId: control",
       "description: test",
       "defaultAccess: write",
       "",
     ].join("\n"));
-    mkdirSync(join(kxm, "agents"), { recursive: true });
-    writeFileSync(join(kxm, "agents", "coordinator.yaml"), [
-      "schema: kxm.agent.v1",
+    mkdirSync(join(kxmd, "agents"), { recursive: true });
+    writeFileSync(join(kxmd, "agents", "coordinator.yaml"), [
+      "schema: kxmd.agent.v1",
       "purpose: coordinate the pinned workflow",
       "tools:",
       "  preset: coordinator",
@@ -152,12 +152,12 @@ test("rendered files load as a valid KXM project bundle", () => {
       "repositories:",
       "  control: read",
       "network: provider-only",
-      "resultSchema: kxm.assignment-result.v1",
+      "resultSchema: kxmd.assignment-result.v1",
       "",
     ].join("\n"));
-    mkdirSync(join(kxm, "workflows"), { recursive: true });
-    writeFileSync(join(kxm, "workflows", "default.yaml"), [
-      "schema: kxm.workflow.v1",
+    mkdirSync(join(kxmd, "workflows"), { recursive: true });
+    writeFileSync(join(kxmd, "workflows", "default.yaml"), [
+      "schema: kxmd.workflow.v1",
       "description: default",
       "coordinator: coordinator",
       "limits:",
@@ -177,7 +177,7 @@ test("rendered files load as a valid KXM project bundle", () => {
       "",
     ].join("\n"));
 
-    const plan = planGuideSetup({ inventory: inventory(["claude", "grok", "pi"]), selected: ["build-feature"] });
+    const plan = planGuideSetup({ inventory: inventory(["claude", "grok", "opencode"]), selected: ["build-feature"] });
     const files = renderGuideSetupFiles(root, plan);
     assert.ok(files.some((file) => file.path.endsWith(join("agents", "lead-systems-planner.yaml"))));
     assert.ok(files.some((file) => file.path.endsWith(join("workflows", "build-feature.yaml"))));
@@ -186,7 +186,7 @@ test("rendered files load as a valid KXM project bundle", () => {
     assert.equal(report.written.length, files.length);
     assert.equal(existsSync(join(root, "plans", "evidence", "route-guide-qwen-pi.md")), true);
 
-    const bundle = loadKxmProject(root);
+    const bundle = loadKxmdProject(root);
     assert.equal(bundle.agents.has("lead-systems-planner"), true);
     const lead = bundle.agents.get("lead-systems-planner")?.value as { role?: string; harness?: unknown; model?: unknown };
     assert.equal(lead.role, "lead-systems-planner");
@@ -196,7 +196,7 @@ test("rendered files load as a valid KXM project bundle", () => {
     const workflow = bundle.workflows.get("build-feature");
     const workflowValue = workflow?.value as { steps?: unknown[] } | undefined;
     assert.equal(workflowValue?.steps?.length, 6);
-    const doc = parse(readFileSync(join(kxm, "workflows", "build-feature.yaml"), "utf8")) as { steps: Array<{ agent: string }> };
+    const doc = parse(readFileSync(join(kxmd, "workflows", "build-feature.yaml"), "utf8")) as { steps: Array<{ agent: string }> };
     assert.deepEqual(doc.steps.map((step) => step.agent), [
       "lead-systems-planner",
       "spec-contract-generator",
@@ -211,14 +211,14 @@ test("rendered files load as a valid KXM project bundle", () => {
 });
 
 test("writeGuideSetupFiles never overwrites existing files", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-guide-setup-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-guide-setup-"));
   try {
     const plan = planGuideSetup({ inventory: inventory(["claude", "grok"]), selected: ["maintain-documentation"] });
     const files = renderGuideSetupFiles(root, plan);
     assert.ok(files.length > 0);
     const first = writeGuideSetupFiles(files);
     assert.equal(first.written.length, files.length);
-    const marker = join(root, ".kxm", "agents", "documentation-writer.yaml");
+    const marker = join(root, ".kxmd", "agents", "documentation-writer.yaml");
     writeFileSync(marker, "marker: keep-me\n");
     const second = writeGuideSetupFiles(files);
     assert.ok(second.existed.includes(marker));
@@ -233,7 +233,7 @@ test("guided init omits a Pi model file when the binding disagrees with the evid
   assert.ok(workflow);
   const plan: GuideSetupPlan = {
     agents: new Map([
-      ["scaffold-build-specialist", { harness: "pi", provider: "openrouter", model: "not-the-noted-model" }],
+      ["scaffold-build-specialist", { harness: "opencode", provider: "openrouter", model: "not-the-noted-model" }],
     ]),
     workflows: [workflow],
     skipped: [],
@@ -244,30 +244,30 @@ test("guided init omits a Pi model file when the binding disagrees with the evid
   assert.equal(files.some((file) => file.content.includes("sha256:")), false);
 });
 
-test("Pi guide models pin origin to the immutable evidence note", () => {
-  const plan = planGuideSetup({ inventory: inventory(["claude", "grok", "pi"]), selected: ["build-feature"] });
+test("OpenCode guide models pin origin to the immutable evidence note", () => {
+  const plan = planGuideSetup({ inventory: inventory(["claude", "grok", "opencode"]), selected: ["build-feature"] });
   const evidence = "plans/evidence/route-guide-qwen-pi.md";
   const digest = createHash("sha256").update(readFileSync(evidence)).digest("hex");
-  const piModels = (root: string) => renderGuideSetupFiles(root, plan).filter((file) => file.path.includes(`${join("models", "")}`) && file.content.includes("harness: pi"));
+  const opencodeModels = (root: string) => renderGuideSetupFiles(root, plan).filter((file) => file.path.includes(`${join("models", "")}`) && file.content.includes("harness: opencode"));
   const assertPinned = (root: string) => {
-    const files = piModels(root);
+    const files = opencodeModels(root);
     assert.ok(files.length > 0);
     for (const file of files) {
       assert.match(file.content, /source: plans\/evidence\/route-guide-qwen-pi\.md/);
       assert.match(file.content, new RegExp(digest));
-      assert.equal(file.content.includes(".kxm/project.yaml"), false);
+      assert.equal(file.content.includes(".kxmd/project.yaml"), false);
     }
   };
-  const bare = mkdtempSync(join(tmpdir(), "kxm-guide-origin-bare-"));
+  const bare = mkdtempSync(join(tmpdir(), "kxmd-guide-origin-bare-"));
   try {
     assertPinned(bare);
   } finally {
     rmSync(bare, { recursive: true, force: true });
   }
-  const root = mkdtempSync(join(tmpdir(), "kxm-guide-origin-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-guide-origin-"));
   try {
-    mkdirSync(join(root, ".kxm"), { recursive: true });
-    writeFileSync(join(root, ".kxm", "project.yaml"), "schema: kxm.project.v1\nid: guide-origin\n");
+    mkdirSync(join(root, ".kxmd"), { recursive: true });
+    writeFileSync(join(root, ".kxmd", "project.yaml"), "schema: kxmd.project.v1\nid: guide-origin\n");
     assertPinned(root);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -275,7 +275,7 @@ test("Pi guide models pin origin to the immutable evidence note", () => {
 });
 
 test("generated init-guide agents carry role and no harness or model", () => {
-  const plan = planGuideSetup({ inventory: inventory(["claude", "grok", "pi"]), selected: ["build-feature"] });
+  const plan = planGuideSetup({ inventory: inventory(["claude", "grok", "opencode"]), selected: ["build-feature"] });
   const files = renderGuideSetupFiles(join("/tmp", "unused"), plan).filter((file) => file.path.includes(`${join("agents", "")}`));
   assert.ok(files.length > 0);
   for (const file of files) {
@@ -297,7 +297,7 @@ test("guide agents are not written when no harness is authenticated", () => {
 });
 
 test("mergeGuideRouteAdmission appends admitted selectors without writing role files", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-guide-routes-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-guide-routes-"));
   try {
     const plan = planGuideSetup({ inventory: inventory(["grok"]), selected: ["maintain-documentation"] });
     assert.equal(plan.workflows.length, 0, "documentation-write is covered by grok, but the other stages are not");

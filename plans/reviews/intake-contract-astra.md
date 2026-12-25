@@ -1,11 +1,11 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "REVIEW-INTAKE-CONTRACT-ASTRA"
 type: "architecture"
 title: "Codex gpt-6-astra review of the Runtime intake contract (#248)"
-project: "kxm"
+project: "kxmd"
 status: "draft"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-18"
 updated: "2026-09-19"
 authority: "hypothesis"
@@ -14,7 +14,7 @@ summary: "Every critic pass on the M1+M6 intake contract, in order, below. Subst
 tags: ["review", "runtime", "intake", "harnesses"]
 related:
   - ../implementation-plan.md
-  - ../../plans/plan-unified-kxm-milestones.md
+  - ../../plans/plan-unified-kxmd-milestones.md
 depends_on: []
 blocked_by: []
 details:
@@ -48,7 +48,7 @@ supersedes an earlier **Fixed**.
 model call:
 
 ```json
-{"schema":"kxm.harness-result.v2","ok":false,"status":"failed","stage":"preflight",
+{"schema":"kxmd.harness-result.v2","ok":false,"status":"failed","stage":"preflight",
  "errorCode":"preflight_failed",
  "error":"codex does not accept model gpt-6-astra; allowed: gpt-5.6-sol"}
 ```
@@ -84,7 +84,7 @@ order rather than treating this table as the current state.
 | 5 | **BLOCK** | Tool ceilings could widen under a valid rebind: lift `deny` entries, change `preset`, drop the `tools` object, or empty an allowlist. The plan's "may never widen … tools" claim was false | **Fixed.** Preset must be identical, `tools` may be neither added nor removed, no denial may be lifted, no new tool allowed. Four refusals pinned by tests. Plan wording corrected |
 | 6 | CONCERN | Two processes binding an empty slot: loser threw `coordinator_write_lost` instead of returning the winner; and set order changed the ceiling hash, so an equivalent ceiling looked like a rebind | **Fixed.** Read back the winner and return it when the ceiling matches (conflict only if it differs); `effects`/`allow`/`deny` are stored as sorted, deduplicated sets; repeated members are refused as ambiguous input |
 | 7 | CONCERN | Classification is caller-supplied, so "intake cannot become a secret store" overstates it; a retry could relabel a stored plaintext row as `secret` and get it back | **Partly fixed.** `intake_classification_conflict` on a relabelled duplicate. The guarantee is restated honestly as a *storage decision under a trusted classifier*; enforcement for untrusted adapters is ticketed. The plan's overstated clause is corrected |
-| 8 | CONCERN | `contextConfigRevision()` hashed `projectId`/`projectRoot`/`homeRuntimeId`, so it was not a configuration revision at all | **Fixed.** `KxmRuntimeContext` now carries the loaded bundle's real `configRevision`; the fallback hash is gone, and a test asserts the coordinator stores the bundle revision |
+| 8 | CONCERN | `contextConfigRevision()` hashed `projectId`/`projectRoot`/`homeRuntimeId`, so it was not a configuration revision at all | **Fixed.** `KxmdRuntimeContext` now carries the loaded bundle's real `configRevision`; the fallback hash is gone, and a test asserts the coordinator stores the bundle revision |
 | 9 | CONCERN | Read-time drift checks omitted identity columns and had no record digest, so payload-only tampering passed | **Partly fixed.** Every duplicated column plus the `schema` column is now cross-checked. Payload-only tampering is still undetected — now asserted as a *known limit* in the test, with a digest column (schema v6) ticketed |
 | 10 | CONCERN | Rebinding replaced the row: `rebindOf` could not resolve, in-flight messages referenced a vanished identity, and intermediate ceilings/reasons were erased | **Ticketed.** Needs immutable retained versions plus an active-slot pointer — a table change on a released schema, so it gets its own reviewed slice rather than a quiet edit |
 | 11 | CONCERN | `ORDER BY received_at` is text order: `…T00:00:00Z` sorts after `…T00:00:00.100Z`, and ties fell back to random message ids, letting a caller control queue priority | **Fixed differently (better).** Dispatch order is now Runtime arrival order (`rowid`); a test asserts a backdated `now` cannot jump the queue |
@@ -125,7 +125,7 @@ The follow-up run was asked, per finding, whether the fix closed it. Verdict:
 | #2 transactional pause/ingress/admission | CLOSED — "the atomicity claim is now **true**, independently of #3" because `BEGIN IMMEDIATE` takes the single writer slot before the reads | confirmed; tests remain sequential |
 | #3 paged drain | PARTIAL — my loop stopped after 1,000 pages, so 500,001 held rows could still strand | **Fixed:** uncapped loop that throws `intake_drain_stalled` on no progress, inside the resume transaction, so a stuck drain rolls the resume back instead of half-resuming |
 | #4 tool widening | PARTIAL — `allow: ["read"]` → `allow: []` (or omitted) still passed, and `commands.ts` applies **no** allowlist restriction to an empty/absent list | **Fixed:** verified the claim in `commands.ts` before acting on it, then refused `coordinator_rebind_clears_allowlist`; both the emptied and the omitted case are tested |
-| #5 create-race + set order | PARTIAL — the loser returned `created: true`, and records written by 0.7.46 with unsorted `effects` demanded a policy rebind after upgrade | **Partly fixed:** the flag now comes from the insert itself, and `kxmCeilingHash` normalises. The claim in this row that a new test "proves both halves" was **false** — the test inserted the row before binding, so it exercised the initial lookup and never lost an insert, and it still passed with the create-race fix reverted. Corrected by the third pass, which also found the legacy comparison missing from both read-back paths |
+| #5 create-race + set order | PARTIAL — the loser returned `created: true`, and records written by 0.7.46 with unsorted `effects` demanded a policy rebind after upgrade | **Partly fixed:** the flag now comes from the insert itself, and `kxmdCeilingHash` normalises. The claim in this row that a new test "proves both halves" was **false** — the test inserted the row before binding, so it exercised the initial lookup and never lost an insert, and it still passed with the create-race fix reverted. Corrected by the third pass, which also found the legacy comparison missing from both read-back paths |
 
 New findings it raised, and where they went:
 
@@ -178,7 +178,7 @@ had been overstated, which is the point of asking the same critic twice.
 |---|---|---|---|
 | 1. The backoff could deny transactions for hours | MED | The deadline was `Date.now() + 1000`. A clock step backwards kept a long-gone write lock refusing transactions until wall time caught up; a step forward ended the throttle early. The check also ran before the mode was considered, so a `DEFERRED` transaction — which takes no write lock — was refused for another caller's contention | Monotonic deadline from `process.hrtime.bigint()`, injectable so a test can step it instead of sleeping through it. The test steps `Date.now` by ±1 h against the **default** clock and requires the refusal to stay inside the window both ways; `DEFERRED` is exempt from the throttle, and a `DEFERRED` success does not clear one. Verified to fail when the default clock becomes `Date.now()` again, and when either mode rule is removed |
 | 2. Every `BEGIN` error was classified as contention | MED | The catch installed the backoff and threw `runtime_transaction_busy` for anything, including `cannot start a transaction within a transaction` and a closed connection — turning a programming bug into a retryable-looking condition and discarding the original error | `isTransactionContention()` gates it. It decides on SQLite's **numeric result code** where one exists (`code & 0xff` in `SQLITE_BUSY` 5, `SQLITE_LOCKED` 6, `SQLITE_PROTOCOL` 15 — so `SQLITE_BUSY_RECOVERY`, `SQLITE_BUSY_SNAPSHOT` and `SQLITE_LOCKED_SHAREDCACHE` land on their primaries), and falls back to anchored message text only when there is no numeric **or symbolic** result code, because a wrapper that merely quotes "database is locked" is not evidence of contention. `SQLITE_FULL`, `SQLITE_CANTOPEN` and read-only writes are not contention and rethrow unchanged |
-| 3. Legacy equivalence held on the initial lookup but not on the race read-back | MED | `bindKxmCoordinator` recomputed the fingerprint over the stored authority; `persistCoordinator` and the rebind read-back compared persisted hashes only, so the same legacy row was idempotent on one path and `coordinator_write_lost` on the other | One `ceilingsMatch(stored, ceilingHash)` used by all three paths. New test forces a losing insert against a legacy-hash winner and expects the winner, not a conflict |
+| 3. Legacy equivalence held on the initial lookup but not on the race read-back | MED | `bindKxmdCoordinator` recomputed the fingerprint over the stored authority; `persistCoordinator` and the rebind read-back compared persisted hashes only, so the same legacy row was idempotent on one path and `coordinator_write_lost` on the other | One `ceilingsMatch(stored, ceilingHash)` used by all three paths. New test forces a losing insert against a legacy-hash winner and expects the winner, not a conflict |
 | 4. Drain completeness was fixed, but resume cost is unbounded | CONCERN | One `IMMEDIATE` transaction parses, validates, rewrites and **retains** every held row. Measured here: 150k rows of 64-byte payloads = 4.54 s synchronous and ~95 MiB heap; 500k maximum-size payloads ≈ 7.6 GiB retained. The write lock makes it finite, so this is throughput and memory, not correctness | Kept as-is deliberately, and recorded as an M2 pre-condition with these numbers ("Still open" item 9). The loop's cost is now named in the code where it is paid |
 | 5. The record still overstated what its tests prove | LOW | Round 2's table claimed the new test proved both legacy equivalence **and** the create-race flag; it proved neither — it inserted the row before binding, so it exercised the initial lookup, and it never lost an insert | Corrected below, and the forced losing-insert test now exists |
 
@@ -189,7 +189,7 @@ had been overstated, which is the point of asking the same critic twice.
 | "drains more held intent than one page" | passed with the old 1,000-page cap restored; it crossed one page, not the cap | 1,002 held rows with a forced one-row page: 1,003 pages, and the assertion is that nothing is left held. Verified to fail when the page cap is put back |
 | "a stall rolls the resume back" | not tested at all | forced `updateIntakeDispatch` refusal: expects `intake_drain_stalled`, then asserts the project is **still paused** and the row is still held, then that a real resume drains it |
 | `created: false` on the race path | the sequential assertions never lose an insert, so they passed with the fix reverted | Two forced losing writes against a legacy-fingerprint winner: one lost **insert** (`insertCoordinatorIfAbsent`) and one lost **rebind replace** (`replaceCoordinatorInSlot`, which installs the winner through the real method first, so the end state is the raced one and only the boolean is the loss). Deleting either fixture patch flips `created` to `true` |
-| ceiling normalisation | the reordered-ceiling test passed with normalisation removed from `kxmCeilingHash`, because binding already normalises its inputs | `kxmCeilingHash` is now compared directly over reordered, repeated and genuinely different sets, plus the binder's own refusal of repeated members |
+| ceiling normalisation | the reordered-ceiling test passed with normalisation removed from `kxmdCeilingHash`, because binding already normalises its inputs | `kxmdCeilingHash` is now compared directly over reordered, repeated and genuinely different sets, plus the binder's own refusal of repeated members |
 | busy/backoff | the old test waited out its own deadline, so it passed whether or not a successful `BEGIN` cleared the backoff; and it never tried a non-contention error, another connection, or a failed `COMMIT` | Seven transaction-focused tests now (the fifth pass corrected "Four", then "Five"): the real contention path (pays the timeout once, refuses fast inside the window, recovers), the deadline's clock (stepped in both directions on the default clock, with a numeric bound each way), clock-domain isolation, mode scoping (`DEFERRED` runs and does not clear), classification on both runtimes, and recovery after a failed `COMMIT`. Each was mutation-checked against the fix it claims |
 | "one admitted task" | admitted one `runId` record; no task exists at this layer | renamed to "one admission record", with the M2 consumer named as the thing that would create a task |
 | "reordering or repeating" | only reordering was tested | repeats are tested, against the fingerprint and against the binder's refusal |
@@ -430,7 +430,7 @@ try { b.exec("BEGIN IMMEDIATE"); } catch (e) { console.log(e.errcode, e.code, e.
 // bun:sqlite — self-contained; run with `bun run file.ts` on Bun 1.3.14. Same shape as
 // the Node block: two connections, one named shared-cache database attached by both.
 import { Database as SQL } from "bun:sqlite";
-const shared = "file:kxm_repro?mode=memory&cache=shared";
+const shared = "file:kxmd_repro?mode=memory&cache=shared";
 const a = new SQL(":memory:");
 const b = new SQL(":memory:");
 a.run(`ATTACH DATABASE '${shared}' AS shared`);

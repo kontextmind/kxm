@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "PROMPT-BROWSER-005"
 type: "prompt"
 title: "Reproduce a UI bug and produce a Playwright regression test"
-project: "kxm"
+project: "kxmd"
 status: "accepted"
 owner: "@operator"
 created: "2026-09-14"
@@ -19,13 +19,13 @@ related: ["docs/guides/browser-automation.md", "docs/kb/how-to-connect-playwrigh
 
 ## Purpose
 
-Use this prompt to execute the full UI defect lifecycle: reproducing reported symptoms on Obscura, collecting diagnostic evidence, writing a durable Playwright test, demonstrating failure before fix (RED), applying the code fix, and demonstrating success afterward (GREEN). Use a Steel session only for human takeover, MFA, or the live session viewer (`KXM_BROWSER=steel`).
+Use this prompt to execute the full UI defect lifecycle: reproducing reported symptoms on Obscura, collecting diagnostic evidence, writing a durable Playwright test, demonstrating failure before fix (RED), applying the code fix, and demonstrating success afterward (GREEN). Use a Steel session only for human takeover, MFA, or the live session viewer (`KXMD_BROWSER=steel`).
 
 ## Canonical skill references
 
-- `kxm-browser-verify`
-- `kxm-browser-session`
-- `kxm-browser-diagnostics`
+- `kxmd-browser-verify`
+- `kxmd-browser-session`
+- `kxmd-browser-diagnostics`
 
 ## Parameters and placeholders
 
@@ -35,7 +35,7 @@ Use this prompt to execute the full UI defect lifecycle: reproducing reported sy
 - **EXPECTED_BEHAVIOR**: `{{EXPECTED_BEHAVIOR}}`
 - **ACTUAL_BEHAVIOR**: `{{ACTUAL_BEHAVIOR}}`
 - **TEST_FILE_PATH**: `{{TEST_FILE_PATH}}` (e.g. `test/e2e/{{BUG_ID}}.spec.ts`)
-- **ARTIFACT_DIR**: `{{ARTIFACT_DIR}}` (e.g. `.kxm/artifacts/browser/{{BUG_ID}}`)
+- **ARTIFACT_DIR**: `{{ARTIFACT_DIR}}` (e.g. `.kxmd/artifacts/browser/{{BUG_ID}}`)
 
 ---
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Interactive Demo for KXM Task & Plan TUI Overlay.
+ * Interactive Demo for KXMD Task & Plan TUI Overlay.
  *
  * Demonstrates:
  * - Collapsible overlay (Ctrl+O or F2 to toggle collapsed strip vs 3-pane view)
@@ -13,17 +13,17 @@
  */
 
 import { ProcessTerminal, TuiAltScreen } from "@earendil-works/pi-tui";
-import { createKxmTuiRegistry } from "../packages/core/tui/dist/index.js";
-import { createKxmTuiOmpOverlay } from "../packages/core/tui/dist/index.js";
-import { createDefaultKxmTuiTheme } from "../packages/core/tui/dist/index.js";
+import { createKxmdTuiRegistry } from "../packages/core/tui/dist/index.js";
+import { createKxmdTuiOmpOverlay } from "../packages/core/tui/dist/index.js";
+import { createDefaultKxmdTuiTheme } from "../packages/core/tui/dist/index.js";
 import { exportWorkflowHistory } from "../packages/core/tui/dist/index.js";
 import { evaluatePlanOptimizations, applyPlanOptimizations } from "../packages/core/tui/dist/index.js";
 
-const registry = createKxmTuiRegistry();
+const registry = createKxmdTuiRegistry();
 
 // Register mock workflow tasks and stages
 registry.register({
-  source: "kxm/demo",
+  source: "kxmd/demo",
   listSections: () => [
     {
       id: "active_stage",
@@ -76,11 +76,11 @@ registry.register({
 
 const terminal = new ProcessTerminal();
 const tui = new TuiAltScreen(terminal, false, undefined, { mouse: true });
-const theme = createDefaultKxmTuiTheme();
+const theme = createDefaultKxmdTuiTheme();
 
 let finished = false;
 
-const overlay = createKxmTuiOmpOverlay({
+const overlay = createKxmdTuiOmpOverlay({
   registry,
   tui: {
     requestRender: () => {
@@ -88,7 +88,7 @@ const overlay = createKxmTuiOmpOverlay({
     },
   },
   theme: theme,
-  title: "KXM Task & Plan Overlay Demo",
+  title: "KXMD Task & Plan Overlay Demo",
   goal: "Implement OAuth PKCE & Token Refresh (#14)",
   autoDispatch: false,
   onToggleAutoDispatch: (auto) => {
@@ -148,7 +148,7 @@ const overlay = createKxmTuiOmpOverlay({
         costUsd: 0.003,
       },
     ];
-    return exportWorkflowHistory("run_demo_8f3a", sampleEvents, ".kxm/assets/retrospectives");
+    return exportWorkflowHistory("run_demo_8f3a", sampleEvents, ".kxmd/assets/retrospectives");
   },
   done: () => {
     finished = true;

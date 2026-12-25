@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "ADR-0007"
 type: "adr"
 title: "Steel is reached only through Caddy and Authentik"
-project: "kxm"
+project: "kxmd"
 status: "accepted"
 owner: "@operator"
 created: "2026-09-27"
@@ -53,7 +53,7 @@ Steel and Caddy do not enforce `STEEL_API_KEY`. Clients authenticate as the Auth
 
 - Good, because one proxy terminates TLS and applies the group check.
 - Good, because a client that still sends `STEEL_API_KEY` does not get a session.
-- Bad, because clients older than `kxm` 0.7.135 still expect `ws://steel-browser/`.
+- Bad, because clients older than `kxmd` 0.7.135 still expect `ws://steel-browser/`.
 
 ### Option 2: DOKS and `STEEL_API_KEY` (rejected)
 
@@ -81,7 +81,7 @@ The CDP path is `/v1/devtools` with an `Authorization` header.
 
 These Authentik groups may use the server: `steel-users`, `kxmd-users`, `kxmd-admins`, and `kxmd-owners`.
 
-`kxm` 0.7.135 or newer is required. Playwright testing stays on Obscura unless `KXM_BROWSER=steel`.
+`kxmd` 0.7.135 or newer is required. Playwright testing stays on Obscura unless `KXMD_BROWSER=steel`.
 
 ## Consequences
 
@@ -94,4 +94,4 @@ These Authentik groups may use the server: `steel-users`, `kxmd-users`, `kxmd-ad
 - [ADR-0002](ADR-0002-browser-automation-steel-doks.md)
 - [ADR-0005](ADR-0005-obscura-default-playwright.md)
 - [Browser automation](../guides/browser-automation.md)
-- [Deploy KXM](../operations/deploy.md#boot-the-kxmd-proxmox-host)
+- [Deploy KXMD](../operations/deploy.md#boot-the-kxmd-proxmox-host)

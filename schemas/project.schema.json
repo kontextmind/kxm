@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/project.schema.json",
-  "title": "KXM project definition",
+  "$id": "https://schemas.kxmd.dev/project.schema.json",
+  "title": "KXMD project definition",
   "type": "object",
   "required": ["schema", "id", "name", "repositories"],
   "properties": {
-    "schema": { "const": "kxm.project.v1" },
+    "schema": { "const": "kxmd.project.v1" },
     "id": { "$ref": "common.schema.json#/$defs/opaqueId" },
     "name": { "type": "string", "minLength": 1, "maxLength": 120 },
     "description": { "type": "string", "maxLength": 2000 },

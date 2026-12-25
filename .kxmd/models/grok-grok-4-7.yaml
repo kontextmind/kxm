@@ -1,0 +1,10 @@
+schema: kxmd.model.v2
+id: grok-grok-4-7
+aliases:
+  - grok-native
+harness: grok
+model: grok-4.7
+vendor: xai
+status: admitted
+permissions:
+  - edit

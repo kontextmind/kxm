@@ -1,14 +1,14 @@
 (function () {
   function addButton(node) {
     var parent = node.parentElement;
-    if (parent && parent.classList.contains("kxm-diagram")) return parent;
+    if (parent && parent.classList.contains("kxmd-diagram")) return parent;
     var wrap = document.createElement("div");
-    wrap.className = "kxm-diagram";
+    wrap.className = "kxmd-diagram";
     node.parentNode.insertBefore(wrap, node);
     wrap.appendChild(node);
     var button = document.createElement("button");
     button.type = "button";
-    button.className = "kxm-fs";
+    button.className = "kxmd-fs";
     button.textContent = "Full screen";
     button.addEventListener("click", function () {
       if (typeof wrap.requestFullscreen === "function") {
@@ -18,7 +18,7 @@
           wrap.requestFullscreen();
         }
       }
-      wrap.classList.toggle("kxm-fs-open");
+      wrap.classList.toggle("kxmd-fs-open");
     });
     wrap.appendChild(button);
     return wrap;
@@ -26,12 +26,12 @@
 
   function boot() {
     var nodes = Array.prototype.filter.call(document.querySelectorAll(".mermaid"), function (node) {
-      if (node.getAttribute("data-kxm-mermaid") === "1") return false;
-      node.setAttribute("data-kxm-mermaid", "1");
+      if (node.getAttribute("data-kxmd-mermaid") === "1") return false;
+      node.setAttribute("data-kxmd-mermaid", "1");
       addButton(node);
       return true;
     });
-    if (window.mermaid && !window.__kxmMermaidReady) {
+    if (window.mermaid && !window.__kxmdMermaidReady) {
       window.mermaid.initialize({
         startOnLoad: false,
         securityLevel: "strict",
@@ -65,7 +65,7 @@
           noteBorderColor: "#3068da",
         },
       });
-      window.__kxmMermaidReady = true;
+      window.__kxmdMermaidReady = true;
     }
     var pending = window.mermaid && nodes.length
       ? window.mermaid.run({ nodes: nodes, suppressErrors: true })

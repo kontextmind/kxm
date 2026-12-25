@@ -1,4 +1,4 @@
-# KXM complete project example
+# KXMD complete project example
 
 > This is a planned-contract fixture used by configuration loader tests, not a
 > workflow activated or executed by the current v0.5 Runtime.
@@ -10,7 +10,7 @@ rules, and representative durable records.
 
 ```text
 examples/project/
-├── .kxm/
+├── .kxmd/
 │   ├── project.yaml
 │   ├── agents/
 │   ├── models/
@@ -18,13 +18,13 @@ examples/project/
 │   ├── workflows/fix.yaml
 │   └── project/env.yaml
 ├── repositories/
-│   ├── api/.kxm/repo/
-│   └── web/.kxm/repo/
+│   ├── api/.kxmd/repo/
+│   └── web/.kxmd/repo/
 └── records/
 ```
 
 Identity for agents, models, and workflows comes from the filename. For
-example, `.kxm/agents/reviewer.yaml` defines agent `reviewer`.
+example, `.kxmd/agents/reviewer.yaml` defines agent `reviewer`.
 
 The workflow is sequential at the top level:
 

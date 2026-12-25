@@ -12,7 +12,7 @@ import {
   parsePastedCallback,
   refreshAntigravityToken,
   TOKEN_URL,
-} from "../../plugins/kxm/src/providers/antigravity/auth/index.ts";
+} from "../../plugins/kxmd/src/providers/antigravity/auth/index.ts";
 import {
   antigravityHeaders,
   clearModelCache,
@@ -31,7 +31,7 @@ import {
   parseApiKey,
   resolveProjectId,
   stableProjectId,
-} from "../../plugins/kxm/src/providers/antigravity/client/index.ts";
+} from "../../plugins/kxmd/src/providers/antigravity/client/index.ts";
 
 function callbackPortFree(): Promise<boolean> {
   return new Promise((resolve) => {
@@ -56,7 +56,7 @@ import {
   setLastMaskedEmail,
   setLastStatus,
   setLastTokenExpiry,
-} from "../../plugins/kxm/src/providers/antigravity/diagnostics/index.ts";
+} from "../../plugins/kxmd/src/providers/antigravity/diagnostics/index.ts";
 import {
   ANTIGRAVITY_MODELS,
   ANTIGRAVITY_PERSIST_KEY,
@@ -82,18 +82,18 @@ import {
   resolvedCatalog,
   restoreDynamicModelEnums,
   snapshotDynamicModelEnums,
-} from "../../plugins/kxm/src/providers/antigravity/models/index.ts";
+} from "../../plugins/kxmd/src/providers/antigravity/models/index.ts";
 import {
   calculateCost,
   createAssistantMessageEventStream,
   type Context,
   type Model,
-} from "../../plugins/kxm/src/providers/antigravity/pi-compat.ts";
+} from "../../plugins/kxmd/src/providers/antigravity/pi-compat.ts";
 import {
   antigravityProviderRegistered,
   registerAntigravityProvider,
   shouldSkipAntigravityRegistration,
-} from "../../plugins/kxm/src/providers/antigravity/register.ts";
+} from "../../plugins/kxmd/src/providers/antigravity/register.ts";
 import {
   buildRequest,
   convertMessages,
@@ -105,17 +105,17 @@ import {
   streamHeaderTimeoutMs,
   streamResponse,
   streamStallTimeoutMs,
-} from "../../plugins/kxm/src/providers/antigravity/stream/index.ts";
-import type { ModelInfoRaw } from "../../plugins/kxm/src/providers/antigravity/types/types.ts";
-import { fetchAccountUsage, formatModelsList, formatUsageSummary } from "../../plugins/kxm/src/providers/antigravity/usage/index.ts";
-import { antigravityFetch, prewarmConnection } from "../../plugins/kxm/src/providers/antigravity/utils/http.ts";
+} from "../../plugins/kxmd/src/providers/antigravity/stream/index.ts";
+import type { ModelInfoRaw } from "../../plugins/kxmd/src/providers/antigravity/types/types.ts";
+import { fetchAccountUsage, formatModelsList, formatUsageSummary } from "../../plugins/kxmd/src/providers/antigravity/usage/index.ts";
+import { antigravityFetch, prewarmConnection } from "../../plugins/kxmd/src/providers/antigravity/utils/http.ts";
 import {
   assertSafeApiBaseUrl,
   maskEmail,
   redactSecrets,
   resolveCallbackHost,
   safeError,
-} from "../../plugins/kxm/src/providers/antigravity/utils/security.ts";
+} from "../../plugins/kxmd/src/providers/antigravity/utils/security.ts";
 import {
   antigravityRequestEnvelope,
   asString,
@@ -126,11 +126,11 @@ import {
   nowRequestId,
   resolveSessionTrajectory,
   sanitizeText,
-} from "../../plugins/kxm/src/providers/antigravity/utils/util.ts";
+} from "../../plugins/kxmd/src/providers/antigravity/utils/util.ts";
 import {
   PROVIDER_ID,
   PROVIDER_NAME,
-} from "../../plugins/kxm/src/providers/antigravity/index.ts";
+} from "../../plugins/kxmd/src/providers/antigravity/index.ts";
 
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures", "antigravity");
 const catalogRaw = JSON.parse(readFileSync(join(fixtureDir, "catalog.json"), "utf8")) as {

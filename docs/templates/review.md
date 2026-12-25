@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "REV-0001"
 type: "review"
 title: "Dual-critic review report"
-project: "kxm"
+project: "kxmd"
 status: "draft" # draft | in_review | approved | superseded | archived | blocked
 owner: "@critics"
 created: "2026-09-08"
@@ -37,7 +37,7 @@ details:
 - **Candidate commit:** `<commit-sha>`
 - **Judged tree:** `<tree-sha>`. Each critic records the exact tree it
   reviewed; a verdict on any other tree does not count.
-- **Branch:** `kxm/run-<run-id>-<description>`
+- **Branch:** `kxmd/run-<run-id>-<description>`
 - **Independence rule:** each critic comes from a different vendor than the
   writer and than each other. For example, a Grok (xAI) writer with Claude
   (Anthropic) and Codex (OpenAI) critics.
@@ -78,7 +78,7 @@ details:
 ## Outcome
 
 - **Both critics `PASS` on the judged tree:** ready for acceptance, through
-  the workflow's next step or, in the KXM repository, `just accept`.
+  the workflow's next step or, in the KXMD repository, `just accept`.
 - **Either critic `BLOCK`:** send the work back for repair, re-run the witness,
-  and review the new tree. In the KXM repository that is a `repair` assignment
+  and review the new tree. In the KXMD repository that is a `repair` assignment
   with `rework_of`; see [Assignment runner](../contributing/assignment-runner.md).

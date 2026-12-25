@@ -5,8 +5,8 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import piMeshExtension from "../../plugins/kxm/src/extension.ts";
-import { looksLikeSecret, redactSecrets } from "../../plugins/kxm/src/redact.ts";
+import piMeshExtension from "../../plugins/kxmd/src/extension.ts";
+import { looksLikeSecret, redactSecrets } from "../../plugins/kxmd/src/redact.ts";
 import {
   AUTH_URL,
   CLIENT_ID,
@@ -15,29 +15,29 @@ import {
   buildAuthorizationUrl,
   generatePKCE,
   parsePastedCallback,
-} from "../../plugins/kxm/src/providers/antigravity/auth/index.ts";
+} from "../../plugins/kxmd/src/providers/antigravity/auth/index.ts";
 import {
   ANTIGRAVITY_MODELS,
   applyAntigravityCatalog,
   buildAntigravityCatalog,
   getCurrentAntigravityCatalog,
   resetAntigravityCatalogForTests,
-} from "../../plugins/kxm/src/providers/antigravity/models/index.ts";
+} from "../../plugins/kxmd/src/providers/antigravity/models/index.ts";
 import {
   ANTIGRAVITY_DOUBLE_REGISTRATION_WARNING,
   antigravityRegistrationNotice,
   antigravityStandaloneCommandsPresent,
   registerAntigravityProvider,
   shouldSkipAntigravityRegistration,
-} from "../../plugins/kxm/src/providers/antigravity/register.ts";
+} from "../../plugins/kxmd/src/providers/antigravity/register.ts";
 import {
   createAssistantMessageEventStream,
   type AssistantMessage,
-} from "../../plugins/kxm/src/providers/antigravity/pi-compat.ts";
-import { streamResponse } from "../../plugins/kxm/src/providers/antigravity/stream/index.ts";
-import { ANTIGRAVITY_ROUTING } from "../../plugins/kxm/src/providers/antigravity/models/models.ts";
-import type { ModelInfoRaw } from "../../plugins/kxm/src/providers/antigravity/types/types.ts";
-import { redactSecrets as redactAntigravitySecrets } from "../../plugins/kxm/src/providers/antigravity/utils/security.ts";
+} from "../../plugins/kxmd/src/providers/antigravity/pi-compat.ts";
+import { streamResponse } from "../../plugins/kxmd/src/providers/antigravity/stream/index.ts";
+import { ANTIGRAVITY_ROUTING } from "../../plugins/kxmd/src/providers/antigravity/models/models.ts";
+import type { ModelInfoRaw } from "../../plugins/kxmd/src/providers/antigravity/types/types.ts";
+import { redactSecrets as redactAntigravitySecrets } from "../../plugins/kxmd/src/providers/antigravity/utils/security.ts";
 
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures", "antigravity");
 const catalogRaw = JSON.parse(readFileSync(join(fixtureDir, "catalog.json"), "utf8")) as {
@@ -229,7 +229,7 @@ test("double-registration is skipped and warned at session start", () => {
   assert.equal(extensionPi.providers.get("antigravity")?.name, "standalone");
 });
 
-test("standalone slash commands skip registration and still warn after KXM registered", () => {
+test("standalone slash commands skip registration and still warn after KXMD registered", () => {
   const standalone = fakePi({ standaloneCommands: ["antigravity.image", "antigravity.doctor"] });
   assert.equal(antigravityStandaloneCommandsPresent(standalone.api), true);
   assert.equal(shouldSkipAntigravityRegistration(standalone.api), true);

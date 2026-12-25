@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/handoff-manifest.schema.json",
-  "title": "KXM structured handoff manifest v1",
+  "$id": "https://schemas.kxmd.dev/handoff-manifest.schema.json",
+  "title": "KXMD structured handoff manifest v1",
   "type": "object",
   "required": [
     "schema",
@@ -19,7 +19,7 @@
   ],
   "properties": {
     "schema": {
-      "const": "kxm.handoff-manifest.v1"
+      "const": "kxmd.handoff-manifest.v1"
     },
     "handoffId": {
       "type": "string",

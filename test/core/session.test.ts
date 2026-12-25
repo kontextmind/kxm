@@ -7,10 +7,10 @@ import {
   SessionConfigError,
   loadNamedWorkers,
   rosterNames,
-} from "../../plugins/kxm/src/session.ts";
+} from "../../plugins/kxmd/src/session.ts";
 
 function withConfig(context: TestContext, files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-session-test-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-session-test-"));
   context.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const [name, content] of Object.entries(files)) {
     writeFileSync(join(dir, name), content, "utf8");
@@ -19,7 +19,7 @@ function withConfig(context: TestContext, files: Record<string, string>): string
 }
 
 const AGENTS = JSON.stringify({
-  schema: "kxm.agents.v1",
+  schema: "kxmd.agents.v1",
   agents: [
     { name: "grok", kind: "agent", driver: "ai", model: "xai/grok-4.6", thinking: "xhigh", purpose: "writer" },
     { name: "kimi", kind: "agent", driver: "ai", purpose: "scout" },
@@ -27,7 +27,7 @@ const AGENTS = JSON.stringify({
 });
 
 const GATES = JSON.stringify({
-  schema: "kxm.gates.v1",
+  schema: "kxmd.gates.v1",
   gates: [
     { name: "validate", kind: "gate", driver: "code", purpose: "parse definitions" },
     { name: "artifacts-exist", kind: "gate", driver: "code" },

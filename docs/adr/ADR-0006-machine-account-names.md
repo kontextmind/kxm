@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "ADR-0006"
 type: "adr"
 title: "Machine account names"
-project: "kxm"
+project: "kxmd"
 status: "accepted"
 owner: "@operator"
 created: "2026-09-27"
@@ -30,7 +30,7 @@ Accepted on 2026-09-27.
 
 ## Context
 
-Authentik machine accounts were created with local names such as `kxm-agent`, `kxm-witness-*`, `witness9`, `kxmdproof`, `kxm-provisioner`, and `agent-ilo-asus`. Those names do not say whether the account is platform-wide, tenant-scoped, or a test identity. Renaming them without an inventory would drop grants that still point at the old name.
+Authentik machine accounts were created with local names such as `kxmd-agent`, `kxmd-witness-*`, `witness9`, `kxmdproof`, `kxmd-provisioner`, and `agent-ilo-asus`. Those names do not say whether the account is platform-wide, tenant-scoped, or a test identity. Renaming them without an inventory would drop grants that still point at the old name.
 
 ## Decision drivers
 
@@ -75,7 +75,7 @@ A `test-` account is never a member of a production group.
 
 Authentik-managed accounts are exempt. That includes outposts and any account whose name starts with `ak-`.
 
-The `svc-steel` credential that reaches the Steel server is the account operators use today. This record does not rename it. Names already recorded in plans and handoffs, including `kxm-agent`, `kxm-witness-*`, `witness9`, `kxmdproof`, `kxm-provisioner`, and `agent-ilo-asus`, stay as written until an approved inventory lists each rename. Do not invent a replacement for a specific account.
+The `svc-steel` credential that reaches the Steel server is the account operators use today. This record does not rename it. Names already recorded in plans and handoffs, including `kxmd-agent`, `kxmd-witness-*`, `witness9`, `kxmdproof`, `kxmd-provisioner`, and `agent-ilo-asus`, stay as written until an approved inventory lists each rename. Do not invent a replacement for a specific account.
 
 ## Consequences
 
@@ -86,5 +86,5 @@ The `svc-steel` credential that reaches the Steel server is the account operator
 ## Related
 
 - [Edge identity](ADR-0004-edge-identity-authentik.md)
-- [Deploy KXM](../operations/deploy.md#name-machine-accounts)
+- [Deploy KXMD](../operations/deploy.md#name-machine-accounts)
 - [Operating rules](../contributing/operating-rules.md)

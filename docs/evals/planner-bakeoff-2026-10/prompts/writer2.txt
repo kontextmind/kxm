@@ -1,6 +1,6 @@
 # Task packet
 
-Product: KXM. Qwen has no native harness in KXM. Pi is the right harness. Prefer an admitted OpenRouter selector when no authenticated vendor-plan provider is in this packet.
+Product: KXMD. Qwen has no native harness in KXMD. Pi is the right harness. Prefer an admitted OpenRouter selector when no authenticated vendor-plan provider is in this packet.
 
 Request: Writer #2 is pi-qwen3-coder-plus-openrouter. OpenRouter now returns 404 for qwen/qwen3-coder-plus. Plan the replacement of writer #2. Do not change writer #1.
 
@@ -30,8 +30,8 @@ Rules:
 - Meta through OpenRouter is not a native-harness exception named in this packet. Treat it as an admission question, not an automatic writer.
 - Keep the old prices.yaml row for qwen/qwen3-coder-plus at its last list price. Do not delete history. Mark the old route retired in inventory and routes comments. Take it off the admitted list and off the writer roster.
 - New route id shape: pi-<model-slug>-openrouter, dots written as dashes.
-- Model file schema kxm.model.v2, harness pi, vendor alibaba for a Qwen model, permissions include edit. Add an evidence note under plans/evidence/.
-- .kxm/prices.yaml is dated and sha256-pinned. Update date and sha256 in the same change. The loader refuses a mismatch.
+- Model file schema kxmd.model.v2, harness pi, vendor alibaba for a Qwen model, permissions include edit. Add an evidence note under plans/evidence/.
+- .kxmd/prices.yaml is dated and sha256-pinned. Update date and sha256 in the same change. The loader refuses a mismatch.
 - Inventory must contain the id before routes admit.
 - Same-change docs and tests that hardcode writer #2 or qwen3-coder-plus: harness-routing, config reference, CLI reference, assignment runner, glossary if it names the route, changelog, plans/implementation-plan.md Tracking, roster-policy tests, and generated dist only if a string is embedded there.
 - Do not change planner, reviewer-cli, or reviewer-arch. Do not reorder Argon or Flash.

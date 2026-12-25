@@ -1,0 +1,370 @@
+schema: kxmd.prices.v1
+date: "2026-12-03"
+sha256: 6814c7106d5937a12991e98f5d97359244de6360a9e5ca6d135430a7cedaca59
+currency: USD
+models:
+  # Verified 2026-11-18 on https://openrouter.ai/api/v1/models.
+  # ~anthropic/claude-fable-latest redirects at the Claude Fable 5.2 rate:
+  # $8 / $40, cache read $0.20, cache write $10, context 1,000,000.
+  # Batch anthropic/claude-fable-5.2:batch is $4 / $20 (cache read $0.10,
+  # cache write $5). This row is the anthropic/fable list estimate. Planner
+  # and reviewer-arch still name claude-fable. claude-fable-5 and
+  # claude-fable-5.1 stay resolvable on the rows below, at their own rates,
+  # so this alias list is only the ids that share the 5.2 rate.
+  - id: anthropic/fable
+    provider: anthropic
+    model: fable
+    aliases:
+      - claude-fable-5.2
+      - ~anthropic/claude-fable-latest
+    tiers:
+      - inputPerMillion: 8
+        outputPerMillion: 40
+        cacheReadPerMillion: 0.2
+        cacheWritePerMillion: 10
+  # Verified 2026-11-18 (anthropic/claude-fable-5): $10 / $50, cache read $1,
+  # cache write $12.50, context 1,000,000. Batch is $5 / $25.
+  - id: anthropic/claude-fable-5
+    provider: anthropic
+    model: claude-fable-5
+    aliases:
+      - claude-fable-5
+    tiers:
+      - inputPerMillion: 10
+        outputPerMillion: 50
+        cacheReadPerMillion: 1
+        cacheWritePerMillion: 12.5
+  # Verified 2026-11-18 (anthropic/claude-fable-5.1): $10 / $50, cache read
+  # $0.25, cache write $12.50, context 1,000,000. Batch is $5 / $25
+  # (cache read $0.125, cache write $6.25).
+  - id: anthropic/claude-fable-5.1
+    provider: anthropic
+    model: claude-fable-5.1
+    aliases:
+      - claude-fable-5.1
+    tiers:
+      - inputPerMillion: 10
+        outputPerMillion: 50
+        cacheReadPerMillion: 0.25
+        cacheWritePerMillion: 12.5
+  # Same standard rate as anthropic/fable. The id is listed on its own so
+  # anthropic/claude-fable-5.2 resolves directly. Batch is $4 / $20.
+  - id: anthropic/claude-fable-5.2
+    provider: anthropic
+    model: claude-fable-5.2
+    tiers:
+      - inputPerMillion: 8
+        outputPerMillion: 40
+        cacheReadPerMillion: 0.2
+        cacheWritePerMillion: 10
+  # Verified 2026-10-20 on https://openrouter.ai/api/v1/models
+  # (anthropic/claude-sonnet-5.5). Standard tier is $2 / $10. Cache read
+  # is $0.10 and cache write is $2.50. Context length is 1000000.
+  # anthropic/claude-sonnet-5.5:batch is a separate catalog id.
+  - id: anthropic/claude-sonnet-5.5
+    provider: anthropic
+    model: claude-sonnet-5.5
+    tiers:
+      - inputPerMillion: 2
+        outputPerMillion: 10
+        cacheReadPerMillion: 0.1
+        cacheWritePerMillion: 2.5
+  # Verified 2026-12-03 on https://openrouter.ai/api/v1/models
+  # (openai/gpt-5.6-sol and openai/gpt-5.6-sol-pro). Base tier is $5 / $30.
+  # Cache read is $0.50 and cache write is $6.25. Batch
+  # (openai/gpt-5.6-sol:batch and openai/gpt-5.6-sol-pro:batch) is $2.50 / $15.
+  # Pro is the same per-token price and is not its own reviewer-cli route.
+  - id: openai/gpt-5.6-sol
+    provider: openai
+    model: gpt-5.6-sol
+    tiers:
+      - inputPerMillion: 5
+        outputPerMillion: 30
+        cacheReadPerMillion: 0.5
+        cacheWritePerMillion: 6.25
+  # GPT-6.1 Sol (released 2026-09-29). API id gpt-6.1-sol. Pro is the same
+  # model with reasoning mode pro; OpenRouter lists that mode as
+  # openai/gpt-6.1-sol-pro at the same per-token price. Above 272000 prompt
+  # tokens, input/output are $4 / $15 and cache read/write are $0.20 / $5.
+  # Verified 2026-11-04 on https://openrouter.ai/api/v1/models.
+  - id: openai/gpt-6.1-sol
+    provider: openai
+    model: gpt-6.1-sol
+    aliases:
+      - gpt-6.1-sol-pro
+      - openai/gpt-6.1-sol-pro
+    tiers:
+      - upToContextTokens: 272000
+        inputPerMillion: 2
+        outputPerMillion: 10
+        cacheReadPerMillion: 0.1
+        cacheWritePerMillion: 2.5
+      - inputPerMillion: 4
+        outputPerMillion: 15
+        cacheReadPerMillion: 0.2
+        cacheWritePerMillion: 5
+  # GPT-6.1 Terra. Verified 2026-11-04 on https://openrouter.ai/api/v1/models
+  # (openai/gpt-6.1-terra). Base tier is $1 / $5. Above 272000 prompt tokens,
+  # input/output are $2 / $7.50 and cache read/write are $0.10 / $2.50.
+  # Pro is the same model with reasoning mode pro (openai/gpt-6.1-terra-pro)
+  # at the same per-token price. Third reviewer-cli fallback. Primary stays
+  # gpt-6.1-sol and the backup stays gpt-5.6-sol.
+  - id: openai/gpt-6.1-terra
+    provider: openai
+    model: gpt-6.1-terra
+    aliases:
+      - gpt-6.1-terra-pro
+      - openai/gpt-6.1-terra-pro
+    tiers:
+      - upToContextTokens: 272000
+        inputPerMillion: 1
+        outputPerMillion: 5
+        cacheReadPerMillion: 0.05
+        cacheWritePerMillion: 1.25
+      - inputPerMillion: 2
+        outputPerMillion: 7.5
+        cacheReadPerMillion: 0.1
+        cacheWritePerMillion: 2.5
+  # GPT-6.2 Sol. Verified 2026-11-18 on https://openrouter.ai/api/v1/models
+  # (openai/gpt-6.2-sol and openai/gpt-6.2-sol-pro). Base tier is $2 / $10.
+  # Above 272000 prompt tokens, input/output are $4 / $15 and cache
+  # read/write are $0.20 / $5. Pro is the same model with reasoning mode pro,
+  # at the same per-token price. Context is 1,050,000. Batch
+  # (openai/gpt-6.2-sol:batch and openai/gpt-6.2-sol-pro:batch) is $1 / $5,
+  # then $2 / $7.50 above 272000 prompt tokens. Not a reviewer-cli route.
+  - id: openai/gpt-6.2-sol
+    provider: openai
+    model: gpt-6.2-sol
+    aliases:
+      - gpt-6.2-sol-pro
+      - openai/gpt-6.2-sol-pro
+    tiers:
+      - upToContextTokens: 272000
+        inputPerMillion: 2
+        outputPerMillion: 10
+        cacheReadPerMillion: 0.1
+        cacheWritePerMillion: 2.5
+      - inputPerMillion: 4
+        outputPerMillion: 15
+        cacheReadPerMillion: 0.2
+        cacheWritePerMillion: 5
+  # GPT-6.2 Astra. Verified 2026-11-18 on https://openrouter.ai/api/v1/models
+  # (openai/gpt-6.2-astra and openai/gpt-6.2-astra-pro). Base tier is $8 / $40.
+  # Above 272000 prompt tokens, input/output are $16 / $60 and cache
+  # read/write are $0.80 / $20. Pro is the same model with reasoning mode pro,
+  # at the same per-token price. Context is 1,050,000. Batch
+  # (openai/gpt-6.2-astra:batch and openai/gpt-6.2-astra-pro:batch) is $4 / $20,
+  # then $8 / $30 above 272000 prompt tokens. Catalog option only. It does not
+  # replace GPT-6 Astra Pro on workflow-catalog role lines, and it is not admitted.
+  - id: openai/gpt-6.2-astra
+    provider: openai
+    model: gpt-6.2-astra
+    aliases:
+      - gpt-6.2-astra-pro
+      - openai/gpt-6.2-astra-pro
+    tiers:
+      - upToContextTokens: 272000
+        inputPerMillion: 8
+        outputPerMillion: 40
+        cacheReadPerMillion: 0.4
+        cacheWritePerMillion: 10
+      - inputPerMillion: 16
+        outputPerMillion: 60
+        cacheReadPerMillion: 0.8
+        cacheWritePerMillion: 20
+  - id: xai/grok-4.6
+    provider: xai
+    model: grok-4.6
+    aliases:
+      - x-ai/grok-4.6
+    tiers:
+      - inputPerMillion: 2
+        outputPerMillion: 6
+        cacheReadPerMillion: 0.5
+        cacheWritePerMillion: null
+  - id: xai/grok-4.7
+    provider: xai
+    model: grok-4.7
+    aliases:
+      - x-ai/grok-4.7
+    tiers:
+      - inputPerMillion: 2
+        outputPerMillion: 6
+        cacheReadPerMillion: 0.5
+        cacheWritePerMillion: null
+  # Historical/retired. Last OpenRouter list price before qwen/qwen3-coder-plus
+  # left the catalog (404, re-checked 2026-11-04). Route
+  # pi-qwen3-coder-plus-openrouter is status retired and is not writer #2.
+  # This row is not a live quote.
+  - id: openrouter/qwen/qwen3-coder-plus
+    provider: openrouter
+    model: qwen/qwen3-coder-plus
+    tiers:
+      - inputPerMillion: 0.65
+        outputPerMillion: 3.25
+        cacheReadPerMillion: 0.13
+        cacheWritePerMillion: 0.8125
+  # Verified 2026-10-17 on https://openrouter.ai/api/v1/models.
+  # Base tier is $0.32 / $1.28. Prompts at or above 256000 tokens list at
+  # $0.96 / $3.84 (cache read $0.192, cache write $1.20). This row is the base tier.
+  # Context length 1000000. supported_parameters includes tools.
+  - id: openrouter/qwen/qwen3.7-plus
+    provider: openrouter
+    model: qwen/qwen3.7-plus
+    tiers:
+      - inputPerMillion: 0.32
+        outputPerMillion: 1.28
+        cacheReadPerMillion: 0.064
+        cacheWritePerMillion: 0.4
+  - id: openrouter/qwen/qwen3.8-flash
+    provider: openrouter
+    model: qwen/qwen3.8-flash
+    tiers:
+      - &a3
+        inputPerMillion: 0.15
+        outputPerMillion: 0.47
+        cacheReadPerMillion: 0.016
+        cacheWritePerMillion: null
+  # Verified 2026-12-03 on https://openrouter.ai/api/v1/models
+  # (z-ai/glm-5.3-flash: prompt 0.00000015, completion 0.0000005,
+  # input_cache_read 0.00000003, context_length 1048576). This list price is
+  # volatile: it has flipped among $0.0269 / $0.0996 (cache read $0.0269),
+  # $0.047076 / $0.12 (cache read $0.006), and $0.15 / $0.50 (cache read $0.03).
+  # Trust the weekly refresh over this static row. Not anchored to the
+  # coding-plan row.
+  - id: openrouter/z-ai/glm-5.3-flash
+    provider: openrouter
+    model: z-ai/glm-5.3-flash
+    tiers:
+      - inputPerMillion: 0.15
+        outputPerMillion: 0.5
+        cacheReadPerMillion: 0.03
+        cacheWritePerMillion: null
+  # Verified 2026-11-04 on https://openrouter.ai/api/v1/models
+  # (z-ai/glm-5.3: prompt 0.00000008, completion 0.0000036,
+  # input_cache_read 0.000000076, context_length 1048576). This coding-plan
+  # id is not an OpenRouter anchor, so the weekly refresh does not rewrite it.
+  # The rates below are that day's public list price for the alias.
+  - id: zai-coding-cn/glm-5.3
+    provider: zai-coding-cn
+    model: glm-5.3
+    aliases:
+      - z-ai/glm-5.3
+    tiers:
+      - inputPerMillion: 0.08
+        outputPerMillion: 3.6
+        cacheReadPerMillion: 0.076
+        cacheWritePerMillion: null
+  # Coding-plan rate. Kept off the OpenRouter anchor so a catalog refresh
+  # cannot move it when the OpenRouter list price changes.
+  - id: zai-coding-cn/glm-5.3-flash
+    provider: zai-coding-cn
+    model: glm-5.3-flash
+    aliases:
+      - z-ai/glm-5.3-flash
+    tiers:
+      - inputPerMillion: 0.15
+        outputPerMillion: 0.5
+        cacheReadPerMillion: 0.03
+        cacheWritePerMillion: null
+  - id: google/gemini-3.8-flash-medium
+    provider: google
+    model: gemini-3.8-flash-medium
+    tiers:
+      - &a2
+        inputPerMillion: 0.825
+        outputPerMillion: 4.125
+        cacheReadPerMillion: 0.0825
+        cacheWritePerMillion: 0.0416666666666667
+  - id: google/gemini-3.8-flash-high
+    provider: google
+    model: gemini-3.8-flash-high
+    tiers:
+      - *a2
+  # Verified 2026-11-18 on https://openrouter.ai/api/v1/models
+  # (google/gemini-4-hydrogen). Standard tier is $1.50 / $7.50. Cache read is
+  # $0.075 and cache write is $0.0833333333333333. Context is 1,048,576.
+  # Batch google/gemini-4-hydrogen:batch is $0.75 / $3.75. The default effort
+  # setting can inflate cost above this list rate, because thinking tokens
+  # bill at the output rate. Not on the writer roster. Argon stays the agy default.
+  - id: google/gemini-4-hydrogen
+    provider: google
+    model: gemini-4-hydrogen
+    tiers:
+      - inputPerMillion: 1.5
+        outputPerMillion: 7.5
+        cacheReadPerMillion: 0.075
+        cacheWritePerMillion: 0.0833333333333333
+  # Verified 2026-12-03 on https://openrouter.ai/api/v1/models
+  # (google/gemini-4-carbon). List price is $4 / $20. Batch
+  # google/gemini-4-carbon:batch is $2 / $10. Cache read is $0.20 and cache
+  # write is $0.375. Context is 1,048,576. Carbon uses more thinking tokens
+  # than the sticker rate suggests; internal reasoning bills at the completion
+  # rate. Not on the writer roster.
+  - id: google/gemini-4-carbon
+    provider: google
+    model: gemini-4-carbon
+    tiers:
+      - inputPerMillion: 4
+        outputPerMillion: 20
+        cacheReadPerMillion: 0.2
+        cacheWritePerMillion: 0.375
+  # Verified 2026-12-03 on https://openrouter.ai/api/v1/models
+  # (google/gemini-4-argon). List price is $4 / $20. Batch
+  # google/gemini-4-argon:batch is $2 / $10. Cache read is $0.20 and cache
+  # write is $0.375. Context is 1,048,576. High, medium, and low share this
+  # anchor. Argon requires paid Google AI Pro, Ultra, or Enterprise.
+  - id: google/gemini-4-argon
+    provider: google
+    model: gemini-4-argon
+    tiers:
+      - &argon
+        inputPerMillion: 4
+        outputPerMillion: 20
+        cacheReadPerMillion: 0.2
+        cacheWritePerMillion: 0.375
+  - id: google/gemini-4-argon-high
+    provider: google
+    model: gemini-4-argon-high
+    tiers:
+      - *argon
+  - id: google/gemini-4-argon-medium
+    provider: google
+    model: gemini-4-argon-medium
+    tiers:
+      - *argon
+  - id: google/gemini-4-argon-low
+    provider: google
+    model: gemini-4-argon-low
+    tiers:
+      - *argon
+  - id: qwen-token-plan/qwen3.8-flash
+    provider: qwen-token-plan
+    model: qwen3.8-flash
+    tiers:
+      - *a3
+  - id: qwen-token-plan/qwen3.8-max
+    provider: qwen-token-plan
+    model: qwen3.8-max
+    aliases:
+      - qwen3.8-max-0902
+    tiers:
+      - inputPerMillion: 2
+        outputPerMillion: 6
+        cacheReadPerMillion: 0.25
+        cacheWritePerMillion: null
+  # Verified 2026-10-29 on https://openrouter.ai/api/v1/models
+  # (deepseek/deepseek-v4.1-flash: prompt 0.000000045, completion 0.0000005,
+  # input_cache_read 0.000000006, context_length 1048576). qwen-token-plan is
+  # not an OpenRouter anchor, so the weekly refresh does not rewrite it. The
+  # rates below are that day's public list price for the alias.
+  - id: qwen-token-plan/deepseek-v4.1-flash
+    provider: qwen-token-plan
+    model: deepseek-v4.1-flash
+    aliases:
+      - deepseek/deepseek-v4.1-flash
+    tiers:
+      - inputPerMillion: 0.045
+        outputPerMillion: 0.5
+        cacheReadPerMillion: 0.006
+        cacheWritePerMillion: null

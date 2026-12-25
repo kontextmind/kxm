@@ -11,10 +11,10 @@ A scheduled GitHub Actions workflow runs weekly. It fetches the public OpenRoute
 - `scripts/catalog-refresh.*` (new). It is a deterministic orchestrator that does the following.
   1. Fetch the public models endpoint. A 401 or 403 is a hard failure with the message "token required; refusing to proceed".
   2. Build the new prices file, with the date and sha256 recomputed only when the model bytes differ.
-  3. Run `kxm models inventory-refresh --json`. Use the `--dry-run` result to compute the diff.
+  3. Run `kxmd models inventory-refresh --json`. Use the `--dry-run` result to compute the diff.
   4. Run the guards.
   5. Write the PR body from the diff.
-- `.kxm/prices.yaml` and `.kxm/models/inventory.yaml` are the only outputs the job may change.
+- `.kxmd/prices.yaml` and `.kxmd/models/inventory.yaml` are the only outputs the job may change.
 - A small, testable module for diffing (added, removed, repriced) and for rendering the PR body, so the logic is not buried in YAML.
 
 ## Tests
@@ -22,7 +22,7 @@ Put these under the Node unit suite (`npm test`) so existing PR CI picks them up
 - **Unchanged:** identical API fixture produces an empty diff, so no PR is requested and prices.yaml is byte-identical (date and sha unchanged).
 - **PR body:** added and removed ids appear by name, repriced ids show old and new values, and the body contains no env or secret values.
 - **CLI-only rows:** run with no `pi`, `grok`, or `agy` on PATH. Rows that came from those binaries must survive. Any deletion fails the run.
-- **Routes:** the job fails if `.kxm/routes.yaml` has any diff, and the script never invokes `routes admit` or `routes disable`.
+- **Routes:** the job fails if `.kxmd/routes.yaml` has any diff, and the script never invokes `routes admit` or `routes disable`.
 - **Price hash:** date and sha256 change together or not at all, and the loader still refuses a mismatch.
 - **Auth failure:** a 401 or 403 fixture fails closed.
 - **Workflow lint:** a test asserts the workflow has no secrets reference for the fetch, minimal permissions, and no model-calling step.
@@ -58,7 +58,7 @@ Put these under the Node unit suite (`npm test`) so existing PR CI picks them up
 - Backfilling CLI harness discovery.
 
 ## Open questions
-- Does `kxm models inventory-refresh` already preserve rows by source, or does the script need to enforce that?
+- Does `kxmd models inventory-refresh` already preserve rows by source, or does the script need to enforce that?
 - Which Nous endpoint does the refresh use, and is it public?
 - Is `--dry-run` output stable enough to diff?
 - What is the exact shape of the OpenRouter price fields (units), and how does the `models` map in `prices.yaml` store them?

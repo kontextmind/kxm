@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/delivery-manifest.schema.json",
-  "title": "KXM non-atomic multi-repository delivery manifest",
+  "$id": "https://schemas.kxmd.dev/delivery-manifest.schema.json",
+  "title": "KXMD non-atomic multi-repository delivery manifest",
   "type": "object",
   "required": [
     "schema",
@@ -14,7 +14,7 @@
     "repositories"
   ],
   "properties": {
-    "schema": { "const": "kxm.delivery-manifest.v1" },
+    "schema": { "const": "kxmd.delivery-manifest.v1" },
     "projectId": { "$ref": "common.schema.json#/$defs/opaqueId" },
     "runId": { "$ref": "common.schema.json#/$defs/opaqueId" },
     "createdAt": { "$ref": "common.schema.json#/$defs/timestamp" },

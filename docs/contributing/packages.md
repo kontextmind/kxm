@@ -1,6 +1,6 @@
 # Packages and workspaces
 
-KXM ships one installable product, `@kontextmind/kxm`, which Pi, the Claude Code
+KXMD ships one installable product, `@kontextmind/kxmd`, which Pi, the Claude Code
 plugin and the MCP server all load. It is developed as an npm workspace so that a
 reusable component can be built, tested and cached on its own. This page is for
 maintainers who add or move code between packages.
@@ -13,7 +13,7 @@ maintainers who add or move code between packages.
 ├── nx.json                 # task graph, caching, inputs/outputs
 ├── bunfig.toml             # Bun task-runner settings
 ├── project.json            # (per package, not at the root)
-├── plugins/kxm/            # the product: CLI, hub, runtime, extension, MCP
+├── plugins/kxmd/            # the product: CLI, hub, runtime, extension, MCP
 ├── packages/
 │   └── core/<name>/        # reusable libraries
 │       ├── src/
@@ -34,7 +34,7 @@ Current packages:
 
 | Package | Role | Consumers |
 |---|---|---|
-| `@kontextmind/tui` (`packages/core/tui`) | Reusable terminal components | `kxm dash` (its ANSI theme); integrators through `@kontextmind/kxm/tui` |
+| `@kontextmind/tui` (`packages/core/tui`) | Reusable terminal components | `kxmd dash` (its ANSI theme); integrators through `@kontextmind/kxmd/tui` |
 
 ## Commands
 
@@ -64,7 +64,7 @@ These are gates, not preferences:
   repository version.
 - `scripts/check-generated.mjs` requires each package's built `dist` to be
   tracked and current, the same rule the product bundles already follow.
-- `test/core/import-boundary.test.ts` keeps `@kontextmind/kxm/core` free of Pi
+- `test/core/import-boundary.test.ts` keeps `@kontextmind/kxmd/core` free of Pi
   and commander, so a Pi-bound package can never leak into the host-neutral
   library seam.
 
@@ -84,6 +84,6 @@ These are gates, not preferences:
 ## Related
 
 - [Terminal components](tui-components.md): the kit and its surface contract
-- [Develop KXM](development.md): the commit gate and generated artifacts
+- [Develop KXMD](development.md): the commit gate and generated artifacts
 - [Architecture](../concepts/architecture.md): component boundaries
 - [Configuration](../reference/configuration.md): what is settings versus shipped code

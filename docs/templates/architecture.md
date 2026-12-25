@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "ARCH-0001"
 type: "architecture"
 title: "Architecture: <system or subsystem>"
-project: "kxm"
+project: "kxmd"
 status: "draft" # draft | in_review | approved | superseded | archived | blocked
 owner: "@owner"
 created: "2026-09-08"
@@ -53,7 +53,7 @@ flowchart TB
     subgraph Internal ["Subsystem"]
         Engine["Core component"]
         Context["Supporting component"]
-        Store[("Durable store, for example .kxm/state/kxm.db")]
+        Store[("Durable store, for example .kxmd/state/kxmd.db")]
     end
 
     Caller -->|request and credential| Check
@@ -66,16 +66,16 @@ flowchart TB
 
 | Component | Responsibility | Public interface | Owned state |
 |---|---|---|---|
-| <Runtime engine> | <Schedules steps, attempts and transitions> | <`KxmRunScheduler`> | <`events`, `runs`, `run_state` in the Runtime event store> |
+| <Runtime engine> | <Schedules steps, attempts and transitions> | <`KxmdRunScheduler`> | <`events`, `runs`, `run_state` in the Runtime event store> |
 | <Context arbiter> | <Assembles role-aware packets within a budget> | <`arbitrate()`> | <None; reads context items and Git memory> |
-| <Hub store> | <Messages, workflow runs and leases> | <HTTP API> | <`messages`, `workflow_runs`, `leases` in `kxm.db`> |
+| <Hub store> | <Messages, workflow runs and leases> | <HTTP API> | <`messages`, `workflow_runs`, `leases` in `kxmd.db`> |
 
 ## Runtime scenarios
 
 ### Happy path
 
 1. <Step dispatch builds a context packet for the target role.>
-2. <The worker runs on its own branch, for example `kxm/run-<run-id>-<description>`.>
+2. <The worker runs on its own branch, for example `kxmd/run-<run-id>-<description>`.>
 3. <The worker returns a structured result with its witness evidence.>
 4. <The engine records the transition and hands off to the critics.>
 

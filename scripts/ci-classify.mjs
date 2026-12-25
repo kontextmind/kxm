@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 const DOCS_RULES = [
   (file) => file.endsWith(".md"),
   (file) => file.startsWith("docs/"),
-  (file) => file.startsWith(".kxm/assets/"),
+  (file) => file.startsWith(".kxmd/assets/"),
   (file) => file === "LICENSE",
   (file) => file.startsWith(".github/ISSUE_TEMPLATE/"),
   (file) => file === ".github/pull_request_template.md",

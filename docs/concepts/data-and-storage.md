@@ -1,6 +1,6 @@
 # Data and storage
 
-KXM keeps its state in a few SQLite databases and a handful of files, split between your project checkout and a per-user state root. This page explains what each store holds, where it lives, what is kept as a hash instead of as content, how long data stays, and why KXM refuses old stores instead of migrating them. Read it before you back up, wipe, or audit a KXM installation.
+KXMD keeps its state in a few SQLite databases and a handful of files, split between your project checkout and a per-user state root. This page explains what each store holds, where it lives, what is kept as a hash instead of as content, how long data stays, and why KXMD refuses old stores instead of migrating them. Read it before you back up, wipe, or audit a KXMD installation.
 
 ## Where data lives
 
@@ -9,17 +9,17 @@ The diagram shows which process owns each store and which root it lives under.
 ```mermaid
 flowchart LR
   subgraph Project["Project checkout"]
-    CFG[".kxm/*.yaml<br/>reviewed config in Git"]
-    HDB[(".kxm/state/kxm.db<br/>hub store")]
-    LOGS[".kxm/logs<br/>hub and worker logs"]
-    RETRO[".kxm/assets/retrospectives"]
+    CFG[".kxmd/*.yaml<br/>reviewed config in Git"]
+    HDB[(".kxmd/state/kxmd.db<br/>hub store")]
+    LOGS[".kxmd/logs<br/>hub and worker logs"]
+    RETRO[".kxmd/assets/retrospectives"]
   end
   subgraph StateRoot["User state root"]
     ENV["hub-env.json<br/>hub credentials"]
     REG[("runtime/registry.db")]
     EVT[("run-events.db per project<br/>+ run-prompts.json")]
   end
-  HUB["KXM hub"] -->|"writes"| HDB
+  HUB["KXMD hub"] -->|"writes"| HDB
   HUB -->|"writes"| LOGS
   HUB -->|"exports"| RETRO
   ENV -.->|"credentials"| HUB
@@ -29,25 +29,25 @@ flowchart LR
   RT -->|"sync events"| HUB
 ```
 
-KXM uses three locations:
+KXMD uses three locations:
 
-- **The project workspace**, `.kxm/` at the project root. Reviewed configuration is tracked in Git. `state/`, `logs/`, and `assets/` hold what the hub and workers write. `KXM_WORKSPACE_DIR`, `KXM_STATE_DIR`, `KXM_LOGS_DIR`, `KXM_ASSETS_DIR`, and `KXM_DATA_PATH` move those parts; configuration always stays under `<project root>/.kxm/`.
+- **The project workspace**, `.kxmd/` at the project root. Reviewed configuration is tracked in Git. `state/`, `logs/`, and `assets/` hold what the hub and workers write. `KXMD_WORKSPACE_DIR`, `KXMD_STATE_DIR`, `KXMD_LOGS_DIR`, `KXMD_ASSETS_DIR`, and `KXMD_DATA_PATH` move those parts; configuration always stays under `<project root>/.kxmd/`.
 - **The user state root**, for machine-level state that must never be committed.
-- **The user configuration directory**, `KXM_USER_CONFIG_DIR` (default `~/.config/kxm`), for personal `config.yaml`, global roles and workflows, and the local session token.
+- **The user configuration directory**, `KXMD_USER_CONFIG_DIR` (default `~/.config/kxmd`), for personal `config.yaml`, global roles and workflows, and the local session token.
 
-The user state root is `KXM_STATE_HOME` when set; it must be an absolute path. Otherwise it depends on the operating system:
+The user state root is `KXMD_STATE_HOME` when set; it must be an absolute path. Otherwise it depends on the operating system:
 
 | Operating system | User state root |
 |---|---|
-| macOS | `~/Library/Application Support/KXM` |
-| Linux | `$XDG_STATE_HOME/kxm`, default `~/.local/state/kxm` |
-| Windows | `%LOCALAPPDATA%\KXM` |
+| macOS | `~/Library/Application Support/KXMD` |
+| Linux | `$XDG_STATE_HOME/kxmd`, default `~/.local/state/kxmd` |
+| Windows | `%LOCALAPPDATA%\KXMD` |
 
-The hub writes its database under the workspace of the directory it starts in. Start it from the project root so that `kxm.db` lands in that project's `.kxm/state/`.
+The hub writes its database under the workspace of the directory it starts in. Start it from the project root so that `kxmd.db` lands in that project's `.kxmd/state/`.
 
 ## The hub store
 
-The hub store is `.kxm/state/kxm.db` (or `KXM_DATA_PATH`). Like every KXM store, it records its schema version and refuses any other; see [Schema versions: refuse, do not migrate](#schema-versions-refuse-do-not-migrate). It has ten `STRICT` tables:
+The hub store is `.kxmd/state/kxmd.db` (or `KXMD_DATA_PATH`). Like every KXMD store, it records its schema version and refuses any other; see [Schema versions: refuse, do not migrate](#schema-versions-refuse-do-not-migrate). It has ten `STRICT` tables:
 
 | Table | What it holds | Sensitive content |
 |---|---|---|
@@ -63,7 +63,7 @@ The hub store is `.kxm/state/kxm.db` (or `KXM_DATA_PATH`). Like every KXM store,
 
 A coordinator message holds the rendered workflow prompt, which can include fields from the webhook payload. The raw webhook body is not stored; the run keeps only its SHA-256.
 
-Some readers open `kxm.db` directly and read-only: `kxm workflow list` and `get`, `kxm session brief`, the Claude Code SessionStart hook, and parts of `kxm dash`. They see hub runs only on the hub's machine. The session brief and the hook also open this machine's Runtime stores read-only, and report what they found as `source`: `runtime` or `both` when a Runtime store exists, otherwise `legacy`.
+Some readers open `kxmd.db` directly and read-only: `kxmd workflow list` and `get`, `kxmd session brief`, the Claude Code SessionStart hook, and parts of `kxmd dash`. They see hub runs only on the hub's machine. The session brief and the hook also open this machine's Runtime stores read-only, and report what they found as `source`: `runtime` or `both` when a Runtime store exists, otherwise `legacy`.
 
 ## The Runtime stores
 
@@ -87,7 +87,7 @@ Gate rows are checked again every time the Runtime folds a run: their content ha
 
 Next to each event store, `run-events.db.run-prompts.json` (`0600`) holds the **full prompt text** of every run. The `runs` table keeps only its hash, so the sidecar is the one place a prompt survives. Event payloads, command results, and run plans can also contain instructions, summaries, and evidence.
 
-Every event commits in the same transaction as its outbox row. The supervisor pushes those rows to the bound hub, and a row the hub durably refuses stays parked until you run `kxm runtime sync-retry`. See [Runtime sync](../operations/runtime-sync.md).
+Every event commits in the same transaction as its outbox row. The supervisor pushes those rows to the bound hub, and a row the hub durably refuses stays parked until you run `kxmd runtime sync-retry`. See [Runtime sync](../operations/runtime-sync.md).
 
 ## Other files
 
@@ -96,14 +96,14 @@ Every event commits in the same transaction as its outbox row. The supervisor pu
 | `hub-env.json` (state root) | The raw admin token and project-token map | Written `0600` through a temporary file; the hub's primary credential file |
 | `hub-binding.json` (state root) | This machine's hub URL and when it was bound | No credential |
 | `runtime/supervisor.token` (state root) | The raw supervisor token | `0600`; the registry stores only its hash |
-| `runtime/logs/kxm-runtime.jsonl` (state root) | The supervisor's structured log, including sync state changes | Rotates at 2 MiB |
+| `runtime/logs/kxmd-runtime.jsonl` (state root) | The supervisor's structured log, including sync state changes | Rotates at 2 MiB |
 | `session.token` (user configuration directory) | An unsigned local session token with a tool policy | `0600`; 24-hour default lifetime |
-| `.kxm/state/hub.pid`, `hub.stop` | Hub process claim and stop request | Process control only; let `kxm hub stop` manage them |
-| `.kxm/state/pi-sessions/<worker>/` | Pi conversation history for a supervised worker | At most `KXM_WORKER_MAX_RUN_SESSIONS` (default 128) run histories per worker |
-| `.kxm/logs/kxm-hub.jsonl` | The hub's structured log, without message bodies | Rotates at 10 MiB and keeps three rotated files |
-| `.kxm/logs/pi-agent-<worker>.log` | Raw Pi standard output and error | Can contain model and tool output verbatim |
-| `.kxm/logs/telemetry.jsonl` | Result envelopes from gate commands | Read by `kxm improve` |
-| `.kxm/assets/retrospectives/<runId>.json`, `.md` | Exported retrospectives of finished hub runs | `0600`; no message bodies |
+| `.kxmd/state/hub.pid`, `hub.stop` | Hub process claim and stop request | Process control only; let `kxmd hub stop` manage them |
+| `.kxmd/state/pi-sessions/<worker>/` | Pi conversation history for a supervised worker | At most `KXMD_WORKER_MAX_RUN_SESSIONS` (default 128) run histories per worker |
+| `.kxmd/logs/kxmd-hub.jsonl` | The hub's structured log, without message bodies | Rotates at 10 MiB and keeps three rotated files |
+| `.kxmd/logs/pi-agent-<worker>.log` | Raw Pi standard output and error | Can contain model and tool output verbatim |
+| `.kxmd/logs/telemetry.jsonl` | Result envelopes from gate commands | Read by `kxmd improve` |
+| `.kxmd/assets/retrospectives/<runId>.json`, `.md` | Exported retrospectives of finished hub runs | `0600`; no message bodies |
 
 Every SQLite database also has `-wal` and `-shm` sidecars while in use. The write-ahead log can hold copies of any recent row, so treat it as sensitively as the database.
 
@@ -130,7 +130,7 @@ Every SQLite database also has `-wal` and `-shm` sidecars while in use. The writ
 
 ## Redaction
 
-KXM redacts with known credential patterns, such as API keys, bearer tokens, and named token variables. It applies them to:
+KXMD redacts with known credential patterns, such as API keys, bearer tokens, and named token variables. It applies them to:
 
 - the hub's structured log, which also redacts by key name;
 - context item summaries and source references;
@@ -143,7 +143,7 @@ Nothing redacts messages, hub workflow runs, the journal, or the Runtime's own s
 
 | Data | How long it stays |
 |---|---|
-| Terminal messages (`replied`, `cancelled`, `expired`) | `KXM_MESSAGE_RETENTION_MS` after they end; default 7 days |
+| Terminal messages (`replied`, `cancelled`, `expired`) | `KXMD_MESSAGE_RETENTION_MS` after they end; default 7 days |
 | Finished hub workflow runs and their journal | 7 days after their last update; not configurable |
 | Journal entries whose run is gone | 7 days |
 | Superseded, rejected, or expired context items | 7 days after they end |
@@ -162,28 +162,28 @@ Each database records its schema version in SQLite's `user_version`. When a proc
 - an older store fails with `runtime_schema_outdated`;
 - a store with tables but no version fails with `runtime_schema_shape_invalid`.
 
-KXM does not upgrade hub stores or Runtime event stores in place, because the code would otherwise have to keep working against schema shapes it no longer tests. To cross one of those versions, stop the owner, back up if you need the history, delete the store with its `-wal` and `-shm` files, and let the owner recreate it: `kxm hub start` for `kxm.db`, and the Runtime for event stores. The Runtime registry is the exception: schema 1 opens as schema 2, and each existing row keeps its root with `lane_of` left empty. `kxm init` rebuilds no database. Legacy `.kxm/config/*.json` files are refused the same way.
+KXMD does not upgrade hub stores or Runtime event stores in place, because the code would otherwise have to keep working against schema shapes it no longer tests. To cross one of those versions, stop the owner, back up if you need the history, delete the store with its `-wal` and `-shm` files, and let the owner recreate it: `kxmd hub start` for `kxmd.db`, and the Runtime for event stores. The Runtime registry is the exception: schema 1 opens as schema 2, and each existing row keeps its root with `lane_of` left empty. `kxmd init` rebuilds no database. Legacy `.kxmd/config/*.json` files are refused the same way.
 
 Every store opens in WAL mode with a 5-second busy timeout, `synchronous=NORMAL`, and foreign keys on. A database or sidecar that is a symbolic link is refused. [ADR-0003](../adr/ADR-0003-sqlite-only-store.md) records why SQLite is the only store.
 
 ## Reset a store
 
 > [!CAUTION]
-> Deleting a store erases its history for good. Back it up first if you might need it. `kxm backup` copies the hub store and this project's Runtime event store; `kxm backup --all-projects` adds the Runtime registry and every project's event store.
+> Deleting a store erases its history for good. Back it up first if you might need it. `kxmd backup` copies the hub store and this project's Runtime event store; `kxmd backup --all-projects` adds the Runtime registry and every project's event store.
 
 Stop every writer first, then delete each database together with its sidecars:
 
 ```bash
-kxm hub stop
-kxm runtime stop
+kxmd hub stop
+kxmd runtime stop
 ```
 
-- Hub messages, workflow runs, and context: `.kxm/state/kxm.db`, `kxm.db-wal`, and `kxm.db-shm`.
+- Hub messages, workflow runs, and context: `.kxmd/state/kxmd.db`, `kxmd.db-wal`, and `kxmd.db-shm`.
 - Runtime runs for one project: `runtime/projects/<key>/` in the user state root, including `run-events.db`, its sidecars, and `run-events.db.run-prompts.json`.
 - Runtime registration: `runtime/registry.db` and its sidecars. Deleting it alone leaves event stores that nothing points to.
-- Hub credentials: `hub-env.json`, only when you intend to rotate them. The next `kxm hub start` generates a new admin token, and every client that used the old one fails until you reconfigure it.
+- Hub credentials: `hub-env.json`, only when you intend to rotate them. The next `kxmd hub start` generates a new admin token, and every client that used the old one fails until you reconfigure it.
 
-Never delete a live database, and never delete only the main file while its `-wal` remains. [Back up and restore](../operations/backup-and-restore.md) covers `kxm backup` and `kxm restore`, and [Upgrade KXM](../operations/upgrade.md) covers version changes.
+Never delete a live database, and never delete only the main file while its `-wal` remains. [Back up and restore](../operations/backup-and-restore.md) covers `kxmd backup` and `kxmd restore`, and [Upgrade KXMD](../operations/upgrade.md) covers version changes.
 
 ## Related
 

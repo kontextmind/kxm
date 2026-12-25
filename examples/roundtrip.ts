@@ -1,5 +1,5 @@
-import { HubClient } from "../plugins/kxm/src/client.ts";
-import { createMeshHub } from "../plugins/kxm/src/hub.ts";
+import { HubClient } from "../plugins/kxmd/src/client.ts";
+import { createMeshHub } from "../plugins/kxmd/src/hub.ts";
 
 const token = "local-example-token";
 const hub = createMeshHub({ port: 0, authToken: token, rateLimit: false });

@@ -1,5 +1,5 @@
 import { test as base, chromium, type Browser } from "@playwright/test";
-import { connectBrowserOverCdp } from "../../plugins/kxm/src/browser.ts";
+import { connectBrowserOverCdp } from "../../plugins/kxmd/src/browser.ts";
 
 export const test = base.extend<{}, { browser: Browser }>({
   browser: [async ({}, use) => {

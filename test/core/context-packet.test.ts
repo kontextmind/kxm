@@ -8,10 +8,10 @@ import {
   buildHandoffManifest,
   pruneContextPacket,
   estimateContextPacketTokens,
-} from "../../plugins/kxm/src/context-packet.ts";
-import type { ContextItem } from "../../plugins/kxm/src/context.ts";
+} from "../../plugins/kxmd/src/context-packet.ts";
+import type { ContextItem } from "../../plugins/kxmd/src/context.ts";
 
-test("formal context packet builds valid kxm.context-packet.v2 structure", () => {
+test("formal context packet builds valid kxmd.context-packet.v2 structure", () => {
   const items: ContextItem[] = [
     {
       id: "mem_shared_001",
@@ -25,7 +25,7 @@ test("formal context packet builds valid kxm.context-packet.v2 structure", () =>
     },
     {
       id: "mem_proj_001",
-      project: "kxm",
+      project: "kxmd",
       kind: "knowledge",
       authority: "instruction",
       summary: "Access control plane must support keyboard actions in TUI",
@@ -35,7 +35,7 @@ test("formal context packet builds valid kxm.context-packet.v2 structure", () =>
     },
     {
       id: "state_001",
-      project: "kxm",
+      project: "kxmd",
       kind: "state",
       authority: "policy",
       summary: "Run run_123 in progress",
@@ -46,7 +46,7 @@ test("formal context packet builds valid kxm.context-packet.v2 structure", () =>
   ];
 
   const packet = buildFormalContextPacket({
-    project: "kxm",
+    project: "kxmd",
     targetRole: "writer",
     task: {
       taskId: "task_456",
@@ -75,7 +75,7 @@ test("formal context packet builds valid kxm.context-packet.v2 structure", () =>
   });
 
   assert.equal(packet.schema, CONTEXT_PACKET_SCHEMA);
-  assert.equal(packet.project, "kxm");
+  assert.equal(packet.project, "kxmd");
   assert.equal(packet.targetRole, "writer");
   assert.equal(packet.task.permissionCeiling, "edit");
   assert.equal(packet.acceptanceCriteria.length, 1);
@@ -95,7 +95,7 @@ test("formal context packet builds valid kxm.context-packet.v2 structure", () =>
   assert.match(formatted, /All PRs must include witness verification receipts/);
 });
 
-test("structured handoff manifest builds valid kxm.handoff-manifest.v1 structure", () => {
+test("structured handoff manifest builds valid kxmd.handoff-manifest.v1 structure", () => {
   const manifest = buildHandoffManifest({
     taskId: "task_456",
     workflowRunId: "run_123",
@@ -115,7 +115,7 @@ test("structured handoff manifest builds valid kxm.handoff-manifest.v1 structure
     baseCommit: "abcdef1234567890",
     candidateTreeHash: "9876543210abcdef",
     deliverables: {
-      patches: ["plugins/kxm/src/tui.ts"],
+      patches: ["plugins/kxmd/src/tui.ts"],
       reports: ["Artifacts synced"],
       artifacts: [{ name: "witness-receipt", artifactRef: "artifact:logs/witness.json@sha256:111" }],
     },
@@ -147,7 +147,7 @@ test("pruneContextPacket strictly executes Decision Q4 pruning hierarchy: L1 Def
   const projectKnowledge: ContextItem[] = [
     {
       id: "doc_1",
-      project: "kxm",
+      project: "kxmd",
       kind: "knowledge",
       authority: "instruction",
       summary: "Documentation on hub routing table architecture and failover mechanisms",
@@ -159,7 +159,7 @@ test("pruneContextPacket strictly executes Decision Q4 pruning hierarchy: L1 Def
   const currentState: ContextItem[] = [
     {
       id: "ep_1",
-      project: "kxm",
+      project: "kxmd",
       kind: "episode",
       authority: "evidence",
       summary: "Historical episode: worker timeout on large diff caused retry loop in previous run",
@@ -169,7 +169,7 @@ test("pruneContextPacket strictly executes Decision Q4 pruning hierarchy: L1 Def
     },
     {
       id: "state_1",
-      project: "kxm",
+      project: "kxmd",
       kind: "state",
       authority: "policy",
       summary: "Current run state active",
@@ -198,7 +198,7 @@ test("pruneContextPacket strictly executes Decision Q4 pruning hierarchy: L1 Def
   ];
 
   const packet = buildFormalContextPacket({
-    project: "kxm",
+    project: "kxmd",
     targetRole: "writer",
     task: {
       taskId: "task_prune",

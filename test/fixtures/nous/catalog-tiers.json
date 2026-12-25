@@ -1,5 +1,5 @@
 {
-  "schema": "kxm.nous-catalog.v1",
+  "schema": "kxmd.nous-catalog.v1",
   "recordedAt": "2026-09-07T00:00:00.000Z",
   "source": "operator dated pin with per-context tiers",
   "units": "usd_per_million_tokens",

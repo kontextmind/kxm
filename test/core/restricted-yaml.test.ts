@@ -4,25 +4,25 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
-import { KxmConfigError, parseRestrictedYaml as parseViaKxm } from "../../plugins/kxm/src/project-config.ts";
+import { KxmdConfigError, parseRestrictedYaml as parseViaKxmd } from "../../plugins/kxmd/src/project-config.ts";
 import {
   RestrictedYamlError,
-  KXM_YAML_LIMITS,
+  KXMD_YAML_LIMITS,
   parseRestrictedYaml as parseDirect,
-} from "../../plugins/kxm/src/restricted-yaml.mjs";
+} from "../../plugins/kxmd/src/restricted-yaml.mjs";
 
 function capture(run: () => unknown): { ok: true; value: unknown } | { ok: false; name: string; issues: Array<{ code: string; file: string; message: string; phase: string }> } {
   try {
     return { ok: true, value: run() };
   } catch (error) {
-    assert.ok(error instanceof RestrictedYamlError || error instanceof KxmConfigError);
+    assert.ok(error instanceof RestrictedYamlError || error instanceof KxmdConfigError);
     return { ok: false, name: error.name, issues: [...error.issues] };
   }
 }
 
-function parity(input: string | Uint8Array, label: string, limits?: typeof KXM_YAML_LIMITS) {
+function parity(input: string | Uint8Array, label: string, limits?: typeof KXMD_YAML_LIMITS) {
   const direct = capture(() => (limits ? parseDirect(input, label, limits) : parseDirect(input, label)));
-  const wrapped = capture(() => (limits ? parseViaKxm(input, label, limits) : parseViaKxm(input, label)));
+  const wrapped = capture(() => (limits ? parseViaKxmd(input, label, limits) : parseViaKxmd(input, label)));
   assert.equal(direct.ok, wrapped.ok, label);
   if (direct.ok && wrapped.ok) {
     assert.deepEqual(direct.value, wrapped.value);
@@ -32,7 +32,7 @@ function parity(input: string | Uint8Array, label: string, limits?: typeof KXM_Y
   assert.equal(wrapped.ok, false);
   if (!direct.ok && !wrapped.ok) {
     assert.equal(direct.name, "RestrictedYamlError");
-    assert.equal(wrapped.name, "KxmConfigError");
+    assert.equal(wrapped.name, "KxmdConfigError");
     assert.deepEqual(direct.issues, wrapped.issues);
   }
 }
@@ -56,7 +56,7 @@ test("direct restricted YAML parser and project-config wrapper share success and
   parity("1: value\n", "key");
   parity(new Uint8Array([0xff, 0xfe]), "utf8");
   parity(`value: ${"x".repeat(70_000)}\n`, "scalar-limit");
-  parity("a: 1\n", "tiny-document", { ...KXM_YAML_LIMITS, maxDocumentBytes: 1 });
+  parity("a: 1\n", "tiny-document", { ...KXMD_YAML_LIMITS, maxDocumentBytes: 1 });
 });
 
 test("restricted YAML parser rejects aliases, tags, duplicates, multi-docs, and size without relaxing limits", () => {
@@ -79,7 +79,7 @@ test("restricted YAML parser rejects aliases, tags, duplicates, multi-docs, and 
 
 test("shared parser is importable as plain JavaScript without TypeScript stripping", () => {
   const script = `
-    import { parseRestrictedYaml, RestrictedYamlError } from ${JSON.stringify(pathToFileURL(resolve("plugins/kxm/src/restricted-yaml.mjs")).href)};
+    import { parseRestrictedYaml, RestrictedYamlError } from ${JSON.stringify(pathToFileURL(resolve("plugins/kxmd/src/restricted-yaml.mjs")).href)};
     const value = parseRestrictedYaml("ok: true\\n", "plain-js");
     if (value.ok !== true) throw new Error("parse failed");
     try { parseRestrictedYaml("a: 1\\na: 2\\n", "dup"); throw new Error("expected throw"); }
@@ -93,7 +93,7 @@ test("shared parser is importable as plain JavaScript without TypeScript strippi
 });
 
 test("plugin source parser does not import repo-only scripts", () => {
-  const source = readFileSync("plugins/kxm/src/restricted-yaml.mjs", "utf8");
+  const source = readFileSync("plugins/kxmd/src/restricted-yaml.mjs", "utf8");
   assert.doesNotMatch(source, /scripts\//);
   assert.doesNotMatch(source, /roster-policy/);
 });

@@ -22,7 +22,7 @@ flowchart LR
   MAIN -->|"unit shards plus validate:pr matrix"| PUSH[Push CI]
   MAIN -->|"Auto-Release: next patch tag"| TAG[Tag vX.Y.Z]
   TAG -->|dispatch| REL[Release workflow]
-  REL -->|"verify, stamp version, pack"| GH[GitHub release<br/>kxm-X.Y.Z.tgz]
+  REL -->|"verify, stamp version, pack"| GH[GitHub release<br/>kxmd-X.Y.Z.tgz]
   GH -->|"sha256 verified"| NPM[npm publish]
   MAIN -->|"daily 04:00 UTC"| NIGHT[Nightly<br/>complete suite]
 ```
@@ -42,14 +42,14 @@ test together.
 |---|---|---|
 | Before you push | Local | `npm run verify` |
 | Pull request, push to `main`, or manual | `ci.yml` (`required`) | Aggregates the lanes below into one pass/fail check named `CI / required` |
-| Pull request and push | `ci.yml` (Docs lint) | `lint:docs` (markdownlint, the `plans/` relative-link check, and `kxm.doc.v1` frontmatter validation) and `check:versions`, always |
+| Pull request and push | `ci.yml` (Docs lint) | `lint:docs` (markdownlint, the `plans/` relative-link check, and `kxmd.doc.v1` frontmatter validation) and `check:versions`, always |
 | Code pull request and code push | `ci.yml` (Unit engine and Unit, Linux Node 24) | `engine.test.ts` split by test name; `permission.test.ts`, `runtime.test.ts`, and `package-install.test.ts` one file at a time; every other unit file in two light shards. Typecheck and `check-generated` run on `light-1` |
 | Code pull request and code push | `ci.yml` (Python control plane) | Python 3.13 `unittest` contracts from the frozen uv workspace against PostgreSQL 17 started by `scripts/ci-postgres-17.sh` |
 | Platform-sensitive pull request | `ci.yml` (Unit, Windows Node 24) | The same unit lanes on `windows-latest` |
 | Push to `main`, or manual | `ci.yml` (Validate matrix) | `validate:pr` on Linux and Windows for Node 22.19.0 and Node 24; not on a pull request |
 | Code pull request and code push | `ci.yml` (Plugin validation) | `claude plugin validate --strict` on the marketplace and the plugin |
 | Daily at 04:00 UTC, or manual | `nightly.yml` | `test:coverage:complete`, `check`, `check:generated`, `npm pack --dry-run` |
-| Monday at 13:00 UTC, or manual | `refresh-models.yml` | Fetches the public OpenRouter catalog, and opens or updates one pull request on `automation/model-refresh` when `.kxm/prices.yaml` or `.kxm/models/inventory.yaml` changes. The pull request uses a GitHub App token from `KXM_REFRESH_APP_ID` and `KXM_REFRESH_APP_PRIVATE_KEY` (`actions/create-github-app-token`). `GITHUB_TOKEN` posts `model-catalog-guard` and dispatches `ci.yml` on that branch. App setup is in [Refresh model prices and inventory](development.md#refresh-model-prices-and-inventory) |
+| Monday at 13:00 UTC, or manual | `refresh-models.yml` | Fetches the public OpenRouter catalog, and opens or updates one pull request on `automation/model-refresh` when `.kxmd/prices.yaml` or `.kxmd/models/inventory.yaml` changes. The pull request uses a GitHub App token from `KXMD_REFRESH_APP_ID` and `KXMD_REFRESH_APP_PRIVATE_KEY` (`actions/create-github-app-token`). `GITHUB_TOKEN` posts `model-catalog-guard` and dispatches `ci.yml` on that branch. App setup is in [Refresh model prices and inventory](development.md#refresh-model-prices-and-inventory) |
 | Merged pull request | `auto-release.yml` | Tags the merge commit and dispatches `release.yml` |
 | Tag push or dispatch | `release.yml` | Verifies, packs and publishes (see [Release flow](#release-flow)) |
 | Manual only | `smoke.yml` | Real Pi smoke, currently disabled (see [Smoke tests](#smoke-tests)) |
@@ -99,7 +99,7 @@ validation, and `required` use `ubuntu-latest`. The engine shards stay on
 `kontextmind-doks`. That scale set has no container-engine socket, so the
 job starts PostgreSQL 17 with `scripts/ci-postgres-17.sh` on `127.0.0.1:5432`
 and uses the same admin and test DSNs as the contributor procedure in
-[Develop KXM](development.md).
+[Develop KXMD](development.md).
 `light-1` typechecks and checks generated bundles.
 `engine.test.ts` is split by test name because that file alone was 174
 seconds; the serial lane keeps the next longest files off the light pool,
@@ -166,7 +166,7 @@ bypasses ARC and serializes the build queue. Do not relabel `km-gh-rn01`.
 Check GitHub routing first:
 
 ```bash
-gh api repos/kontextmind/kxm/actions/runners \
+gh api repos/kontextmind/kxmd/actions/runners \
   --jq '.runners[] | {name, status, busy, labels: [.labels[].name]}'
 gh api orgs/kontextmind/actions/runner-groups \
   --jq '.runner_groups[] | select(.name == "KontextMind DOKS ARC") |
@@ -200,7 +200,7 @@ workaround.
 
 The first job, Classify changes, lists the changed paths and sets `code=false`
 when every path matches `*.md` (including `plans/**/*.md`), `docs/**`,
-`.kxm/assets/**`, `LICENSE`, the issue and PR templates, or `dependabot.yml`.
+`.kxmd/assets/**`, `LICENSE`, the issue and PR templates, or `dependabot.yml`.
 A non-markdown file under `plans/` is code. Unit lanes, the Python control-plane
 lane, Plugin validation, and the Validate matrix are skipped. Docs lint runs,
 and `CI / required` passes. `scripts/ci-classify.mjs` and
@@ -221,7 +221,7 @@ platform-sensitive pull request also runs the Windows Node 24 unit lanes.
 
 ## Release flow
 
-KXM releases a patch version for every merged pull request. No one bumps
+KXMD releases a patch version for every merged pull request. No one bumps
 versions by hand.
 
 1. **Auto-Release** (`auto-release.yml`) runs when a pull request to `main` is
@@ -230,17 +230,17 @@ versions by hand.
 2. **Release** (`release.yml`) checks out the tag, and takes its release helper
    scripts from `main`. It runs `npm run check:generated` against the tagged
    tree, stamps the tag's version into every version surface, runs
-   `npm run validate:ci`, and packs `kxm-<version>.tgz`. The step summary records
+   `npm run validate:ci`, and packs `kxmd-<version>.tgz`. The step summary records
    the tarball's sha256.
-3. `scripts/kxm-release-github.mjs` creates a draft GitHub release, uploads the
+3. `scripts/kxmd-release-github.mjs` creates a draft GitHub release, uploads the
    tarball, and checks the digest GitHub reports against the local one. The
    workflow then publishes the draft.
 4. **Publish npm** runs in the protected `npm-publish` environment. It skips a
-   version already on npm. Otherwise `scripts/kxm-publish-npm.mjs` confirms the
+   version already on npm. Otherwise `scripts/kxmd-publish-npm.mjs` confirms the
    GitHub release is published, downloads the asset, verifies its sha256
    against the release digest, and runs `npm publish` on that exact file. The
-   job then polls `npm view @kontextmind/kxm@<version> version` (up to 20
-   minutes, `KXM_NPM_VISIBLE_WAIT_MS=0` skips the wait) and reports success
+   job then polls `npm view @kontextmind/kxmd@<version> version` (up to 20
+   minutes, `KXMD_NPM_VISIBLE_WAIT_MS=0` skips the wait) and reports success
    only after the registry shows that version. Log lines that say the GitHub
    release is public are not an npm publish. The registry can lag the GitHub
    release by many minutes.
@@ -266,7 +266,7 @@ back.
 - Auto-Release only increments the patch number. For a minor or major release,
   push a `vX.Y.0` tag yourself; `release.yml` also runs on tag pushes, and
   later merges continue from that tag.
-- `scripts/kxm-bump-version.mjs` and `scripts/check-versions.mjs` read the same
+- `scripts/kxmd-bump-version.mjs` and `scripts/check-versions.mjs` read the same
   package list from `scripts/package-surfaces.mjs`, so the gate and the writer
   cannot disagree.
 
@@ -289,18 +289,18 @@ and that real harnesses complete a turn.
 | Smoke | How to run | What it proves |
 |---|---|---|
 | Packed install | Part of the core suite: `test/core/package-install.test.ts` | The packed CLI and hub run from a clean local and global install |
-| Real Pi smoke | `KXM_SMOKE=1 KXM_SMOKE_MODELS=<model-a>,<model-b> node scripts/smoke-multi-pi.mjs` | Two supervised Pi workers discover each other, exchange requests and replies, and recover across a restart |
+| Real Pi smoke | `KXMD_SMOKE=1 KXMD_SMOKE_MODELS=<model-a>,<model-b> node scripts/smoke-multi-pi.mjs` | Two supervised Pi workers discover each other, exchange requests and replies, and recover across a restart |
 | Container install | `just docker-install-smoke` | The tarball installs into a fresh container with a fresh Pi, and two providers complete a live turn |
 
 The real Pi smoke calls paid models, so it never runs by default. Its workflow,
 `smoke.yml`, is manual and stays skipped until the repository variable
-`KXM_SMOKE_RUNNER` names a runner with Pi credentials. Both smoke models run as
+`KXMD_SMOKE_RUNNER` names a runner with Pi credentials. Both smoke models run as
 long-lived Pi workers, so each must pass the Pi native-vendor brake: pick two
 non-native routes such as
 `openrouter/qwen/qwen3.7-plus,openrouter/z-ai/glm-5.3-flash`, never `xai/…`
 or `anthropic/…`. The container smoke needs
 Docker, a `pass-cli` session and a local Pi model store. It keeps secrets in a
-mode-600 file inside a temporary directory; set `KXM_SMOKE_VAULT` to read keys
+mode-600 file inside a temporary directory; set `KXMD_SMOKE_VAULT` to read keys
 from your own vault.
 
 ### Manual checks before announcing a release
@@ -309,11 +309,11 @@ Automation cannot prove that a harness UI renders correctly. Before you
 announce a release:
 
 1. Install the published version:
-   `npm install --global --omit=peer @kontextmind/kxm@<version>`.
-2. Connect two current Pi sessions, run `/kxm hub`, and complete one inbound
+   `npm install --global --omit=peer @kontextmind/kxmd@<version>`.
+2. Connect two current Pi sessions, run `/kxmd hub`, and complete one inbound
    round trip.
 3. Install the marketplace plugin in a clean Claude Code profile and confirm
-   that `kxm_list` answers.
+   that `kxmd_list` answers.
 4. Check pushed channel delivery only when the target Claude Code version
    supports channels.
 
@@ -322,8 +322,8 @@ implying automated coverage.
 
 ## Related
 
-- [Develop KXM](development.md): the local gate and generated artifacts
+- [Develop KXMD](development.md): the local gate and generated artifacts
 - [Test matrix](test-matrix.md): which test proves which behavior
-- [Write KXM documentation](writing-docs.md): doc gates and pinned paths
-- [Upgrade KXM](../operations/upgrade.md): the operator side of a new version
-- [Project knowledge wiki](../../.kxm/knowledge/index.md): authored notes for [CI](../../.kxm/knowledge/patterns/ci.md) and [release](../../.kxm/knowledge/patterns/release-flow.md)
+- [Write KXMD documentation](writing-docs.md): doc gates and pinned paths
+- [Upgrade KXMD](../operations/upgrade.md): the operator side of a new version
+- [Project knowledge wiki](../../.kxmd/knowledge/index.md): authored notes for [CI](../../.kxmd/knowledge/patterns/ci.md) and [release](../../.kxmd/knowledge/patterns/release-flow.md)

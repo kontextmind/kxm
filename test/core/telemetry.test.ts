@@ -3,18 +3,18 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import type { WorkerResultEnvelope } from "../../plugins/kxm/src/envelope.ts";
+import type { WorkerResultEnvelope } from "../../plugins/kxmd/src/envelope.ts";
 import {
   appendTelemetry,
   inferImprovementTarget,
   makeTelemetryEvent,
   readTelemetry,
   telemetryPath,
-} from "../../plugins/kxm/src/telemetry.ts";
+} from "../../plugins/kxmd/src/telemetry.ts";
 
 const envelope = {
-  schema: "kxm.worker-result.v1",
-  worker: { schema: "kxm.worker.v1", kind: "gate", driver: "code", name: "validate" },
+  schema: "kxmd.worker-result.v1",
+  worker: { schema: "kxmd.worker.v1", kind: "gate", driver: "code", name: "validate" },
   command: "validate",
   ok: true,
   outcome: "passed",
@@ -25,14 +25,14 @@ const envelope = {
 test("improvement telemetry classifies every named project generically and honors an explicit target", () => {
   assert.equal(inferImprovementTarget({ project: "any-product" }), "project");
   assert.equal(inferImprovementTarget({ workflowId: "release-review" }), "project");
-  assert.equal(inferImprovementTarget({ env: { KXM_PROJECT: "from-env" } }), "project");
+  assert.equal(inferImprovementTarget({ env: { KXMD_PROJECT: "from-env" } }), "project");
   assert.equal(inferImprovementTarget({}), "cli");
-  assert.equal(inferImprovementTarget({ project: "product", env: { KXM_IMPROVE_TARGET: "cli" } }), "cli");
-  assert.equal(inferImprovementTarget({ env: { KXM_IMPROVE_TARGET: "project" } }), "project");
+  assert.equal(inferImprovementTarget({ project: "product", env: { KXMD_IMPROVE_TARGET: "cli" } }), "cli");
+  assert.equal(inferImprovementTarget({ env: { KXMD_IMPROVE_TARGET: "project" } }), "project");
 });
 
 test("telemetry JSONL persists valid events and skips malformed lines", () => {
-  const directory = mkdtempSync(join(tmpdir(), "kxm-telemetry-"));
+  const directory = mkdtempSync(join(tmpdir(), "kxmd-telemetry-"));
   try {
     const path = telemetryPath(directory);
     const event = makeTelemetryEvent({ envelope, target: "project", sessionId: "session-1" });

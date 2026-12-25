@@ -1,1 +1,1 @@
-../../plans/kxm-roadmap/MASTER.md
+../../plans/kxmd-roadmap/MASTER.md

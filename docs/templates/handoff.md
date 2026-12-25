@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "HND-0001"
 type: "handoff"
 title: "Structured handoff manifest"
-project: "kxm"
+project: "kxmd"
 status: "draft" # draft | in_review | approved | superseded | archived | blocked
 owner: "@source-role"
 created: "2026-09-08"
@@ -14,7 +14,7 @@ summary: "Handoff from <source-role> to <target-role> for workflow run <run-id>.
 tags: ["handoff", "workflow", "stage-transition"]
 related: []
 details:
-  manifest_schema: "kxm.handoff-manifest.v1"
+  manifest_schema: "kxmd.handoff-manifest.v1"
   workflow_run_id: "<run-id>"
   handoff_id: "<handoff-id>"
   intent: "request_review" # request_review | dispatch_fix | request_approval | complete_workflow
@@ -25,9 +25,9 @@ details:
 # Handoff: <source-role> to <target-role>
 
 > [!IMPORTANT]
-> Planned: the `kxm.handoff-manifest.v1` schema exists, but no KXM command or Runtime step writes handoff manifests yet, so record each handoff by hand.
+> Planned: the `kxmd.handoff-manifest.v1` schema exists, but no KXMD command or Runtime step writes handoff manifests yet, so record each handoff by hand.
 
-This page is the readable view of one `kxm.handoff-manifest.v1` record, defined
+This page is the readable view of one `kxmd.handoff-manifest.v1` record, defined
 in `schemas/handoff-manifest.schema.json`. Keep its field names so the two stay
 aligned.
 
@@ -46,12 +46,12 @@ aligned.
 
 - **Base commit:** `<base-commit-sha>`
 - **Candidate tree hash:** `<candidate-tree-sha>`
-- **Branch:** `kxm/run-<run-id>-<description>`
+- **Branch:** `kxmd/run-<run-id>-<description>`
 
 ## Deliverables
 
-- **Patches:** `artifact:.kxm/assets/<run-id>/changes.patch@sha256:<digest>`
-- **Reports:** `artifact:.kxm/assets/<run-id>/test-report.md@sha256:<digest>`
+- **Patches:** `artifact:.kxmd/assets/<run-id>/changes.patch@sha256:<digest>`
+- **Reports:** `artifact:.kxmd/assets/<run-id>/test-report.md@sha256:<digest>`
 - **Artifacts:** `<name>`: `artifact:<path>@sha256:<digest>`
 
 ## Verification evidence

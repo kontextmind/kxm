@@ -8,74 +8,74 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { removeTempDir } from "../helpers.ts";
 import { engineProject } from "../helpers/project.ts";
-import { loadKxmProject, parseRestrictedYaml, validateRunEvent } from "../../plugins/kxm/src/project-config.ts";
-import { compileKxmWorkflow } from "../../plugins/kxm/src/engine-compile.ts";
-import { setRouteState, updateRouteState } from "../../plugins/kxm/src/routes.ts";
-import { FOLD_PANEL_BOUND, foldKxmRunState, kxmJoinAll } from "../../plugins/kxm/src/engine-fold.ts";
+import { loadKxmdProject, parseRestrictedYaml, validateRunEvent } from "../../plugins/kxmd/src/project-config.ts";
+import { compileKxmdWorkflow } from "../../plugins/kxmd/src/engine-compile.ts";
+import { setRouteState, updateRouteState } from "../../plugins/kxmd/src/routes.ts";
+import { FOLD_PANEL_BOUND, foldKxmdRunState, kxmdJoinAll } from "../../plugins/kxmd/src/engine-fold.ts";
 import {
-  hashKxmRunPlanEnvelope,
-  loadKxmRunPlanEnvelope,
-  parseKxmRunPlanEnvelope,
-} from "../../plugins/kxm/src/engine-plan.ts";
+  hashKxmdRunPlanEnvelope,
+  loadKxmdRunPlanEnvelope,
+  parseKxmdRunPlanEnvelope,
+} from "../../plugins/kxmd/src/engine-plan.ts";
 import {
-  KxmRunScheduler,
-  createKxmSimulatedProducer,
-  driveKxmRun,
-  pinKxmCompiledPlan,
+  KxmdRunScheduler,
+  createKxmdSimulatedProducer,
+  driveKxmdRun,
+  pinKxmdCompiledPlan,
   registerTrustedProducer,
-  rehydrateKxmCompiledPlan,
-  startKxmRun,
-  stepKxmRun,
-  verifyKxmAttemptCapability,
-  kxmPanelDispatchSeams,
-  kxmLiveRunPrerequisites,
-  type KxmProducer,
-  type KxmProducerRequest,
-} from "../../plugins/kxm/src/engine.ts";
-import { contextRoleForAgent } from "../../plugins/kxm/src/dispatch-context.ts";
-import { MEMORY_SCHEMA, formatMemoryRecord } from "../../plugins/kxm/src/memory.ts";
-import { SkillLifecycle } from "../../plugins/kxm/src/skills.ts";
+  rehydrateKxmdCompiledPlan,
+  startKxmdRun,
+  stepKxmdRun,
+  verifyKxmdAttemptCapability,
+  kxmdPanelDispatchSeams,
+  kxmdLiveRunPrerequisites,
+  type KxmdProducer,
+  type KxmdProducerRequest,
+} from "../../plugins/kxmd/src/engine.ts";
+import { contextRoleForAgent } from "../../plugins/kxmd/src/dispatch-context.ts";
+import { MEMORY_SCHEMA, formatMemoryRecord } from "../../plugins/kxmd/src/memory.ts";
+import { SkillLifecycle } from "../../plugins/kxmd/src/skills.ts";
 import {
-  admitKxmRun,
-  bindKxmSchedulerPolicy,
-  enqueueKxmScheduledRun,
-  registerKxmAttemptController,
-  releaseKxmRun,
-  unregisterKxmAttemptController,
-  kxmActiveScheduledRuns,
-  kxmAttemptController,
-  kxmAttemptControllers,
+  admitKxmdRun,
+  bindKxmdSchedulerPolicy,
+  enqueueKxmdScheduledRun,
+  registerKxmdAttemptController,
+  releaseKxmdRun,
+  unregisterKxmdAttemptController,
+  kxmdActiveScheduledRuns,
+  kxmdAttemptController,
+  kxmdAttemptControllers,
   kxmDriveSession,
-  kxmQueuedScheduledRuns,
-} from "../../plugins/kxm/src/runtime-owner.ts";
+  kxmdQueuedScheduledRuns,
+} from "../../plugins/kxmd/src/runtime-owner.ts";
 import {
   DRIVE_RECEIPT_MAX_BYTES,
-  KXM_DRIVE_RECEIPT_SCHEMA,
-  KXM_EVENT_STORE_SCHEMA_VERSION,
-  KXM_REGISTRY_SCHEMA_VERSION,
-  KxmRunEventStore,
-  KxmRuntimeRegistry,
+  KXMD_DRIVE_RECEIPT_SCHEMA,
+  KXMD_EVENT_STORE_SCHEMA_VERSION,
+  KXMD_REGISTRY_SCHEMA_VERSION,
+  KxmdRunEventStore,
+  KxmdRuntimeRegistry,
   hashKxmDriveLog,
-  newKxmEventId,
+  newKxmdEventId,
   verifyKxmDriveReceipt,
-  kxmRuntimePaths,
+  kxmdRuntimePaths,
   type KxmDriveReceipt,
-  type KxmRunEvent,
-  type KxmRunRecord,
-} from "../../plugins/kxm/src/runtime-store.ts";
+  type KxmdRunEvent,
+  type KxmdRunRecord,
+} from "../../plugins/kxmd/src/runtime-store.ts";
 import {
-  acceptKxmRun,
-  cancelKxmRun,
-  closeKxmRuntimeContext,
-  foldStoredKxmRun,
-  kxmProjectAdmissionLimits,
-  openKxmRuntimeContext,
-  readKxmRunStatus,
-  rebuildKxmRunProjection,
-} from "../../plugins/kxm/src/runtime-service.ts";
-import { kxmCanonicalJson as canonicalJson, type JsonObject, type JsonValue } from "../../plugins/kxm/src/project-config.ts";
-import { createKxmOneShotProducer } from "../../plugins/kxm/src/oneshot-producer.ts";
-import { oneShotEvidenceRoot, ONESHOT_EVIDENCE_SCHEMA } from "../../plugins/kxm/src/oneshot-evidence.ts";
+  acceptKxmdRun,
+  cancelKxmdRun,
+  closeKxmdRuntimeContext,
+  foldStoredKxmdRun,
+  kxmdProjectAdmissionLimits,
+  openKxmdRuntimeContext,
+  readKxmdRunStatus,
+  rebuildKxmdRunProjection,
+} from "../../plugins/kxmd/src/runtime-service.ts";
+import { kxmdCanonicalJson as canonicalJson, type JsonObject, type JsonValue } from "../../plugins/kxmd/src/project-config.ts";
+import { createKxmdOneShotProducer } from "../../plugins/kxmd/src/oneshot-producer.ts";
+import { oneShotEvidenceRoot, ONESHOT_EVIDENCE_SCHEMA } from "../../plugins/kxmd/src/oneshot-evidence.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const fixtureDir = resolve(repoRoot, "test/fixtures/engine");
@@ -83,7 +83,7 @@ const HOME = "rtm_01JENGINE00000000000000000";
 
 function scanForCapability(value: unknown, path: string, hits: string[]): void {
   if (typeof value === "string") {
-    if (value.includes("kxmcap_")) hits.push(path);
+    if (value.includes("kxmdcap_")) hits.push(path);
     return;
   }
   if (!value || typeof value !== "object") return;
@@ -96,7 +96,7 @@ function scanForCapability(value: unknown, path: string, hits: string[]): void {
 
 function outcomes(list: string[]) {
   let index = 0;
-  return createKxmSimulatedProducer(async () => {
+  return createKxmdSimulatedProducer(async () => {
     const outcome = list[index];
     index += 1;
     assert.ok(outcome, "script ran out of outcomes");
@@ -105,16 +105,16 @@ function outcomes(list: string[]) {
 }
 
 test("agent-only end to end advances, folds, and matches run_state bytes", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-e2e-");
+  const { root, stateRoot } = engineProject("kxmd-engine-e2e-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "agent-only", prompt: "rework" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      const driven = await driveKxmRun(context, accepted.run.runId, outcomes(["passed", "failed", "passed", "passed", "passed"]));
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "agent-only", prompt: "rework" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      const driven = await driveKxmdRun(context, accepted.run.runId, outcomes(["passed", "failed", "passed", "passed", "passed"]));
       assert.equal(driven.state.status, "completed");
-      assert.equal(driven.state.schema, "kxm.run-state.v2");
+      assert.equal(driven.state.schema, "kxmd.run-state.v2");
       assert.equal(driven.state.stepAttempts.a, 2);
       assert.equal(driven.state.stepAttempts.b, 2);
       assert.equal(driven.state.stepAttempts.c, 1);
@@ -127,10 +127,10 @@ test("agent-only end to end advances, folds, and matches run_state bytes", async
       const stored = context.eventStore.runState(accepted.run.runId);
       assert.ok(stored);
       assert.equal(stored.state, canonicalJson(driven.state as unknown as JsonValue));
-      const folded = foldKxmRunState(context.eventStore.run(accepted.run.runId)!, rehydrateKxmCompiledPlan(context, accepted.run.runId), events);
+      const folded = foldKxmdRunState(context.eventStore.run(accepted.run.runId)!, rehydrateKxmdCompiledPlan(context, accepted.run.runId), events);
       assert.equal(canonicalJson(folded as unknown as JsonValue), stored.state);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -138,44 +138,44 @@ test("agent-only end to end advances, folds, and matches run_state bytes", async
 });
 
 test("replay rebuilds, recreates missing run_state, and fails closed without a plan", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-replay-");
+  const { root, stateRoot } = engineProject("kxmd-engine-replay-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const created = acceptKxmRun(context, bundle, { workflowId: "agent-only", prompt: "created-only" });
-      const createdRebuild = rebuildKxmRunProjection(context, created.run.runId);
+      const created = acceptKxmdRun(context, bundle, { workflowId: "agent-only", prompt: "created-only" });
+      const createdRebuild = rebuildKxmdRunProjection(context, created.run.runId);
       assert.equal(createdRebuild.status, "created");
       assert.equal(context.eventStore.runPlan(created.run.runId), undefined);
 
-      const cancelled = acceptKxmRun(context, bundle, { workflowId: "agent-only", prompt: "cancel-before-pin" });
-      cancelKxmRun(context, cancelled.run.runId);
-      assert.equal(rebuildKxmRunProjection(context, cancelled.run.runId).status, "cancelled");
+      const cancelled = acceptKxmdRun(context, bundle, { workflowId: "agent-only", prompt: "cancel-before-pin" });
+      cancelKxmdRun(context, cancelled.run.runId);
+      assert.equal(rebuildKxmdRunProjection(context, cancelled.run.runId).status, "cancelled");
       assert.equal(context.eventStore.runPlan(cancelled.run.runId), undefined);
 
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "agent-only", prompt: "replay" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      const driven = await driveKxmRun(context, accepted.run.runId, outcomes(["passed", "failed", "passed", "passed", "passed"]));
-      closeKxmRuntimeContext(context);
-      const reopened = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "agent-only", prompt: "replay" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      const driven = await driveKxmdRun(context, accepted.run.runId, outcomes(["passed", "failed", "passed", "passed", "passed"]));
+      closeKxmdRuntimeContext(context);
+      const reopened = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
       try {
-        const rebuilt = rebuildKxmRunProjection(reopened, accepted.run.runId);
+        const rebuilt = rebuildKxmdRunProjection(reopened, accepted.run.runId);
         assert.equal(rebuilt.status, "completed");
         const before = reopened.eventStore.runState(accepted.run.runId)!.state;
         const db = new DatabaseSync(reopened.eventStore.path);
         db.exec(`DELETE FROM run_state WHERE run_id = '${accepted.run.runId}'`);
         db.close();
-        const recreated = rebuildKxmRunProjection(reopened, accepted.run.runId);
+        const recreated = rebuildKxmdRunProjection(reopened, accepted.run.runId);
         assert.equal(recreated.status, "completed");
         assert.equal(reopened.eventStore.runState(accepted.run.runId)!.state, before);
         dbCloseAndDropPlan(reopened.eventStore.path, accepted.run.runId);
-        assert.throws(() => rebuildKxmRunProjection(reopened, accepted.run.runId), /run_plan_missing/);
+        assert.throws(() => rebuildKxmdRunProjection(reopened, accepted.run.runId), /run_plan_missing/);
         void driven;
       } finally {
-        closeKxmRuntimeContext(reopened);
+        closeKxmdRuntimeContext(reopened);
       }
     } catch (error) {
-      try { closeKxmRuntimeContext(context); } catch { /* already closed */ }
+      try { closeKxmdRuntimeContext(context); } catch { /* already closed */ }
       throw error;
     }
   } finally {
@@ -190,32 +190,32 @@ function dbCloseAndDropPlan(path: string, runId: string): void {
 }
 
 test("same-policy pins differ only by runId; re-pin is idempotent; revision drift fails closed", () => {
-  const { root, stateRoot } = engineProject("kxm-engine-pin-");
+  const { root, stateRoot } = engineProject("kxmd-engine-pin-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const first = acceptKxmRun(context, bundle, { workflowId: "agent-only", prompt: "one" });
-      const second = acceptKxmRun(context, bundle, { workflowId: "agent-only", prompt: "two" });
-      const pin1 = pinKxmCompiledPlan(context, bundle, first.run.runId);
-      const pin2 = pinKxmCompiledPlan(context, bundle, second.run.runId);
+      const first = acceptKxmdRun(context, bundle, { workflowId: "agent-only", prompt: "one" });
+      const second = acceptKxmdRun(context, bundle, { workflowId: "agent-only", prompt: "two" });
+      const pin1 = pinKxmdCompiledPlan(context, bundle, first.run.runId);
+      const pin2 = pinKxmdCompiledPlan(context, bundle, second.run.runId);
       assert.equal(pin1.idempotent, false);
       assert.notEqual(pin1.runPlanHash, pin2.runPlanHash);
       const envelope1 = JSON.parse(context.eventStore.runPlan(first.run.runId)!.envelope) as { plan: unknown; runId: string };
       const envelope2 = JSON.parse(context.eventStore.runPlan(second.run.runId)!.envelope) as { plan: unknown; runId: string };
       assert.equal(canonicalJson(envelope1.plan as JsonValue), canonicalJson(envelope2.plan as JsonValue));
-      const again = pinKxmCompiledPlan(context, bundle, first.run.runId);
+      const again = pinKxmdCompiledPlan(context, bundle, first.run.runId);
       assert.equal(again.idempotent, true);
       assert.equal(context.eventStore.events(first.run.runId, 0, 20).filter((event) => event.payload.runPlanHash).length, 1);
       writeFileSync(
-        join(root, ".kxm", "agents", "writer.yaml"),
-        readFileSync(join(root, ".kxm", "agents", "writer.yaml"), "utf8").replace("Implement the approved change", "Implement the drifted change"),
+        join(root, ".kxmd", "agents", "writer.yaml"),
+        readFileSync(join(root, ".kxmd", "agents", "writer.yaml"), "utf8").replace("Implement the approved change", "Implement the drifted change"),
       );
-      const drifted = loadKxmProject(root);
+      const drifted = loadKxmdProject(root);
       assert.notEqual(drifted.configRevision, bundle.configRevision);
-      assert.throws(() => pinKxmCompiledPlan(context, drifted, first.run.runId), /run_revision_drift/);
+      assert.throws(() => pinKxmdCompiledPlan(context, drifted, first.run.runId), /run_revision_drift/);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -223,29 +223,29 @@ test("same-policy pins differ only by runId; re-pin is idempotent; revision drif
 });
 
 test("tampered envelopes fail rehydrate", () => {
-  const { root, stateRoot } = engineProject("kxm-engine-tamper-");
+  const { root, stateRoot } = engineProject("kxmd-engine-tamper-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "agent-only", prompt: "tamper" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "agent-only", prompt: "tamper" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       const db = new DatabaseSync(context.eventStore.path);
       const row = db.prepare("SELECT envelope FROM run_plans WHERE run_id = ?").get(accepted.run.runId) as { envelope: string };
       const parsed = JSON.parse(row.envelope) as { projectLimits: { maxConcurrentRuns: number }; runId: string };
       parsed.projectLimits.maxConcurrentRuns = 99;
       db.prepare("UPDATE run_plans SET envelope = ? WHERE run_id = ?").run(JSON.stringify(parsed), accepted.run.runId);
       db.close();
-      assert.throws(() => rehydrateKxmCompiledPlan(context, accepted.run.runId), /run_plan_corrupt/);
-      const other = acceptKxmRun(context, bundle, { workflowId: "agent-only", prompt: "other" });
-      pinKxmCompiledPlan(context, bundle, other.run.runId);
+      assert.throws(() => rehydrateKxmdCompiledPlan(context, accepted.run.runId), /run_plan_corrupt/);
+      const other = acceptKxmdRun(context, bundle, { workflowId: "agent-only", prompt: "other" });
+      pinKxmdCompiledPlan(context, bundle, other.run.runId);
       const copy = new DatabaseSync(context.eventStore.path);
       const donor = copy.prepare("SELECT envelope FROM run_plans WHERE run_id = ?").get(other.run.runId) as { envelope: string };
       copy.prepare("UPDATE run_plans SET envelope = ? WHERE run_id = ?").run(donor.envelope, accepted.run.runId);
       copy.close();
-      assert.throws(() => rehydrateKxmCompiledPlan(context, accepted.run.runId), /run_plan_corrupt/);
+      assert.throws(() => rehydrateKxmdCompiledPlan(context, accepted.run.runId), /run_plan_corrupt/);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -253,27 +253,27 @@ test("tampered envelopes fail rehydrate", () => {
 });
 
 test("unknown outcomes and producer rejection fail without outcome_recorded", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-unknown-");
+  const { root, stateRoot } = engineProject("kxmd-engine-unknown-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "agent-only", prompt: "unknown" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      const driven = await driveKxmRun(context, accepted.run.runId, outcomes(["not-a-declared-outcome"]));
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "agent-only", prompt: "unknown" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      const driven = await driveKxmdRun(context, accepted.run.runId, outcomes(["not-a-declared-outcome"]));
       assert.equal(driven.state.status, "failed");
       assert.equal(driven.state.terminalReason, "outcome_unknown");
       const events = context.eventStore.events(accepted.run.runId, 0, 200);
       assert.equal(events.some((event) => event.eventType === "step.outcome_recorded"), false);
-      const rejected = acceptKxmRun(context, bundle, { workflowId: "agent-only", prompt: "reject" });
-      pinKxmCompiledPlan(context, bundle, rejected.run.runId);
-      const failed = await driveKxmRun(context, rejected.run.runId, createKxmSimulatedProducer(async () => {
+      const rejected = acceptKxmdRun(context, bundle, { workflowId: "agent-only", prompt: "reject" });
+      pinKxmdCompiledPlan(context, bundle, rejected.run.runId);
+      const failed = await driveKxmdRun(context, rejected.run.runId, createKxmdSimulatedProducer(async () => {
         throw new Error("producer exploded");
       }));
       assert.equal(failed.state.status, "failed");
       assert.equal(context.eventStore.events(rejected.run.runId, 0, 200).some((event) => event.eventType === "step.outcome_recorded"), false);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -281,9 +281,9 @@ test("unknown outcomes and producer rejection fail without outcome_recorded", as
 });
 
 test("transition and step budgets fail closed without rollback", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-budget-");
+  const { root, stateRoot } = engineProject("kxmd-engine-budget-");
   try {
-    writeFileSync(join(root, ".kxm", "workflows", "edge-once.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "edge-once.yaml"), `schema: kxmd.workflow.v1
 coordinator: coordinator
 limits:
   maxTransitions: 8
@@ -305,7 +305,7 @@ steps:
         target: $terminal
         terminalStatus: completed
 `);
-    writeFileSync(join(root, ".kxm", "workflows", "tiny-budget.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "tiny-budget.yaml"), `schema: kxmd.workflow.v1
 coordinator: coordinator
 limits:
   maxTransitions: 1
@@ -323,7 +323,7 @@ steps:
         target: $terminal
         terminalStatus: completed
 `);
-    writeFileSync(join(root, ".kxm", "workflows", "one-attempt.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "one-attempt.yaml"), `schema: kxmd.workflow.v1
 coordinator: coordinator
 limits:
   maxTransitions: 8
@@ -345,29 +345,29 @@ steps:
         target: $terminal
         terminalStatus: completed
 `);
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const edge = acceptKxmRun(context, bundle, { workflowId: "edge-once", prompt: "edge" });
-      pinKxmCompiledPlan(context, bundle, edge.run.runId);
-      const edgeResult = await driveKxmRun(context, edge.run.runId, outcomes(["failed", "failed"]));
+      const edge = acceptKxmdRun(context, bundle, { workflowId: "edge-once", prompt: "edge" });
+      pinKxmdCompiledPlan(context, bundle, edge.run.runId);
+      const edgeResult = await driveKxmdRun(context, edge.run.runId, outcomes(["failed", "failed"]));
       assert.equal(edgeResult.state.status, "failed");
       assert.equal(edgeResult.state.terminalReason, "budget_edge");
       assert.ok(context.eventStore.events(edge.run.runId, 0, 200).some((event) => event.eventType === "step.outcome_recorded"));
 
-      const tiny = acceptKxmRun(context, bundle, { workflowId: "tiny-budget", prompt: "tiny" });
-      pinKxmCompiledPlan(context, bundle, tiny.run.runId);
-      const tinyResult = await driveKxmRun(context, tiny.run.runId, outcomes(["passed", "passed"]));
+      const tiny = acceptKxmdRun(context, bundle, { workflowId: "tiny-budget", prompt: "tiny" });
+      pinKxmdCompiledPlan(context, bundle, tiny.run.runId);
+      const tinyResult = await driveKxmdRun(context, tiny.run.runId, outcomes(["passed", "passed"]));
       assert.equal(tinyResult.state.status, "failed");
       assert.equal(tinyResult.state.terminalReason, "budget_transitions");
 
-      const attempts = acceptKxmRun(context, bundle, { workflowId: "one-attempt", prompt: "attempts" });
-      pinKxmCompiledPlan(context, bundle, attempts.run.runId);
-      const attemptResult = await driveKxmRun(context, attempts.run.runId, outcomes(["failed"]));
+      const attempts = acceptKxmdRun(context, bundle, { workflowId: "one-attempt", prompt: "attempts" });
+      pinKxmdCompiledPlan(context, bundle, attempts.run.runId);
+      const attemptResult = await driveKxmdRun(context, attempts.run.runId, outcomes(["failed"]));
       assert.equal(attemptResult.state.status, "failed");
       assert.equal(attemptResult.state.terminalReason, "budget_step_attempts");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -375,22 +375,22 @@ steps:
 });
 
 test("untrusted producers are rejected and factory objects are frozen", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-trust-");
+  const { root, stateRoot } = engineProject("kxmd-engine-trust-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "trust" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      startKxmRun(context, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "trust" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      startKxmdRun(context, accepted.run.runId);
       const fake = { id: "driver-simulated" as const, produce: async () => ({ outcome: "passed" }) };
-      await assert.rejects(() => stepKxmRun(context, accepted.run.runId, fake), /engine_producer_untrusted/);
-      const producer = createKxmSimulatedProducer(async () => ({ outcome: "passed" }));
+      await assert.rejects(() => stepKxmdRun(context, accepted.run.runId, fake), /engine_producer_untrusted/);
+      const producer = createKxmdSimulatedProducer(async () => ({ outcome: "passed" }));
       assert.throws(() => {
         (producer as { produce: unknown }).produce = async () => ({ outcome: "failed" });
       }, TypeError);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -406,9 +406,9 @@ test("trusted driver custom-done reaches compiled cancelled independently of ste
 });
 
 async function assertCustomDoneTerminal(terminal: "completed" | "cancelled"): Promise<void> {
-  const { root, stateRoot } = engineProject("kxm-engine-custom-terminal-");
+  const { root, stateRoot } = engineProject("kxmd-engine-custom-terminal-");
   try {
-    writeFileSync(join(root, ".kxm", "workflows", "custom-done.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "custom-done.yaml"), `schema: kxmd.workflow.v1
 coordinator: coordinator
 steps:
   - id: only
@@ -418,15 +418,15 @@ steps:
       passed: { target: $terminal, terminalStatus: completed }
       custom-done: { target: $terminal, terminalStatus: ${terminal} }
 `);
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "custom-done", prompt: `custom-done-${terminal}` });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      const driven = await driveKxmRun(
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "custom-done", prompt: `custom-done-${terminal}` });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      const driven = await driveKxmdRun(
         context,
         accepted.run.runId,
-        createKxmSimulatedProducer(() => ({ outcome: "custom-done" })),
+        createKxmdSimulatedProducer(() => ({ outcome: "custom-done" })),
       );
       assert.equal(driven.state.status, terminal);
       assert.equal(driven.state.edgeTransitions["only:custom-done"], 1);
@@ -441,16 +441,16 @@ steps:
       assert.equal(terminalStep?.payload.status, "failed");
       const stored = context.eventStore.runState(accepted.run.runId);
       assert.ok(stored);
-      const folded = foldKxmRunState(
+      const folded = foldKxmdRunState(
         context.eventStore.run(accepted.run.runId)!,
-        rehydrateKxmCompiledPlan(context, accepted.run.runId),
+        rehydrateKxmdCompiledPlan(context, accepted.run.runId),
         events,
       );
       assert.equal(folded.status, terminal);
       assert.equal(canonicalJson(folded as unknown as JsonValue), stored.state);
-      assert.equal(rebuildKxmRunProjection(context, accepted.run.runId).status, terminal);
+      assert.equal(rebuildKxmdRunProjection(context, accepted.run.runId).status, terminal);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -458,53 +458,53 @@ steps:
 }
 
 test("duplicate settlement is busy; capabilities bind to the current issued attempt", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-cap-");
+  const { root, stateRoot } = engineProject("kxmd-engine-cap-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "cap" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      startKxmRun(context, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "cap" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      startKxmdRun(context, accepted.run.runId);
       let secret = "";
       let attemptId = "";
-      const producer = createKxmSimulatedProducer(async (request) => {
+      const producer = createKxmdSimulatedProducer(async (request) => {
         secret = request.capability;
         attemptId = request.attemptId;
         await new Promise((resolve) => setTimeout(resolve, 30));
         return { outcome: "passed" };
       });
-      const first = stepKxmRun(context, accepted.run.runId, producer);
+      const first = stepKxmdRun(context, accepted.run.runId, producer);
       await new Promise((resolve) => setTimeout(resolve, 5));
-      await assert.rejects(() => stepKxmRun(context, accepted.run.runId, producer), /run_busy/);
+      await assert.rejects(() => stepKxmdRun(context, accepted.run.runId, producer), /run_busy/);
       await first;
       const events = context.eventStore.events(accepted.run.runId, 0, 200).filter((event) => event.eventType === "attempt.created");
       assert.equal(events.length, 1);
-      assert.throws(() => verifyKxmAttemptCapability(context, secret, { runId: accepted.run.runId, attemptId }), /capability_rejected/);
+      assert.throws(() => verifyKxmdAttemptCapability(context, secret, { runId: accepted.run.runId, attemptId }), /capability_rejected/);
 
-      const loop = acceptKxmRun(context, bundle, { workflowId: "agent-only", prompt: "stale" });
-      pinKxmCompiledPlan(context, bundle, loop.run.runId);
-      startKxmRun(context, loop.run.runId);
+      const loop = acceptKxmdRun(context, bundle, { workflowId: "agent-only", prompt: "stale" });
+      pinKxmdCompiledPlan(context, bundle, loop.run.runId);
+      startKxmdRun(context, loop.run.runId);
       const secrets: string[] = [];
       const attempts: string[] = [];
-      const looping = createKxmSimulatedProducer(async (request) => {
+      const looping = createKxmdSimulatedProducer(async (request) => {
         secrets.push(request.capability);
         attempts.push(request.attemptId);
         return { outcome: secrets.length === 1 ? "failed" : "passed" };
       });
-      await stepKxmRun(context, loop.run.runId, looping);
-      await stepKxmRun(context, loop.run.runId, looping);
+      await stepKxmdRun(context, loop.run.runId, looping);
+      await stepKxmdRun(context, loop.run.runId, looping);
       assert.throws(
-        () => verifyKxmAttemptCapability(context, secrets[0]!, { runId: loop.run.runId, attemptId: attempts[1]! }),
+        () => verifyKxmdAttemptCapability(context, secrets[0]!, { runId: loop.run.runId, attemptId: attempts[1]! }),
         /capability_rejected/,
       );
-      const other = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "cross" });
+      const other = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "cross" });
       assert.throws(
-        () => verifyKxmAttemptCapability(context, secrets[1]!, { runId: other.run.runId, attemptId: attempts[1]! }),
+        () => verifyKxmdAttemptCapability(context, secrets[1]!, { runId: other.run.runId, attemptId: attempts[1]! }),
         /capability_rejected/,
       );
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -512,16 +512,16 @@ test("duplicate settlement is busy; capabilities bind to the current issued atte
 });
 
 test("capability secrets never appear in durable records or drive results", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-hygiene-");
+  const { root, stateRoot } = engineProject("kxmd-engine-hygiene-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "hygiene" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      const driven = await driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer(async (request) => {
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "hygiene" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      const driven = await driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer(async (request) => {
         const extra = { outcome: "passed", summary: request.capability };
-        if (request.capability.startsWith("kxmcap_")) return extra;
+        if (request.capability.startsWith("kxmdcap_")) return extra;
         throw new Error(request.capability);
       }));
       const hits: string[] = [];
@@ -530,9 +530,9 @@ test("capability secrets never appear in durable records or drive results", asyn
       scanForCapability(context.eventStore.runState(accepted.run.runId), "state", hits);
       scanForCapability(driven, "drive", hits);
       assert.deepEqual(hits, []);
-      const rejected = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "throw" });
-      pinKxmCompiledPlan(context, bundle, rejected.run.runId);
-      const asyncRejected = await driveKxmRun(context, rejected.run.runId, createKxmSimulatedProducer(async (request) => {
+      const rejected = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "throw" });
+      pinKxmdCompiledPlan(context, bundle, rejected.run.runId);
+      const asyncRejected = await driveKxmdRun(context, rejected.run.runId, createKxmdSimulatedProducer(async (request) => {
         throw new Error(`leaked ${request.capability}`);
       }));
       assert.equal(asyncRejected.state.status, "failed");
@@ -543,7 +543,7 @@ test("capability secrets never appear in durable records or drive results", asyn
       scanForCapability(asyncRejected, "rejected-drive", rejectedHits);
       assert.equal(rejectedHits.length, 0);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -551,17 +551,17 @@ test("capability secrets never appear in durable records or drive results", asyn
 });
 
 test("synchronous producer throw settles as producer_rejected without leaking the capability", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-sync-throw-");
+  const { root, stateRoot } = engineProject("kxmd-engine-sync-throw-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "sync-throw" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "sync-throw" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let caught: unknown;
-      let driven: Awaited<ReturnType<typeof driveKxmRun>> | undefined;
+      let driven: Awaited<ReturnType<typeof driveKxmdRun>> | undefined;
       try {
-        driven = await driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer((request) => {
+        driven = await driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer((request) => {
           throw new Error(`leaked ${request.capability}`);
         }));
       } catch (error) {
@@ -579,12 +579,12 @@ test("synchronous producer throw settles as producer_rejected without leaking th
       scanForCapability(driven, "drive", hits);
       scanForCapability(caught, "caught", hits);
       assert.deepEqual(hits, []);
-      assert.equal(kxmAttemptControllers(context.eventStore.path, accepted.run.runId).length, 0);
-      const again = await driveKxmRun(context, accepted.run.runId, outcomes(["passed"]));
+      assert.equal(kxmdAttemptControllers(context.eventStore.path, accepted.run.runId).length, 0);
+      const again = await driveKxmdRun(context, accepted.run.runId, outcomes(["passed"]));
       assert.equal(again.state.status, "failed");
       assert.equal(again.state.terminalReason, driven.state.terminalReason);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -592,29 +592,29 @@ test("synchronous producer throw settles as producer_rejected without leaking th
 });
 
 test("attempt capability is usable in the same turn it is issued", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-cap-now-");
+  const { root, stateRoot } = engineProject("kxmd-engine-cap-now-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "same-turn" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "same-turn" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let secret = "";
       let attemptId = "";
-      const driven = await driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer((request) => {
+      const driven = await driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer((request) => {
         secret = request.capability;
         attemptId = request.attemptId;
-        verifyKxmAttemptCapability(context, request.capability, { runId: request.runId, attemptId: request.attemptId });
+        verifyKxmdAttemptCapability(context, request.capability, { runId: request.runId, attemptId: request.attemptId });
         return { outcome: "passed" };
       }));
       assert.equal(driven.state.status, "completed");
-      assert.match(secret, /^kxmcap_/);
+      assert.match(secret, /^kxmdcap_/);
       assert.throws(
-        () => verifyKxmAttemptCapability(context, secret, { runId: accepted.run.runId, attemptId }),
+        () => verifyKxmdAttemptCapability(context, secret, { runId: accepted.run.runId, attemptId }),
         /capability_rejected/,
       );
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -622,29 +622,29 @@ test("attempt capability is usable in the same turn it is issued", async () => {
 });
 
 test("cancellation is cooperative, waits for settlement, and is visible across handles", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-cancel-");
+  const { root, stateRoot } = engineProject("kxmd-engine-cancel-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
-    const other = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const other = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "coop" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      const cooperative = createKxmSimulatedProducer(async (request) => {
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "coop" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      const cooperative = createKxmdSimulatedProducer(async (request) => {
         await new Promise((_, reject) => {
           if (request.signal.aborted) reject(new Error("aborted"));
           request.signal.addEventListener("abort", () => reject(new Error("aborted")));
         });
         return { outcome: "passed" };
       });
-      const drive = driveKxmRun(context, accepted.run.runId, cooperative);
+      const drive = driveKxmdRun(context, accepted.run.runId, cooperative);
       await new Promise((resolve) => setTimeout(resolve, 20));
-      const cancel = cancelKxmRun(other, accepted.run.runId);
+      const cancel = cancelKxmdRun(other, accepted.run.runId);
       assert.equal(cancel.run.status, "cancelling");
       const done = await drive;
       assert.equal(done.state.status, "cancelled");
       assert.equal(context.eventStore.events(accepted.run.runId, 0, 200).filter((event) => event.eventType === "run.cancel_requested").length, 1);
-      const again = cancelKxmRun(context, accepted.run.runId, { commandId: "cmd_01JCANCELREPEAT00000000000" });
+      const again = cancelKxmdRun(context, accepted.run.runId, { commandId: "cmd_01JCANCELREPEAT00000000000" });
       assert.equal(again.idempotent, true);
       assert.equal(context.eventStore.events(accepted.run.runId, 0, 200).filter((event) => event.eventType === "run.cancel_requested").length, 1);
 
@@ -653,15 +653,15 @@ test("cancellation is cooperative, waits for settlement, and is visible across h
       const deferred = new Promise<{ outcome: string }>((resolve) => {
         resume = resolve;
       });
-      const ignoring = createKxmSimulatedProducer(async (request) => {
+      const ignoring = createKxmdSimulatedProducer(async (request) => {
         signal = request.signal;
         return { ...(await deferred), tokensIn: 42, tokensOut: 6, providerMetadata: { providerReportedCostUsd: 0.05 } };
       });
-      const hanging = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "ignore" });
-      pinKxmCompiledPlan(context, bundle, hanging.run.runId);
-      const hangingDrive = driveKxmRun(context, hanging.run.runId, ignoring);
+      const hanging = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "ignore" });
+      pinKxmdCompiledPlan(context, bundle, hanging.run.runId);
+      const hangingDrive = driveKxmdRun(context, hanging.run.runId, ignoring);
       await new Promise((resolve) => setTimeout(resolve, 20));
-      const pending = cancelKxmRun(context, hanging.run.runId);
+      const pending = cancelKxmdRun(context, hanging.run.runId);
       assert.equal(pending.run.status, "cancelling");
       assert.equal(signal?.aborted, true);
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -676,8 +676,8 @@ test("cancellation is cooperative, waits for settlement, and is visible across h
       assert.equal(routing.tokensOut, 6);
       assert.equal((routing.providerMetadata as JsonObject).providerReportedCostUsd, 0.05);
     } finally {
-      closeKxmRuntimeContext(other);
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(other);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -685,80 +685,80 @@ test("cancellation is cooperative, waits for settlement, and is visible across h
 });
 
 test("live preflight refuses the starter npm gate until the repository has a test script", () => {
-  const { root, stateRoot } = engineProject("kxm-engine-test-prerequisite-");
+  const { root, stateRoot } = engineProject("kxmd-engine-test-prerequisite-");
   try {
-    writeFileSync(join(root, ".kxm", "workflows", "verify-only.yaml"), JSON.stringify({
-      schema: "kxm.workflow.v1", coordinator: "coordinator",
+    writeFileSync(join(root, ".kxmd", "workflows", "verify-only.yaml"), JSON.stringify({
+      schema: "kxmd.workflow.v1", coordinator: "coordinator",
       steps: [{
         id: "verify", kind: "gate", gate: "test", expect: "pass", repositories: { control: "write" },
         on: { passed: { target: "$terminal", terminalStatus: "completed" }, "implementation-failure": { target: "$terminal", terminalStatus: "failed" } },
       }],
     }));
-    const bundle = loadKxmProject(root);
-    const prerequisites = kxmLiveRunPrerequisites(bundle, "verify-only", root);
+    const bundle = loadKxmdProject(root);
+    const prerequisites = kxmdLiveRunPrerequisites(bundle, "verify-only", root);
     assert.equal(prerequisites[0]?.field, "gates.test.argv");
-    assert.match(prerequisites[0]!.detail, /\.kxm\/gates\.yaml/);
+    assert.match(prerequisites[0]!.detail, /\.kxmd\/gates\.yaml/);
     writeFileSync(join(root, "package.json"), JSON.stringify({ scripts: { test: "node --test" } }));
-    assert.deepEqual(kxmLiveRunPrerequisites(bundle, "verify-only", root), []);
+    assert.deepEqual(kxmdLiveRunPrerequisites(bundle, "verify-only", root), []);
   } finally {
     removeTempDir(root, stateRoot);
   }
 });
 
 test("handoffs: duration limits, unsupported steps, unreconciled attempts, and resume between steps", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-handoff-");
+  const { root, stateRoot } = engineProject("kxmd-engine-handoff-");
   try {
     writeDurationWorkflow(root, "agent-time", "  maxTransitions: 2\n  maxAgentTimeMs: 1000");
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const def = acceptKxmRun(context, bundle, { workflowId: "agent-time", prompt: "default" });
-      pinKxmCompiledPlan(context, bundle, def.run.runId);
-      const limited = startKxmRun(context, def.run.runId);
+      const def = acceptKxmdRun(context, bundle, { workflowId: "agent-time", prompt: "default" });
+      pinKxmdCompiledPlan(context, bundle, def.run.runId);
+      const limited = startKxmdRun(context, def.run.runId);
       assert.equal(limited.handoff?.reason, "limit_unsupported");
       assert.equal(limited.handoff?.field, "limits.maxAgentTimeMs");
       assert.equal(limited.state.status, "preparing");
       assert.equal(context.eventStore.events(def.run.runId, 0, 20).some((event) => event.payload.status === "running"), false);
 
       writeDurationWorkflow(root, "duration-only", "  maxTransitions: 2\n  maxRunDurationMs: 1000");
-      const durationBundle = loadKxmProject(root);
-      const durationRun = acceptKxmRun(context, durationBundle, { workflowId: "duration-only", prompt: "duration" });
-      pinKxmCompiledPlan(context, durationBundle, durationRun.run.runId);
-      const startedDuration = startKxmRun(context, durationRun.run.runId);
+      const durationBundle = loadKxmdProject(root);
+      const durationRun = acceptKxmdRun(context, durationBundle, { workflowId: "duration-only", prompt: "duration" });
+      pinKxmdCompiledPlan(context, durationBundle, durationRun.run.runId);
+      const startedDuration = startKxmdRun(context, durationRun.run.runId);
       assert.equal(startedDuration.handoff, undefined);
       assert.equal(startedDuration.state.status, "running");
       assert.ok(startedDuration.state.runningSince);
 
-      const gated = acceptKxmRun(context, bundle, { workflowId: "unsupported-gate", prompt: "gate" });
-      pinKxmCompiledPlan(context, bundle, gated.run.runId);
-      startKxmRun(context, gated.run.runId);
-      const blocked = await stepKxmRun(context, gated.run.runId, outcomes(["passed"]));
+      const gated = acceptKxmdRun(context, bundle, { workflowId: "unsupported-gate", prompt: "gate" });
+      pinKxmdCompiledPlan(context, bundle, gated.run.runId);
+      startKxmdRun(context, gated.run.runId);
+      const blocked = await stepKxmdRun(context, gated.run.runId, outcomes(["passed"]));
       assert.equal(blocked.handoff?.reason, "step_unsupported");
       assert.equal(blocked.state.status, "running");
       assert.equal(context.eventStore.events(gated.run.runId, 0, 50).some((event) => event.eventType === "step.entered"), false);
 
-      const mid = acceptKxmRun(context, bundle, { workflowId: "agent-only", prompt: "mid" });
-      pinKxmCompiledPlan(context, bundle, mid.run.runId);
-      startKxmRun(context, mid.run.runId);
-      await stepKxmRun(context, mid.run.runId, outcomes(["passed"]));
-      const between = foldKxmRunState(
+      const mid = acceptKxmdRun(context, bundle, { workflowId: "agent-only", prompt: "mid" });
+      pinKxmdCompiledPlan(context, bundle, mid.run.runId);
+      startKxmdRun(context, mid.run.runId);
+      await stepKxmdRun(context, mid.run.runId, outcomes(["passed"]));
+      const between = foldKxmdRunState(
         context.eventStore.run(mid.run.runId)!,
-        rehydrateKxmCompiledPlan(context, mid.run.runId),
+        rehydrateKxmdCompiledPlan(context, mid.run.runId),
         context.eventStore.events(mid.run.runId, 0, 200),
       );
       assert.equal(between.status, "running");
       assert.equal(between.pendingStepId, "b");
       assert.equal(between.currentStep, undefined);
-      closeKxmRuntimeContext(context);
-      const reopened = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+      closeKxmdRuntimeContext(context);
+      const reopened = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
       try {
-        const continued = await driveKxmRun(reopened, mid.run.runId, outcomes(["passed", "passed"]));
+        const continued = await driveKxmdRun(reopened, mid.run.runId, outcomes(["passed", "passed"]));
         assert.equal(continued.state.status, "completed");
       } finally {
-        closeKxmRuntimeContext(reopened);
+        closeKxmdRuntimeContext(reopened);
       }
     } catch (error) {
-      try { closeKxmRuntimeContext(context); } catch { /* closed */ }
+      try { closeKxmdRuntimeContext(context); } catch { /* closed */ }
       throw error;
     }
   } finally {
@@ -767,15 +767,15 @@ test("handoffs: duration limits, unsupported steps, unreconciled attempts, and r
 });
 
 test("run-duration budget cancels a slow attempt without fabricating a passed outcome", { timeout: 30_000 }, async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-run-duration-slow-");
+  const { root, stateRoot } = engineProject("kxmd-engine-run-duration-slow-");
   try {
     writeDurationWorkflow(root, "tiny-duration", "  maxTransitions: 2\n  maxRunDurationMs: 25");
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const slow = acceptKxmRun(context, bundle, { workflowId: "tiny-duration", prompt: "slow" });
-      pinKxmCompiledPlan(context, bundle, slow.run.runId);
-      const slowDrive = await driveKxmRun(context, slow.run.runId, delayUntilAbort(400));
+      const slow = acceptKxmdRun(context, bundle, { workflowId: "tiny-duration", prompt: "slow" });
+      pinKxmdCompiledPlan(context, bundle, slow.run.runId);
+      const slowDrive = await driveKxmdRun(context, slow.run.runId, delayUntilAbort(400));
       assert.equal(slowDrive.state.status, "cancelled");
       assert.equal(slowDrive.state.terminalReason, "budget_run_duration");
       const slowEvents = context.eventStore.events(slow.run.runId, 0, 400);
@@ -790,8 +790,8 @@ test("run-duration budget cancels a slow attempt without fabricating a passed ou
         false,
         "budget overrun must not fabricate a passed/failed terminal attempt",
       );
-      const receiptRun = acceptKxmRun(context, bundle, { workflowId: "tiny-duration", prompt: "slow-receipt" });
-      const session = await KxmRunScheduler.for(context, bundle).openDriveSession(receiptRun.run.runId, {
+      const receiptRun = acceptKxmdRun(context, bundle, { workflowId: "tiny-duration", prompt: "slow-receipt" });
+      const session = await KxmdRunScheduler.for(context, bundle).openDriveSession(receiptRun.run.runId, {
         mode: "simulated",
         createProducer: () => delayUntilAbort(400),
       });
@@ -804,7 +804,7 @@ test("run-duration budget cancels a slow attempt without fabricating a passed ou
       assert.equal(receipt!.budget!.budgetMs, 25);
       assert.ok(receipt!.budget!.elapsedMs >= 25);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -812,24 +812,24 @@ test("run-duration budget cancels a slow attempt without fabricating a passed ou
 });
 
 test("run-duration budget cancels at a step boundary and on resume before any new step", { timeout: 30_000 }, async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-run-duration-resume-");
+  const { root, stateRoot } = engineProject("kxmd-engine-run-duration-resume-");
   try {
     writeDurationWorkflow(root, "tiny-duration", "  maxTransitions: 4\n  maxRunDurationMs: 25");
     writeTwoStepDurationWorkflow(root, "two-step-duration", 25);
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const boundary = acceptKxmRun(context, bundle, { workflowId: "two-step-duration", prompt: "boundary" });
-      pinKxmCompiledPlan(context, bundle, boundary.run.runId);
-      startKxmRun(context, boundary.run.runId);
-      const first = await stepKxmRun(context, boundary.run.runId, outcomes(["passed"]));
+      const boundary = acceptKxmdRun(context, bundle, { workflowId: "two-step-duration", prompt: "boundary" });
+      pinKxmdCompiledPlan(context, bundle, boundary.run.runId);
+      startKxmdRun(context, boundary.run.runId);
+      const first = await stepKxmdRun(context, boundary.run.runId, outcomes(["passed"]));
       assert.equal(first.state.status, "running");
       assert.equal(first.state.pendingStepId, "b");
       assert.equal(first.state.currentStep, undefined);
       const enteredBefore = context.eventStore.events(boundary.run.runId, 0, 400)
         .filter((event) => event.eventType === "step.entered").length;
       await new Promise((resolve) => setTimeout(resolve, 50));
-      const afterBoundary = await driveKxmRun(context, boundary.run.runId, outcomes(["passed"]));
+      const afterBoundary = await driveKxmdRun(context, boundary.run.runId, outcomes(["passed"]));
       assert.equal(afterBoundary.state.status, "cancelled");
       assert.equal(afterBoundary.state.terminalReason, "budget_run_duration");
       const boundaryEvents = context.eventStore.events(boundary.run.runId, 0, 400);
@@ -841,22 +841,22 @@ test("run-duration budget cancels at a step boundary and on resume before any ne
         "step-boundary overrun must not fabricate a terminal attempt",
       );
 
-      const resume = acceptKxmRun(context, bundle, { workflowId: "tiny-duration", prompt: "resume" });
-      pinKxmCompiledPlan(context, bundle, resume.run.runId);
-      startKxmRun(context, resume.run.runId);
-      closeKxmRuntimeContext(context);
+      const resume = acceptKxmdRun(context, bundle, { workflowId: "tiny-duration", prompt: "resume" });
+      pinKxmdCompiledPlan(context, bundle, resume.run.runId);
+      startKxmdRun(context, resume.run.runId);
+      closeKxmdRuntimeContext(context);
       await new Promise((resolve) => setTimeout(resolve, 50));
-      const reopened = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+      const reopened = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
       try {
-        const resumed = await driveKxmRun(reopened, resume.run.runId, outcomes(["passed"]));
+        const resumed = await driveKxmdRun(reopened, resume.run.runId, outcomes(["passed"]));
         assert.equal(resumed.state.status, "cancelled");
         assert.equal(resumed.state.terminalReason, "budget_run_duration");
         assert.equal(reopened.eventStore.events(resume.run.runId, 0, 200).some((event) => event.eventType === "step.entered"), false);
       } finally {
-        closeKxmRuntimeContext(reopened);
+        closeKxmdRuntimeContext(reopened);
       }
     } catch (error) {
-      try { closeKxmRuntimeContext(context); } catch { /* closed after resume */ }
+      try { closeKxmdRuntimeContext(context); } catch { /* closed after resume */ }
       throw error;
     }
   } finally {
@@ -865,38 +865,38 @@ test("run-duration budget cancels at a step boundary and on resume before any ne
 });
 
 test("run-duration budget chooses min of project and workflow and fills receipt overrun false", { timeout: 30_000 }, async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-run-duration-source-");
+  const { root, stateRoot } = engineProject("kxmd-engine-run-duration-source-");
   try {
     writeDurationWorkflow(root, "workflow-only", "  maxTransitions: 2\n  maxRunDurationMs: 25");
     writeDurationWorkflow(root, "project-only", "  maxTransitions: 2");
     writeDurationWorkflow(root, "both-budget", "  maxTransitions: 2\n  maxRunDurationMs: 80");
     writeDurationWorkflow(root, "completes-inside", "  maxTransitions: 2\n  maxRunDurationMs: 5000");
-    writeFileSync(join(root, ".kxm", "project.yaml"), readFileSync(join(root, ".kxm", "project.yaml"), "utf8").replace(
-      "defaultHarness: pi\n",
-      "defaultHarness: pi\nlimits:\n  maxRunDurationMs: 40\n",
+    writeFileSync(join(root, ".kxmd", "project.yaml"), readFileSync(join(root, ".kxmd", "project.yaml"), "utf8").replace(
+      "defaultHarness: opencode\n",
+      "defaultHarness: opencode\nlimits:\n  maxRunDurationMs: 40\n",
     ));
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const workflow = acceptKxmRun(context, bundle, { workflowId: "workflow-only", prompt: "workflow" });
-      pinKxmCompiledPlan(context, bundle, workflow.run.runId);
-      const workflowDrive = await driveKxmRun(context, workflow.run.runId, delayUntilAbort(400));
+      const workflow = acceptKxmdRun(context, bundle, { workflowId: "workflow-only", prompt: "workflow" });
+      pinKxmdCompiledPlan(context, bundle, workflow.run.runId);
+      const workflowDrive = await driveKxmdRun(context, workflow.run.runId, delayUntilAbort(400));
       assert.equal(workflowDrive.state.status, "cancelled");
       const workflowBudget = context.eventStore.events(workflow.run.runId, 0, 200).find((event) => event.eventType === "run.cancel_requested")?.payload.budget as { budgetMs: number; source: string };
       assert.equal(workflowBudget.source, "both");
       assert.equal(workflowBudget.budgetMs, 25);
 
-      const project = acceptKxmRun(context, bundle, { workflowId: "project-only", prompt: "project" });
-      pinKxmCompiledPlan(context, bundle, project.run.runId);
-      const projectDrive = await driveKxmRun(context, project.run.runId, delayUntilAbort(400));
+      const project = acceptKxmdRun(context, bundle, { workflowId: "project-only", prompt: "project" });
+      pinKxmdCompiledPlan(context, bundle, project.run.runId);
+      const projectDrive = await driveKxmdRun(context, project.run.runId, delayUntilAbort(400));
       assert.equal(projectDrive.state.status, "cancelled");
       const projectBudget = context.eventStore.events(project.run.runId, 0, 200).find((event) => event.eventType === "run.cancel_requested")?.payload.budget as { budgetMs: number; source: string };
       assert.equal(projectBudget.source, "project");
       assert.equal(projectBudget.budgetMs, 40);
 
-      const both = acceptKxmRun(context, bundle, { workflowId: "both-budget", prompt: "both" });
-      pinKxmCompiledPlan(context, bundle, both.run.runId);
-      const bothDrive = await driveKxmRun(context, both.run.runId, delayUntilAbort(400));
+      const both = acceptKxmdRun(context, bundle, { workflowId: "both-budget", prompt: "both" });
+      pinKxmdCompiledPlan(context, bundle, both.run.runId);
+      const bothDrive = await driveKxmdRun(context, both.run.runId, delayUntilAbort(400));
       assert.equal(bothDrive.state.status, "cancelled");
       const bothBudget = context.eventStore.events(both.run.runId, 0, 200).find((event) => event.eventType === "run.cancel_requested")?.payload.budget as { budgetMs: number; source: string };
       assert.equal(bothBudget.source, "both");
@@ -907,25 +907,25 @@ test("run-duration budget chooses min of project and workflow and fills receipt 
       // event loop this run used to settle `cancelled` and fail the suite for no
       // product reason. The determinism seam freezes budget *accounting* only —
       // the recorded budget still comes from config and the log-derived start.
-      const determinism = process.env.KXM_DETERMINISTIC_TEST_CLOCK;
-      process.env.KXM_DETERMINISTIC_TEST_CLOCK = "1";
+      const determinism = process.env.KXMD_DETERMINISTIC_TEST_CLOCK;
+      process.env.KXMD_DETERMINISTIC_TEST_CLOCK = "1";
       const frozenElapsedMs = Date.now() + 5;
       // The producer deliberately stalls 250ms past the 40ms budget. With the
       // real clock that is a cancellation — which is exactly how this case used
       // to fail under `npm test` load. With the seam it is a completed run, so
       // the assertion measures the budget rule, not scheduling luck.
-      const stalling = createKxmSimulatedProducer(async () => {
+      const stalling = createKxmdSimulatedProducer(async () => {
         await new Promise((resolve) => setTimeout(resolve, 250));
         return { outcome: "passed" };
       });
-      const insideContext = openKxmRuntimeContext(root, {
+      const insideContext = openKxmdRuntimeContext(root, {
         stateRoot,
         homeRuntimeId: HOME,
         budgetClock: () => new Date(frozenElapsedMs).toISOString(),
       });
       try {
-        const inside = acceptKxmRun(insideContext, bundle, { workflowId: "completes-inside", prompt: "inside" });
-        const session = await KxmRunScheduler.for(insideContext, bundle).openDriveSession(inside.run.runId, {
+        const inside = acceptKxmdRun(insideContext, bundle, { workflowId: "completes-inside", prompt: "inside" });
+        const session = await KxmdRunScheduler.for(insideContext, bundle).openDriveSession(inside.run.runId, {
           mode: "simulated",
           createProducer: () => stalling,
         });
@@ -937,12 +937,12 @@ test("run-duration budget chooses min of project and workflow and fills receipt 
         assert.equal(insideReceipt!.budget!.source, "both");
         assert.equal(insideReceipt!.budget!.budgetMs, 40);
       } finally {
-        closeKxmRuntimeContext(insideContext);
-        if (determinism === undefined) delete process.env.KXM_DETERMINISTIC_TEST_CLOCK;
-        else process.env.KXM_DETERMINISTIC_TEST_CLOCK = determinism;
+        closeKxmdRuntimeContext(insideContext);
+        if (determinism === undefined) delete process.env.KXMD_DETERMINISTIC_TEST_CLOCK;
+        else process.env.KXMD_DETERMINISTIC_TEST_CLOCK = determinism;
       }
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -953,20 +953,20 @@ test("run-duration budget trips on the declared clock, with no scheduling luck",
   // A counter clock advances 25ms per read. The drive loop checks the budget
   // once per iteration, so cancellation lands on the second read whatever the
   // machine is doing: the boundary is proven arithmetic, not a sleep race.
-  const { root, stateRoot } = engineProject("kxm-engine-budget-clock-");
-  const determinism = process.env.KXM_DETERMINISTIC_TEST_CLOCK;
+  const { root, stateRoot } = engineProject("kxmd-engine-budget-clock-");
+  const determinism = process.env.KXMD_DETERMINISTIC_TEST_CLOCK;
   try {
     writeTwoStepDurationWorkflow(root, "two-step-clock", 1000);
-    writeFileSync(join(root, ".kxm", "project.yaml"), readFileSync(join(root, ".kxm", "project.yaml"), "utf8").replace(
-      "defaultHarness: pi\n",
-      "defaultHarness: pi\nlimits:\n  maxRunDurationMs: 40\n",
+    writeFileSync(join(root, ".kxmd", "project.yaml"), readFileSync(join(root, ".kxmd", "project.yaml"), "utf8").replace(
+      "defaultHarness: opencode\n",
+      "defaultHarness: opencode\nlimits:\n  maxRunDurationMs: 40\n",
     ));
-    process.env.KXM_DETERMINISTIC_TEST_CLOCK = "1";
+    process.env.KXMD_DETERMINISTIC_TEST_CLOCK = "1";
     let clockSteps = 0;
     let anchorMs = Number.NaN;
     let runId = "";
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, {
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, {
       stateRoot,
       homeRuntimeId: HOME,
       // Anchored on the log's own `runningSince` — the same value the fold uses
@@ -985,9 +985,9 @@ test("run-duration budget trips on the declared clock, with no scheduling luck",
       },
     });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "two-step-clock", prompt: "clock" });
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "two-step-clock", prompt: "clock" });
       runId = accepted.run.runId;
-      const session = await KxmRunScheduler.for(context, bundle).openDriveSession(runId, {
+      const session = await KxmdRunScheduler.for(context, bundle).openDriveSession(runId, {
         mode: "simulated",
         createProducer: () => outcomes(["passed", "passed"]),
       });
@@ -1017,71 +1017,71 @@ test("run-duration budget trips on the declared clock, with no scheduling luck",
       assert.equal(receipt!.budget!.source, "both");
       assert.equal(receipt!.budget!.overrun, true);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
-    if (determinism === undefined) delete process.env.KXM_DETERMINISTIC_TEST_CLOCK;
-    else process.env.KXM_DETERMINISTIC_TEST_CLOCK = determinism;
+    if (determinism === undefined) delete process.env.KXMD_DETERMINISTIC_TEST_CLOCK;
+    else process.env.KXMD_DETERMINISTIC_TEST_CLOCK = determinism;
     removeTempDir(root, stateRoot);
   }
 });
 
 test("an injected budget clock is ignored unless the determinism seam is armed", { timeout: 30_000 }, async () => {
-  // Fail-closed pin for the seam above: with KXM_DETERMINISTIC_TEST_CLOCK unset,
+  // Fail-closed pin for the seam above: with KXMD_DETERMINISTIC_TEST_CLOCK unset,
   // a frozen clock must not postpone a real budget. The 25ms budget versus a
   // 400ms producer is won by the budget on any machine.
-  const { root, stateRoot } = engineProject("kxm-engine-budget-seam-brake-");
-  const determinism = process.env.KXM_DETERMINISTIC_TEST_CLOCK;
+  const { root, stateRoot } = engineProject("kxmd-engine-budget-seam-brake-");
+  const determinism = process.env.KXMD_DETERMINISTIC_TEST_CLOCK;
   try {
-    delete process.env.KXM_DETERMINISTIC_TEST_CLOCK;
+    delete process.env.KXMD_DETERMINISTIC_TEST_CLOCK;
     writeDurationWorkflow(root, "frozen-clock", "  maxTransitions: 2\n  maxRunDurationMs: 25");
-    const bundle = loadKxmProject(root);
+    const bundle = loadKxmdProject(root);
     const frozen = new Date().toISOString();
-    const context = openKxmRuntimeContext(root, {
+    const context = openKxmdRuntimeContext(root, {
       stateRoot,
       homeRuntimeId: HOME,
       budgetClock: () => frozen,
     });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "frozen-clock", prompt: "brake" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      const driven = await driveKxmRun(context, accepted.run.runId, delayUntilAbort(400));
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "frozen-clock", prompt: "brake" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      const driven = await driveKxmdRun(context, accepted.run.runId, delayUntilAbort(400));
       assert.equal(driven.state.status, "cancelled");
       assert.equal(driven.state.terminalReason, "budget_run_duration");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
-    if (determinism === undefined) delete process.env.KXM_DETERMINISTIC_TEST_CLOCK;
-    else process.env.KXM_DETERMINISTIC_TEST_CLOCK = determinism;
+    if (determinism === undefined) delete process.env.KXMD_DETERMINISTIC_TEST_CLOCK;
+    else process.env.KXMD_DETERMINISTIC_TEST_CLOCK = determinism;
     removeTempDir(root, stateRoot);
   }
 });
 
 test("scheduler admits concurrently, conflicts on queued policy replacement, and isolates projects", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-sched-");
-  const other = engineProject("kxm-engine-sched-b-", undefined, "prj_01JENGINE11111111111111111");
+  const { root, stateRoot } = engineProject("kxmd-engine-sched-");
+  const other = engineProject("kxmd-engine-sched-b-", undefined, "prj_01JENGINE11111111111111111");
   try {
-    writeFileSync(join(root, ".kxm", "project.yaml"), readFileSync(join(root, ".kxm", "project.yaml"), "utf8").replace(
-      "defaultHarness: pi\n",
-      "defaultHarness: pi\nlimits:\n  maxConcurrentRuns: 2\n",
+    writeFileSync(join(root, ".kxmd", "project.yaml"), readFileSync(join(root, ".kxmd", "project.yaml"), "utf8").replace(
+      "defaultHarness: opencode\n",
+      "defaultHarness: opencode\nlimits:\n  maxConcurrentRuns: 2\n",
     ));
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
-    const second = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const second = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const scheduler = KxmRunScheduler.for(context, bundle);
+      const scheduler = KxmdRunScheduler.for(context, bundle);
       let current = 0;
       let max = 0;
-      const slow = createKxmSimulatedProducer(async () => {
+      const slow = createKxmdSimulatedProducer(async () => {
         current += 1;
         max = Math.max(max, current);
         await new Promise((resolve) => setTimeout(resolve, 40));
         current -= 1;
         return { outcome: "passed" };
       });
-      const runs = ["one", "two", "three", "four"].map((prompt) => acceptKxmRun(context, bundle, { workflowId: "one-step", prompt }));
-      for (const run of runs) pinKxmCompiledPlan(context, bundle, run.run.runId);
+      const runs = ["one", "two", "three", "four"].map((prompt) => acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt }));
+      for (const run of runs) pinKxmdCompiledPlan(context, bundle, run.run.runId);
       const finished = await Promise.all(runs.map((run) => scheduler.enqueue(run.run.runId, slow)));
       assert.equal(finished.every((result) => result.state.status === "completed"), true);
       assert.ok(max <= 2, `concurrent producers ${max}`);
@@ -1090,43 +1090,43 @@ test("scheduler admits concurrently, conflicts on queued policy replacement, and
       const gate = new Promise<void>((resolve) => {
         resume = resolve;
       });
-      const blocking = createKxmSimulatedProducer(async () => {
+      const blocking = createKxmdSimulatedProducer(async () => {
         await gate;
         return { outcome: "passed" };
       });
-      const blockedRun = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "block" });
-      pinKxmCompiledPlan(context, bundle, blockedRun.run.runId);
+      const blockedRun = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "block" });
+      pinKxmdCompiledPlan(context, bundle, blockedRun.run.runId);
       const pending = scheduler.enqueue(blockedRun.run.runId, blocking);
-      const queuedRun = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "queued-old-policy" });
-      pinKxmCompiledPlan(context, bundle, queuedRun.run.runId);
+      const queuedRun = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "queued-old-policy" });
+      pinKxmdCompiledPlan(context, bundle, queuedRun.run.runId);
       const queuedPending = scheduler.enqueue(queuedRun.run.runId, blocking);
       await new Promise((resolve) => setTimeout(resolve, 20));
       writeFileSync(
-        join(root, ".kxm", "agents", "planner.yaml"),
-        readFileSync(join(root, ".kxm", "agents", "planner.yaml"), "utf8").replace("Coordinate the pinned workflow", "Coordinate the drifted workflow"),
+        join(root, ".kxmd", "agents", "planner.yaml"),
+        readFileSync(join(root, ".kxmd", "agents", "planner.yaml"), "utf8").replace("Coordinate the pinned workflow", "Coordinate the drifted workflow"),
       );
-      const drifted = loadKxmProject(root);
+      const drifted = loadKxmdProject(root);
       assert.notEqual(drifted.configRevision, bundle.configRevision);
-      const third = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+      const third = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
       try {
-        assert.ok(kxmActiveScheduledRuns(context.eventStore.path) + kxmQueuedScheduledRuns(context.eventStore.path) > 0);
-        assert.throws(() => KxmRunScheduler.for(third, drifted), /scheduler_policy_conflict/);
+        assert.ok(kxmdActiveScheduledRuns(context.eventStore.path) + kxmdQueuedScheduledRuns(context.eventStore.path) > 0);
+        assert.throws(() => KxmdRunScheduler.for(third, drifted), /scheduler_policy_conflict/);
       } finally {
-        closeKxmRuntimeContext(third);
+        closeKxmdRuntimeContext(third);
       }
       resume();
       await Promise.all([pending, queuedPending]);
 
-      const idle = KxmRunScheduler.for(context, bundle);
+      const idle = KxmdRunScheduler.for(context, bundle);
       writeFileSync(
-        join(root, ".kxm", "agents", "planner.yaml"),
-        readFileSync(join(root, ".kxm", "agents", "planner.yaml"), "utf8").replace("Coordinate the drifted workflow", "Coordinate the rebound workflow"),
+        join(root, ".kxmd", "agents", "planner.yaml"),
+        readFileSync(join(root, ".kxmd", "agents", "planner.yaml"), "utf8").replace("Coordinate the drifted workflow", "Coordinate the rebound workflow"),
       );
-      const rebound = loadKxmProject(root);
+      const rebound = loadKxmdProject(root);
       assert.notEqual(rebound.configRevision, bundle.configRevision);
-      const reboundSched = KxmRunScheduler.for(context, rebound);
-      const staleRun = acceptKxmRun(context, rebound, { workflowId: "one-step", prompt: "stale-handle" });
-      pinKxmCompiledPlan(context, rebound, staleRun.run.runId);
+      const reboundSched = KxmdRunScheduler.for(context, rebound);
+      const staleRun = acceptKxmdRun(context, rebound, { workflowId: "one-step", prompt: "stale-handle" });
+      pinKxmdCompiledPlan(context, rebound, staleRun.run.runId);
       const stale = idle.enqueue(staleRun.run.runId, outcomes(["passed"]));
       const staleOutcome = await Promise.race([
         stale.then(
@@ -1139,22 +1139,22 @@ test("scheduler admits concurrently, conflicts on queued policy replacement, and
       const reboundDone = await reboundSched.enqueue(staleRun.run.runId, outcomes(["passed"]));
       assert.equal(reboundDone.state.status, "completed");
 
-      const otherBundle = loadKxmProject(other.root);
-      const otherContext = openKxmRuntimeContext(other.root, { stateRoot: other.stateRoot, homeRuntimeId: HOME });
+      const otherBundle = loadKxmdProject(other.root);
+      const otherContext = openKxmdRuntimeContext(other.root, { stateRoot: other.stateRoot, homeRuntimeId: HOME });
       try {
-        const otherSched = KxmRunScheduler.for(otherContext, otherBundle);
-        assert.throws(() => KxmRunScheduler.for(context, otherBundle), /run_owner_mismatch/);
-        const isolated = acceptKxmRun(otherContext, otherBundle, { workflowId: "one-step", prompt: "iso" });
-        pinKxmCompiledPlan(otherContext, otherBundle, isolated.run.runId);
+        const otherSched = KxmdRunScheduler.for(otherContext, otherBundle);
+        assert.throws(() => KxmdRunScheduler.for(context, otherBundle), /run_owner_mismatch/);
+        const isolated = acceptKxmdRun(otherContext, otherBundle, { workflowId: "one-step", prompt: "iso" });
+        pinKxmdCompiledPlan(otherContext, otherBundle, isolated.run.runId);
         const done = await otherSched.enqueue(isolated.run.runId, outcomes(["passed"]));
         assert.equal(done.state.status, "completed");
       } finally {
-        closeKxmRuntimeContext(otherContext);
+        closeKxmdRuntimeContext(otherContext);
       }
       void second;
     } finally {
-      closeKxmRuntimeContext(second);
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(second);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot, other.root, other.stateRoot);
@@ -1168,7 +1168,7 @@ function userVersion(path: string): number {
   return row.user_version;
 }
 
-function holdProducer(): { producer: ReturnType<typeof createKxmSimulatedProducer>; release: () => void; started: Promise<void> } {
+function holdProducer(): { producer: ReturnType<typeof createKxmdSimulatedProducer>; release: () => void; started: Promise<void> } {
   let release: () => void = () => undefined;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -1177,7 +1177,7 @@ function holdProducer(): { producer: ReturnType<typeof createKxmSimulatedProduce
   const started = new Promise<void>((resolve) => {
     markStarted = resolve;
   });
-  const producer = createKxmSimulatedProducer(async () => {
+  const producer = createKxmdSimulatedProducer(async () => {
     markStarted();
     await gate;
     return { outcome: "passed" };
@@ -1186,24 +1186,24 @@ function holdProducer(): { producer: ReturnType<typeof createKxmSimulatedProduce
 }
 
 test("direct drive release wakes queued scheduler work without a third enqueue", { timeout: 30_000 }, async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-mixed-wake-");
+  const { root, stateRoot } = engineProject("kxmd-engine-mixed-wake-");
   const heldA = holdProducer();
   const heldB = holdProducer();
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const scheduler = KxmRunScheduler.for(context, bundle);
-      const runA = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "direct-a" });
-      const runB = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "queued-b" });
-      pinKxmCompiledPlan(context, bundle, runA.run.runId);
-      pinKxmCompiledPlan(context, bundle, runB.run.runId);
-      const driveA = driveKxmRun(context, runA.run.runId, heldA.producer);
+      const scheduler = KxmdRunScheduler.for(context, bundle);
+      const runA = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "direct-a" });
+      const runB = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "queued-b" });
+      pinKxmdCompiledPlan(context, bundle, runA.run.runId);
+      pinKxmdCompiledPlan(context, bundle, runB.run.runId);
+      const driveA = driveKxmdRun(context, runA.run.runId, heldA.producer);
       await heldA.started;
-      assert.equal(kxmActiveScheduledRuns(context.eventStore.path), 1);
+      assert.equal(kxmdActiveScheduledRuns(context.eventStore.path), 1);
       const queuedB = scheduler.enqueue(runB.run.runId, heldB.producer);
-      assert.equal(kxmQueuedScheduledRuns(context.eventStore.path), 1);
-      assert.equal(kxmActiveScheduledRuns(context.eventStore.path), 1);
+      assert.equal(kxmdQueuedScheduledRuns(context.eventStore.path), 1);
+      assert.equal(kxmdActiveScheduledRuns(context.eventStore.path), 1);
       let bStartedEarly = false;
       void heldB.started.then(() => {
         bStartedEarly = true;
@@ -1214,10 +1214,10 @@ test("direct drive release wakes queued scheduler work without a third enqueue",
       ]);
       assert.equal(early, "held");
       assert.equal(bStartedEarly, false);
-      const stepBusy = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "step-busy" });
-      pinKxmCompiledPlan(context, bundle, stepBusy.run.runId);
+      const stepBusy = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "step-busy" });
+      pinKxmdCompiledPlan(context, bundle, stepBusy.run.runId);
       await assert.rejects(
-        () => stepKxmRun(context, stepBusy.run.runId, outcomes(["passed"])),
+        () => stepKxmdRun(context, stepBusy.run.runId, outcomes(["passed"])),
         /run_admission_exceeded/,
       );
       heldA.release();
@@ -1231,12 +1231,12 @@ test("direct drive release wakes queued scheduler work without a third enqueue",
       const [aResult, bResult] = await Promise.all([driveA, queuedB]);
       assert.equal(aResult.state.status, "completed");
       assert.equal(bResult.state.status, "completed");
-      assert.equal(kxmActiveScheduledRuns(context.eventStore.path), 0);
-      assert.equal(kxmQueuedScheduledRuns(context.eventStore.path), 0);
-      const stepped = await driveKxmRun(context, stepBusy.run.runId, outcomes(["passed"]));
+      assert.equal(kxmdActiveScheduledRuns(context.eventStore.path), 0);
+      assert.equal(kxmdQueuedScheduledRuns(context.eventStore.path), 0);
+      const stepped = await driveKxmdRun(context, stepBusy.run.runId, outcomes(["passed"]));
       assert.equal(stepped.state.status, "completed");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     heldA.release();
@@ -1250,18 +1250,18 @@ test("a producer that throws is recorded as itself, with its reason", async () =
   // log said "driver-simulated" with no reason — the harness fallback only special-cased
   // "pi", and the producer's error message was discarded at invokeProducer. An operator
   // reading the log saw a simulation that ran fine, on a run that failed.
-  const { root, stateRoot } = engineProject("kxm-engine-producer-error-visible-");
+  const { root, stateRoot } = engineProject("kxmd-engine-producer-error-visible-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
       setRouteState(root, "xai/grok-4.7", "admitted");
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "producer error witness" });
-      const scheduler = KxmRunScheduler.for(context, bundle);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "producer error witness" });
+      const scheduler = KxmdRunScheduler.for(context, bundle);
       let throwWith = "pi_not_authenticated: pi harness not detected (pi_native_impersonation_blocked)";
       const producer = {
         id: "oneshot" as const,
-        produce: (_request: Parameters<ReturnType<typeof createKxmSimulatedProducer>["produce"]>[0]) =>
+        produce: (_request: Parameters<ReturnType<typeof createKxmdSimulatedProducer>["produce"]>[0]) =>
           Promise.reject(new Error(throwWith)),
         close: async () => undefined,
       };
@@ -1289,7 +1289,7 @@ test("a producer that throws is recorded as itself, with its reason", async () =
       // recorded value is a classified code or nothing, so a chatty producer cannot put
       // arbitrary text (or a secret riding in it) into the event log.
       throwWith = "connection refused while dialing the provider";
-      const proseAccepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "prose witness" });
+      const proseAccepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "prose witness" });
       const proseSession = await scheduler.openDriveSession(proseAccepted.run.runId, { mode: "live", createProducer: () => producer });
       await proseSession.settled;
       const proseRows = new DatabaseSync(context.eventStore.path)
@@ -1303,13 +1303,13 @@ test("a producer that throws is recorded as itself, with its reason", async () =
       // that throws reroutes the settle into the execution-error path and the reason
       // disappears again. Object.create(null) defeats String(); a non-string message
       // defeats split().
-      const hostile: Array<{ label: string; make: () => KxmProducer }> = [
-        { label: "sync-throw", make: () => ({ id: "oneshot" as const, produce: (() => { throw new Error("oneshot_route_refused"); }) as unknown as KxmProducer["produce"], close: async () => undefined }) },
-        { label: "null-proto", make: () => ({ id: "oneshot" as const, produce: (() => { throw Object.create(null); }) as unknown as KxmProducer["produce"], close: async () => undefined }) },
-        { label: "non-string-message", make: () => ({ id: "oneshot" as const, produce: (() => { const e = new Error("x"); (e as { message?: unknown }).message = 12345; throw e; }) as unknown as KxmProducer["produce"], close: async () => undefined }) },
+      const hostile: Array<{ label: string; make: () => KxmdProducer }> = [
+        { label: "sync-throw", make: () => ({ id: "oneshot" as const, produce: (() => { throw new Error("oneshot_route_refused"); }) as unknown as KxmdProducer["produce"], close: async () => undefined }) },
+        { label: "null-proto", make: () => ({ id: "oneshot" as const, produce: (() => { throw Object.create(null); }) as unknown as KxmdProducer["produce"], close: async () => undefined }) },
+        { label: "non-string-message", make: () => ({ id: "oneshot" as const, produce: (() => { const e = new Error("x"); (e as { message?: unknown }).message = 12345; throw e; }) as unknown as KxmdProducer["produce"], close: async () => undefined }) },
       ];
       for (const { label, make } of hostile) {
-        const witness = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: `hostile ${label}` });
+        const witness = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: `hostile ${label}` });
         const hostileProducer = make();
         registerTrustedProducer(hostileProducer);
         const hostileSession = await scheduler.openDriveSession(witness.run.runId, { mode: "live", createProducer: () => hostileProducer });
@@ -1323,7 +1323,7 @@ test("a producer that throws is recorded as itself, with its reason", async () =
           `${label}: classifies without throwing`);
       }
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -1331,21 +1331,21 @@ test("a producer that throws is recorded as itself, with its reason", async () =
 });
 
 test("a live drive request carries the route harness, provider, and model", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-agent-model-route-");
+  const { root, stateRoot } = engineProject("kxmd-engine-agent-model-route-");
   try {
     const agentFile = (name: string, role: string) => [
-      "schema: kxm.agent.v1",
+      "schema: kxmd.agent.v1",
       `purpose: Route witness ${name}.`,
       `role: ${role}`,
       "tools:",
       "  preset: read-only",
       "defaultRepositoryAccess: read",
       "network: provider-only",
-      "resultSchema: kxm.assignment-result.v1",
+      "resultSchema: kxmd.assignment-result.v1",
       "",
     ].join("\n");
     const modelFile = (id: string, harness: string, vendor: string, model: string) => [
-      "schema: kxm.model.v2",
+      "schema: kxmd.model.v2",
       `id: ${id}`,
       `harness: ${harness}`,
       `model: ${model}`,
@@ -1355,12 +1355,12 @@ test("a live drive request carries the route harness, provider, and model", asyn
       "  - read-only",
       "",
     ].join("\n");
-    writeFileSync(join(root, ".kxm", "models", "route-grok.yaml"), modelFile("route-grok", "grok", "xai", "grok-4.6"));
-    writeFileSync(join(root, ".kxm", "models", "route-qwen.yaml"), modelFile("route-qwen", "grok", "alibaba", "openrouter/qwen/qwen3-coder-plus"));
-    writeFileSync(join(root, ".kxm", "roles", "witness-grok.yaml"), "schema: kxm.role.v2\nid: witness-grok\npurpose: experiment\npermission: read-only\ndescription: witness\nroster:\n  - route: route-grok\n    effort: low\n");
-    writeFileSync(join(root, ".kxm", "roles", "witness-qwen.yaml"), "schema: kxm.role.v2\nid: witness-qwen\npurpose: experiment\npermission: read-only\ndescription: witness\nroster:\n  - route: route-qwen\n    effort: low\n");
+    writeFileSync(join(root, ".kxmd", "models", "route-grok.yaml"), modelFile("route-grok", "grok", "xai", "grok-4.6"));
+    writeFileSync(join(root, ".kxmd", "models", "route-qwen.yaml"), modelFile("route-qwen", "grok", "alibaba", "openrouter/qwen/qwen3-coder-plus"));
+    writeFileSync(join(root, ".kxmd", "roles", "witness-grok.yaml"), "schema: kxmd.role.v2\nid: witness-grok\npurpose: experiment\npermission: read-only\ndescription: witness\nroster:\n  - route: route-grok\n    effort: low\n");
+    writeFileSync(join(root, ".kxmd", "roles", "witness-qwen.yaml"), "schema: kxmd.role.v2\nid: witness-qwen\npurpose: experiment\npermission: read-only\ndescription: witness\nroster:\n  - route: route-qwen\n    effort: low\n");
     const workflowFile = (name: string) => [
-      "schema: kxm.workflow.v1",
+      "schema: kxmd.workflow.v1",
       `description: One agent step for ${name}.`,
       `coordinator: ${name}`,
       "limits:",
@@ -1381,17 +1381,17 @@ test("a live drive request carries the route harness, provider, and model", asyn
     // One bundle, one scheduler policy: the two drivable cases differ only in the model
     // declaration, so they share a project revision instead of fighting over the
     // scheduler policy binding (a second policy cannot bind while prior runs hold one).
-    writeFileSync(join(root, ".kxm", "agents", "routewit.yaml"), agentFile("routewit", "witness-grok"));
-    writeFileSync(join(root, ".kxm", "agents", "namespaced.yaml"), agentFile("namespaced", "witness-qwen"));
-    writeFileSync(join(root, ".kxm", "workflows", "routewit.yaml"), workflowFile("routewit"));
-    writeFileSync(join(root, ".kxm", "workflows", "namespaced.yaml"), workflowFile("namespaced"));
+    writeFileSync(join(root, ".kxmd", "agents", "routewit.yaml"), agentFile("routewit", "witness-grok"));
+    writeFileSync(join(root, ".kxmd", "agents", "namespaced.yaml"), agentFile("namespaced", "witness-qwen"));
+    writeFileSync(join(root, ".kxmd", "workflows", "routewit.yaml"), workflowFile("routewit"));
+    writeFileSync(join(root, ".kxmd", "workflows", "namespaced.yaml"), workflowFile("namespaced"));
     spawnSync("git", ["-C", root, "add", "-A"], { windowsHide: true });
     spawnSync("git", ["-C", root, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--quiet", "-m", "route witnesses"], { windowsHide: true });
 
     // A provider containing the separator is refused by the schema before the engine
     // ever sees it — the loader is the layer that owns that contract.
-    writeFileSync(join(root, ".kxm", "agents", "malformed.yaml"), [
-      "schema: kxm.agent.v1",
+    writeFileSync(join(root, ".kxmd", "agents", "malformed.yaml"), [
+      "schema: kxmd.agent.v1",
       "purpose: Malformed provider.",
       "model:",
       "  provider: xai/via-slash",
@@ -1400,24 +1400,24 @@ test("a live drive request carries the route harness, provider, and model", asyn
       "  preset: read-only",
       "defaultRepositoryAccess: read",
       "network: provider-only",
-      "resultSchema: kxm.assignment-result.v1",
+      "resultSchema: kxmd.assignment-result.v1",
       "",
     ].join("\n"));
     assert.throws(
-      () => loadKxmProject(root),
+      () => loadKxmdProject(root),
       /schema_pattern/,
       "a provider with a separator never loads as a project",
     );
-    rmSync(join(root, ".kxm", "agents", "malformed.yaml"), { force: true });
+    rmSync(join(root, ".kxmd", "agents", "malformed.yaml"), { force: true });
     setRouteState(root, "xai/grok-4.6", "admitted");
     setRouteState(root, "openrouter/qwen/qwen3-coder-plus", "admitted");
 
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const scheduler = KxmRunScheduler.for(context, bundle);
+      const scheduler = KxmdRunScheduler.for(context, bundle);
       const seen: Array<{ harness?: string | undefined; provider?: string | undefined; model?: string | undefined }> = [];
-      const inner = createKxmSimulatedProducer(async () => ({ outcome: "passed" }));
+      const inner = createKxmdSimulatedProducer(async () => ({ outcome: "passed" }));
       const producer = {
         id: "pi" as const,
         produce: (request: Parameters<typeof inner.produce>[0]) => {
@@ -1428,14 +1428,14 @@ test("a live drive request carries the route harness, provider, and model", asyn
       };
       registerTrustedProducer(producer);
 
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "routewit", prompt: "route witness" });
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "routewit", prompt: "route witness" });
       const session = await scheduler.openDriveSession(accepted.run.runId, { mode: "live", createProducer: () => producer });
       const result = await session.settled;
       assert.equal(result.state.status, "completed", "the declared route lets the drive run instead of handing off");
       assert.deepEqual(seen, [{ harness: "grok", provider: "xai", model: "grok-4.6" }], "the producer received the route harness, provider, and model");
 
       // Namespaced model ids stay whole: both fields must survive the selector split.
-      const namespacedAccepted = acceptKxmRun(context, bundle, { workflowId: "namespaced", prompt: "namespaced witness" });
+      const namespacedAccepted = acceptKxmdRun(context, bundle, { workflowId: "namespaced", prompt: "namespaced witness" });
       seen.length = 0;
       const namespacedSession = await scheduler.openDriveSession(namespacedAccepted.run.runId, { mode: "live", createProducer: () => producer });
       const namespacedResult = await namespacedSession.settled;
@@ -1443,7 +1443,7 @@ test("a live drive request carries the route harness, provider, and model", asyn
       assert.deepEqual(seen, [{ harness: "grok", provider: "openrouter", model: "qwen/qwen3-coder-plus" }], "harness, provider, and the namespaced model all survive");
 
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -1451,9 +1451,9 @@ test("a live drive request carries the route harness, provider, and model", asyn
 });
 
 test("live dispatch thinking is the roster effort and is absent when the roster entry has none", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-roster-effort-");
+  const { root, stateRoot } = engineProject("kxmd-engine-roster-effort-");
   try {
-    writeFileSync(join(root, ".kxm", "roles", "unset.yaml"), `schema: kxm.role.v2
+    writeFileSync(join(root, ".kxmd", "roles", "unset.yaml"), `schema: kxmd.role.v2
 id: unset
 purpose: experiment
 permission: read-only
@@ -1461,16 +1461,16 @@ description: effort omitted
 roster:
   - route: grok-default
 `);
-    writeFileSync(join(root, ".kxm", "agents", "unset.yaml"), `schema: kxm.agent.v1
+    writeFileSync(join(root, ".kxmd", "agents", "unset.yaml"), `schema: kxmd.agent.v1
 purpose: Effort omitted.
 role: unset
 tools:
   preset: read-only
 defaultRepositoryAccess: none
 network: provider-only
-resultSchema: kxm.assignment-result.v1
+resultSchema: kxmd.assignment-result.v1
 `);
-    writeFileSync(join(root, ".kxm", "workflows", "unset.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "unset.yaml"), `schema: kxmd.workflow.v1
 description: Effort omitted.
 coordinator: coordinator
 limits:
@@ -1487,7 +1487,7 @@ steps:
         target: $terminal
         terminalStatus: failed
 `);
-    writeFileSync(join(root, ".kxm", "roles", "measured.yaml"), `schema: kxm.role.v2
+    writeFileSync(join(root, ".kxmd", "roles", "measured.yaml"), `schema: kxmd.role.v2
 id: measured
 purpose: experiment
 permission: read-only
@@ -1496,16 +1496,16 @@ roster:
   - route: grok-default
     effort: high
 `);
-    writeFileSync(join(root, ".kxm", "agents", "measured.yaml"), `schema: kxm.agent.v1
+    writeFileSync(join(root, ".kxmd", "agents", "measured.yaml"), `schema: kxmd.agent.v1
 purpose: Effort witness.
 role: measured
 tools:
   preset: read-only
 defaultRepositoryAccess: none
 network: provider-only
-resultSchema: kxm.assignment-result.v1
+resultSchema: kxmd.assignment-result.v1
 `);
-    writeFileSync(join(root, ".kxm", "workflows", "measured.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "measured.yaml"), `schema: kxmd.workflow.v1
 description: Effort witness.
 coordinator: coordinator
 limits:
@@ -1522,8 +1522,8 @@ steps:
         target: $terminal
         terminalStatus: failed
 `);
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
       const seen: Array<{ agentId: string; thinking?: string | undefined }> = [];
       const producer = {
@@ -1534,33 +1534,33 @@ steps:
         },
       };
       registerTrustedProducer(producer as never);
-      const plain = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "no effort" });
-      pinKxmCompiledPlan(context, bundle, plain.run.runId);
-      const plainDrive = await driveKxmRun(context, plain.run.runId, producer as never);
+      const plain = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "no effort" });
+      pinKxmdCompiledPlan(context, bundle, plain.run.runId);
+      const plainDrive = await driveKxmdRun(context, plain.run.runId, producer as never);
       assert.equal(plainDrive.handoff, undefined);
       assert.equal(plainDrive.state.status, "completed");
       assert.equal(seen[0]?.agentId, "implementer");
-      // `kxm init` writes the writer roster with effort medium; one-step still
+      // `kxmd init` writes the writer roster with effort medium; one-step still
       // dispatches the implementer alias of that agent.
       assert.equal(seen[0]?.thinking, "medium");
 
-      const measured = acceptKxmRun(context, bundle, { workflowId: "measured", prompt: "with effort" });
-      pinKxmCompiledPlan(context, bundle, measured.run.runId);
-      const measuredDrive = await driveKxmRun(context, measured.run.runId, producer as never);
+      const measured = acceptKxmdRun(context, bundle, { workflowId: "measured", prompt: "with effort" });
+      pinKxmdCompiledPlan(context, bundle, measured.run.runId);
+      const measuredDrive = await driveKxmdRun(context, measured.run.runId, producer as never);
       assert.equal(measuredDrive.handoff, undefined);
       assert.equal(measuredDrive.state.status, "completed");
       assert.equal(seen[1]?.agentId, "measured");
       assert.equal(seen[1]?.thinking, "high");
 
-      const omitted = acceptKxmRun(context, bundle, { workflowId: "unset", prompt: "no effort" });
-      pinKxmCompiledPlan(context, bundle, omitted.run.runId);
-      const omittedDrive = await driveKxmRun(context, omitted.run.runId, producer as never);
+      const omitted = acceptKxmdRun(context, bundle, { workflowId: "unset", prompt: "no effort" });
+      pinKxmdCompiledPlan(context, bundle, omitted.run.runId);
+      const omittedDrive = await driveKxmdRun(context, omitted.run.runId, producer as never);
       assert.equal(omittedDrive.handoff, undefined);
       assert.equal(omittedDrive.state.status, "completed");
       assert.equal(seen[2]?.agentId, "unset");
       assert.equal(seen[2]?.thinking, undefined);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -1568,15 +1568,15 @@ steps:
 });
 
 test("a later panel member whose route resolution fails takes step_unsupported instead of dispatching", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-panel-route-");
+  const { root, stateRoot } = engineProject("kxmd-engine-panel-route-");
   try {
-    writeFileSync(join(root, ".kxm", "agents", "unrouted.yaml"), `schema: kxm.agent.v1
+    writeFileSync(join(root, ".kxmd", "agents", "unrouted.yaml"), `schema: kxmd.agent.v1
 purpose: Panel member with no role.
 tools:
   preset: read-only
 defaultRepositoryAccess: none
 network: provider-only
-resultSchema: kxm.assignment-result.v1
+resultSchema: kxmd.assignment-result.v1
 `);
     writePanelWorkflow(root, "panel-route", {
       maximum: 2,
@@ -1584,8 +1584,8 @@ resultSchema: kxm.assignment-result.v1
       maxParallel: 2,
       allowedAgents: "allowedAgents: [implementer, unrouted]",
     });
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
       const seen: Array<{ agentId: string; harness?: string | undefined; provider?: string | undefined; model?: string | undefined }> = [];
       const producer = {
@@ -1601,9 +1601,9 @@ resultSchema: kxm.assignment-result.v1
         },
       };
       registerTrustedProducer(producer as never);
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "panel-route", prompt: "panel route" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      const result = await driveKxmRun(context, accepted.run.runId, producer as never);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "panel-route", prompt: "panel route" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      const result = await driveKxmdRun(context, accepted.run.runId, producer as never);
       assert.equal(result.handoff?.reason, "step_unsupported");
       assert.equal(result.handoff?.field, "model");
       assert.equal(result.handoff?.stepId, "only");
@@ -1613,7 +1613,7 @@ resultSchema: kxm.assignment-result.v1
       assert.equal(created.length, 1);
       assert.equal(created[0]?.payload.agentId, "implementer");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -1621,20 +1621,20 @@ resultSchema: kxm.assignment-result.v1
 });
 
 test("openDriveSession admits before pin, returns driveId, and closes the producer", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-drive-session-");
+  const { root, stateRoot } = engineProject("kxmd-engine-drive-session-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "session" });
-      const scheduler = KxmRunScheduler.for(context, bundle);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "session" });
+      const scheduler = KxmdRunScheduler.for(context, bundle);
       let closed = false;
       let sawAdmissionBeforePin = false;
       let release: () => void = () => undefined;
       const hold = new Promise<void>((resolve) => {
         release = resolve;
       });
-      const inner = createKxmSimulatedProducer(async () => {
+      const inner = createKxmdSimulatedProducer(async () => {
         await hold;
         return { outcome: "passed" };
       });
@@ -1649,7 +1649,7 @@ test("openDriveSession admits before pin, returns driveId, and closes the produc
       const session = await scheduler.openDriveSession(accepted.run.runId, {
         mode: "simulated",
         createProducer: () => {
-          sawAdmissionBeforePin = kxmActiveScheduledRuns(context.eventStore.path) > 0;
+          sawAdmissionBeforePin = kxmdActiveScheduledRuns(context.eventStore.path) > 0;
           assert.equal(context.eventStore.run(accepted.run.runId)?.status, "created");
           return producer;
         },
@@ -1666,7 +1666,7 @@ test("openDriveSession admits before pin, returns driveId, and closes the produc
       assert.equal(closed, true);
       assert.equal(kxmDriveSession(context.eventStore.path, accepted.run.runId), undefined);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -1674,16 +1674,16 @@ test("openDriveSession admits before pin, returns driveId, and closes the produc
 });
 
 test("openDriveSession records run.drive_opened and a verified terminal receipt before settled", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-drive-receipt-");
+  const { root, stateRoot } = engineProject("kxmd-engine-drive-receipt-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "receipt" });
-      const scheduler = KxmRunScheduler.for(context, bundle);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "receipt" });
+      const scheduler = KxmdRunScheduler.for(context, bundle);
       const session = await scheduler.openDriveSession(accepted.run.runId, {
         mode: "simulated",
-        createProducer: () => createKxmSimulatedProducer(() => ({ outcome: "passed" })),
+        createProducer: () => createKxmdSimulatedProducer(() => ({ outcome: "passed" })),
       });
       const result = await session.settled;
       assert.equal(result.state.status, "completed");
@@ -1694,11 +1694,11 @@ test("openDriveSession records run.drive_opened and a verified terminal receipt 
       assert.ok(opened, "run.drive_opened must be present");
       assert.equal(opened!.payload.driveId, session.driveId);
       assert.equal(opened!.payload.mode, "simulated");
-      const folded = foldStoredKxmRun(context, context.eventStore.run(accepted.run.runId)!);
+      const folded = foldStoredKxmdRun(context, context.eventStore.run(accepted.run.runId)!);
       assert.equal(folded.drive?.driveId, session.driveId);
       assert.equal(folded.drive?.mode, "simulated");
       assert.equal(folded.drive?.openedSequence, opened!.sequence);
-      assert.equal(receiptAtSettle!.schema, KXM_DRIVE_RECEIPT_SCHEMA);
+      assert.equal(receiptAtSettle!.schema, KXMD_DRIVE_RECEIPT_SCHEMA);
       assert.equal(receiptAtSettle!.settlement.kind, "terminal");
       assert.equal(receiptAtSettle!.settlement.status, "completed");
       assert.equal(receiptAtSettle!.budget, null);
@@ -1706,7 +1706,7 @@ test("openDriveSession records run.drive_opened and a verified terminal receipt 
       assert.equal(receiptAtSettle!.logHash, hashKxmDriveLog(events));
       assert.equal(receiptAtSettle!.producer.id, "driver-simulated");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -1714,16 +1714,16 @@ test("openDriveSession records run.drive_opened and a verified terminal receipt 
 });
 
 test("openDriveSession handoff records receipt kind handoff while running", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-drive-handoff-receipt-");
+  const { root, stateRoot } = engineProject("kxmd-engine-drive-handoff-receipt-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "unsupported-gate", prompt: "handoff-receipt" });
-      const scheduler = KxmRunScheduler.for(context, bundle);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "unsupported-gate", prompt: "handoff-receipt" });
+      const scheduler = KxmdRunScheduler.for(context, bundle);
       const session = await scheduler.openDriveSession(accepted.run.runId, {
         mode: "simulated",
-        createProducer: () => createKxmSimulatedProducer(() => ({ outcome: "passed" })),
+        createProducer: () => createKxmdSimulatedProducer(() => ({ outcome: "passed" })),
       });
       const result = await session.settled;
       assert.equal(result.handoff?.reason, "step_unsupported");
@@ -1734,7 +1734,7 @@ test("openDriveSession handoff records receipt kind handoff while running", asyn
       assert.equal(receipt!.settlement.status, "running");
       assert.equal(receipt!.settlement.handoff?.reason, "step_unsupported");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -1742,18 +1742,18 @@ test("openDriveSession handoff records receipt kind handoff while running", asyn
 });
 
 test("producer throw records the brake status in the drive receipt", { timeout: 30_000 }, async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-drive-receipt-throw-");
+  const { root, stateRoot } = engineProject("kxmd-engine-drive-receipt-throw-");
   resetPanelSeams();
   try {
-    kxmPanelDispatchSeams.skipDispatch = () => true;
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    kxmdPanelDispatchSeams.skipDispatch = () => true;
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "receipt-throw" });
-      const scheduler = KxmRunScheduler.for(context, bundle);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "receipt-throw" });
+      const scheduler = KxmdRunScheduler.for(context, bundle);
       const session = await scheduler.openDriveSession(accepted.run.runId, {
         mode: "simulated",
-        createProducer: () => createKxmSimulatedProducer(() => ({ outcome: "passed" })),
+        createProducer: () => createKxmdSimulatedProducer(() => ({ outcome: "passed" })),
       });
       await assert.rejects(() => session.settled, /drive made no progress/);
       const receipt = context.eventStore.driveReceipt(session.driveId);
@@ -1763,7 +1763,7 @@ test("producer throw records the brake status in the drive receipt", { timeout: 
       assert.ok(receipt!.settlement.kind === "terminal" || receipt!.settlement.kind === "unsettled");
       assert.ok(receipt!.settlement.error, "producer throw records an error summary");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     resetPanelSeams();
@@ -1772,19 +1772,19 @@ test("producer throw records the brake status in the drive receipt", { timeout: 
 });
 
 test("insertDriveReceipt is insert-once and rejects oversized receipts without touching the log", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-drive-receipt-store-");
+  const { root, stateRoot } = engineProject("kxmd-engine-drive-receipt-store-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "receipt-store" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      startKxmRun(context, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "receipt-store" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      startKxmdRun(context, accepted.run.runId);
       const run = context.eventStore.run(accepted.run.runId)!;
       const events = context.eventStore.events(accepted.run.runId, 0, 100);
       const before = events.length;
       const base: KxmDriveReceipt = {
-        schema: KXM_DRIVE_RECEIPT_SCHEMA,
+        schema: KXMD_DRIVE_RECEIPT_SCHEMA,
         driveId: "drv_0123456789abcdef01234567",
         runId: run.runId,
         projectId: run.projectId,
@@ -1823,12 +1823,12 @@ test("insertDriveReceipt is insert-once and rejects oversized receipts without t
       assert.equal(context.eventStore.events(accepted.run.runId, 0, 100).length, before);
       assert.equal(context.eventStore.driveReceipt(oversized.driveId), undefined);
       assert.throws(
-        () => context.eventStore.insertDriveReceipt({ ...base, driveId: "drv_fedcba9876543210fedcba98", schema: "kxm.drive-receipt.v0" as typeof KXM_DRIVE_RECEIPT_SCHEMA }),
+        () => context.eventStore.insertDriveReceipt({ ...base, driveId: "drv_fedcba9876543210fedcba98", schema: "kxmd.drive-receipt.v0" as typeof KXMD_DRIVE_RECEIPT_SCHEMA }),
         /drive_receipt_invalid/,
       );
       assert.equal(context.eventStore.events(accepted.run.runId, 0, 100).length, before);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -1839,20 +1839,20 @@ test("an event store left behind the current schema is refused, not upgraded in 
   // Single-operator tool: no migration lanes, so a store stamped behind the build fails
   // closed and stays exactly as it was. The old version of this test asserted the
   // additive v3→v4 lane; the property worth keeping is the refusal and the untouched file.
-  const { root, stateRoot } = engineProject("kxm-engine-store-outdated-");
+  const { root, stateRoot } = engineProject("kxmd-engine-store-outdated-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     let storePath: string;
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "stale stamp" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      const driven = await driveKxmRun(context, accepted.run.runId, outcomes(["passed"]));
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "stale stamp" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      const driven = await driveKxmdRun(context, accepted.run.runId, outcomes(["passed"]));
       assert.equal(driven.state.status, "completed");
       storePath = context.eventStore.path;
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     } catch (error) {
-      try { closeKxmRuntimeContext(context); } catch { /* closed */ }
+      try { closeKxmdRuntimeContext(context); } catch { /* closed */ }
       throw error;
     }
     const before = userVersion(storePath);
@@ -1860,7 +1860,7 @@ test("an event store left behind the current schema is refused, not upgraded in 
     db.exec("PRAGMA user_version = 3");
     db.close();
 
-    assert.throws(() => openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME }), /runtime_schema_outdated/);
+    assert.throws(() => openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME }), /runtime_schema_outdated/);
     assert.equal(userVersion(storePath), 3, "a refusal must not relabel the file it refused to open");
     void before;
   } finally {
@@ -1869,7 +1869,7 @@ test("an event store left behind the current schema is refused, not upgraded in 
 });
 
 test("openDriveSession pre-open failures do not reject settled without a consumer", { timeout: 30_000 }, async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-drive-preopen-");
+  const { root, stateRoot } = engineProject("kxmd-engine-drive-preopen-");
   const unhandled: string[] = [];
   const onUnhandled = (reason: unknown) => {
     unhandled.push(String(reason));
@@ -1880,7 +1880,7 @@ test("openDriveSession pre-open failures do not reject settled without a consume
     await new Promise<void>((resolve) => setImmediate(resolve));
   };
   try {
-    writeFileSync(join(root, ".kxm", "workflows", "limited.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "limited.yaml"), `schema: kxmd.workflow.v1
 coordinator: coordinator
 limits:
   maxTransitions: 2
@@ -1897,12 +1897,12 @@ steps:
         target: $terminal
         terminalStatus: failed
 `);
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const scheduler = KxmRunScheduler.for(context, bundle);
+      const scheduler = KxmdRunScheduler.for(context, bundle);
       const held = holdProducer();
-      const busyRun = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "busy" });
+      const busyRun = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "busy" });
       const first = await scheduler.openDriveSession(busyRun.run.runId, {
         mode: "simulated",
         createProducer: () => held.producer,
@@ -1910,7 +1910,7 @@ steps:
       await assert.rejects(
         () => scheduler.openDriveSession(busyRun.run.runId, {
           mode: "simulated",
-          createProducer: () => createKxmSimulatedProducer(() => ({ outcome: "passed" })),
+          createProducer: () => createKxmdSimulatedProducer(() => ({ outcome: "passed" })),
         }),
         /run_busy/,
       );
@@ -1919,7 +1919,7 @@ steps:
       held.release();
       await first.settled;
 
-      const pinRun = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "pin-fail" });
+      const pinRun = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "pin-fail" });
       await assert.rejects(
         () => scheduler.openDriveSession(pinRun.run.runId, {
           mode: "simulated",
@@ -1932,18 +1932,18 @@ steps:
       await flush();
       assert.equal(unhandled.length, 0, `pin-failure unhandledRejection: ${unhandled.join("; ")}`);
 
-      const handoffRun = acceptKxmRun(context, bundle, { workflowId: "limited", prompt: "handoff" });
+      const handoffRun = acceptKxmdRun(context, bundle, { workflowId: "limited", prompt: "handoff" });
       await assert.rejects(
         () => scheduler.openDriveSession(handoffRun.run.runId, {
           mode: "simulated",
-          createProducer: () => createKxmSimulatedProducer(() => ({ outcome: "passed" })),
+          createProducer: () => createKxmdSimulatedProducer(() => ({ outcome: "passed" })),
         }),
         /run_handoff_required/,
       );
       await flush();
       assert.equal(unhandled.length, 0, `handoff-throw unhandledRejection: ${unhandled.join("; ")}`);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     process.removeListener("unhandledRejection", onUnhandled);
@@ -1952,7 +1952,7 @@ steps:
 });
 
 test("post-open no-progress throw records failed or cancelled, never bare running", { timeout: 30_000 }, async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-drive-noprogress-");
+  const { root, stateRoot } = engineProject("kxmd-engine-drive-noprogress-");
   resetPanelSeams();
   const unhandled: string[] = [];
   const onUnhandled = (reason: unknown) => {
@@ -1960,15 +1960,15 @@ test("post-open no-progress throw records failed or cancelled, never bare runnin
   };
   process.on("unhandledRejection", onUnhandled);
   try {
-    kxmPanelDispatchSeams.skipDispatch = () => true;
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    kxmdPanelDispatchSeams.skipDispatch = () => true;
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "no-progress" });
-      const scheduler = KxmRunScheduler.for(context, bundle);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "no-progress" });
+      const scheduler = KxmdRunScheduler.for(context, bundle);
       const session = await scheduler.openDriveSession(accepted.run.runId, {
         mode: "simulated",
-        createProducer: () => createKxmSimulatedProducer(() => ({ outcome: "passed" })),
+        createProducer: () => createKxmdSimulatedProducer(() => ({ outcome: "passed" })),
       });
       await assert.rejects(() => session.settled, /drive made no progress/);
       const run = context.eventStore.run(accepted.run.runId);
@@ -1987,7 +1987,7 @@ test("post-open no-progress throw records failed or cancelled, never bare runnin
       await new Promise<void>((resolve) => setImmediate(resolve));
       assert.equal(unhandled.length, 0, `unhandledRejection: ${unhandled.join("; ")}`);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     process.removeListener("unhandledRejection", onUnhandled);
@@ -1997,92 +1997,90 @@ test("post-open no-progress throw records failed or cancelled, never bare runnin
 });
 
 test("same-revision bound mutation is rejected while work is admitted or queued", async () => {
-  const storePath = join(tmpdir(), `kxm-owner-bind-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+  const storePath = join(tmpdir(), `kxmd-owner-bind-${Date.now()}-${Math.random().toString(16).slice(2)}`);
   const revision = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-  bindKxmSchedulerPolicy(storePath, 1, revision);
-  bindKxmSchedulerPolicy(storePath, 1, revision);
-  const token = admitKxmRun(storePath, "run_admitted", revision, 1);
-  assert.throws(() => bindKxmSchedulerPolicy(storePath, 3, revision), /scheduler_policy_conflict/);
-  bindKxmSchedulerPolicy(storePath, 1, revision);
-  releaseKxmRun(storePath, "run_admitted", "not-the-token");
-  assert.equal(kxmActiveScheduledRuns(storePath), 1);
-  assert.throws(() => bindKxmSchedulerPolicy(storePath, 3, revision), /scheduler_policy_conflict/);
-  releaseKxmRun(storePath, "run_admitted", token);
-  assert.equal(kxmActiveScheduledRuns(storePath), 0);
+  bindKxmdSchedulerPolicy(storePath, 1, revision);
+  bindKxmdSchedulerPolicy(storePath, 1, revision);
+  const token = admitKxmdRun(storePath, "run_admitted", revision, 1);
+  assert.throws(() => bindKxmdSchedulerPolicy(storePath, 3, revision), /scheduler_policy_conflict/);
+  bindKxmdSchedulerPolicy(storePath, 1, revision);
+  releaseKxmdRun(storePath, "run_admitted", "not-the-token");
+  assert.equal(kxmdActiveScheduledRuns(storePath), 1);
+  assert.throws(() => bindKxmdSchedulerPolicy(storePath, 3, revision), /scheduler_policy_conflict/);
+  releaseKxmdRun(storePath, "run_admitted", token);
+  assert.equal(kxmdActiveScheduledRuns(storePath), 0);
   let startQueued: () => void = () => undefined;
   const queuedHold = new Promise<void>((resolve) => {
     startQueued = resolve;
   });
   let queuedStarted = false;
-  const queued = enqueueKxmScheduledRun(storePath, "run_queued", revision, 1, async () => {
+  const queued = enqueueKxmdScheduledRun(storePath, "run_queued", revision, 1, async () => {
     queuedStarted = true;
     await queuedHold;
   });
   await Promise.resolve();
-  assert.equal(kxmActiveScheduledRuns(storePath), 1);
-  assert.throws(() => bindKxmSchedulerPolicy(storePath, 3, revision), /scheduler_policy_conflict/);
-  bindKxmSchedulerPolicy(storePath, 1, revision);
+  assert.equal(kxmdActiveScheduledRuns(storePath), 1);
+  assert.throws(() => bindKxmdSchedulerPolicy(storePath, 3, revision), /scheduler_policy_conflict/);
+  bindKxmdSchedulerPolicy(storePath, 1, revision);
   startQueued();
   await queued;
   assert.equal(queuedStarted, true);
   await Promise.resolve();
-  assert.equal(kxmActiveScheduledRuns(storePath), 0);
-  bindKxmSchedulerPolicy(storePath, 3, revision);
+  assert.equal(kxmdActiveScheduledRuns(storePath), 0);
+  bindKxmdSchedulerPolicy(storePath, 3, revision);
 });
 
 test("admission bound 2 rejects duplicates, direct bypass, and a fourth run until a slot opens", { timeout: 30_000 }, async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-admit-");
+  const { root, stateRoot } = engineProject("kxmd-engine-admit-");
   try {
-    writeFileSync(join(root, ".kxm", "project.yaml"), readFileSync(join(root, ".kxm", "project.yaml"), "utf8").replace(
-      "defaultHarness: pi\n",
-      "defaultHarness: pi\nlimits:\n  maxConcurrentRuns: 2\n",
+    writeFileSync(join(root, ".kxmd", "project.yaml"), readFileSync(join(root, ".kxmd", "project.yaml"), "utf8").replace(
+      "defaultHarness: opencode\n",
+      "defaultHarness: opencode\nlimits:\n  maxConcurrentRuns: 2\n",
     ));
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const scheduler = KxmRunScheduler.for(context, bundle);
+      const scheduler = KxmdRunScheduler.for(context, bundle);
       const held = [holdProducer(), holdProducer(), holdProducer(), holdProducer()];
-      const runs = ["a", "b", "c", "d"].map((prompt) => acceptKxmRun(context, bundle, { workflowId: "one-step", prompt }));
-      for (const run of runs) pinKxmCompiledPlan(context, bundle, run.run.runId);
+      const runs = ["a", "b", "c", "d"].map((prompt) => acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt }));
+      for (const run of runs) pinKxmdCompiledPlan(context, bundle, run.run.runId);
       const first = scheduler.enqueue(runs[0]!.run.runId, held[0]!.producer);
       const second = scheduler.enqueue(runs[1]!.run.runId, held[1]!.producer);
       await Promise.all([held[0]!.started, held[1]!.started]);
-      assert.equal(kxmActiveScheduledRuns(context.eventStore.path), 2);
+      assert.equal(kxmdActiveScheduledRuns(context.eventStore.path), 2);
       const duplicate = scheduler.enqueue(runs[0]!.run.runId, held[0]!.producer);
-      const duplicateOutcome = await Promise.race([
-        duplicate.then(
-          () => "settled",
-          (error: unknown) => (String(error).includes("run_busy") ? "busy" : `other:${String(error)}`),
-        ),
-        new Promise<string>((resolve) => setTimeout(() => resolve("timeout"), 50)),
-      ]);
-      assert.equal(duplicateOutcome, "busy");
+      await assert.rejects(duplicate, /run_busy/);
       const third = scheduler.enqueue(runs[2]!.run.runId, held[2]!.producer);
-      await new Promise((resolve) => setTimeout(resolve, 30));
-      assert.equal(kxmQueuedScheduledRuns(context.eventStore.path), 1);
-      const bypass = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "bypass" });
-      pinKxmCompiledPlan(context, bundle, bypass.run.runId);
-      await assert.rejects(() => driveKxmRun(context, bypass.run.runId, outcomes(["passed"])), /run_admission_exceeded/);
+      const waitUntil = async (predicate: () => boolean, label: string) => {
+        const deadline = Date.now() + 5_000;
+        while (!predicate()) {
+          if (Date.now() >= deadline) throw new Error(`timed out waiting for ${label}`);
+          await new Promise<void>((resolve) => setImmediate(resolve));
+        }
+      };
+      await waitUntil(() => kxmdQueuedScheduledRuns(context.eventStore.path) === 1, "third run queued");
+      const bypass = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "bypass" });
+      pinKxmdCompiledPlan(context, bundle, bypass.run.runId);
+      await assert.rejects(() => driveKxmdRun(context, bypass.run.runId, outcomes(["passed"])), /run_admission_exceeded/);
       const fourth = scheduler.enqueue(runs[3]!.run.runId, held[3]!.producer);
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      assert.equal(held[2]!.started instanceof Promise, true);
+      await waitUntil(() => kxmdQueuedScheduledRuns(context.eventStore.path) === 2, "fourth run queued");
       let thirdStarted = false;
       void held[2]!.started.then(() => {
         thirdStarted = true;
       });
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise<void>((resolve) => setImmediate(resolve));
       assert.equal(thirdStarted, false);
       held[0]!.release();
       await first;
       await held[2]!.started;
       assert.equal(thirdStarted, true);
-      assert.equal(kxmActiveScheduledRuns(context.eventStore.path), 2);
+      assert.equal(kxmdActiveScheduledRuns(context.eventStore.path), 2);
       held[1]!.release();
       held[2]!.release();
       held[3]!.release();
       await Promise.all([second, third, fourth]);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -2090,19 +2088,19 @@ test("admission bound 2 rejects duplicates, direct bypass, and a fourth run unti
 });
 
 test("restart after a real child-process executing commit is unreconciled", { timeout: 20_000 }, async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-restart-");
+  const { root, stateRoot } = engineProject("kxmd-engine-restart-");
   const fixture = resolve(repoRoot, "test/fixtures/engine/commit-executing-then-exit.ts");
   let childPid: number | undefined;
   try {
-    const bundle = loadKxmProject(root);
-    const setup = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const setup = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     let runId: string;
     try {
-      const accepted = acceptKxmRun(setup, bundle, { workflowId: "one-step", prompt: "restart" });
-      pinKxmCompiledPlan(setup, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(setup, bundle, { workflowId: "one-step", prompt: "restart" });
+      pinKxmdCompiledPlan(setup, bundle, accepted.run.runId);
       runId = accepted.run.runId;
     } finally {
-      closeKxmRuntimeContext(setup);
+      closeKxmdRuntimeContext(setup);
     }
     const env = { ...process.env };
     delete env.NODE_TEST_CONTEXT;
@@ -2139,25 +2137,25 @@ test("restart after a real child-process executing commit is unreconciled", { ti
     assert.equal(closed.code, 0, `child exit ${closed.code}\n${stdout}\n${stderr}`);
     assert.match(stdout, /executing/);
     assert.equal(processAlive(childPid), false, `residual process ${childPid}`);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
       const before = context.eventStore.events(runId, 0, 1_000);
       assert.equal(before.some((event) => event.eventType === "attempt.status_changed" && event.payload.status === "executing"), true);
-      const orphan = await stepKxmRun(context, runId, outcomes(["passed"]));
+      const orphan = await stepKxmdRun(context, runId, outcomes(["passed"]));
       assert.equal(orphan.handoff?.reason, "attempt_unreconciled");
-      const again = await stepKxmRun(context, runId, outcomes(["passed"]));
+      const again = await stepKxmdRun(context, runId, outcomes(["passed"]));
       assert.equal(again.handoff?.reason, "attempt_unreconciled");
       assert.equal(context.eventStore.events(runId, 0, 1_000).length, before.length);
-      const pending = cancelKxmRun(context, runId);
+      const pending = cancelKxmdRun(context, runId);
       assert.equal(pending.run.status, "cancelling");
-      const foreign = await stepKxmRun(context, runId, outcomes(["passed"]));
+      const foreign = await stepKxmdRun(context, runId, outcomes(["passed"]));
       assert.equal(foreign.handoff?.reason, "attempt_unreconciled");
       const stored = context.eventStore.runState(runId)!;
-      const rebuilt = rebuildKxmRunProjection(context, runId);
+      const rebuilt = rebuildKxmdRunProjection(context, runId);
       assert.equal(context.eventStore.runState(runId)!.state, stored.state);
       assert.equal(rebuilt.status, "cancelling");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     if (childPid !== undefined && processAlive(childPid)) {
@@ -2181,19 +2179,19 @@ function processAlive(pid: number | undefined): boolean {
   }
 }
 
-test(`store brakes: registry v1 stays valid; event store v${KXM_EVENT_STORE_SCHEMA_VERSION}; v1/v2/v99/shape fail closed`, () => {
-  const { root, stateRoot } = engineProject("kxm-engine-store-");
+test(`store brakes: registry v1 stays valid; event store v${KXMD_EVENT_STORE_SCHEMA_VERSION}; v1/v2/v99/shape fail closed`, () => {
+  const { root, stateRoot } = engineProject("kxmd-engine-store-");
   try {
-    const paths = kxmRuntimePaths({ stateRoot });
-    const registry = new KxmRuntimeRegistry(paths.registryDb);
-    assert.equal(userVersion(paths.registryDb), KXM_REGISTRY_SCHEMA_VERSION);
+    const paths = kxmdRuntimePaths({ stateRoot });
+    const registry = new KxmdRuntimeRegistry(paths.registryDb);
+    assert.equal(userVersion(paths.registryDb), KXMD_REGISTRY_SCHEMA_VERSION);
     registry.close();
-    const registryAgain = new KxmRuntimeRegistry(paths.registryDb);
+    const registryAgain = new KxmdRuntimeRegistry(paths.registryDb);
     registryAgain.close();
 
     const storePath = join(stateRoot, "fresh-events.db");
-    const store = new KxmRunEventStore(storePath);
-    assert.equal(userVersion(storePath), KXM_EVENT_STORE_SCHEMA_VERSION);
+    const store = new KxmdRunEventStore(storePath);
+    assert.equal(userVersion(storePath), KXMD_EVENT_STORE_SCHEMA_VERSION);
     store.close();
 
     const v1 = join(stateRoot, "v1-events.db");
@@ -2209,8 +2207,8 @@ test(`store brakes: registry v1 stays valid; event store v${KXM_EVENT_STORE_SCHE
     // "fail closed" after a reviewed version bump instead of going red on
     // wording.
     assert.throws(
-      () => new KxmRunEventStore(v1),
-      new RegExp(`runtime_schema_outdated[\\s\\S]*is schema version 1; this build requires ${KXM_EVENT_STORE_SCHEMA_VERSION}`),
+      () => new KxmdRunEventStore(v1),
+      new RegExp(`runtime_schema_outdated[\\s\\S]*is schema version 1; this build requires ${KXMD_EVENT_STORE_SCHEMA_VERSION}`),
     );
 
     const v2 = join(stateRoot, "v2-events.db");
@@ -2218,20 +2216,20 @@ test(`store brakes: registry v1 stays valid; event store v${KXM_EVENT_STORE_SCHE
     prior.exec("PRAGMA user_version = 2");
     prior.close();
     assert.throws(
-      () => new KxmRunEventStore(v2),
+      () => new KxmdRunEventStore(v2),
       (error: unknown) => {
         // Pin the whole recovery story, not just the code: an operator reading this message
         // must be sent to the process that owns the store, and told plainly that init will not
         // rebuild it. Wording drift here used to be free.
         const message = error instanceof Error ? error.message : String(error);
         assert.match(message, /runtime_schema_outdated/);
-        assert.match(message, new RegExp(`this build requires ${KXM_EVENT_STORE_SCHEMA_VERSION}`));
+        assert.match(message, new RegExp(`this build requires ${KXMD_EVENT_STORE_SCHEMA_VERSION}`));
         assert.match(message, /start fresh/);
-        assert.match(message, /kxm hub start/);
+        assert.match(message, /kxmd hub start/);
         assert.match(message, /Runtime for event stores/);
         assert.match(message, /registry copy from schema 1 to 2 is the one exception/);
-        assert.match(message, /`kxm init` is project-only and rebuilds no database/);
-        assert.doesNotMatch(message, /or re-run `kxm init`/, "init must not be offered as a database recovery path");
+        assert.match(message, /`kxmd init` is project-only and rebuilds no database/);
+        assert.doesNotMatch(message, /or re-run `kxmd init`/, "init must not be offered as a database recovery path");
         return true;
       },
     );
@@ -2240,28 +2238,28 @@ test(`store brakes: registry v1 stays valid; event store v${KXM_EVENT_STORE_SCHE
     const bump = new DatabaseSync(newer);
     bump.exec("PRAGMA user_version = 99");
     bump.close();
-    assert.throws(() => new KxmRunEventStore(newer), /runtime_schema_newer/);
+    assert.throws(() => new KxmdRunEventStore(newer), /runtime_schema_newer/);
 
     const stray = join(stateRoot, "v0-stray.db");
     const strayDb = new DatabaseSync(stray);
     strayDb.exec("CREATE TABLE leftover (id TEXT PRIMARY KEY) STRICT");
     strayDb.close();
-    assert.throws(() => new KxmRunEventStore(stray), /runtime_schema_shape_invalid/);
+    assert.throws(() => new KxmdRunEventStore(stray), /runtime_schema_shape_invalid/);
 
     const dropped = join(stateRoot, "v2-dropped.db");
-    const good = new KxmRunEventStore(dropped);
+    const good = new KxmdRunEventStore(dropped);
     good.close();
     const drop = new DatabaseSync(dropped);
     drop.exec("DROP TABLE run_plans");
     drop.close();
-    assert.throws(() => new KxmRunEventStore(dropped), /runtime_schema_shape_invalid/);
+    assert.throws(() => new KxmdRunEventStore(dropped), /runtime_schema_shape_invalid/);
   } finally {
     removeTempDir(root, stateRoot);
   }
 });
 
 test("illegal folds fail closed", () => {
-  const run: KxmRunRecord = {
+  const run: KxmdRunRecord = {
     runId: "run_01JILLEGAL00000000000000000",
     projectId: "prj_01JENGINE00000000000000000",
     homeRuntimeId: HOME,
@@ -2276,34 +2274,34 @@ test("illegal folds fail closed", () => {
     updatedAt: "2026-09-05T00:00:00.000Z",
   };
   const created = event(run, 1, "run.created", { workflowId: "agent-only", status: "created", promptHash: run.promptSha256, repositoryIds: [], executorIds: [] });
-  assert.equal(foldKxmRunState(run, undefined, [created]).status, "created");
-  assert.throws(() => foldKxmRunState(run, undefined, [created, event(run, 2, "run.created", created.payload)]), /run_events_illegal/);
+  assert.equal(foldKxmdRunState(run, undefined, [created]).status, "created");
+  assert.throws(() => foldKxmdRunState(run, undefined, [created, event(run, 2, "run.created", created.payload)]), /run_events_illegal/);
   const completed = [
     created,
     event(run, 2, "run.status_changed", { status: "cancelled", reason: "operator_cancel" }),
     event(run, 3, "run.status_changed", { status: "running" }),
   ];
-  assert.throws(() => foldKxmRunState(run, undefined, completed), /run_events_illegal/);
-  assert.throws(() => foldKxmRunState(run, undefined, [created, event(run, 2, "step.entered", { stepId: "a", stepAttempt: 1, status: "pending" })]), /run_plan_missing|run_events_illegal/);
+  assert.throws(() => foldKxmdRunState(run, undefined, completed), /run_events_illegal/);
+  assert.throws(() => foldKxmdRunState(run, undefined, [created, event(run, 2, "step.entered", { stepId: "a", stepAttempt: 1, status: "pending" })]), /run_plan_missing|run_events_illegal/);
   const skip = [
     created,
     event(run, 2, "run.cancel_requested", { actor: { kind: "runtime", id: HOME }, reason: "operator_cancel" }),
     event(run, 4, "run.status_changed", { status: "cancelled", reason: "operator_cancel" }),
   ];
-  assert.throws(() => foldKxmRunState(run, undefined, skip), /run_events_illegal/);
+  assert.throws(() => foldKxmdRunState(run, undefined, skip), /run_events_illegal/);
   const foreign = event({ ...run, homeRuntimeId: "rtm_01JOTHER00000000000000000" }, 1, "run.created", created.payload);
-  assert.throws(() => foldKxmRunState(run, undefined, [foreign]), /run_event_owner_mismatch/);
-  const plan = compileKxmWorkflow({
+  assert.throws(() => foldKxmdRunState(run, undefined, [foreign]), /run_event_owner_mismatch/);
+  const plan = compileKxmdWorkflow({
     id: "agent-only",
     value: parseRestrictedYaml(readFileSync(join(fixtureDir, "agent-only.yaml"), "utf8"), "agent-only.yaml"),
   });
-  const oneStep = compileKxmWorkflow({
+  const oneStep = compileKxmdWorkflow({
     id: "one-step",
     value: parseRestrictedYaml(readFileSync(join(fixtureDir, "one-step.yaml"), "utf8"), "one-step.yaml"),
   });
-  const durationPlan = compileKxmWorkflow({
+  const durationPlan = compileKxmdWorkflow({
     id: "duration",
-    value: parseRestrictedYaml(`schema: kxm.workflow.v1
+    value: parseRestrictedYaml(`schema: kxmd.workflow.v1
 coordinator: coordinator
 limits:
   maxTransitions: 2
@@ -2328,7 +2326,7 @@ steps:
     event(durationRun, 3, "run.status_changed", { status: "running" }),
   ];
   assert.throws(
-    () => foldKxmRunState(durationRun, durationPlan, [
+    () => foldKxmdRunState(durationRun, durationPlan, [
       ...durationRunning,
       event(durationRun, 4, "run.cancel_requested", {
         actor: { kind: "runtime", id: HOME },
@@ -2339,7 +2337,7 @@ steps:
     /run_events_illegal/,
   );
   assert.throws(
-    () => foldKxmRunState(durationRun, durationPlan, [
+    () => foldKxmdRunState(durationRun, durationPlan, [
       ...durationRunning,
       event(durationRun, 4, "run.cancel_requested", {
         actor: { kind: "runtime", id: HOME },
@@ -2350,7 +2348,7 @@ steps:
     /run_events_illegal/,
   );
   assert.throws(
-    () => foldKxmRunState(durationRun, durationPlan, [
+    () => foldKxmdRunState(durationRun, durationPlan, [
       ...durationRunning,
       event(durationRun, 4, "run.cancel_requested", {
         actor: { kind: "runtime", id: HOME },
@@ -2360,7 +2358,7 @@ steps:
     ]),
     /run_events_illegal/,
   );
-  const legalBudgetCancel = foldKxmRunState(durationRun, durationPlan, [
+  const legalBudgetCancel = foldKxmdRunState(durationRun, durationPlan, [
     ...durationRunning,
     event(durationRun, 4, "run.cancel_requested", {
       actor: { kind: "runtime", id: HOME },
@@ -2383,25 +2381,25 @@ steps:
     event(run, 6, "assignment.created", { assignmentId: ASG, stepId: "a", stepAttempt: 1, status: "created" }),
     event(run, 7, "assignment.executing", { assignmentId: ASG, status: "executing" }),
   ];
-  assert.throws(() => foldKxmRunState(run, plan, running), /run_events_illegal/);
+  assert.throws(() => foldKxmdRunState(run, plan, running), /run_events_illegal/);
 
-  assert.equal(foldKxmRunState(run, plan, foldPrefix(run, plan, "running")).status, "running");
+  assert.equal(foldKxmdRunState(run, plan, foldPrefix(run, plan, "running")).status, "running");
   const runningEvents = foldPrefix(run, plan, "running");
-  const driveOpened = foldKxmRunState(run, plan, [
+  const driveOpened = foldKxmdRunState(run, plan, [
     ...runningEvents,
     event(run, runningEvents.length + 1, "run.drive_opened", { driveId: "drv_0123456789abcdef01234567", mode: "simulated" }),
   ]);
   assert.equal(driveOpened.drive?.driveId, "drv_0123456789abcdef01234567");
   const completedEvents = foldPrefix(oneStepRun, oneStep, "completed");
   assert.throws(
-    () => foldKxmRunState(oneStepRun, oneStep, [
+    () => foldKxmdRunState(oneStepRun, oneStep, [
       ...completedEvents,
       event(oneStepRun, completedEvents.length + 1, "run.drive_opened", { driveId: "drv_0123456789abcdef01234567", mode: "simulated" }),
     ]),
     /run_events_illegal/,
   );
-  const executingState = foldKxmRunState(run, plan, foldPrefix(run, plan, "executing"));
-  assert.equal(executingState.schema, "kxm.run-state.v2");
+  const executingState = foldKxmdRunState(run, plan, foldPrefix(run, plan, "executing"));
+  assert.equal(executingState.schema, "kxmd.run-state.v2");
   assert.equal(FOLD_PANEL_BOUND, 1);
   assert.deepEqual(executingState.currentStep?.panel.order, [ASG]);
   assert.equal(executingState.currentStep?.assignmentId, ASG);
@@ -2411,9 +2409,9 @@ steps:
   assert.equal(executingState.currentStep?.panel.assignments[ASG]?.currentAttemptId, ATM);
   assert.equal(executingState.currentStep?.panel.assignments[ASG]?.attempts[ATM]?.status, "executing");
   const starting = foldPrefix(run, plan, "executing").slice(0, 10);
-  assert.equal(foldKxmRunState(run, plan, starting).currentStep?.attemptStatus, "starting");
+  assert.equal(foldKxmdRunState(run, plan, starting).currentStep?.attemptStatus, "starting");
   assert.equal(
-    foldKxmRunState(run, plan, [
+    foldKxmdRunState(run, plan, [
       ...starting,
       event(run, starting.length + 1, "run.status_changed", { status: "failed", reason: "executing_unrecorded" }),
     ]).status,
@@ -2421,16 +2419,16 @@ steps:
   );
   const executingUnrecorded = foldPrefix(run, plan, "executing");
   assert.throws(
-    () => foldKxmRunState(run, plan, [
+    () => foldKxmdRunState(run, plan, [
       ...executingUnrecorded,
       event(run, executingUnrecorded.length + 1, "run.status_changed", { status: "failed", reason: "executing_unrecorded" }),
     ]),
     /run_events_illegal/,
   );
-  const cancelledSelected = compileKxmWorkflow({
+  const cancelledSelected = compileKxmdWorkflow({
     id: "cancel-terminal",
     value: {
-      schema: "kxm.workflow.v1",
+      schema: "kxmd.workflow.v1",
       coordinator: "coordinator",
       steps: [{
         id: "only",
@@ -2467,10 +2465,10 @@ steps:
       ? event(cancelRun, 1, "run.created", { workflowId: "cancel-terminal", status: "created", promptHash: cancelRun.promptSha256, repositoryIds: [], executorIds: [] })
       : item;
   });
-  assert.equal(foldKxmRunState(cancelRun, cancelledSelected, selectedCancel).status, "cancelled");
+  assert.equal(foldKxmdRunState(cancelRun, cancelledSelected, selectedCancel).status, "cancelled");
 
-  const illegal = (history: KxmRunEvent[], compiled = plan, record = run) => {
-    assert.throws(() => foldKxmRunState(record, compiled, history), /run_events_illegal/);
+  const illegal = (history: KxmdRunEvent[], compiled = plan, record = run) => {
+    assert.throws(() => foldKxmdRunState(record, compiled, history), /run_events_illegal/);
   };
   illegal([event(run, 1, "run.status_changed", { status: "preparing", runPlanHash: PLAN_HASH })]);
   illegal([
@@ -2546,10 +2544,10 @@ steps:
     event(run, 2, "run.cancel_requested", { actor: { kind: "runtime", id: HOME }, reason: "operator_cancel" }),
     event(run, 3, "run.status_changed", { status: "cancelled", reason: "operator_cancel" }),
   ];
-  const cancelledCreated = foldKxmRunState(run, undefined, operatorCreated);
+  const cancelledCreated = foldKxmdRunState(run, undefined, operatorCreated);
   assert.equal(cancelledCreated.status, "cancelled");
   assert.equal(cancelledCreated.cancelRequested, true);
-  assert.equal(foldKxmRunState(oneStepRun, oneStep, foldPrefix(oneStepRun, oneStep, "completed")).status, "completed");
+  assert.equal(foldKxmdRunState(oneStepRun, oneStep, foldPrefix(oneStepRun, oneStep, "completed")).status, "completed");
   const afterAssignment = foldPrefix(run, plan, "executing").slice(0, 6);
   illegal([
     ...afterAssignment,
@@ -2567,7 +2565,7 @@ steps:
 });
 
 test("U2a-1 join-all panel fold owns per-assignment results", () => {
-  const run: KxmRunRecord = {
+  const run: KxmdRunRecord = {
     runId: "run_01JPANEL000000000000000000",
     projectId: "prj_01JENGINE00000000000000000",
     homeRuntimeId: HOME,
@@ -2581,8 +2579,8 @@ test("U2a-1 join-all panel fold owns per-assignment results", () => {
     createdAt: "2026-09-05T00:00:00.000Z",
     updatedAt: "2026-09-05T00:00:00.000Z",
   };
-  const illegal = (history: KxmRunEvent[], compiled: ReturnType<typeof compileKxmWorkflow>, record = run) => {
-    assert.throws(() => foldKxmRunState(record, compiled, history), /run_events_illegal/);
+  const illegal = (history: KxmdRunEvent[], compiled: ReturnType<typeof compileKxmdWorkflow>, record = run) => {
+    assert.throws(() => foldKxmdRunState(record, compiled, history), /run_events_illegal/);
   };
 
   const panel = compilePanelPlan({ maximum: 2, maxParallel: 2 });
@@ -2593,7 +2591,7 @@ test("U2a-1 join-all panel fold owns per-assignment results", () => {
       assignmentId: ASG2, stepId: "only", stepAttempt: 1, agentId: "implementer", status: "created",
     }),
   ];
-  assert.deepEqual(foldKxmRunState(run, panel, twoCreated).currentStep?.panel.order, [ASG, ASG2]);
+  assert.deepEqual(foldKxmdRunState(run, panel, twoCreated).currentStep?.panel.order, [ASG, ASG2]);
 
   const boundOne = compilePanelPlan({ maximum: 1, maxParallel: 1 });
   illegal([
@@ -2640,8 +2638,8 @@ test("U2a-1 join-all panel fold owns per-assignment results", () => {
     { id: ASG, attempt: ATM, resultClass: "outcome", outcome: "passed", terminalOutcome: "passed" },
     { id: ASG2, attempt: ATM2, resultClass: "outcome", outcome: "failed", terminalOutcome: "failed" },
   ]);
-  assert.equal(foldKxmRunState(run, panel, mixedAThenB.terminal).currentStep?.panel.assignments[ASG]?.attempts[ATM]?.outcome, "passed");
-  assert.equal(foldKxmRunState(run, panel, mixedAThenB.terminal).currentStep?.panel.assignments[ASG2]?.attempts[ATM2]?.outcome, "failed");
+  assert.equal(foldKxmdRunState(run, panel, mixedAThenB.terminal).currentStep?.panel.assignments[ASG]?.attempts[ATM]?.outcome, "passed");
+  assert.equal(foldKxmdRunState(run, panel, mixedAThenB.terminal).currentStep?.panel.assignments[ASG2]?.attempts[ATM2]?.outcome, "failed");
   illegal([...mixedAThenB.beforeFirstTerminal, event(run, mixedAThenB.beforeFirstTerminal.length + 1, "assignment.terminal", { assignmentId: ASG, outcome: "failed", status: "terminal" })], panel);
 
   const mixedBThenA = panelMembers(run, panel, [
@@ -2658,12 +2656,12 @@ test("U2a-1 join-all panel fold owns per-assignment results", () => {
     ...bothPassed.terminal,
     event(run, bothPassed.terminal.length + 1, "step.outcome_recorded", { stepId: "only", stepAttempt: 1, outcome: "passed" }),
   ];
-  assert.equal(foldKxmRunState(run, panel, passedOutcome).currentStep?.outcome, "passed");
+  assert.equal(foldKxmdRunState(run, panel, passedOutcome).currentStep?.outcome, "passed");
   const passedStep = [
     ...passedOutcome,
     event(run, passedOutcome.length + 1, "step.status_changed", { stepId: "only", status: "passed", previousStatus: "running" }),
   ];
-  assert.equal(foldKxmRunState(run, panel, passedStep).currentStep?.status, "passed");
+  assert.equal(foldKxmdRunState(run, panel, passedStep).currentStep?.status, "passed");
   illegal([...passedOutcome, event(run, passedOutcome.length + 1, "step.outcome_recorded", { stepId: "only", stepAttempt: 1, outcome: "passed" })], panel);
 
   illegal([...mixedAThenB.terminal, event(run, mixedAThenB.terminal.length + 1, "step.outcome_recorded", { stepId: "only", stepAttempt: 1, outcome: "passed" })], panel);
@@ -2671,12 +2669,12 @@ test("U2a-1 join-all panel fold owns per-assignment results", () => {
     ...mixedAThenB.terminal,
     event(run, mixedAThenB.terminal.length + 1, "step.status_changed", { stepId: "only", status: "failed", previousStatus: "running" }),
   ];
-  assert.equal(foldKxmRunState(run, panel, conflictFailed).currentStep?.status, "failed");
+  assert.equal(foldKxmdRunState(run, panel, conflictFailed).currentStep?.status, "failed");
   illegal([
     ...conflictFailed,
     event(run, conflictFailed.length + 1, "step.transitioned", { fromStepId: "only", status: "failed", outcome: "failed" }),
   ], panel);
-  assert.equal(foldKxmRunState(run, panel, [
+  assert.equal(foldKxmdRunState(run, panel, [
     ...conflictFailed,
     event(run, conflictFailed.length + 1, "run.status_changed", { status: "failed", reason: "join_conflict" }),
   ]).status, "failed");
@@ -2698,7 +2696,7 @@ test("U2a-1 join-all panel fold owns per-assignment results", () => {
     ...customMembers.terminal,
     event(run, customMembers.terminal.length + 1, "step.outcome_recorded", { stepId: "only", stepAttempt: 1, outcome: "needs-work" }),
   ];
-  assert.equal(foldKxmRunState(run, custom, customOutcome).currentStep?.outcome, "needs-work");
+  assert.equal(foldKxmdRunState(run, custom, customOutcome).currentStep?.outcome, "needs-work");
   illegal([...customOutcome, event(run, customOutcome.length + 1, "step.status_changed", { stepId: "only", status: "passed", previousStatus: "running" })], custom);
 
   const unknownMix = panelMembers(run, panel, [
@@ -2711,12 +2709,12 @@ test("U2a-1 join-all panel fold owns per-assignment results", () => {
     ...unknownMix.terminal,
     event(run, unknownMix.terminal.length + 1, "step.status_changed", { stepId: "only", status: "failed", previousStatus: "running" }),
   ];
-  assert.equal(foldKxmRunState(run, panel, unknownFailed).currentStep?.status, "failed");
+  assert.equal(foldKxmdRunState(run, panel, unknownFailed).currentStep?.status, "failed");
   illegal([
     ...unknownFailed,
     event(run, unknownFailed.length + 1, "step.transitioned", { fromStepId: "only", status: "failed", outcome: "failed" }),
   ], panel);
-  assert.equal(foldKxmRunState(run, panel, [
+  assert.equal(foldKxmdRunState(run, panel, [
     ...unknownFailed,
     event(run, unknownFailed.length + 1, "run.status_changed", { status: "failed", reason: "outcome_unknown" }),
   ]).status, "failed");
@@ -2730,7 +2728,7 @@ test("U2a-1 join-all panel fold owns per-assignment results", () => {
     ...rejectedCancel.terminal,
     event(run, rejectedCancel.terminal.length + 1, "step.status_changed", { stepId: "only", status: "failed", previousStatus: "running" }),
   ];
-  assert.equal(foldKxmRunState(run, panel, rejectedFailed).currentStep?.status, "failed");
+  assert.equal(foldKxmdRunState(run, panel, rejectedFailed).currentStep?.status, "failed");
   illegal([
     ...rejectedFailed,
     event(run, rejectedFailed.length + 1, "step.transitioned", { fromStepId: "only", status: "failed", outcome: "failed" }),
@@ -2745,7 +2743,7 @@ test("U2a-1 join-all panel fold owns per-assignment results", () => {
     ...allCancelled.terminal,
     event(run, allCancelled.terminal.length + 1, "step.status_changed", { stepId: "only", status: "cancelled", previousStatus: "running" }),
   ];
-  assert.equal(foldKxmRunState(run, panel, cancelledStep).currentStep?.status, "cancelled");
+  assert.equal(foldKxmdRunState(run, panel, cancelledStep).currentStep?.status, "cancelled");
 
   const minTwo = compilePanelPlan({ minimum: 2, maximum: 2, maxParallel: 2 });
   const oneOfTwo = panelMembers(run, minTwo, [
@@ -2788,7 +2786,7 @@ test("U2a-1 join-all panel fold owns per-assignment results", () => {
         event(run, replay.terminal.length + 1, "step.status_changed", { stepId: "only", status, previousStatus: "running" }),
       ];
       if (status === expectedJoinStatus(outcome)) {
-        assert.equal(foldKxmRunState(run, statusMatrix, history).currentStep?.status, status);
+        assert.equal(foldKxmdRunState(run, statusMatrix, history).currentStep?.status, status);
       } else {
         illegal(history, statusMatrix);
       }
@@ -2841,7 +2839,7 @@ test("U2a-1 join-all panel fold owns per-assignment results", () => {
     event(run, firstSettled.terminal.length + 4, "assignment.dispatched", { assignmentId: ASG2, capabilityHash: PLAN_HASH, status: "dispatched" }),
     event(run, firstSettled.terminal.length + 5, "attempt.status_changed", { attemptId: ATM2, status: "starting" }),
   ];
-  assert.equal(foldKxmRunState(run, serial, admitAfter).currentStep?.panel.assignments[ASG2]?.attempts[ATM2]?.status, "starting");
+  assert.equal(foldKxmdRunState(run, serial, admitAfter).currentStep?.panel.assignments[ASG2]?.attempts[ATM2]?.status, "starting");
 
   const third = compilePanelPlan({ maximum: 2, maxParallel: 2 });
   const twoAssignments = panelPrefix(run, third, [
@@ -2872,14 +2870,14 @@ test("U2a-1 join-all panel fold owns per-assignment results", () => {
   const gateStarting = panelPrefix(run, gate, [{ id: ASG, attempt: ATM }], "starting");
   illegal([...gateStarting, event(run, gateStarting.length + 1, "attempt.status_changed", { attemptId: ATM, status: "settling" })], gate);
 
-  const singletonPlan = compileKxmWorkflow({
+  const singletonPlan = compileKxmdWorkflow({
     id: "agent-only",
     value: parseRestrictedYaml(readFileSync(join(fixtureDir, "agent-only.yaml"), "utf8"), "agent-only.yaml"),
   });
   const singletonRun = { ...run, workflowId: "agent-only" };
   const executing = foldPrefix(singletonRun, singletonPlan, "executing");
-  const executingState = foldKxmRunState(singletonRun, singletonPlan, executing);
-  assert.equal(executingState.schema, "kxm.run-state.v2");
+  const executingState = foldKxmdRunState(singletonRun, singletonPlan, executing);
+  assert.equal(executingState.schema, "kxmd.run-state.v2");
   assert.equal(executingState.currentStep?.assignmentId, ASG);
   assert.equal(executingState.currentStep?.attemptId, ATM);
   assert.equal(FOLD_PANEL_BOUND, 1);
@@ -2974,7 +2972,7 @@ test("U2a-1 join-all panel fold owns per-assignment results", () => {
     ...passedCancelled.terminal,
     event(run, passedCancelled.terminal.length + 1, "step.status_changed", { stepId: "only", status: "cancelled", previousStatus: "running" }),
   ];
-  assert.equal(foldKxmRunState(run, panel, mixedCancelStep).currentStep?.status, "cancelled");
+  assert.equal(foldKxmdRunState(run, panel, mixedCancelStep).currentStep?.status, "cancelled");
   illegal([
     ...passedCancelled.terminal,
     event(run, passedCancelled.terminal.length + 1, "step.status_changed", { stepId: "only", status: "passed", previousStatus: "running" }),
@@ -2988,7 +2986,7 @@ test("U2a-1 join-all panel fold owns per-assignment results", () => {
     ...conflictCancel.terminal,
     event(run, conflictCancel.terminal.length + 1, "step.status_changed", { stepId: "only", status: "cancelled", previousStatus: "running" }),
   ], panel);
-  assert.equal(foldKxmRunState(run, panel, [
+  assert.equal(foldKxmdRunState(run, panel, [
     ...conflictCancel.terminal,
     event(run, conflictCancel.terminal.length + 1, "step.status_changed", { stepId: "only", status: "failed", previousStatus: "running" }),
   ]).currentStep?.status, "failed");
@@ -3002,83 +3000,83 @@ test("U2a-1 join-all panel fold owns per-assignment results", () => {
     ...twoPassed.terminal,
     event(run, twoPassed.terminal.length + 1, "step.status_changed", { stepId: "only", status: "passed", previousStatus: "running" }),
   ], refillPlan);
-  assert.equal(foldKxmRunState(run, refillPlan, [
+  assert.equal(foldKxmdRunState(run, refillPlan, [
     ...twoPassed.terminal,
     event(run, twoPassed.terminal.length + 1, "step.status_changed", { stepId: "only", status: "cancelled", previousStatus: "running" }),
   ]).currentStep?.status, "cancelled");
 
-  const joinOnce = kxmJoinAll(panel.steps.only!, foldKxmRunState(run, panel, bothPassed.terminal).currentStep!.panel);
-  const joinTwice = kxmJoinAll(panel.steps.only!, foldKxmRunState(run, panel, bothPassed.terminal).currentStep!.panel);
+  const joinOnce = kxmdJoinAll(panel.steps.only!, foldKxmdRunState(run, panel, bothPassed.terminal).currentStep!.panel);
+  const joinTwice = kxmdJoinAll(panel.steps.only!, foldKxmdRunState(run, panel, bothPassed.terminal).currentStep!.panel);
   assert.deepEqual(joinOnce, joinTwice);
   assert.deepEqual(joinOnce, { tag: "outcome", outcome: "passed" });
-  const frozenPanel = foldKxmRunState(run, panel, bothPassed.terminal).currentStep!.panel;
+  const frozenPanel = foldKxmdRunState(run, panel, bothPassed.terminal).currentStep!.panel;
   const before = JSON.stringify(frozenPanel);
-  kxmJoinAll(panel.steps.only!, frozenPanel);
+  kxmdJoinAll(panel.steps.only!, frozenPanel);
   assert.equal(JSON.stringify(frozenPanel), before);
 });
 
 test("owner map is exact per attempt, refuses duplicates, and cancel aborts one run", async () => {
-  const storePath = join(tmpdir(), `kxm-owner-${process.pid}-${Date.now()}`);
+  const storePath = join(tmpdir(), `kxmd-owner-${process.pid}-${Date.now()}`);
   const runA = "run_01JOWNERA00000000000000000";
   const runB = "run_01JOWNERB00000000000000000";
   const first = { attemptId: "atm_01JOWNER1A0000000000000", controller: new AbortController() };
   const sibling = { attemptId: "atm_01JOWNER1B0000000000000", controller: new AbortController() };
   const other = { attemptId: "atm_01JOWNER2A0000000000000", controller: new AbortController() };
-  registerKxmAttemptController(storePath, runA, first);
-  registerKxmAttemptController(storePath, runA, sibling);
-  registerKxmAttemptController(storePath, runB, other);
-  assert.equal(kxmAttemptController(storePath, runA, first.attemptId)?.attemptId, first.attemptId);
-  assert.equal(kxmAttemptControllers(storePath, runA).length, 2);
+  registerKxmdAttemptController(storePath, runA, first);
+  registerKxmdAttemptController(storePath, runA, sibling);
+  registerKxmdAttemptController(storePath, runB, other);
+  assert.equal(kxmdAttemptController(storePath, runA, first.attemptId)?.attemptId, first.attemptId);
+  assert.equal(kxmdAttemptControllers(storePath, runA).length, 2);
   assert.throws(
-    () => registerKxmAttemptController(storePath, runA, { attemptId: first.attemptId, controller: new AbortController() }),
+    () => registerKxmdAttemptController(storePath, runA, { attemptId: first.attemptId, controller: new AbortController() }),
     /attempt_controller_duplicate/,
   );
-  unregisterKxmAttemptController(storePath, runA, first.attemptId);
-  assert.equal(kxmAttemptController(storePath, runA, first.attemptId), undefined);
-  assert.equal(kxmAttemptController(storePath, runA, sibling.attemptId)?.attemptId, sibling.attemptId);
-  assert.equal(kxmAttemptController(storePath, runB, other.attemptId)?.attemptId, other.attemptId);
-  unregisterKxmAttemptController(storePath, runA, sibling.attemptId);
-  unregisterKxmAttemptController(storePath, runB, other.attemptId);
-  assert.equal(kxmAttemptControllers(storePath, runA).length, 0);
+  unregisterKxmdAttemptController(storePath, runA, first.attemptId);
+  assert.equal(kxmdAttemptController(storePath, runA, first.attemptId), undefined);
+  assert.equal(kxmdAttemptController(storePath, runA, sibling.attemptId)?.attemptId, sibling.attemptId);
+  assert.equal(kxmdAttemptController(storePath, runB, other.attemptId)?.attemptId, other.attemptId);
+  unregisterKxmdAttemptController(storePath, runA, sibling.attemptId);
+  unregisterKxmdAttemptController(storePath, runB, other.attemptId);
+  assert.equal(kxmdAttemptControllers(storePath, runA).length, 0);
 
-  const { root, stateRoot } = engineProject("kxm-engine-owner-cancel-");
+  const { root, stateRoot } = engineProject("kxmd-engine-owner-cancel-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const hanging = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "owner-cancel" });
-      pinKxmCompiledPlan(context, bundle, hanging.run.runId);
+      const hanging = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "owner-cancel" });
+      pinKxmdCompiledPlan(context, bundle, hanging.run.runId);
       let resume: (value: { outcome: string }) => void = () => undefined;
       const deferred = new Promise<{ outcome: string }>((resolve) => {
         resume = resolve;
       });
       const extra = new AbortController();
       const survivor = new AbortController();
-      const drive = driveKxmRun(context, hanging.run.runId, createKxmSimulatedProducer(async () => deferred));
+      const drive = driveKxmdRun(context, hanging.run.runId, createKxmdSimulatedProducer(async () => deferred));
       const started = Date.now();
-      while (kxmAttemptControllers(context.eventStore.path, hanging.run.runId).length === 0) {
+      while (kxmdAttemptControllers(context.eventStore.path, hanging.run.runId).length === 0) {
         if (Date.now() - started > 2000) throw new Error("attempt controller was not registered");
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
-      registerKxmAttemptController(context.eventStore.path, hanging.run.runId, {
+      registerKxmdAttemptController(context.eventStore.path, hanging.run.runId, {
         attemptId: "atm_01JEXTRA0000000000000000",
         controller: extra,
       });
-      registerKxmAttemptController(context.eventStore.path, "run_01JSURVIVE000000000000000", {
+      registerKxmdAttemptController(context.eventStore.path, "run_01JSURVIVE000000000000000", {
         attemptId: "atm_01JSURVIVE0000000000000",
         controller: survivor,
       });
-      const pending = cancelKxmRun(context, hanging.run.runId);
+      const pending = cancelKxmdRun(context, hanging.run.runId);
       assert.equal(pending.run.status, "cancelling");
       assert.equal(extra.signal.aborted, true);
       assert.equal(survivor.signal.aborted, false);
       resume({ outcome: "passed" });
       const settled = await drive;
       assert.equal(settled.state.status, "cancelled");
-      unregisterKxmAttemptController(context.eventStore.path, hanging.run.runId, "atm_01JEXTRA0000000000000000");
-      unregisterKxmAttemptController(context.eventStore.path, "run_01JSURVIVE000000000000000", "atm_01JSURVIVE0000000000000");
+      unregisterKxmdAttemptController(context.eventStore.path, hanging.run.runId, "atm_01JEXTRA0000000000000000");
+      unregisterKxmdAttemptController(context.eventStore.path, "run_01JSURVIVE000000000000000", "atm_01JSURVIVE0000000000000");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3086,7 +3084,7 @@ test("owner map is exact per attempt, refuses duplicates, and cancel aborts one 
 });
 
 function writeDurationWorkflow(root: string, name: string, limitsBlock: string): void {
-  writeFileSync(join(root, ".kxm", "workflows", `${name}.yaml`), `schema: kxm.workflow.v1
+  writeFileSync(join(root, ".kxmd", "workflows", `${name}.yaml`), `schema: kxmd.workflow.v1
 coordinator: coordinator
 limits:
 ${limitsBlock}
@@ -3105,7 +3103,7 @@ steps:
 }
 
 function writeTwoStepDurationWorkflow(root: string, name: string, maxRunDurationMs: number): void {
-  writeFileSync(join(root, ".kxm", "workflows", `${name}.yaml`), `schema: kxm.workflow.v1
+  writeFileSync(join(root, ".kxmd", "workflows", `${name}.yaml`), `schema: kxmd.workflow.v1
 coordinator: coordinator
 limits:
   maxTransitions: 4
@@ -3133,7 +3131,7 @@ steps:
 }
 
 function delayUntilAbort(ms: number) {
-  return createKxmSimulatedProducer(async (request) => {
+  return createKxmdSimulatedProducer(async (request) => {
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => resolve(), ms);
       const onAbort = () => {
@@ -3172,7 +3170,7 @@ function writePanelWorkflow(
   const minimum = spec.minimum ?? 1;
   const outcomes = spec.outcomes ?? `      passed: { target: $terminal, terminalStatus: completed }
       failed: { target: $terminal, terminalStatus: failed }`;
-  writeFileSync(join(root, ".kxm", "workflows", `${name}.yaml`), `schema: kxm.workflow.v1
+  writeFileSync(join(root, ".kxmd", "workflows", `${name}.yaml`), `schema: kxmd.workflow.v1
 coordinator: coordinator
 steps:
   - id: only
@@ -3194,27 +3192,27 @@ ${outcomes}
 }
 
 function resetPanelSeams(): void {
-  kxmPanelDispatchSeams.afterBirth = undefined;
-  kxmPanelDispatchSeams.beforeAppendExecuting = undefined;
-  kxmPanelDispatchSeams.failAppendExecuting = undefined;
-  kxmPanelDispatchSeams.beforeInvoke = undefined;
-  kxmPanelDispatchSeams.failSettleMember = undefined;
-  kxmPanelDispatchSeams.skipDispatch = undefined;
+  kxmdPanelDispatchSeams.afterBirth = undefined;
+  kxmdPanelDispatchSeams.beforeAppendExecuting = undefined;
+  kxmdPanelDispatchSeams.failAppendExecuting = undefined;
+  kxmdPanelDispatchSeams.beforeInvoke = undefined;
+  kxmdPanelDispatchSeams.failSettleMember = undefined;
+  kxmdPanelDispatchSeams.skipDispatch = undefined;
 }
 
 test("U2a-2 panel target 2 maxParallel 2 settles both members then joins once", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-u2a2-p1-");
+  const { root, stateRoot } = engineProject("kxmd-engine-u2a2-p1-");
   try {
     writePanelWorkflow(root, "panel-two");
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "panel-two", prompt: "p1" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "panel-two", prompt: "p1" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       const seen: string[] = [];
-      const driven = await driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer((request) => {
+      const driven = await driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer((request) => {
         seen.push(request.attemptId);
-        verifyKxmAttemptCapability(context, request.capability, { runId: request.runId, attemptId: request.attemptId });
+        verifyKxmdAttemptCapability(context, request.capability, { runId: request.runId, attemptId: request.attemptId });
         return { outcome: "passed" };
       }));
       assert.equal(driven.state.status, "completed");
@@ -3223,13 +3221,13 @@ test("U2a-2 panel target 2 maxParallel 2 settles both members then joins once", 
       assert.equal(events.filter((event) => event.eventType === "assignment.created").length, 2);
       assert.equal(events.filter((event) => event.eventType === "step.outcome_recorded").length, 1);
       assert.equal(events.filter((event) => event.eventType === "step.transitioned").length, 1);
-      assert.equal(kxmAttemptControllers(context.eventStore.path, accepted.run.runId).length, 0);
+      assert.equal(kxmdAttemptControllers(context.eventStore.path, accepted.run.runId).length, 0);
       const caps = events.filter((event) => event.eventType === "attempt.created").map((event) => String(event.payload.attemptId));
       for (const attemptId of caps) {
         assert.equal(context.eventStore.capabilityByAttempt(attemptId)?.state, "settled");
       }
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3237,15 +3235,15 @@ test("U2a-2 panel target 2 maxParallel 2 settles both members then joins once", 
 });
 
 test("U2a-2 maxParallel 1 births second member only after first settlement commit", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-u2a2-p2-");
+  const { root, stateRoot } = engineProject("kxmd-engine-u2a2-p2-");
   try {
     writePanelWorkflow(root, "panel-serial", { maximum: 2, maxParallel: 1 });
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "panel-serial", prompt: "p2" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      const driven = await driveKxmRun(context, accepted.run.runId, outcomes(["passed", "passed"]));
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "panel-serial", prompt: "p2" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      const driven = await driveKxmdRun(context, accepted.run.runId, outcomes(["passed", "passed"]));
       assert.equal(driven.state.status, "completed");
       const events = context.eventStore.events(accepted.run.runId, 0, 10_000);
       const created = events.filter((event) => event.eventType === "assignment.created");
@@ -3254,7 +3252,7 @@ test("U2a-2 maxParallel 1 births second member only after first settlement commi
       assert.equal(terminals.length, 2);
       assert.ok(terminals[0]!.sequence < created[1]!.sequence);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3262,19 +3260,19 @@ test("U2a-2 maxParallel 1 births second member only after first settlement commi
 });
 
 test("U2a-2 target 2 within maximum 3 births exactly target members", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-u2a2-p3-");
+  const { root, stateRoot } = engineProject("kxmd-engine-u2a2-p3-");
   try {
     writePanelWorkflow(root, "panel-target", { target: 2, maximum: 3, maxParallel: 2 });
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "panel-target", prompt: "p3" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      const driven = await driveKxmRun(context, accepted.run.runId, outcomes(["passed", "passed"]));
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "panel-target", prompt: "p3" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      const driven = await driveKxmdRun(context, accepted.run.runId, outcomes(["passed", "passed"]));
       assert.equal(driven.state.status, "completed");
       assert.equal(context.eventStore.events(accepted.run.runId, 0, 10_000).filter((event) => event.eventType === "assignment.created").length, 2);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3282,18 +3280,18 @@ test("U2a-2 target 2 within maximum 3 births exactly target members", async () =
 });
 
 test("U2a-2 custom-done panel reaches compiled cancelled terminal with step failed", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-u2a2-p4-");
+  const { root, stateRoot } = engineProject("kxmd-engine-u2a2-p4-");
   try {
     writePanelWorkflow(root, "panel-custom", {
       outcomes: `      passed: { target: $terminal, terminalStatus: completed }
       custom-done: { target: $terminal, terminalStatus: cancelled }`,
     });
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "panel-custom", prompt: "p4" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      const driven = await driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer(() => ({ outcome: "custom-done" })));
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "panel-custom", prompt: "p4" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      const driven = await driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer(() => ({ outcome: "custom-done" })));
       assert.equal(driven.state.status, "cancelled");
       const events = context.eventStore.events(accepted.run.runId, 0, 10_000);
       assert.equal(events.find((event) => event.eventType === "step.outcome_recorded")?.payload.outcome, "custom-done");
@@ -3303,7 +3301,7 @@ test("U2a-2 custom-done panel reaches compiled cancelled terminal with step fail
       );
       assert.equal(terminalStep?.payload.status, "failed");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3311,22 +3309,22 @@ test("U2a-2 custom-done panel reaches compiled cancelled terminal with step fail
 });
 
 test("U2a-2 member outcome conflict joins failed after both members settle", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-u2a2-p5-");
+  const { root, stateRoot } = engineProject("kxmd-engine-u2a2-p5-");
   try {
     writePanelWorkflow(root, "panel-conflict");
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "panel-conflict", prompt: "p5" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      const driven = await driveKxmRun(context, accepted.run.runId, outcomes(["passed", "failed"]));
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "panel-conflict", prompt: "p5" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      const driven = await driveKxmdRun(context, accepted.run.runId, outcomes(["passed", "failed"]));
       assert.equal(driven.state.status, "failed");
       assert.equal(driven.state.terminalReason, "join_conflict");
       const events = context.eventStore.events(accepted.run.runId, 0, 10_000);
       assert.equal(events.filter((event) => event.eventType === "assignment.terminal").length, 2);
       assert.equal(events.filter((event) => event.eventType === "step.outcome_recorded").length, 0);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3334,21 +3332,21 @@ test("U2a-2 member outcome conflict joins failed after both members settle", asy
 });
 
 test("U2a-2 producer_rejected member joins rejected only after sibling drains", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-u2a2-p6-");
+  const { root, stateRoot } = engineProject("kxmd-engine-u2a2-p6-");
   try {
     writePanelWorkflow(root, "panel-reject");
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "panel-reject", prompt: "p6" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "panel-reject", prompt: "p6" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let releaseSibling: (value: { outcome: string }) => void = () => undefined;
       const sibling = new Promise<{ outcome: string }>((resolve) => {
         releaseSibling = resolve;
       });
       let first = true;
       let rejectedFirst = false;
-      const drivenP = driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer(async () => {
+      const drivenP = driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer(async () => {
         if (first) {
           first = false;
           rejectedFirst = true;
@@ -3363,7 +3361,7 @@ test("U2a-2 producer_rejected member joins rejected only after sibling drains", 
       assert.equal(driven.state.status, "failed");
       assert.equal(driven.state.terminalReason, "outcome_unknown");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3371,22 +3369,22 @@ test("U2a-2 producer_rejected member joins rejected only after sibling drains", 
 });
 
 test("U2a-2 cancel from another handle drains issued members and never births the unissued third", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-u2a2-p7-");
+  const { root, stateRoot } = engineProject("kxmd-engine-u2a2-p7-");
   const otherRoot = { root, stateRoot };
   try {
     writePanelWorkflow(root, "panel-cancel", { target: 3, maximum: 3, maxParallel: 2 });
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
-    const other = openKxmRuntimeContext(otherRoot.root, { stateRoot: otherRoot.stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const other = openKxmdRuntimeContext(otherRoot.root, { stateRoot: otherRoot.stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "panel-cancel", prompt: "p7" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "panel-cancel", prompt: "p7" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let started = 0;
       let bothStarted: () => void = () => undefined;
       const ready = new Promise<void>((resolve) => {
         bothStarted = resolve;
       });
-      const drive = driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer(async (request) => {
+      const drive = driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer(async (request) => {
         started += 1;
         if (started === 2) bothStarted();
         await new Promise((_, reject) => {
@@ -3396,7 +3394,7 @@ test("U2a-2 cancel from another handle drains issued members and never births th
         return { outcome: "passed" };
       }));
       await ready;
-      const cancel = cancelKxmRun(other, accepted.run.runId);
+      const cancel = cancelKxmdRun(other, accepted.run.runId);
       assert.equal(cancel.run.status, "cancelling");
       const done = await drive;
       assert.equal(done.state.status, "cancelled");
@@ -3407,8 +3405,8 @@ test("U2a-2 cancel from another handle drains issued members and never births th
       assert.ok(cancellingAt);
       assert.equal(created.every((event) => event.sequence < cancellingAt), true);
     } finally {
-      closeKxmRuntimeContext(other);
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(other);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3416,20 +3414,20 @@ test("U2a-2 cancel from another handle drains issued members and never births th
 });
 
 test("U2a-2 cancel with one passed member and one executing ends cancelled not failed", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-u2a2-p8-");
+  const { root, stateRoot } = engineProject("kxmd-engine-u2a2-p8-");
   try {
     writePanelWorkflow(root, "panel-mixed-cancel", { maxParallel: 1, maximum: 2 });
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "panel-mixed-cancel", prompt: "p8" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "panel-mixed-cancel", prompt: "p8" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let second = false;
       let secondStarted: (request: { signal: AbortSignal }) => void = () => undefined;
       const ready = new Promise<{ signal: AbortSignal }>((resolve) => {
         secondStarted = resolve;
       });
-      const drive = driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer(async (request) => {
+      const drive = driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer(async (request) => {
         if (!second) {
           second = true;
           return { outcome: "passed" };
@@ -3443,13 +3441,13 @@ test("U2a-2 cancel with one passed member and one executing ends cancelled not f
       }));
       const hanging = await ready;
       assert.equal(hanging.signal.aborted, false);
-      const cancel = cancelKxmRun(context, accepted.run.runId);
+      const cancel = cancelKxmdRun(context, accepted.run.runId);
       assert.equal(cancel.run.status, "cancelling");
       const done = await drive;
       assert.equal(done.state.status, "cancelled");
       assert.notEqual(done.state.status, "failed");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3457,29 +3455,29 @@ test("U2a-2 cancel with one passed member and one executing ends cancelled not f
 });
 
 test("U2a-2 capability verify accepts each executing member and rejects a settled sibling", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-u2a2-p9-");
+  const { root, stateRoot } = engineProject("kxmd-engine-u2a2-p9-");
   try {
     writePanelWorkflow(root, "panel-cap", { maxParallel: 1, maximum: 2 });
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "panel-cap", prompt: "p9" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "panel-cap", prompt: "p9" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       const secrets: Array<{ secret: string; attemptId: string; assignmentId: string }> = [];
-      const driven = await driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer((request) => {
+      const driven = await driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer((request) => {
         secrets.push({ secret: request.capability, attemptId: request.attemptId, assignmentId: request.assignmentId });
-        verifyKxmAttemptCapability(context, request.capability, { runId: request.runId, attemptId: request.attemptId });
+        verifyKxmdAttemptCapability(context, request.capability, { runId: request.runId, attemptId: request.attemptId });
         if (secrets.length === 2) {
           assert.throws(
-            () => verifyKxmAttemptCapability(context, secrets[0]!.secret, { runId: request.runId, attemptId: secrets[0]!.attemptId }),
+            () => verifyKxmdAttemptCapability(context, secrets[0]!.secret, { runId: request.runId, attemptId: secrets[0]!.attemptId }),
             /capability_rejected/,
           );
           assert.throws(
-            () => verifyKxmAttemptCapability(context, request.capability, { runId: request.runId, attemptId: secrets[0]!.attemptId }),
+            () => verifyKxmdAttemptCapability(context, request.capability, { runId: request.runId, attemptId: secrets[0]!.attemptId }),
             /capability_rejected/,
           );
           assert.throws(
-            () => verifyKxmAttemptCapability(context, request.capability, { runId: "run_01JWRONG00000000000000000", attemptId: request.attemptId }),
+            () => verifyKxmdAttemptCapability(context, request.capability, { runId: "run_01JWRONG00000000000000000", attemptId: request.attemptId }),
             /capability_rejected/,
           );
         }
@@ -3488,11 +3486,11 @@ test("U2a-2 capability verify accepts each executing member and rejects a settle
       assert.equal(driven.state.status, "completed");
       assert.equal(secrets.length, 2);
       assert.throws(
-        () => verifyKxmAttemptCapability(context, secrets[1]!.secret, { runId: accepted.run.runId, attemptId: secrets[1]!.attemptId }),
+        () => verifyKxmdAttemptCapability(context, secrets[1]!.secret, { runId: accepted.run.runId, attemptId: secrets[1]!.attemptId }),
         /capability_rejected/,
       );
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3500,19 +3498,19 @@ test("U2a-2 capability verify accepts each executing member and rejects a settle
 });
 
 test("U2a-2 moa join-all step dispatches like agent", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-u2a2-p10-");
+  const { root, stateRoot } = engineProject("kxmd-engine-u2a2-p10-");
   try {
     writePanelWorkflow(root, "panel-moa", { kind: "moa" });
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "panel-moa", prompt: "p10" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      const driven = await driveKxmRun(context, accepted.run.runId, outcomes(["passed", "passed"]));
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "panel-moa", prompt: "p10" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      const driven = await driveKxmdRun(context, accepted.run.runId, outcomes(["passed", "passed"]));
       assert.equal(driven.state.status, "completed");
       assert.equal(context.eventStore.events(accepted.run.runId, 0, 10_000).filter((event) => event.eventType === "assignment.created").length, 2);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3520,14 +3518,14 @@ test("U2a-2 moa join-all step dispatches like agent", async () => {
 });
 
 test("U2a-2 engine hands off cancelRemaining, minimumPassed, maxAttemptsPerAssignment 3 as step_unsupported", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-u2a2-n8-");
+  const { root, stateRoot } = engineProject("kxmd-engine-u2a2-n8-");
   try {
     const cases = [
       { name: "panel-minpass", extraJoin: "minimumPassed: 1", field: "join.minimumPassed" },
       { name: "panel-cancel-rem", extraJoin: "cancelRemaining: true", field: "join.cancelRemaining" },
       { name: "panel-retry", extraAssignments: "maxAttemptsPerAssignment: 3", field: "assignments.maxAttemptsPerAssignment" },
     ];
-    const bundleBase = loadKxmProject(root);
+    const bundleBase = loadKxmdProject(root);
     void bundleBase;
     for (const item of cases) {
       writePanelWorkflow(root, item.name, {
@@ -3537,18 +3535,18 @@ test("U2a-2 engine hands off cancelRemaining, minimumPassed, maxAttemptsPerAssig
         maxParallel: 1,
         allowedAgents: "allowedAgents: [implementer]",
       });
-      const bundle = loadKxmProject(root);
-      const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+      const bundle = loadKxmdProject(root);
+      const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
       try {
-        const accepted = acceptKxmRun(context, bundle, { workflowId: item.name, prompt: item.name });
-        pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-        startKxmRun(context, accepted.run.runId);
-        const blocked = await stepKxmRun(context, accepted.run.runId, outcomes(["passed"]));
+        const accepted = acceptKxmdRun(context, bundle, { workflowId: item.name, prompt: item.name });
+        pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+        startKxmdRun(context, accepted.run.runId);
+        const blocked = await stepKxmdRun(context, accepted.run.runId, outcomes(["passed"]));
         assert.equal(blocked.handoff?.reason, "step_unsupported");
         assert.equal(blocked.handoff?.field, item.field);
         assert.equal(blocked.state.status, "running");
       } finally {
-        closeKxmRuntimeContext(context);
+        closeKxmdRuntimeContext(context);
       }
     }
   } finally {
@@ -3557,21 +3555,21 @@ test("U2a-2 engine hands off cancelRemaining, minimumPassed, maxAttemptsPerAssig
 });
 
 test("U2a-2 appendExecuting failure with active sibling drains and does not mint executing_unrecorded", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-u2a2-n9-");
+  const { root, stateRoot } = engineProject("kxmd-engine-u2a2-n9-");
   try {
     writePanelWorkflow(root, "panel-append-fail");
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     resetPanelSeams();
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "panel-append-fail", prompt: "n9" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "panel-append-fail", prompt: "n9" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let born = 0;
-      kxmPanelDispatchSeams.afterBirth = () => {
+      kxmdPanelDispatchSeams.afterBirth = () => {
         born += 1;
       };
-      kxmPanelDispatchSeams.failAppendExecuting = () => born >= 2;
-      const driven = await driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer(async (request) => {
+      kxmdPanelDispatchSeams.failAppendExecuting = () => born >= 2;
+      const driven = await driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer(async (request) => {
         await new Promise((_, reject) => {
           if (request.signal.aborted) reject(new Error("aborted"));
           request.signal.addEventListener("abort", () => reject(new Error("aborted")));
@@ -3583,14 +3581,14 @@ test("U2a-2 appendExecuting failure with active sibling drains and does not mint
       assert.notEqual(driven.state.status, "completed");
       const events = context.eventStore.events(accepted.run.runId, 0, 10_000);
       assert.equal(events.some((event) => event.payload.reason === "executing_unrecorded"), false);
-      assert.equal(kxmAttemptControllers(context.eventStore.path, accepted.run.runId).length, 0);
+      assert.equal(kxmdAttemptControllers(context.eventStore.path, accepted.run.runId).length, 0);
       const starting = driven.state.currentStep?.panel.order
         .map((id) => driven.state.currentStep?.panel.assignments[id])
         .some((assignment) => Object.values(assignment?.attempts ?? {}).some((attempt) => attempt.status === "starting"));
       assert.equal(starting, true);
     } finally {
       resetPanelSeams();
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3599,31 +3597,31 @@ test("U2a-2 appendExecuting failure with active sibling drains and does not mint
 
 for (const cancelling of [false, true]) {
 test(`unobserved producer termination retains its capability and drains siblings (cancel=${cancelling})`, async () => {
-  const { root, stateRoot } = engineProject("kxm-unobserved-exit-");
+  const { root, stateRoot } = engineProject("kxmd-unobserved-exit-");
   try {
     writePanelWorkflow(root, "unobserved-exit");
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "unobserved-exit", prompt: "termination witness" });
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "unobserved-exit", prompt: "termination witness" });
       const runId = accepted.run.runId;
-      pinKxmCompiledPlan(context, bundle, runId);
+      pinKxmdCompiledPlan(context, bundle, runId);
       const seen: string[] = [];
       let bothReady!: () => void;
       const ready = new Promise<void>((resolve) => { bothReady = resolve; });
-      const producer = createKxmSimulatedProducer(async (request) => {
+      const producer = createKxmdSimulatedProducer(async (request) => {
         const index = seen.length;
         seen.push(request.attemptId);
         if (seen.length === 2) bothReady();
         await ready;
         if (index === 0) {
-          if (cancelling) cancelKxmRun(context, runId);
+          if (cancelling) cancelKxmdRun(context, runId);
           return { outcome: "failed", effectUncertain: true };
         }
         await new Promise((resolve) => setTimeout(resolve, 10));
         return { outcome: "passed" };
       });
-      const driven = await driveKxmRun(context, runId, producer);
+      const driven = await driveKxmdRun(context, runId, producer);
       assert.equal(driven.handoff?.reason, "attempt_unreconciled");
       assert.equal(driven.state.status, cancelling ? "cancelling" : "running");
       assert.equal(context.eventStore.capabilityByAttempt(seen[0]!)?.state, cancelling ? "revoked" : "issued");
@@ -3633,37 +3631,37 @@ test(`unobserved producer termination retains its capability and drains siblings
       assert.equal(terminals.length, 1);
       assert.equal(terminals[0]!.payload.outcome, cancelling ? "cancelled" : "passed");
       assert.equal(events.filter((event) => event.eventType === "step.outcome_recorded").length, 0);
-      await driveKxmRun(context, runId, producer);
+      await driveKxmdRun(context, runId, producer);
       assert.equal(seen.length, 2, "uncertain work must not be replayed");
-      assert.equal(kxmAttemptControllers(context.eventStore.path, runId).length, 0);
-    } finally { closeKxmRuntimeContext(context); }
+      assert.equal(kxmdAttemptControllers(context.eventStore.path, runId).length, 0);
+    } finally { closeKxmdRuntimeContext(context); }
   } finally { removeTempDir(root, stateRoot); }
 });
 }
 
 test("U2a-2 settlement write failure with active sibling retains uncertainty", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-u2a2-settle-fail-");
+  const { root, stateRoot } = engineProject("kxmd-engine-u2a2-settle-fail-");
   try {
     writePanelWorkflow(root, "panel-settle-fail");
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     resetPanelSeams();
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "panel-settle-fail", prompt: "settle-fail" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "panel-settle-fail", prompt: "settle-fail" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let settles = 0;
-      kxmPanelDispatchSeams.failSettleMember = () => {
+      kxmdPanelDispatchSeams.failSettleMember = () => {
         settles += 1;
         return settles === 1;
       };
-      const driven = await driveKxmRun(context, accepted.run.runId, outcomes(["passed", "passed"]));
+      const driven = await driveKxmdRun(context, accepted.run.runId, outcomes(["passed", "passed"]));
       assert.equal(driven.handoff?.reason, "attempt_unreconciled");
       assert.notEqual(driven.state.status, "completed");
       assert.notEqual(driven.state.status, "failed");
-      assert.equal(kxmAttemptControllers(context.eventStore.path, accepted.run.runId).length, 0);
+      assert.equal(kxmdAttemptControllers(context.eventStore.path, accepted.run.runId).length, 0);
     } finally {
       resetPanelSeams();
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3671,21 +3669,21 @@ test("U2a-2 settlement write failure with active sibling retains uncertainty", a
 });
 
 test("U2a-2 prepareDispatch reports attempt_unreconciled for any executing panel member", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-u2a2-n10-");
+  const { root, stateRoot } = engineProject("kxmd-engine-u2a2-n10-");
   try {
     writePanelWorkflow(root, "panel-unrec");
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     resetPanelSeams();
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "panel-unrec", prompt: "n10" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "panel-unrec", prompt: "n10" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let born = 0;
-      kxmPanelDispatchSeams.afterBirth = () => {
+      kxmdPanelDispatchSeams.afterBirth = () => {
         born += 1;
       };
-      kxmPanelDispatchSeams.failAppendExecuting = () => born >= 2;
-      const first = await driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer(async (request) => {
+      kxmdPanelDispatchSeams.failAppendExecuting = () => born >= 2;
+      const first = await driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer(async (request) => {
         await new Promise((_, reject) => {
           if (request.signal.aborted) reject(new Error("aborted"));
           request.signal.addEventListener("abort", () => reject(new Error("aborted")));
@@ -3693,13 +3691,13 @@ test("U2a-2 prepareDispatch reports attempt_unreconciled for any executing panel
         return { outcome: "passed" };
       }));
       assert.equal(first.handoff?.reason, "attempt_unreconciled");
-      const again = await stepKxmRun(context, accepted.run.runId, outcomes(["passed"]));
+      const again = await stepKxmdRun(context, accepted.run.runId, outcomes(["passed"]));
       assert.equal(again.handoff?.reason, "attempt_unreconciled");
       assert.ok(again.handoff?.attemptId);
       assert.equal(again.state.status === "completed" || again.state.status === "failed", false);
     } finally {
       resetPanelSeams();
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3707,20 +3705,20 @@ test("U2a-2 prepareDispatch reports attempt_unreconciled for any executing panel
 });
 
 test("U2a-2 cancelled between executing record and invoke must not call producer", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-u2a2-cancel-invoke-");
+  const { root, stateRoot } = engineProject("kxmd-engine-u2a2-cancel-invoke-");
   try {
     writePanelWorkflow(root, "panel-cancel-invoke", { maximum: 2, target: 2, maxParallel: 1 });
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     resetPanelSeams();
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "panel-cancel-invoke", prompt: "cancel-invoke" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "panel-cancel-invoke", prompt: "cancel-invoke" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let calls = 0;
-      kxmPanelDispatchSeams.beforeInvoke = () => {
-        cancelKxmRun(context, accepted.run.runId);
+      kxmdPanelDispatchSeams.beforeInvoke = () => {
+        cancelKxmdRun(context, accepted.run.runId);
       };
-      const driven = await driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer(() => {
+      const driven = await driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer(() => {
         calls += 1;
         return { outcome: "passed" };
       }));
@@ -3728,7 +3726,7 @@ test("U2a-2 cancelled between executing record and invoke must not call producer
       assert.equal(driven.handoff?.reason, "attempt_unreconciled");
     } finally {
       resetPanelSeams();
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3736,18 +3734,18 @@ test("U2a-2 cancelled between executing record and invoke must not call producer
 });
 
 test("U2a-2 birth exception must drain active sibling before releasing owner", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-u2a2-birth-exception-");
+  const { root, stateRoot } = engineProject("kxmd-engine-u2a2-birth-exception-");
   let release = (): void => undefined;
   try {
     writePanelWorkflow(root, "panel-birth-error", { maximum: 2, target: 2, maxParallel: 2 });
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     resetPanelSeams();
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "panel-birth-error", prompt: "birth-error" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "panel-birth-error", prompt: "birth-error" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let born = 0;
-      kxmPanelDispatchSeams.afterBirth = () => {
+      kxmdPanelDispatchSeams.afterBirth = () => {
         born += 1;
         if (born === 2) throw new Error("root second birth failure");
       };
@@ -3756,7 +3754,7 @@ test("U2a-2 birth exception must drain active sibling before releasing owner", a
       const deferred = new Promise<void>((resolve) => {
         release = resolve;
       });
-      const pending = driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer(async () => {
+      const pending = driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer(async () => {
         await deferred;
         callbackFinished = true;
         return { outcome: "passed" };
@@ -3772,7 +3770,7 @@ test("U2a-2 birth exception must drain active sibling before releasing owner", a
       const early = {
         finished,
         callbackFinished,
-        owners: kxmAttemptControllers(context.eventStore.path, accepted.run.runId).length,
+        owners: kxmdAttemptControllers(context.eventStore.path, accepted.run.runId).length,
       };
       release();
       await pending;
@@ -3781,7 +3779,7 @@ test("U2a-2 birth exception must drain active sibling before releasing owner", a
     } finally {
       release();
       resetPanelSeams();
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3789,22 +3787,22 @@ test("U2a-2 birth exception must drain active sibling before releasing owner", a
 });
 
 test("U2a-2 cleanup must match pending result by attempt after earlier settlement", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-u2a2-pending-identity-");
+  const { root, stateRoot } = engineProject("kxmd-engine-u2a2-pending-identity-");
   try {
     writePanelWorkflow(root, "panel-pending-identity", { maximum: 3, target: 3, maxParallel: 2 });
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     resetPanelSeams();
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "panel-pending-identity", prompt: "pending-identity" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "panel-pending-identity", prompt: "pending-identity" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let born = 0;
-      kxmPanelDispatchSeams.afterBirth = () => {
+      kxmdPanelDispatchSeams.afterBirth = () => {
         born += 1;
         if (born === 3) throw new Error("root third birth failure");
       };
       let calls = 0;
-      const done = await driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer(async (request) => {
+      const done = await driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer(async (request) => {
         calls += 1;
         if (calls === 1) return { outcome: "passed" };
         await new Promise<void>((_, reject) => {
@@ -3823,7 +3821,7 @@ test("U2a-2 cleanup must match pending result by attempt after earlier settlemen
       assert.equal(attempts.every((attempt) => attempt.status === "terminal"), true, "every drained invoked sibling must be truthfully settled by its own identity");
     } finally {
       resetPanelSeams();
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3831,16 +3829,16 @@ test("U2a-2 cleanup must match pending result by attempt after earlier settlemen
 });
 
 test("U2a-2 capability hash replacement before invoke must reject dispatch", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-u2a2-capability-hash-");
+  const { root, stateRoot } = engineProject("kxmd-engine-u2a2-capability-hash-");
   try {
     writePanelWorkflow(root, "panel-capability-hash", { maximum: 2, target: 2, maxParallel: 1 });
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     resetPanelSeams();
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "panel-capability-hash", prompt: "capability-hash" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      kxmPanelDispatchSeams.beforeInvoke = (member) => {
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "panel-capability-hash", prompt: "capability-hash" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      kxmdPanelDispatchSeams.beforeInvoke = (member) => {
         const db = new DatabaseSync(context.eventStore.path);
         try {
           db.prepare("UPDATE attempt_capabilities SET capability_hash = ? WHERE attempt_id = ?").run("a".repeat(64), member.attemptId);
@@ -3849,7 +3847,7 @@ test("U2a-2 capability hash replacement before invoke must reject dispatch", asy
         }
       };
       let calls = 0;
-      const done = await driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer(() => {
+      const done = await driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer(() => {
         calls += 1;
         return { outcome: "passed" };
       }));
@@ -3857,7 +3855,7 @@ test("U2a-2 capability hash replacement before invoke must reject dispatch", asy
       assert.equal(done.handoff?.reason, "attempt_unreconciled");
     } finally {
       resetPanelSeams();
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3865,34 +3863,34 @@ test("U2a-2 capability hash replacement before invoke must reject dispatch", asy
 });
 
 test("stale v1 run_state fails closed on read, drive, and cancel without rewrite", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-v1-proj-");
+  const { root, stateRoot } = engineProject("kxmd-engine-v1-proj-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "v1-proj" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      const driven = await driveKxmRun(context, accepted.run.runId, outcomes(["passed"]));
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "v1-proj" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      const driven = await driveKxmdRun(context, accepted.run.runId, outcomes(["passed"]));
       assert.equal(driven.state.status, "completed");
-      assert.equal(driven.state.schema, "kxm.run-state.v2");
+      assert.equal(driven.state.schema, "kxmd.run-state.v2");
       const stored = context.eventStore.runState(accepted.run.runId)!;
-      const v1 = stored.state.replaceAll("kxm.run-state.v2", "kxm.run-state.v1");
+      const v1 = stored.state.replaceAll("kxmd.run-state.v2", "kxmd.run-state.v1");
       assert.notEqual(v1, stored.state);
       const db = new DatabaseSync(context.eventStore.path);
       db.prepare("UPDATE run_state SET state = ? WHERE run_id = ?").run(v1, accepted.run.runId);
       db.close();
       assert.equal(context.eventStore.runState(accepted.run.runId)!.state, v1);
       const run = context.eventStore.run(accepted.run.runId)!;
-      assert.throws(() => readKxmRunStatus(context, run), /run_projection_divergent/);
+      assert.throws(() => readKxmdRunStatus(context, run), /run_projection_divergent/);
       assert.equal(context.eventStore.runState(accepted.run.runId)!.state, v1);
-      await assert.rejects(() => driveKxmRun(context, accepted.run.runId, outcomes(["passed"])), /run_projection_divergent/);
+      await assert.rejects(() => driveKxmdRun(context, accepted.run.runId, outcomes(["passed"])), /run_projection_divergent/);
       assert.equal(context.eventStore.runState(accepted.run.runId)!.state, v1);
-      assert.throws(() => cancelKxmRun(context, accepted.run.runId), /run_projection_divergent/);
+      assert.throws(() => cancelKxmdRun(context, accepted.run.runId), /run_projection_divergent/);
       assert.equal(context.eventStore.runState(accepted.run.runId)!.state, v1);
-      assert.throws(() => rebuildKxmRunProjection(context, accepted.run.runId), /run_projection_divergent/);
+      assert.throws(() => rebuildKxmdRunProjection(context, accepted.run.runId), /run_projection_divergent/);
       assert.equal(context.eventStore.runState(accepted.run.runId)!.state, v1);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3900,24 +3898,24 @@ test("stale v1 run_state fails closed on read, drive, and cancel without rewrite
 });
 
 test("objective propagation: producer context packet receives accepted run prompt with sha256 integrity check", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-prompt-prop-");
+  const { root, stateRoot } = engineProject("kxmd-engine-prompt-prop-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
       const prompt = "Implement cryptographic hash integrity for objective propagation";
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let capturedObjective: string | undefined;
-      const producer = createKxmSimulatedProducer(async (request) => {
+      const producer = createKxmdSimulatedProducer(async (request) => {
         capturedObjective = request.contextPacket?.task.objective;
         return { outcome: "passed" };
       });
-      const driven = await driveKxmRun(context, accepted.run.runId, producer);
+      const driven = await driveKxmdRun(context, accepted.run.runId, producer);
       assert.equal(driven.state.status, "completed");
       assert.equal(capturedObjective, prompt);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3925,24 +3923,24 @@ test("objective propagation: producer context packet receives accepted run promp
 });
 
 test("objective propagation: birth fails closed if stored prompt is tampered or missing", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-prompt-tamper-");
+  const { root, stateRoot } = engineProject("kxmd-engine-prompt-tamper-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
       const prompt = "Original prompt";
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
 
       context.eventStore.putRunPrompt(accepted.run.runId, "Tampered prompt");
 
-      const producer = createKxmSimulatedProducer(async () => ({ outcome: "passed" }));
+      const producer = createKxmdSimulatedProducer(async () => ({ outcome: "passed" }));
       await assert.rejects(
-        () => driveKxmRun(context, accepted.run.runId, producer),
+        () => driveKxmdRun(context, accepted.run.runId, producer),
         /run_prompt_mismatch/,
       );
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -3956,7 +3954,7 @@ test("dispatch context: agents receive only committed, pinned memory and verifie
     assert.equal(commit.status, 0, commit.stderr);
   };
   const writeMemory = (root: string, id: string, scope: "project" | "operator", summary: string): void => {
-    const dir = join(root, ".kxm", "memory");
+    const dir = join(root, ".kxmd", "memory");
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, `${id}.md`), formatMemoryRecord({
       schema: MEMORY_SCHEMA,
@@ -3972,7 +3970,7 @@ test("dispatch context: agents receive only committed, pinned memory and verifie
     }));
   };
   const promoteSkill = (root: string): string => {
-    const lifecycle = new SkillLifecycle(join(root, ".kxm", "skills"));
+    const lifecycle = new SkillLifecycle(join(root, ".kxmd", "skills"));
     const candidate = lifecycle.create({
       name: "witness-runner",
       content: "Run the witness script and attach its exit code.",
@@ -3992,35 +3990,35 @@ test("dispatch context: agents receive only committed, pinned memory and verifie
     prompt: string,
     setup?: (root: string) => void,
     afterPin?: (root: string) => void,
-  ): Promise<{ request: KxmProducerRequest; logs: Array<Record<string, unknown>> }> => {
+  ): Promise<{ request: KxmdProducerRequest; logs: Array<Record<string, unknown>> }> => {
     const { root, stateRoot } = engineProject(prefix, ["one-step.yaml"]);
     try {
       setup?.(root);
-      const bundle = loadKxmProject(root);
+      const bundle = loadKxmdProject(root);
       const logs: Array<Record<string, unknown>> = [];
-      const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME, logger: (entry) => { logs.push(entry); } });
+      const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME, logger: (entry) => { logs.push(entry); } });
       try {
-        const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt });
-        pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+        const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt });
+        pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
         afterPin?.(root);
-        const requests: KxmProducerRequest[] = [];
-        const producer = createKxmSimulatedProducer(async (request) => {
+        const requests: KxmdProducerRequest[] = [];
+        const producer = createKxmdSimulatedProducer(async (request) => {
           requests.push(request);
           return { outcome: "passed" };
         });
-        const driven = await driveKxmRun(context, accepted.run.runId, producer);
+        const driven = await driveKxmdRun(context, accepted.run.runId, producer);
         assert.equal(driven.state.status, "completed", `${prefix}: the step still completes`);
         assert.equal(requests.length, 1);
         return { request: requests[0]!, logs };
       } finally {
-        closeKxmRuntimeContext(context);
+        closeKxmdRuntimeContext(context);
       }
     } finally {
       removeTempDir(root, stateRoot);
     }
   };
   const assembled = (logs: Array<Record<string, unknown>>) => logs.filter((entry) => entry.event === "dispatch_context_assembled");
-  const assertWithheld = (label: string, request: KxmProducerRequest, gap: string): void => {
+  const assertWithheld = (label: string, request: KxmdProducerRequest, gap: string): void => {
     const packet = request.contextPacket!;
     assert.ok(packet.budget.unresolvedGaps.includes(gap), `${label}: ${JSON.stringify(packet.budget.unresolvedGaps)}`);
     for (const [section, items] of Object.entries(packet.environment)) {
@@ -4031,7 +4029,7 @@ test("dispatch context: agents receive only committed, pinned memory and verifie
   };
 
   // Case 0: no memory and no promoted skill: no git, no hashing, today's packet.
-  const none = await drive("kxm-engine-dctx-none-", "Apply the fixed witness policy");
+  const none = await drive("kxmd-engine-dctx-none-", "Apply the fixed witness policy");
   assert.equal(none.request.contextPacket!.budget.unresolvedGaps.some((gap) => gap.startsWith("dispatch_context_")), false);
   assert.equal(none.request.prompt?.includes("## 5."), false);
   assert.equal(assembled(none.logs).length, 0, "the presence probe short-circuits before any git or hashing work");
@@ -4046,7 +4044,7 @@ test("dispatch context: agents receive only committed, pinned memory and verifie
     "Branch names carry the ticket number",
   ];
   let skillId = "";
-  const positive = await drive("kxm-engine-dctx-positive-", "Apply the fixed witness policy", (root) => {
+  const positive = await drive("kxmd-engine-dctx-positive-", "Apply the fixed witness policy", (root) => {
     writeMemory(root, "testing-policy", "project", summary);
     unrelated.forEach((text, index) => writeMemory(root, `extra-${index + 1}`, "project", text));
     writeMemory(root, "shared-style", "operator", "Prefer small focused commits");
@@ -4075,16 +4073,16 @@ test("dispatch context: agents receive only committed, pinned memory and verifie
   assert.equal(contextRoleForAgent("coordinator"), "coordinator");
 
   // Case A: committed memory that does not parse.
-  const malformed = await drive("kxm-engine-dctx-malformed-", "Apply the fixed witness policy", (root) => {
-    mkdirSync(join(root, ".kxm", "memory"), { recursive: true });
-    writeFileSync(join(root, ".kxm", "memory", "guidelines.md"), "# Guidelines\nAlways verify before commit.\n");
+  const malformed = await drive("kxmd-engine-dctx-malformed-", "Apply the fixed witness policy", (root) => {
+    mkdirSync(join(root, ".kxmd", "memory"), { recursive: true });
+    writeFileSync(join(root, ".kxmd", "memory", "guidelines.md"), "# Guidelines\nAlways verify before commit.\n");
     commitAll(root, "malformed memory");
   });
   assertWithheld("malformed", malformed.request, "dispatch_context_memory_unreadable");
 
   // Case B: memory edited and committed after the pin.
   const edited = "Edited after the pin: skip the witness";
-  const drift = await drive("kxm-engine-dctx-drift-", "Apply the fixed witness policy", (root) => {
+  const drift = await drive("kxmd-engine-dctx-drift-", "Apply the fixed witness policy", (root) => {
     writeMemory(root, "testing-policy", "project", summary);
     commitAll(root, "memory");
   }, (root) => {
@@ -4095,7 +4093,7 @@ test("dispatch context: agents receive only committed, pinned memory and verifie
   assert.equal(drift.request.prompt?.includes(edited), false);
 
   // Case C: a promoted skill that is not committed.
-  const uncommitted = await drive("kxm-engine-dctx-uncommitted-", "Apply the fixed witness policy", (root) => {
+  const uncommitted = await drive("kxmd-engine-dctx-uncommitted-", "Apply the fixed witness policy", (root) => {
     promoteSkill(root);
   });
   assertWithheld("uncommitted", uncommitted.request, "dispatch_context_withheld:uncommitted");
@@ -4103,23 +4101,23 @@ test("dispatch context: agents receive only committed, pinned memory and verifie
 });
 
 test("permission ceiling: steps without write repository receive read-only ceiling", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-perm-ro-");
+  const { root, stateRoot } = engineProject("kxmd-engine-perm-ro-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "Test read-only ceiling" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "Test read-only ceiling" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let capturedCeiling: string | undefined;
-      const producer = createKxmSimulatedProducer(async (request) => {
+      const producer = createKxmdSimulatedProducer(async (request) => {
         capturedCeiling = request.contextPacket?.task.permissionCeiling;
         return { outcome: "passed" };
       });
-      const driven = await driveKxmRun(context, accepted.run.runId, producer);
+      const driven = await driveKxmdRun(context, accepted.run.runId, producer);
       assert.equal(driven.state.status, "completed");
       assert.equal(capturedCeiling, "read-only");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -4127,9 +4125,9 @@ test("permission ceiling: steps without write repository receive read-only ceili
 });
 
 test("permission ceiling: write step with simulated producer receives edit ceiling", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-perm-wr-sim-");
+  const { root, stateRoot } = engineProject("kxmd-engine-perm-wr-sim-");
   try {
-    writeFileSync(join(root, ".kxm", "workflows", "write-step.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "write-step.yaml"), `schema: kxmd.workflow.v1
 description: Write step workflow
 coordinator: coordinator
 limits:
@@ -4148,21 +4146,21 @@ steps:
         target: $terminal
         terminalStatus: failed
 `);
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "write-step", prompt: "Test write step" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "write-step", prompt: "Test write step" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let capturedCeiling: string | undefined;
-      const producer = createKxmSimulatedProducer(async (request) => {
+      const producer = createKxmdSimulatedProducer(async (request) => {
         capturedCeiling = request.contextPacket?.task.permissionCeiling;
         return { outcome: "passed" };
       });
-      const driven = await driveKxmRun(context, accepted.run.runId, producer);
+      const driven = await driveKxmdRun(context, accepted.run.runId, producer);
       assert.equal(driven.state.status, "completed");
       assert.equal(capturedCeiling, "edit");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -4170,9 +4168,9 @@ steps:
 });
 
 test("permission ceiling: live write step fails closed with step_unsupported handoff before birth", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-perm-wr-live-");
+  const { root, stateRoot } = engineProject("kxmd-engine-perm-wr-live-");
   try {
-    writeFileSync(join(root, ".kxm", "agents", "implementer.yaml"), `schema: kxm.agent.v1
+    writeFileSync(join(root, ".kxmd", "agents", "implementer.yaml"), `schema: kxmd.agent.v1
 purpose: Claude has no audited writer profile.
 role: writer
 tools:
@@ -4181,9 +4179,9 @@ defaultRepositoryAccess: none
 repositories:
   control: write
 network: provider-only
-resultSchema: kxm.assignment-result.v1
+resultSchema: kxmd.assignment-result.v1
 `);
-    writeFileSync(join(root, ".kxm", "workflows", "write-step.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "write-step.yaml"), `schema: kxmd.workflow.v1
 description: Write step workflow
 coordinator: coordinator
 limits:
@@ -4202,7 +4200,7 @@ steps:
         target: $terminal
         terminalStatus: failed
 `);
-    writeFileSync(join(root, ".kxm", "roles", "writer.yaml"), `schema: kxm.role.v2
+    writeFileSync(join(root, ".kxmd", "roles", "writer.yaml"), `schema: kxmd.role.v2
 id: writer
 purpose: writer
 permission: edit
@@ -4210,12 +4208,12 @@ description: Writer aligned to the retargeted implementer.
 roster:
   - route: fable-default
 `);
-    const bundle = loadKxmProject(root);
-    assert(kxmLiveRunPrerequisites(bundle, "write-step", root).some((entry) => entry.field === "harness" && entry.detail.includes("claude")));
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    assert(kxmdLiveRunPrerequisites(bundle, "write-step", root).some((entry) => entry.field === "harness" && entry.detail.includes("claude")));
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "write-step", prompt: "Test live write" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "write-step", prompt: "Test live write" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
 
       const liveProducer = {
         id: "oneshot" as const,
@@ -4233,7 +4231,7 @@ roster:
       };
       registerTrustedProducer(liveProducer as never);
 
-      const result = await driveKxmRun(context, accepted.run.runId, liveProducer as never);
+      const result = await driveKxmdRun(context, accepted.run.runId, liveProducer as never);
       assert.equal(result.handoff?.reason, "step_unsupported");
       assert.equal(result.handoff?.field, "repositories");
       assert.equal(result.handoff?.stepId, "write-step");
@@ -4243,7 +4241,7 @@ roster:
       const assignmentCreated = events.filter((e) => e.eventType === "assignment.created");
       assert.equal(assignmentCreated.length, 0);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -4251,15 +4249,15 @@ roster:
 });
 
 test("a stale agent preset wider than its role is step_unsupported before birth", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-preset-stale-");
+  const { root, stateRoot } = engineProject("kxmd-engine-preset-stale-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
-    const writer = join(root, ".kxm", "roles", "writer.yaml");
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const writer = join(root, ".kxmd", "roles", "writer.yaml");
     writeFileSync(writer, readFileSync(writer, "utf8").replace("permission: edit\n", "permission: read-only\n"));
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "stale preset" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "stale preset" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let invoked = 0;
       const liveProducer = {
         id: "oneshot" as const,
@@ -4269,7 +4267,7 @@ test("a stale agent preset wider than its role is step_unsupported before birth"
         },
       };
       registerTrustedProducer(liveProducer as never);
-      const result = await driveKxmRun(context, accepted.run.runId, liveProducer as never);
+      const result = await driveKxmdRun(context, accepted.run.runId, liveProducer as never);
       assert.equal(result.handoff?.reason, "step_unsupported");
       assert.equal(result.handoff?.field, "tools.preset");
       assert.equal(result.handoff?.detail, "tools.preset workspace-writer exceeds role writer permission read-only");
@@ -4278,7 +4276,7 @@ test("a stale agent preset wider than its role is step_unsupported before birth"
       assert.equal(events.filter((event) => event.eventType === "assignment.created").length, 0);
       assert.equal(events.filter((event) => event.eventType === "step.entered").length, 0);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -4286,11 +4284,11 @@ test("a stale agent preset wider than its role is step_unsupported before birth"
 });
 
 test("a write step on a read-only role is step_unsupported before birth", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-preset-ro-write-");
+  const { root, stateRoot } = engineProject("kxmd-engine-preset-ro-write-");
   try {
-    const planner = join(root, ".kxm", "agents", "planner.yaml");
+    const planner = join(root, ".kxmd", "agents", "planner.yaml");
     writeFileSync(planner, readFileSync(planner, "utf8").replace("control: read", "control: write"));
-    writeFileSync(join(root, ".kxm", "workflows", "write-step.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "write-step.yaml"), `schema: kxmd.workflow.v1
 description: Write step on a read-only role
 coordinator: planner
 limits:
@@ -4309,13 +4307,13 @@ steps:
         target: $terminal
         terminalStatus: failed
 `);
-    const bundle = loadKxmProject(root);
+    const bundle = loadKxmdProject(root);
     const detail = "role permission read-only resolves to read-only; step access control write";
-    assert.ok(kxmLiveRunPrerequisites(bundle, "write-step", root).some((entry) => entry.field === "permission" && entry.detail === detail));
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    assert.ok(kxmdLiveRunPrerequisites(bundle, "write-step", root).some((entry) => entry.field === "permission" && entry.detail === detail));
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "write-step", prompt: "read-only write" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "write-step", prompt: "read-only write" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let invoked = 0;
       const liveProducer = {
         id: "oneshot" as const,
@@ -4325,7 +4323,7 @@ steps:
         },
       };
       registerTrustedProducer(liveProducer as never);
-      const result = await driveKxmRun(context, accepted.run.runId, liveProducer as never);
+      const result = await driveKxmdRun(context, accepted.run.runId, liveProducer as never);
       assert.equal(result.handoff?.reason, "step_unsupported");
       assert.equal(result.handoff?.field, "permission");
       assert.equal(result.handoff?.detail, detail);
@@ -4334,7 +4332,7 @@ steps:
       assert.equal(events.filter((event) => event.eventType === "assignment.created").length, 0);
       assert.equal(events.filter((event) => event.eventType === "step.entered").length, 0);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -4342,11 +4340,11 @@ steps:
 });
 
 test("a write step narrowed by an agent preset is step_unsupported before birth", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-preset-narrow-write-");
+  const { root, stateRoot } = engineProject("kxmd-engine-preset-narrow-write-");
   try {
-    const writer = join(root, ".kxm", "agents", "writer.yaml");
+    const writer = join(root, ".kxmd", "agents", "writer.yaml");
     writeFileSync(writer, readFileSync(writer, "utf8").replace("preset: workspace-writer", "preset: read-only"));
-    writeFileSync(join(root, ".kxm", "workflows", "write-step.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "write-step.yaml"), `schema: kxmd.workflow.v1
 description: Write step narrowed to read-only
 coordinator: planner
 limits:
@@ -4365,11 +4363,11 @@ steps:
         target: $terminal
         terminalStatus: failed
 `);
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "write-step", prompt: "narrowed write" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "write-step", prompt: "narrowed write" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       let invoked = 0;
       const liveProducer = {
         id: "oneshot" as const,
@@ -4379,7 +4377,7 @@ steps:
         },
       };
       registerTrustedProducer(liveProducer as never);
-      const result = await driveKxmRun(context, accepted.run.runId, liveProducer as never);
+      const result = await driveKxmdRun(context, accepted.run.runId, liveProducer as never);
       assert.equal(result.handoff?.reason, "step_unsupported");
       assert.equal(result.handoff?.field, "permission");
       assert.equal(result.handoff?.detail, "role permission edit resolves to read-only; step access control write");
@@ -4387,7 +4385,7 @@ steps:
       const events = context.eventStore.events(accepted.run.runId, 0, 100);
       assert.equal(events.filter((event) => event.eventType === "assignment.created").length, 0);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -4395,7 +4393,7 @@ steps:
 });
 
 test("a later panel member whose preset exceeds its role is step_unsupported before that member starts", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-preset-panel-");
+  const { root, stateRoot } = engineProject("kxmd-engine-preset-panel-");
   try {
     writePanelWorkflow(root, "panel-preset", {
       maximum: 2,
@@ -4403,9 +4401,9 @@ test("a later panel member whose preset exceeds its role is step_unsupported bef
       maxParallel: 2,
       allowedAgents: "allowedAgents: [implementer, coordinator]",
     });
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
-    const planner = join(root, ".kxm", "agents", "planner.yaml");
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const planner = join(root, ".kxmd", "agents", "planner.yaml");
     writeFileSync(planner, readFileSync(planner, "utf8").replace("preset: coordinator", "preset: workspace-writer"));
     try {
       const seen: string[] = [];
@@ -4417,9 +4415,9 @@ test("a later panel member whose preset exceeds its role is step_unsupported bef
         },
       };
       registerTrustedProducer(producer as never);
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "panel-preset", prompt: "panel preset" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      const result = await driveKxmRun(context, accepted.run.runId, producer as never);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "panel-preset", prompt: "panel preset" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      const result = await driveKxmdRun(context, accepted.run.runId, producer as never);
       assert.equal(result.handoff?.reason, "step_unsupported");
       assert.equal(result.handoff?.field, "tools.preset");
       assert.equal(result.handoff?.detail, "tools.preset workspace-writer exceeds role planner permission read-only");
@@ -4429,7 +4427,7 @@ test("a later panel member whose preset exceeds its role is step_unsupported bef
       assert.equal(created.length, 1);
       assert.equal(created[0]?.payload.agentId, "implementer");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -4437,9 +4435,9 @@ test("a later panel member whose preset exceeds its role is step_unsupported bef
 });
 
 test("dispatch permission is the narrowest of role permission, preset, and step access", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-preset-narrowest-");
+  const { root, stateRoot } = engineProject("kxmd-engine-preset-narrowest-");
   try {
-    writeFileSync(join(root, ".kxm", "workflows", "write-step.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "write-step.yaml"), `schema: kxmd.workflow.v1
 description: Write step for the narrowest permission
 coordinator: planner
 limits:
@@ -4458,31 +4456,31 @@ steps:
         target: $terminal
         terminalStatus: failed
 `);
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
       const seen: Array<{ permission: string | undefined; ceiling: string | undefined }> = [];
-      const producer = createKxmSimulatedProducer(async (request) => {
+      const producer = createKxmdSimulatedProducer(async (request) => {
         seen.push({
           permission: request.permission,
           ceiling: request.contextPacket?.task.permissionCeiling,
         });
         return { outcome: "passed" };
       });
-      const readRun = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "read narrows" });
-      pinKxmCompiledPlan(context, bundle, readRun.run.runId);
-      const readDriven = await driveKxmRun(context, readRun.run.runId, producer);
+      const readRun = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "read narrows" });
+      pinKxmdCompiledPlan(context, bundle, readRun.run.runId);
+      const readDriven = await driveKxmdRun(context, readRun.run.runId, producer);
       assert.equal(readDriven.handoff, undefined);
       assert.equal(seen[0]?.permission, "read-only");
       assert.equal(seen[0]?.ceiling, "read-only");
-      const writeRun = acceptKxmRun(context, bundle, { workflowId: "write-step", prompt: "edit when all three allow it" });
-      pinKxmCompiledPlan(context, bundle, writeRun.run.runId);
-      const writeDriven = await driveKxmRun(context, writeRun.run.runId, producer);
+      const writeRun = acceptKxmdRun(context, bundle, { workflowId: "write-step", prompt: "edit when all three allow it" });
+      pinKxmdCompiledPlan(context, bundle, writeRun.run.runId);
+      const writeDriven = await driveKxmdRun(context, writeRun.run.runId, producer);
       assert.equal(writeDriven.handoff, undefined);
       assert.equal(seen[1]?.permission, "edit");
       assert.equal(seen[1]?.ceiling, "edit");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -4490,27 +4488,27 @@ steps:
 });
 
 test("live route refuses an agent step that sets model", () => {
-  const { root, stateRoot } = engineProject("kxm-engine-step-model-");
+  const { root, stateRoot } = engineProject("kxmd-engine-step-model-");
   try {
-    const bundle = loadKxmProject(root);
+    const bundle = loadKxmdProject(root);
     const steps = bundle.workflows.get("one-step")?.value.steps;
     assert.ok(Array.isArray(steps) && steps[0] && typeof steps[0] === "object" && !Array.isArray(steps[0]));
     (steps[0] as JsonObject).model = { provider: "xai", model: "grok-4.6" };
-    const found = kxmLiveRunPrerequisites(bundle, "one-step", root);
+    const found = kxmdLiveRunPrerequisites(bundle, "one-step", root);
     const refusal = found.find((entry) => entry.field === "model" && entry.reason === "step_unsupported");
     assert.ok(refusal, "an agent step model is refused");
     assert.match(refusal.detail ?? "", /agent step model is not honored; remove model from the step/);
-    assert.doesNotMatch(refusal.detail ?? "", /kxm routes admit/);
+    assert.doesNotMatch(refusal.detail ?? "", /kxmd routes admit/);
   } finally {
     removeTempDir(root, stateRoot);
   }
 });
 
 test("resolveProducerRoute refuses a missing roster model file instead of continuing", () => {
-  const { root, stateRoot } = engineProject("kxm-engine-model-file-");
+  const { root, stateRoot } = engineProject("kxmd-engine-model-file-");
   try {
-    writeFileSync(join(root, ".kxm", "models", "gone.yaml"), "schema: kxm.model.v2\nid: gone\nharness: grok\nmodel: grok-4.6\nvendor: xai\nstatus: admitted\npermissions:\n  - edit\n");
-    writeFileSync(join(root, ".kxm", "roles", "writer.yaml"), `schema: kxm.role.v2
+    writeFileSync(join(root, ".kxmd", "models", "gone.yaml"), "schema: kxmd.model.v2\nid: gone\nharness: grok\nmodel: grok-4.6\nvendor: xai\nstatus: admitted\npermissions:\n  - edit\n");
+    writeFileSync(join(root, ".kxmd", "roles", "writer.yaml"), `schema: kxmd.role.v2
 id: writer
 purpose: writer
 permission: edit
@@ -4519,24 +4517,24 @@ roster:
   - route: gone
   - route: grok-default
 `);
-    const bundle = loadKxmProject(root);
-    rmSync(join(root, ".kxm", "models", "gone.yaml"));
-    const found = kxmLiveRunPrerequisites(bundle, "one-step", root);
-    assert.ok(found.some((entry) => entry.detail?.includes("model file '.kxm/models/gone.yaml' is missing or unreadable")));
-    writeFileSync(join(root, ".kxm", "models", "gone.yaml"), "a: [\n");
-    const unreadable = kxmLiveRunPrerequisites(bundle, "one-step", root);
-    assert.ok(unreadable.some((entry) => entry.detail?.includes("model file '.kxm/models/gone.yaml' is missing or unreadable")));
+    const bundle = loadKxmdProject(root);
+    rmSync(join(root, ".kxmd", "models", "gone.yaml"));
+    const found = kxmdLiveRunPrerequisites(bundle, "one-step", root);
+    assert.ok(found.some((entry) => entry.detail?.includes("model file '.kxmd/models/gone.yaml' is missing or unreadable")));
+    writeFileSync(join(root, ".kxmd", "models", "gone.yaml"), "a: [\n");
+    const unreadable = kxmdLiveRunPrerequisites(bundle, "one-step", root);
+    assert.ok(unreadable.some((entry) => entry.detail?.includes("model file '.kxmd/models/gone.yaml' is missing or unreadable")));
   } finally {
     removeTempDir(root, stateRoot);
   }
 });
 
 test("live route refuses an agent without a role", () => {
-  const { root, stateRoot } = engineProject("kxm-engine-no-role-");
+  const { root, stateRoot } = engineProject("kxmd-engine-no-role-");
   try {
-    writeFileSync(join(root, ".kxm", "agents", "implementer.yaml"), "schema: kxm.agent.v1\npurpose: No role.\ntools:\n  preset: workspace-writer\ndefaultRepositoryAccess: none\nrepositories:\n  control: write\nnetwork: provider-only\nresultSchema: kxm.assignment-result.v1\n");
-    const bundle = loadKxmProject(root);
-    const found = kxmLiveRunPrerequisites(bundle, "one-step", root);
+    writeFileSync(join(root, ".kxmd", "agents", "implementer.yaml"), "schema: kxmd.agent.v1\npurpose: No role.\ntools:\n  preset: workspace-writer\ndefaultRepositoryAccess: none\nrepositories:\n  control: write\nnetwork: provider-only\nresultSchema: kxmd.assignment-result.v1\n");
+    const bundle = loadKxmdProject(root);
+    const found = kxmdLiveRunPrerequisites(bundle, "one-step", root);
     assert.ok(found.some((entry) => entry.detail.includes("agent has no role")));
   } finally {
     removeTempDir(root, stateRoot);
@@ -4544,14 +4542,14 @@ test("live route refuses an agent without a role", () => {
 });
 
 test("live route refuses a role whose first admitted route is disabled", () => {
-  const { root, stateRoot } = engineProject("kxm-engine-route-disabled-");
+  const { root, stateRoot } = engineProject("kxmd-engine-route-disabled-");
   try {
-    writeFileSync(join(root, ".kxm", "models", "blocked.yaml"), "schema: kxm.model.v2\nid: blocked\nharness: grok\nmodel: grok-4.6\nvendor: xai\nstatus: admitted\npermissions:\n  - read-only\n");
-    writeFileSync(join(root, ".kxm", "roles", "witness.yaml"), "schema: kxm.role.v2\nid: witness\npurpose: experiment\npermission: read-only\ndescription: witness\nroster:\n  - route: blocked\n");
-    writeFileSync(join(root, ".kxm", "agents", "implementer.yaml"), "schema: kxm.agent.v1\npurpose: Witness.\nrole: witness\ntools:\n  preset: read-only\ndefaultRepositoryAccess: none\nrepositories:\n  control: write\nnetwork: provider-only\nresultSchema: kxm.assignment-result.v1\n");
+    writeFileSync(join(root, ".kxmd", "models", "blocked.yaml"), "schema: kxmd.model.v2\nid: blocked\nharness: grok\nmodel: grok-4.6\nvendor: xai\nstatus: admitted\npermissions:\n  - read-only\n");
+    writeFileSync(join(root, ".kxmd", "roles", "witness.yaml"), "schema: kxmd.role.v2\nid: witness\npurpose: experiment\npermission: read-only\ndescription: witness\nroster:\n  - route: blocked\n");
+    writeFileSync(join(root, ".kxmd", "agents", "implementer.yaml"), "schema: kxmd.agent.v1\npurpose: Witness.\nrole: witness\ntools:\n  preset: read-only\ndefaultRepositoryAccess: none\nrepositories:\n  control: write\nnetwork: provider-only\nresultSchema: kxmd.assignment-result.v1\n");
     setRouteState(root, "xai/grok-4.6", "disabled");
-    const bundle = loadKxmProject(root);
-    const found = kxmLiveRunPrerequisites(bundle, "one-step", root);
+    const bundle = loadKxmdProject(root);
+    const found = kxmdLiveRunPrerequisites(bundle, "one-step", root);
     assert.ok(found.some((entry) => entry.detail.includes("is disabled")));
   } finally {
     removeTempDir(root, stateRoot);
@@ -4559,13 +4557,13 @@ test("live route refuses a role whose first admitted route is disabled", () => {
 });
 
 test("live write refuses a writer route without edit", () => {
-  const { root, stateRoot } = engineProject("kxm-engine-writer-no-edit-");
+  const { root, stateRoot } = engineProject("kxmd-engine-writer-no-edit-");
   try {
-    writeFileSync(join(root, ".kxm", "models", "grok-grok-4-7.yaml"), "schema: kxm.model.v2\nid: grok-grok-4-7\naliases:\n  - grok-default\nharness: grok\nmodel: grok-4.7\nvendor: xai\nstatus: admitted\npermissions:\n  - read-only\n");
-    writeFileSync(join(root, ".kxm", "workflows", "write-step.yaml"), "schema: kxm.workflow.v1\ndescription: Write\ncoordinator: coordinator\nlimits:\n  maxTransitions: 2\nsteps:\n  - id: write-step\n    kind: agent\n    agent: implementer\n    repositories:\n      control: write\n    on:\n      passed:\n        target: $terminal\n        terminalStatus: completed\n");
+    writeFileSync(join(root, ".kxmd", "models", "grok-grok-4-7.yaml"), "schema: kxmd.model.v2\nid: grok-grok-4-7\naliases:\n  - grok-default\nharness: grok\nmodel: grok-4.7\nvendor: xai\nstatus: admitted\npermissions:\n  - read-only\n");
+    writeFileSync(join(root, ".kxmd", "workflows", "write-step.yaml"), "schema: kxmd.workflow.v1\ndescription: Write\ncoordinator: coordinator\nlimits:\n  maxTransitions: 2\nsteps:\n  - id: write-step\n    kind: agent\n    agent: implementer\n    repositories:\n      control: write\n    on:\n      passed:\n        target: $terminal\n        terminalStatus: completed\n");
     setRouteState(root, "xai/grok-4.7", "admitted");
-    const bundle = loadKxmProject(root);
-    const found = kxmLiveRunPrerequisites(bundle, "write-step", root);
+    const bundle = loadKxmdProject(root);
+    const found = kxmdLiveRunPrerequisites(bundle, "write-step", root);
     assert.ok(found.some((entry) => entry.detail.includes("not an admitted edit route")));
   } finally {
     removeTempDir(root, stateRoot);
@@ -4573,9 +4571,9 @@ test("live write refuses a writer route without edit", () => {
 });
 
 test("authoring witness: a live write that does not change the checkout cannot pass", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-author-unchanged-");
+  const { root, stateRoot } = engineProject("kxmd-engine-author-unchanged-");
   try {
-    writeFileSync(join(root, ".kxm", "workflows", "write-step.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "write-step.yaml"), `schema: kxmd.workflow.v1
 description: Write step workflow
 coordinator: coordinator
 limits:
@@ -4594,11 +4592,11 @@ steps:
         target: $terminal
         terminalStatus: failed
 `);
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "write-step", prompt: "claim a write" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "write-step", prompt: "claim a write" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       const liveProducer = {
         id: "oneshot" as const,
         async produce() {
@@ -4606,14 +4604,14 @@ steps:
         },
       };
       registerTrustedProducer(liveProducer as never);
-      const result = await driveKxmRun(context, accepted.run.runId, liveProducer as never);
+      const result = await driveKxmdRun(context, accepted.run.runId, liveProducer as never);
       assert.equal(result.state.status, "failed");
       const routing = context.eventStore.events(accepted.run.runId, 0, 100).find((event) => event.eventType === "routing.attempt.recorded");
       const metadata = (routing?.payload.routing as JsonObject | undefined)?.providerMetadata as JsonObject | undefined;
       assert.equal(metadata?.authored, false);
       assert.equal(metadata?.authoringWitness, "unchanged");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -4621,9 +4619,9 @@ steps:
 });
 
 test("authoring witness: a live write that creates a file settles passed", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-author-changed-");
+  const { root, stateRoot } = engineProject("kxmd-engine-author-changed-");
   try {
-    writeFileSync(join(root, ".kxm", "workflows", "write-step.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "write-step.yaml"), `schema: kxmd.workflow.v1
 description: Write step workflow
 coordinator: coordinator
 limits:
@@ -4642,12 +4640,12 @@ steps:
         target: $terminal
         terminalStatus: failed
 `);
-    const bundle = loadKxmProject(root);
-    assert.deepEqual(kxmLiveRunPrerequisites(bundle, "write-step", root), []);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    assert.deepEqual(kxmdLiveRunPrerequisites(bundle, "write-step", root), []);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "write-step", prompt: "write a file" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "write-step", prompt: "write a file" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       const liveProducer = {
         id: "oneshot" as const,
         async produce() {
@@ -4656,14 +4654,14 @@ steps:
         },
       };
       registerTrustedProducer(liveProducer as never);
-      const result = await driveKxmRun(context, accepted.run.runId, liveProducer as never);
+      const result = await driveKxmdRun(context, accepted.run.runId, liveProducer as never);
       assert.equal(result.state.status, "completed");
       const routing = context.eventStore.events(accepted.run.runId, 0, 100).find((event) => event.eventType === "routing.attempt.recorded");
       const metadata = (routing?.payload.routing as JsonObject | undefined)?.providerMetadata as JsonObject | undefined;
       assert.equal(metadata?.authored, true);
       assert.equal(metadata?.authoringWitness, "changed");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -4671,13 +4669,13 @@ steps:
 });
 
 test("authoring witness: a read-only step that changes the checkout cannot pass", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-author-readonly-");
+  const { root, stateRoot } = engineProject("kxmd-engine-author-readonly-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "read only" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "read only" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       const liveProducer = {
         id: "oneshot" as const,
         async produce() {
@@ -4686,14 +4684,14 @@ test("authoring witness: a read-only step that changes the checkout cannot pass"
         },
       };
       registerTrustedProducer(liveProducer as never);
-      const result = await driveKxmRun(context, accepted.run.runId, liveProducer as never);
+      const result = await driveKxmdRun(context, accepted.run.runId, liveProducer as never);
       assert.equal(result.state.status, "failed");
       const routing = context.eventStore.events(accepted.run.runId, 0, 100).find((event) => event.eventType === "routing.attempt.recorded");
       const metadata = (routing?.payload.routing as JsonObject | undefined)?.providerMetadata as JsonObject | undefined;
       assert.equal(metadata?.authored, false);
       assert.equal(metadata?.authoringWitness, "readonly_mutated");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -4721,15 +4719,15 @@ for (const scenario of [
   },
 ]) {
   test(`authoring witness: ${scenario.name} hands off before birth`, async () => {
-    const { root, stateRoot } = engineProject("kxm-engine-author-shared-");
+    const { root, stateRoot } = engineProject("kxmd-engine-author-shared-");
     try {
       if (scenario.projectLimits) {
-        writeFileSync(join(root, ".kxm", "project.yaml"), readFileSync(join(root, ".kxm", "project.yaml"), "utf8").replace(
-          "defaultHarness: pi\n",
-          `defaultHarness: pi\n${scenario.projectLimits}`,
+        writeFileSync(join(root, ".kxmd", "project.yaml"), readFileSync(join(root, ".kxmd", "project.yaml"), "utf8").replace(
+          "defaultHarness: opencode\n",
+          `defaultHarness: opencode\n${scenario.projectLimits}`,
         ));
       }
-      writeFileSync(join(root, ".kxm", "workflows", "write-step.yaml"), `schema: kxm.workflow.v1
+      writeFileSync(join(root, ".kxmd", "workflows", "write-step.yaml"), `schema: kxmd.workflow.v1
 description: Write step workflow
 coordinator: coordinator
 limits:
@@ -4748,11 +4746,11 @@ ${scenario.assignments}    on:
         target: $terminal
         terminalStatus: failed
 `);
-      const bundle = loadKxmProject(root);
-      const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+      const bundle = loadKxmdProject(root);
+      const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
       try {
-        const accepted = acceptKxmRun(context, bundle, { workflowId: "write-step", prompt: "write together" });
-        pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+        const accepted = acceptKxmdRun(context, bundle, { workflowId: "write-step", prompt: "write together" });
+        pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
         let invoked = 0;
         const liveProducer = {
           id: "oneshot" as const,
@@ -4763,7 +4761,7 @@ ${scenario.assignments}    on:
           },
         };
         registerTrustedProducer(liveProducer as never);
-        const result = await driveKxmRun(context, accepted.run.runId, liveProducer as never);
+        const result = await driveKxmdRun(context, accepted.run.runId, liveProducer as never);
         assert.equal(result.handoff?.reason, "step_unsupported");
         assert.equal(result.handoff?.field, scenario.field);
         assert.equal(result.handoff?.stepId, "write-step");
@@ -4771,7 +4769,7 @@ ${scenario.assignments}    on:
         const events = context.eventStore.events(accepted.run.runId, 0, 100);
         assert.equal(events.filter((e) => e.eventType === "assignment.created").length, 0);
       } finally {
-        closeKxmRuntimeContext(context);
+        closeKxmdRuntimeContext(context);
       }
     } finally {
       removeTempDir(root, stateRoot);
@@ -4780,17 +4778,17 @@ ${scenario.assignments}    on:
 }
 
 test("admission: agent without model returns handoff before birth", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-adm-no-model-");
+  const { root, stateRoot } = engineProject("kxmd-engine-adm-no-model-");
   try {
-    writeFileSync(join(root, ".kxm", "agents", "no-model-agent.yaml"), `schema: kxm.agent.v1
+    writeFileSync(join(root, ".kxmd", "agents", "no-model-agent.yaml"), `schema: kxmd.agent.v1
 purpose: Test agent without model
 tools:
   preset: read-only
 defaultRepositoryAccess: none
 network: provider-only
-resultSchema: kxm.assignment-result.v1
+resultSchema: kxmd.assignment-result.v1
 `);
-    writeFileSync(join(root, ".kxm", "workflows", "no-model-flow.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "no-model-flow.yaml"), `schema: kxmd.workflow.v1
 description: Test flow
 coordinator: coordinator
 limits:
@@ -4807,11 +4805,11 @@ steps:
         target: $terminal
         terminalStatus: failed
 `);
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "no-model-flow", prompt: "Test no model" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "no-model-flow", prompt: "Test no model" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
 
       const liveProducer = {
         id: "oneshot" as const,
@@ -4821,14 +4819,14 @@ steps:
       };
       registerTrustedProducer(liveProducer as never);
 
-      const result = await driveKxmRun(context, accepted.run.runId, liveProducer as never);
+      const result = await driveKxmdRun(context, accepted.run.runId, liveProducer as never);
       assert.equal(result.handoff?.reason, "step_unsupported");
       assert.equal(result.handoff?.field, "model");
 
       const events = context.eventStore.events(accepted.run.runId, 0, 100);
       assert.equal(events.filter((e) => e.eventType === "assignment.created").length, 0);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -4836,16 +4834,16 @@ steps:
 });
 
 test("admission: demoted selector returns handoff before birth", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-adm-demoted-");
+  const { root, stateRoot } = engineProject("kxmd-engine-adm-demoted-");
   try {
     // implementer has model xai/grok-4.7 in engineProject; explicitly demote it
     updateRouteState(root, "xai/grok-4.7", "disabled");
 
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "Test demoted" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "Test demoted" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
 
       const liveProducer = {
         id: "oneshot" as const,
@@ -4855,14 +4853,14 @@ test("admission: demoted selector returns handoff before birth", async () => {
       };
       registerTrustedProducer(liveProducer as never);
 
-      const result = await driveKxmRun(context, accepted.run.runId, liveProducer as never);
+      const result = await driveKxmdRun(context, accepted.run.runId, liveProducer as never);
       assert.equal(result.handoff?.reason, "step_unsupported");
       assert.equal(result.handoff?.field, "model");
 
       const events = context.eventStore.events(accepted.run.runId, 0, 100);
       assert.equal(events.filter((e) => e.eventType === "assignment.created").length, 0);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -4870,11 +4868,11 @@ test("admission: demoted selector returns handoff before birth", async () => {
 });
 
 test("admission: a writer roster route that is not admitted is refused before birth", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-adm-roster-");
+  const { root, stateRoot } = engineProject("kxmd-engine-adm-roster-");
   try {
-    mkdirSync(join(root, ".kxm", "roles"), { recursive: true });
-    mkdirSync(join(root, ".kxm", "models"), { recursive: true });
-    writeFileSync(join(root, ".kxm", "models", "other-route.yaml"), `schema: kxm.model.v2
+    mkdirSync(join(root, ".kxmd", "roles"), { recursive: true });
+    mkdirSync(join(root, ".kxmd", "models"), { recursive: true });
+    writeFileSync(join(root, ".kxmd", "models", "other-route.yaml"), `schema: kxmd.model.v2
 id: other-route
 harness: grok
 model: other-model
@@ -4883,7 +4881,7 @@ status: admitted
 permissions:
   - edit
 `);
-    writeFileSync(join(root, ".kxm", "roles", "writer.yaml"), `schema: kxm.role.v2
+    writeFileSync(join(root, ".kxmd", "roles", "writer.yaml"), `schema: kxmd.role.v2
 id: writer
 purpose: writer
 permission: edit
@@ -4891,8 +4889,8 @@ description: Writer roster names a route that routes.yaml does not admit.
 roster:
   - route: other-route
 `);
-    const bundle = loadKxmProject(root);
-    const found = kxmLiveRunPrerequisites(bundle, "one-step", root);
+    const bundle = loadKxmdProject(root);
+    const found = kxmdLiveRunPrerequisites(bundle, "one-step", root);
     assert.ok(found.some((entry) => entry.detail.includes("is not admitted")));
   } finally {
     removeTempDir(root, stateRoot);
@@ -4900,17 +4898,17 @@ roster:
 });
 
 test("admission: admitted route records producerId oneshot in capability row", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-adm-cap-oneshot-");
+  const { root, stateRoot } = engineProject("kxmd-engine-adm-cap-oneshot-");
   try {
     // Ensure xai/grok-4.7 is enabled, promoted, and in writer roster
     setRouteState(root, "xai/grok-4.7", "admitted", "writer");
     updateRouteState(root, "xai/grok-4.7", "admitted");
 
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "Test capability oneshot" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "Test capability oneshot" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
 
       const liveProducer = {
         id: "oneshot" as const,
@@ -4920,7 +4918,7 @@ test("admission: admitted route records producerId oneshot in capability row", a
       };
       registerTrustedProducer(liveProducer as never);
 
-      const result = await driveKxmRun(context, accepted.run.runId, liveProducer as never);
+      const result = await driveKxmdRun(context, accepted.run.runId, liveProducer as never);
       assert.equal(result.state.status, "completed");
 
       const db = new DatabaseSync(context.eventStore.path);
@@ -4929,7 +4927,7 @@ test("admission: admitted route records producerId oneshot in capability row", a
 
       assert.equal(row?.producer_id, "oneshot");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -4937,22 +4935,22 @@ test("admission: admitted route records producerId oneshot in capability row", a
 });
 
 test("full-shape rehydration rejects malformed envelopes with matching hashes", () => {
-  const { root, stateRoot } = engineProject("kxm-engine-shape-");
+  const { root, stateRoot } = engineProject("kxmd-engine-shape-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "agent-only", prompt: "shape" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "agent-only", prompt: "shape" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
       const run = context.eventStore.run(accepted.run.runId)!;
       const row = context.eventStore.runPlan(accepted.run.runId)!;
       const base = JSON.parse(row.envelope) as Record<string, unknown>;
       const rejectShape = (mutate: (value: Record<string, unknown>) => void, label: string) => {
         const candidate = structuredClone(base);
         mutate(candidate);
-        const hash = hashKxmRunPlanEnvelope(candidate as never);
+        const hash = hashKxmdRunPlanEnvelope(candidate as never);
         try {
-          parseKxmRunPlanEnvelope(JSON.stringify(candidate), run, hash);
+          parseKxmdRunPlanEnvelope(JSON.stringify(candidate), run, hash);
           assert.fail(`${label} was accepted`);
         } catch (error) {
           assert.equal(error instanceof TypeError, false, `${label} threw TypeError`);
@@ -4974,7 +4972,7 @@ test("full-shape rehydration rejects malformed envelopes with matching hashes", 
         const plan = value.plan as { steps: Record<string, { transitions: Record<string, unknown> }> };
         plan.steps.a!.transitions.extra = { to: "terminal", terminalStatus: "failed" };
       }, "extra transition key");
-      const plan = rehydrateKxmCompiledPlan(context, accepted.run.runId);
+      const plan = rehydrateKxmdCompiledPlan(context, accepted.run.runId);
       assert.equal(Object.getPrototypeOf(plan.steps.a!.transitions), null);
       assert.equal(Object.getPrototypeOf(plan.steps.a!.repositories), null);
       const db = new DatabaseSync(context.eventStore.path);
@@ -4983,10 +4981,10 @@ test("full-shape rehydration rejects malformed envelopes with matching hashes", 
       payload.runPlanHash = "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
       db.prepare("UPDATE events SET payload = ? WHERE run_id = ? AND sequence = ?").run(JSON.stringify(payload), accepted.run.runId, row.pinnedSequence);
       db.close();
-      assert.throws(() => loadKxmRunPlanEnvelope(context.eventStore, run), /run_plan_corrupt/);
-      assert.throws(() => rehydrateKxmCompiledPlan(context, accepted.run.runId), /run_plan_corrupt/);
+      assert.throws(() => loadKxmdRunPlanEnvelope(context.eventStore, run), /run_plan_corrupt/);
+      assert.throws(() => rehydrateKxmdCompiledPlan(context, accepted.run.runId), /run_plan_corrupt/);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -5001,10 +4999,10 @@ const ATM2 = "atm_01JATTEMPT2000000000000";
 const ASG3 = "asg_01JASSIGN30000000000000000";
 const ATM3 = "atm_01JATTEMPT3000000000000";
 
-function event(run: KxmRunRecord, sequence: number, eventType: string, payload: Record<string, unknown>): KxmRunEvent {
+function event(run: KxmdRunRecord, sequence: number, eventType: string, payload: Record<string, unknown>): KxmdRunEvent {
   return {
-    schema: "kxm.run-event.v1",
-    eventId: newKxmEventId(),
+    schema: "kxmd.run-event.v1",
+    eventId: newKxmdEventId(),
     eventType,
     projectId: run.projectId,
     runId: run.runId,
@@ -5022,8 +5020,8 @@ function event(run: KxmRunRecord, sequence: number, eventType: string, payload: 
 }
 
 function foldPrefix(
-  run: KxmRunRecord,
-  plan: ReturnType<typeof compileKxmWorkflow>,
+  run: KxmdRunRecord,
+  plan: ReturnType<typeof compileKxmdWorkflow>,
   stage:
     | "created"
     | "preparing"
@@ -5035,7 +5033,7 @@ function foldPrefix(
     | "passed"
     | "transitioned"
     | "completed",
-): KxmRunEvent[] {
+): KxmdRunEvent[] {
   const stepId = plan.entryStepId;
   const created = event(run, 1, "run.created", {
     workflowId: run.workflowId,
@@ -5045,7 +5043,7 @@ function foldPrefix(
     executorIds: [],
   });
   if (stage === "created") return [created];
-  const events: KxmRunEvent[] = [
+  const events: KxmdRunEvent[] = [
     created,
     event(run, 2, "run.status_changed", { status: "preparing", runPlanHash: PLAN_HASH }),
   ];
@@ -5098,7 +5096,7 @@ function compilePanelPlan(spec: {
   maxParallel?: number;
   joinStrategy?: "all" | "all-settled" | "quorum" | "first-success";
   outcomes?: Record<string, { target: "$terminal"; terminalStatus: "completed" | "failed" | "cancelled" }>;
-}): ReturnType<typeof compileKxmWorkflow> {
+}): ReturnType<typeof compileKxmdWorkflow> {
   const kind = spec.kind ?? "agent";
   const maximum = spec.maximum ?? 2;
   const target = spec.target ?? maximum;
@@ -5120,9 +5118,9 @@ function compilePanelPlan(spec: {
   if (kind === "agent" || kind === "moa") step.agent = "implementer";
   if (kind === "gate") step.gate = "local-verify";
   if (kind === "wait") step.signal = "continue";
-  return compileKxmWorkflow({
+  return compileKxmdWorkflow({
     id: "panel",
-    value: { schema: "kxm.workflow.v1", coordinator: "coordinator", steps: [step] },
+    value: { schema: "kxmd.workflow.v1", coordinator: "coordinator", steps: [step] },
   });
 }
 
@@ -5134,15 +5132,15 @@ interface PanelMemberSpec {
   terminalOutcome?: string;
 }
 
-function panelPush(run: KxmRunRecord): { events: KxmRunEvent[]; push: (type: string, payload: Record<string, unknown>) => void } {
-  const events: KxmRunEvent[] = [];
+function panelPush(run: KxmdRunRecord): { events: KxmdRunEvent[]; push: (type: string, payload: Record<string, unknown>) => void } {
+  const events: KxmdRunEvent[] = [];
   const push = (type: string, payload: Record<string, unknown>) => {
     events.push(event(run, events.length + 1, type, payload));
   };
   return { events, push };
 }
 
-function panelBootstrap(push: (type: string, payload: Record<string, unknown>) => void, run: KxmRunRecord, running = false): void {
+function panelBootstrap(push: (type: string, payload: Record<string, unknown>) => void, run: KxmdRunRecord, running = false): void {
   push("run.created", {
     workflowId: run.workflowId,
     status: "created",
@@ -5183,11 +5181,11 @@ function panelAdvanceMember(
 }
 
 function panelPrefix(
-  run: KxmRunRecord,
-  _plan: ReturnType<typeof compileKxmWorkflow>,
+  run: KxmdRunRecord,
+  _plan: ReturnType<typeof compileKxmdWorkflow>,
   members: PanelMemberSpec[],
   stage: "created" | "created-both" | "starting",
-): KxmRunEvent[] {
+): KxmdRunEvent[] {
   const { events, push } = panelPush(run);
   panelBootstrap(push, run, false);
   if (stage === "created") {
@@ -5210,11 +5208,11 @@ function panelPrefix(
 }
 
 function panelMembers(
-  run: KxmRunRecord,
-  _plan: ReturnType<typeof compileKxmWorkflow>,
+  run: KxmdRunRecord,
+  _plan: ReturnType<typeof compileKxmdWorkflow>,
   members: PanelMemberSpec[],
   options: { cancelRequested?: boolean } = {},
-): { terminal: KxmRunEvent[]; beforeFirstTerminal: KxmRunEvent[] } {
+): { terminal: KxmdRunEvent[]; beforeFirstTerminal: KxmdRunEvent[] } {
   const { events, push } = panelPush(run);
   panelBootstrap(push, run, false);
   let stepRunning = false;
@@ -5247,16 +5245,16 @@ function panelMembers(
 }
 
 test("agent step timeoutMs is the spawn timeout, and the project limit is the fallback", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-agent-timeout-");
+  const { root, stateRoot } = engineProject("kxmd-engine-agent-timeout-");
   const evidenceRoot = join(stateRoot, "oneshot-evidence");
   mkdirSync(evidenceRoot, { recursive: true, mode: 0o700 });
   chmodSync(evidenceRoot, 0o700);
   try {
-    writeFileSync(join(root, ".kxm", "project.yaml"), readFileSync(join(root, ".kxm", "project.yaml"), "utf8").replace(
-      "defaultHarness: pi\n",
-      "defaultHarness: pi\nlimits:\n  agentStepTimeoutMs: 90000\n",
+    writeFileSync(join(root, ".kxmd", "project.yaml"), readFileSync(join(root, ".kxmd", "project.yaml"), "utf8").replace(
+      "defaultHarness: opencode\n",
+      "defaultHarness: opencode\nlimits:\n  agentStepTimeoutMs: 90000\n",
     ));
-    const step = (id: string, timeout: string): string => `schema: kxm.workflow.v1
+    const step = (id: string, timeout: string): string => `schema: kxmd.workflow.v1
 description: ${id}
 coordinator: coordinator
 limits:
@@ -5273,20 +5271,20 @@ ${timeout}    on:
         target: $terminal
         terminalStatus: failed
 `;
-    writeFileSync(join(root, ".kxm", "workflows", "timed.yaml"), step("timed", "    timeoutMs: 5000\n"));
-    writeFileSync(join(root, ".kxm", "workflows", "untimed.yaml"), step("untimed", ""));
-    const bundle = loadKxmProject(root);
-    assert.equal(kxmProjectAdmissionLimits(bundle).agentStepTimeoutMs, 90000);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    writeFileSync(join(root, ".kxmd", "workflows", "timed.yaml"), step("timed", "    timeoutMs: 5000\n"));
+    writeFileSync(join(root, ".kxmd", "workflows", "untimed.yaml"), step("untimed", ""));
+    const bundle = loadKxmdProject(root);
+    assert.equal(kxmdProjectAdmissionLimits(bundle).agentStepTimeoutMs, 90000);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     const seen: number[] = [];
     const authenticated = () => ({
       id: "grok", label: "Grok", default: false, mode: "either" as const,
       detected: true, authenticated: true, canUpdate: { self: false, extensions: false, models: false }, issues: [],
     });
-    const producer = createKxmOneShotProducer({
+    const producer = createKxmdOneShotProducer({
       projectRoot: root,
       evidenceRoot,
-      timeoutMs: kxmProjectAdmissionLimits(bundle).agentStepTimeoutMs,
+      timeoutMs: kxmdProjectAdmissionLimits(bundle).agentStepTimeoutMs,
       probeHarness: authenticated,
       spawnProcess: async (_command, _args, options) => {
         seen.push(options.timeoutMs ?? -1);
@@ -5300,23 +5298,23 @@ ${timeout}    on:
       },
     });
     try {
-      const timed = acceptKxmRun(context, bundle, { workflowId: "timed", prompt: "timed" });
-      pinKxmCompiledPlan(context, bundle, timed.run.runId);
-      const timedDrive = await driveKxmRun(context, timed.run.runId, producer);
+      const timed = acceptKxmdRun(context, bundle, { workflowId: "timed", prompt: "timed" });
+      pinKxmdCompiledPlan(context, bundle, timed.run.runId);
+      const timedDrive = await driveKxmdRun(context, timed.run.runId, producer);
       assert.equal(timedDrive.handoff, undefined);
       assert.equal(seen[0], 5000);
       const intentPath = join(evidenceRoot, readdirEvidence(evidenceRoot)[0]!, "intent.json");
       const intent = JSON.parse(readFileSync(intentPath, "utf8")) as { timeoutMs?: number };
       assert.equal(intent.timeoutMs, 5000);
 
-      const untimed = acceptKxmRun(context, bundle, { workflowId: "untimed", prompt: "untimed" });
-      pinKxmCompiledPlan(context, bundle, untimed.run.runId);
-      const untimedDrive = await driveKxmRun(context, untimed.run.runId, producer);
+      const untimed = acceptKxmdRun(context, bundle, { workflowId: "untimed", prompt: "untimed" });
+      pinKxmdCompiledPlan(context, bundle, untimed.run.runId);
+      const untimedDrive = await driveKxmdRun(context, untimed.run.runId, producer);
       assert.equal(untimedDrive.handoff, undefined);
       assert.equal(seen[1], 90000);
     } finally {
       await producer.close();
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -5328,13 +5326,13 @@ function readdirEvidence(root: string): string[] {
 }
 
 test("a step timeoutMs wider than the project limit is refused", () => {
-  const { root, stateRoot } = engineProject("kxm-engine-timeout-wide-");
+  const { root, stateRoot } = engineProject("kxmd-engine-timeout-wide-");
   try {
-    writeFileSync(join(root, ".kxm", "project.yaml"), readFileSync(join(root, ".kxm", "project.yaml"), "utf8").replace(
-      "defaultHarness: pi\n",
-      "defaultHarness: pi\nlimits:\n  agentStepTimeoutMs: 60000\n",
+    writeFileSync(join(root, ".kxmd", "project.yaml"), readFileSync(join(root, ".kxmd", "project.yaml"), "utf8").replace(
+      "defaultHarness: opencode\n",
+      "defaultHarness: opencode\nlimits:\n  agentStepTimeoutMs: 60000\n",
     ));
-    writeFileSync(join(root, ".kxm", "workflows", "wide.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "wide.yaml"), `schema: kxmd.workflow.v1
 description: wider than the project limit
 coordinator: coordinator
 limits:
@@ -5352,8 +5350,8 @@ steps:
         target: $terminal
         terminalStatus: failed
 `);
-    const bundle = loadKxmProject(root);
-    const prerequisites = kxmLiveRunPrerequisites(bundle, "wide", root);
+    const bundle = loadKxmdProject(root);
+    const prerequisites = kxmdLiveRunPrerequisites(bundle, "wide", root);
     assert.equal(prerequisites[0]?.reason, "step_unsupported");
     assert.equal(prerequisites[0]?.field, "timeoutMs");
     assert.equal(prerequisites.length, 1);
@@ -5363,28 +5361,28 @@ steps:
 });
 
 test("cancelling executing attempt with exited-child evidence settles cancelled; missing evidence hands off", async () => {
-  const { root, stateRoot } = engineProject("kxm-engine-exit-recover-");
+  const { root, stateRoot } = engineProject("kxmd-engine-exit-recover-");
   const evidenceRoot = oneShotEvidenceRoot();
   mkdirSync(evidenceRoot, { recursive: true, mode: 0o700 });
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const missing = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "no evidence" });
-      pinKxmCompiledPlan(context, bundle, missing.run.runId);
-      const uncertain = createKxmSimulatedProducer(async () => ({ outcome: "failed", effectUncertain: true as const }));
-      const first = await driveKxmRun(context, missing.run.runId, uncertain);
+      const missing = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "no evidence" });
+      pinKxmdCompiledPlan(context, bundle, missing.run.runId);
+      const uncertain = createKxmdSimulatedProducer(async () => ({ outcome: "failed", effectUncertain: true as const }));
+      const first = await driveKxmdRun(context, missing.run.runId, uncertain);
       assert.equal(first.handoff?.reason, "attempt_unreconciled");
       const attemptId = first.handoff?.attemptId;
       assert.ok(attemptId);
-      cancelKxmRun(context, missing.run.runId);
-      const handed = await driveKxmRun(context, missing.run.runId, uncertain);
+      cancelKxmdRun(context, missing.run.runId);
+      const handed = await driveKxmdRun(context, missing.run.runId, uncertain);
       assert.equal(handed.handoff?.reason, "attempt_unreconciled");
       assert.equal(handed.state.status, "cancelling");
 
-      const exited = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "child exited" });
-      pinKxmCompiledPlan(context, bundle, exited.run.runId);
-      const opened = await driveKxmRun(context, exited.run.runId, uncertain);
+      const exited = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "child exited" });
+      pinKxmdCompiledPlan(context, bundle, exited.run.runId);
+      const opened = await driveKxmdRun(context, exited.run.runId, uncertain);
       assert.equal(opened.handoff?.reason, "attempt_unreconciled");
       const exitedAttempt = opened.handoff?.attemptId;
       assert.ok(exitedAttempt);
@@ -5399,15 +5397,15 @@ test("cancelling executing attempt with exited-child evidence settles cancelled;
       };
       writeFileSync(join(dir, "intent.json"), JSON.stringify(record));
       writeFileSync(join(dir, "result.json"), JSON.stringify(record));
-      cancelKxmRun(context, exited.run.runId);
-      const settled = await driveKxmRun(context, exited.run.runId, uncertain);
+      cancelKxmdRun(context, exited.run.runId);
+      const settled = await driveKxmdRun(context, exited.run.runId, uncertain);
       assert.equal(settled.handoff, undefined);
       assert.equal(settled.state.status, "cancelled");
       const reason = context.eventStore.events(exited.run.runId, 0, 1_000)
         .find((event) => event.payload.producerError === "executing_unrecorded");
       assert.ok(reason);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     rmSync(join(evidenceRoot, "evd_recoverexitedchild"), { recursive: true, force: true });

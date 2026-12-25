@@ -1,0 +1,8 @@
+schema: kxmd.role.v2
+id: planner
+purpose: planner
+permission: read-only
+description: Plans the change before implementation.
+roster:
+  - route: implementation
+    effort: medium

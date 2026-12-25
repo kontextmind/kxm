@@ -34,7 +34,7 @@ import {
   nowIso,
   parseRoutingRecord,
   workerResult,
-} from "../plugins/kxm/dist/core.js";
+} from "../plugins/kxmd/dist/core.js";
 import {
   CONTEXT_OCCUPANCY_UNKNOWN,
   COST_BASIS,
@@ -61,11 +61,11 @@ import {
 const resolvePath = nodePath.resolve;
 const { join, basename, dirname, relative } = nodePath;
 
-export const ASSIGNMENT_SCHEMA = "kxm.assignment.v1";
-export const PLAN_POINTER_SCHEMA = "kxm.plan-pointer.v1";
+export const ASSIGNMENT_SCHEMA = "kxmd.assignment.v1";
+export const PLAN_POINTER_SCHEMA = "kxmd.plan-pointer.v1";
 export const PLAN_POINTER_FILENAME = "plan-current.json";
-export const COMPLETION_SCHEMA = "kxm.assignment-completion.v1";
-export const REFUSAL_SCHEMA = "kxm.assignment-refusal.v1";
+export const COMPLETION_SCHEMA = "kxmd.assignment-completion.v1";
+export const REFUSAL_SCHEMA = "kxmd.assignment-refusal.v1";
 export const RUNNER_CODES = Object.freeze([
   "manifest_invalid",
   "route_invalid",
@@ -117,8 +117,8 @@ export const FIXED_GATES = Object.freeze({
   verify: Object.freeze(["npm", "run", "verify"]),
   "validate-ci": Object.freeze(["npm", "run", "validate:ci"]),
 });
-export const WITNESS_SCHEMA = "kxm.assignment-witness.v1";
-export const WITNESS_LATEST_SCHEMA = "kxm.assignment-witness-latest.v1";
+export const WITNESS_SCHEMA = "kxmd.assignment-witness.v1";
+export const WITNESS_LATEST_SCHEMA = "kxmd.assignment-witness-latest.v1";
 export const WITNESS_RESULTS = Object.freeze(["passed", "failed", "refused"]);
 export const WITNESS_CODES = Object.freeze([
   "completion_missing",
@@ -133,10 +133,10 @@ export const WITNESS_CODES = Object.freeze([
   "record_write_failed",
   "unknown",
 ]);
-export const ACCEPTED_SCHEMA = "kxm.task-accepted.v1";
+export const ACCEPTED_SCHEMA = "kxmd.task-accepted.v1";
 export const ACCEPTED_FILENAME = "accepted.json";
-export const COST_OBSERVATION_SCHEMA = "kxm.cost-observation.v1";
-export const ATTRIBUTION_SCHEMA = "kxm.assignment-attribution.v1";
+export const COST_OBSERVATION_SCHEMA = "kxmd.cost-observation.v1";
+export const ATTRIBUTION_SCHEMA = "kxmd.assignment-attribution.v1";
 export const ATTRIBUTION_CLASSES = Object.freeze(["orchestration", "model", "environment", "unclassified"]);
 export const ACCEPTED_NOTE = "developer record; not human approval, hub peer evidence, CI success, or merged/released status";
 export const REQUIRED_ACCEPT_CRITICS = Object.freeze({
@@ -160,9 +160,9 @@ export const KIND_ROLES = Object.freeze({
 export const REVIEW_KINDS = Object.freeze(["review-arch", "review-cli"]);
 export const WRITER_KINDS = Object.freeze(["implement", "repair"]);
 export const CLEAN_BASE_KINDS = Object.freeze(["plan", "implement", "repair"]);
-export const ASSIGNMENT_DISPATCH_SCHEMA = "kxm.assignment-dispatch.v1";
-export const TELEMETRY_SCHEMA = "kxm.telemetry.v1";
-export const RECORDING_RESOLUTION_SCHEMA = "kxm.assignment-recording-resolution.v1";
+export const ASSIGNMENT_DISPATCH_SCHEMA = "kxmd.assignment-dispatch.v1";
+export const TELEMETRY_SCHEMA = "kxmd.telemetry.v1";
+export const RECORDING_RESOLUTION_SCHEMA = "kxmd.assignment-recording-resolution.v1";
 export const READ_MECHANISMS = Object.freeze({
   claude: "Use only the Read, Glob, and Grep tools. Do not use the shell.",
   codex: "You run in a read-only sandbox. Read-only shell inspection with cat, sed, rg, and git is allowed. Do not write files, update the index, or commit.",
@@ -1133,7 +1133,7 @@ export function renderAssignmentPrompt(validated, deps = {}) {
     ? "Review completion JSON requires a top-level `verdict` of exactly PASS or BLOCK. Never infer a verdict from prose."
     : "Do not supply a review verdict. Writer/planner completion JSON uses status/completedCount/deferredCount/artifactCount only.";
   return [
-    `# KXM assignment ${validated.assignment_id}`,
+    `# KXMD assignment ${validated.assignment_id}`,
     "",
     `Task \`${validated.task_id}\`. Assignment \`${validated.assignment_id}\`. Kind \`${validated.kind}\`. Role \`${validated.role}\`.`,
     rework,
@@ -4066,7 +4066,7 @@ function observationCli(args) {
   return values;
 }
 
-export const CHANGE_REPORT_SCHEMA = "kxm.change-report.v1";
+export const CHANGE_REPORT_SCHEMA = "kxmd.change-report.v1";
 
 function artifactRef(loaded) { return { path: loaded.path, sha256: loaded.sha256 }; }
 function finiteMeasurement(value) { return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null; }
@@ -4293,7 +4293,7 @@ export function writeCurrentPlan(request, deps = {}) {
   } catch (error) { throw observationFailure(error, "plan_ref_invalid"); }
 }
 
-export const ROUTING_EXPORT_SCHEMA = "kxm.assignment-routing-export.v1";
+export const ROUTING_EXPORT_SCHEMA = "kxmd.assignment-routing-export.v1";
 
 function contractExportable(contract) {
   return Boolean(contract)
@@ -4367,9 +4367,9 @@ export function exportAssignmentRoutingRecords(request, deps = {}) {
   for (const entry of collected) {
     const kind = entry.record.stageId;
     const role = entry.record.agentRole;
-    const askSha256 = sha256Bytes(Buffer.from(JSON.stringify(["kxm.assignment-ask.v1", kind, role])));
+    const askSha256 = sha256Bytes(Buffer.from(JSON.stringify(["kxmd.assignment-ask.v1", kind, role])));
     const objectiveSha256 = sha256Bytes(Buffer.from(JSON.stringify([
-      "kxm.assignment-brief.v1",
+      "kxmd.assignment-brief.v1",
       kind,
       entry.contract.boundary,
       entry.contract.deliverables,

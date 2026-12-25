@@ -12,7 +12,7 @@ one authoritative Git-tracked project root, and one or more repositories.
 
 ### Project root
 
-The single control Git root containing `.kxm/project.yaml`, project agent/model/
+The single control Git root containing `.kxmd/project.yaml`, project agent/model/
 workflow definitions, and project-scoped skills and knowledge.
 
 ### Control repository
@@ -46,7 +46,7 @@ Candidates generated during the run do not change its pinned revision.
 
 ### Runtime
 
-The auto-started per-user/per-machine KXM process that owns run execution,
+The auto-started per-user/per-machine KXMD process that owns run execution,
 local event stores, workspaces, harness sessions, secrets resolution, and the
 synchronization outbox.
 
@@ -194,7 +194,7 @@ for local work or uniquely namespaced external work.
 
 ### `blocked_uncertain`
 
-A durable state meaning KXM cannot prove whether a non-idempotent or unknown
+A durable state meaning KXMD cannot prove whether a non-idempotent or unknown
 effect occurred. It forbids automatic replay until deterministic reconciliation
 or an audited human resolution supplies evidence.
 

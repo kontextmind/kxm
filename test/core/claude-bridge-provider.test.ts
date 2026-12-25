@@ -6,8 +6,8 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import piMeshExtension from "../../plugins/kxm/src/extension.ts";
-import { looksLikeSecret, redactSecrets } from "../../plugins/kxm/src/redact.ts";
+import piMeshExtension from "../../plugins/kxmd/src/extension.ts";
+import { looksLikeSecret, redactSecrets } from "../../plugins/kxmd/src/redact.ts";
 import {
   CLAUDE_BRIDGE_API,
   CLAUDE_BRIDGE_MODELS,
@@ -19,7 +19,7 @@ import {
   resolveClaudeCodeRuntimeModel,
   resolveEffort,
   resolveModel,
-} from "../../plugins/kxm/src/providers/claude-bridge/index.ts";
+} from "../../plugins/kxmd/src/providers/claude-bridge/index.ts";
 import {
   CLAUDE_BRIDGE_ALREADY_REGISTERED_WARNING,
   CLAUDE_BRIDGE_DOUBLE_REGISTRATION_WARNING,
@@ -29,21 +29,21 @@ import {
   claudeBridgeStandaloneToolsPresent,
   registerClaudeBridgeProvider,
   shouldSkipClaudeBridgeRegistration,
-} from "../../plugins/kxm/src/providers/claude-bridge/register.ts";
-import { consumeQuery } from "../../plugins/kxm/src/providers/claude-bridge/stream.ts";
-import { QueryContext } from "../../plugins/kxm/src/providers/claude-bridge/query-state.ts";
-import { convertPiMessages, extractUserPrompt, extractUserPromptBlocks } from "../../plugins/kxm/src/providers/claude-bridge/convert.ts";
-import { redactClaudeBridgeSecrets, looksLikeClaudeBridgeSecret } from "../../plugins/kxm/src/providers/claude-bridge/redact.ts";
+} from "../../plugins/kxmd/src/providers/claude-bridge/register.ts";
+import { consumeQuery } from "../../plugins/kxmd/src/providers/claude-bridge/stream.ts";
+import { QueryContext } from "../../plugins/kxmd/src/providers/claude-bridge/query-state.ts";
+import { convertPiMessages, extractUserPrompt, extractUserPromptBlocks } from "../../plugins/kxmd/src/providers/claude-bridge/convert.ts";
+import { redactClaudeBridgeSecrets, looksLikeClaudeBridgeSecret } from "../../plugins/kxmd/src/providers/claude-bridge/redact.ts";
 import {
   streamClaudeBridge,
   resetClaudeBridgeSession,
   getClaudeBridgeSessionId,
   deliverToolResults,
   CC_CHILD_ENV,
-} from "../../plugins/kxm/src/providers/claude-bridge/provider.ts";
-import type { Model } from "../../plugins/kxm/src/providers/claude-bridge/pi-compat.ts";
-import { loadConfig, longContextFromConfig, tryParseJson, claudeCodeSettings } from "../../plugins/kxm/src/providers/claude-bridge/config.ts";
-import { makePromptStream, userMessage } from "../../plugins/kxm/src/providers/claude-bridge/prompt-stream.ts";
+} from "../../plugins/kxmd/src/providers/claude-bridge/provider.ts";
+import type { Model } from "../../plugins/kxmd/src/providers/claude-bridge/pi-compat.ts";
+import { loadConfig, longContextFromConfig, tryParseJson, claudeCodeSettings } from "../../plugins/kxmd/src/providers/claude-bridge/config.ts";
+import { makePromptStream, userMessage } from "../../plugins/kxmd/src/providers/claude-bridge/prompt-stream.ts";
 import {
   mapPiToolNameToSdk,
   mapToolArgs,
@@ -52,9 +52,9 @@ import {
   MCP_TOOL_PREFIX,
   extractAllToolResults,
   resolveMcpTools,
-} from "../../plugins/kxm/src/providers/claude-bridge/tools.ts";
-import { assertObjectSchema, createToolServer } from "../../plugins/kxm/src/providers/claude-bridge/mcp-server.ts";
-import { resetCtx } from "../../plugins/kxm/src/providers/claude-bridge/query-state.ts";
+} from "../../plugins/kxmd/src/providers/claude-bridge/tools.ts";
+import { assertObjectSchema, createToolServer } from "../../plugins/kxmd/src/providers/claude-bridge/mcp-server.ts";
+import { resetCtx } from "../../plugins/kxmd/src/providers/claude-bridge/query-state.ts";
 
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures", "claude-bridge");
 
@@ -267,7 +267,7 @@ test("double-registration is skipped when AskClaude is present on a real host pr
   assert.equal(extensionPi.providers.has("claude-bridge"), false);
 });
 
-test("standalone AskClaude on real host probes skips registration before KXM registers", () => {
+test("standalone AskClaude on real host probes skips registration before KXMD registers", () => {
   const standalone = fakePi({ standaloneTools: ["AskClaude"] });
   assert.equal(claudeBridgeStandaloneToolsPresent(standalone.api), true);
   assert.equal(shouldSkipClaudeBridgeRegistration(standalone.api), true);
@@ -286,7 +286,7 @@ test("standalone AskClaude on real host probes skips registration before KXM reg
   assert.equal(claudeBridgeStandaloneToolsPresent(viaCommands.api), true);
 });
 
-test("late AskClaude detection warns that KXM already registered", () => {
+test("late AskClaude detection warns that KXMD already registered", () => {
   const ours = fakePi();
   const registered = registerClaudeBridgeProvider(ours.api);
   assert.equal(registered.registered, true);
@@ -346,7 +346,7 @@ test("host probes used by the fake exist on Pi ExtensionAPI types", () => {
   assert.doesNotMatch(types, /\bgetTools\(/);
   assert.doesNotMatch(types, /\bgetRegisteredProviderIds\(/);
   const registerSrc = readFileSync(
-    fileURLToPath(new URL("../../plugins/kxm/src/providers/claude-bridge/register.ts", import.meta.url)),
+    fileURLToPath(new URL("../../plugins/kxmd/src/providers/claude-bridge/register.ts", import.meta.url)),
     "utf8",
   );
   assert.doesNotMatch(registerSrc, /\bgetTools\b/);

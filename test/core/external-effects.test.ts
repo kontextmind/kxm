@@ -3,7 +3,7 @@ import test from "node:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "../../plugins/kxm/src/sqlite.ts";
+import { DatabaseSync } from "../../plugins/kxmd/src/sqlite.ts";
 import {
   ExternalEffectsLedger,
   deterministicRunBranch,
@@ -19,18 +19,18 @@ import {
   commitSharedEffect,
   heartbeatSharedEffect,
   type EffectLeaseGateway,
-} from "../../plugins/kxm/src/external-effects.ts";
+} from "../../plugins/kxmd/src/external-effects.ts";
 
-test("deterministicRunBranch generates deterministic kxm/run-<id> branches", () => {
-  assert.equal(deterministicRunBranch("run_12345678"), "kxm/run-12345678");
-  assert.equal(deterministicRunBranch("998877"), "kxm/run-998877");
+test("deterministicRunBranch generates deterministic kxmd/run-<id> branches", () => {
+  assert.equal(deterministicRunBranch("run_12345678"), "kxmd/run-12345678");
+  assert.equal(deterministicRunBranch("998877"), "kxmd/run-998877");
 });
 
 test("deterministicRunBranch generates human-readable descriptive branch names", () => {
   // String description
   assert.equal(
     deterministicRunBranch("run_12345678", "Fix memory arbiter & TUI!"),
-    "kxm/run-12345678-fix-memory-arbiter-tui",
+    "kxmd/run-12345678-fix-memory-arbiter-tui",
   );
 
   // Structured options with workflow and issue
@@ -40,7 +40,7 @@ test("deterministicRunBranch generates human-readable descriptive branch names",
       issueKey: "issue-127",
       description: "memory arbiter",
     }),
-    "kxm/run-01928abc-fix-issue-127-memory-arbiter",
+    "kxmd/run-01928abc-fix-issue-127-memory-arbiter",
   );
 
   // prefix-run format
@@ -50,17 +50,17 @@ test("deterministicRunBranch generates human-readable descriptive branch names",
       description: "memory-arbiter",
       format: "prefix-run",
     }),
-    "kxm/fix-issue-127-memory-arbiter-run-01928abc",
+    "kxmd/fix-issue-127-memory-arbiter-run-01928abc",
   );
 
   // Empty or punctuation-only strings fall back safely
-  assert.equal(deterministicRunBranch("run_alpha", "---...---"), "kxm/run-alpha");
+  assert.equal(deterministicRunBranch("run_alpha", "---...---"), "kxmd/run-alpha");
 });
 
 test("computeEffectKey creates deterministic sha256-derived effect key", () => {
-  const key1 = computeEffectKey("run_1", "step_a", "git-branch", "kxm/run-1");
-  const key2 = computeEffectKey("run_1", "step_a", "git-branch", "kxm/run-1");
-  const key3 = computeEffectKey("run_1", "step_b", "git-branch", "kxm/run-1");
+  const key1 = computeEffectKey("run_1", "step_a", "git-branch", "kxmd/run-1");
+  const key2 = computeEffectKey("run_1", "step_a", "git-branch", "kxmd/run-1");
+  const key3 = computeEffectKey("run_1", "step_b", "git-branch", "kxmd/run-1");
 
   assert.equal(key1, key2);
   assert.notEqual(key1, key3);
@@ -76,8 +76,8 @@ test("ExternalEffectsLedger enforces preflight CAS and commit lifecycle", () => 
     stepId: "step_01",
     attemptId: "att_01",
     actionKind: "git-branch",
-    targetRef: "kxm/run-alpha",
-    payload: { branch: "kxm/run-alpha" },
+    targetRef: "kxmd/run-alpha",
+    payload: { branch: "kxmd/run-alpha" },
   });
   assert.equal(claim1.ok, true);
   if (!claim1.ok) return;
@@ -95,7 +95,7 @@ test("ExternalEffectsLedger enforces preflight CAS and commit lifecycle", () => 
     stepId: "step_01",
     attemptId: "att_02",
     actionKind: "git-branch",
-    targetRef: "kxm/run-alpha",
+    targetRef: "kxmd/run-alpha",
   });
   assert.equal(claim2.ok, false);
   if (claim2.ok) return;
@@ -113,7 +113,7 @@ test("ExternalEffectsLedger enforces preflight CAS and commit lifecycle", () => 
     stepId: "step_01",
     attemptId: "att_03",
     actionKind: "git-branch",
-    targetRef: "kxm/run-alpha",
+    targetRef: "kxmd/run-alpha",
   });
   assert.equal(claim3.ok, false);
   if (claim3.ok) return;
@@ -192,10 +192,10 @@ test("ExternalEffectsLedger lease heartbeats and stale reclaim recovery (Decisio
 });
 
 test("Worktree locking provides mutual exclusion and stale lock recovery", async () => {
-  const tempDir = mkdtempSync(join(tmpdir(), "kxm-wt-lock-"));
+  const tempDir = mkdtempSync(join(tmpdir(), "kxmd-wt-lock-"));
   try {
     const lockPath = resolveWorktreeLockPath(tempDir);
-    assert.match(lockPath, /kxm-worktree\.lock/);
+    assert.match(lockPath, /kxmd-worktree\.lock/);
 
     // 1. Acquire first lock
     const lock1 = acquireWorktreeLock(tempDir, { timeoutMs: 500 });
@@ -250,9 +250,9 @@ test("cleanupMergedRunBranch removes worktree, deletes branch and remote (Decisi
           "HEAD 111111",
           "branch refs/heads/main",
           "",
-          "worktree /repo/.kxm/wt/run-01",
+          "worktree /repo/.kxmd/wt/run-01",
           "HEAD 222222",
-          "branch refs/heads/kxm/run-01-fix",
+          "branch refs/heads/kxmd/run-01-fix",
           "",
         ].join("\n"),
         stderr: "",
@@ -261,7 +261,7 @@ test("cleanupMergedRunBranch removes worktree, deletes branch and remote (Decisi
     return { status: 0, stdout: "", stderr: "" };
   };
 
-  const res = cleanupMergedRunBranch("/repo/root", "kxm/run-01-fix", {
+  const res = cleanupMergedRunBranch("/repo/root", "kxmd/run-01-fix", {
     removeWorktree: true,
     deleteRemote: true,
     remoteName: "origin",
@@ -271,26 +271,26 @@ test("cleanupMergedRunBranch removes worktree, deletes branch and remote (Decisi
   assert.equal(res.ok, true);
   assert.equal(res.deletedLocalBranch, true);
   assert.equal(res.deletedRemoteBranch, true);
-  assert.equal(res.removedWorktreePath, "/repo/.kxm/wt/run-01");
+  assert.equal(res.removedWorktreePath, "/repo/.kxmd/wt/run-01");
 
   // Verify commands executed
   const worktreeRemove = executedCommands.find(
     (c) => c.cmd === "git" && c.args[0] === "worktree" && c.args[1] === "remove",
   );
   assert.ok(worktreeRemove);
-  assert.deepEqual(worktreeRemove?.args, ["worktree", "remove", "--force", "/repo/.kxm/wt/run-01"]);
+  assert.deepEqual(worktreeRemove?.args, ["worktree", "remove", "--force", "/repo/.kxmd/wt/run-01"]);
 
   const branchDelete = executedCommands.find(
     (c) => c.cmd === "git" && c.args[0] === "branch" && c.args[1] === "-D",
   );
   assert.ok(branchDelete);
-  assert.deepEqual(branchDelete?.args, ["branch", "-D", "kxm/run-01-fix"]);
+  assert.deepEqual(branchDelete?.args, ["branch", "-D", "kxmd/run-01-fix"]);
 
   const remoteDelete = executedCommands.find(
     (c) => c.cmd === "git" && c.args[0] === "push" && c.args[2] === "--delete",
   );
   assert.ok(remoteDelete);
-  assert.deepEqual(remoteDelete?.args, ["push", "origin", "--delete", "kxm/run-01-fix"]);
+  assert.deepEqual(remoteDelete?.args, ["push", "origin", "--delete", "kxmd/run-01-fix"]);
 });
 
 test("ExternalEffectsLedger abortEffect and heartbeat validation", () => {
@@ -300,7 +300,7 @@ test("ExternalEffectsLedger abortEffect and heartbeat validation", () => {
     stepId: "step_01",
     attemptId: "att_01",
     actionKind: "git-branch",
-    targetRef: "kxm/run-abort",
+    targetRef: "kxmd/run-abort",
   });
   assert.equal(claim.ok, true);
   if (!claim.ok) return;
@@ -321,11 +321,11 @@ test("ExternalEffectsLedger abortEffect and heartbeat validation", () => {
 
 test("cleanupMergedRunBranch handles failure modes gracefully", () => {
   // 1. Worktree removal failure
-  const failWtRemove = cleanupMergedRunBranch("/repo", "kxm/run-wt-fail", {
+  const failWtRemove = cleanupMergedRunBranch("/repo", "kxmd/run-wt-fail", {
     removeWorktree: true,
     execFn: (cmd, args) => {
       if (args[0] === "worktree" && args[1] === "list") {
-        return { status: 0, stdout: "worktree /tmp/wt\nbranch refs/heads/kxm/run-wt-fail\n\n", stderr: "" };
+        return { status: 0, stdout: "worktree /tmp/wt\nbranch refs/heads/kxmd/run-wt-fail\n\n", stderr: "" };
       }
       if (args[0] === "worktree" && args[1] === "remove") {
         return { status: 1, stdout: "", stderr: "permission denied" };
@@ -337,7 +337,7 @@ test("cleanupMergedRunBranch handles failure modes gracefully", () => {
   assert.match(failWtRemove.error || "", /failed_to_remove_worktree/);
 
   // 2. Worktree inspection throws
-  const throwWtInspect = cleanupMergedRunBranch("/repo", "kxm/run-throw", {
+  const throwWtInspect = cleanupMergedRunBranch("/repo", "kxmd/run-throw", {
     removeWorktree: true,
     execFn: (cmd, args) => {
       if (args[0] === "worktree" && args[1] === "list") throw new Error("git binary not found");
@@ -348,7 +348,7 @@ test("cleanupMergedRunBranch handles failure modes gracefully", () => {
   assert.match(throwWtInspect.error || "", /worktree_inspection_failed/);
 
   // 3. Local branch delete failure
-  const failBranchDel = cleanupMergedRunBranch("/repo", "kxm/run-del-fail", {
+  const failBranchDel = cleanupMergedRunBranch("/repo", "kxmd/run-del-fail", {
     removeWorktree: false,
     execFn: (cmd, args) => {
       if (args[0] === "rev-parse") return { status: 0, stdout: "abc", stderr: "" };
@@ -360,7 +360,7 @@ test("cleanupMergedRunBranch handles failure modes gracefully", () => {
   assert.match(failBranchDel.error || "", /failed_to_delete_local_branch/);
 
   // 4. Remote branch delete failure
-  const failRemoteDel = cleanupMergedRunBranch("/repo", "kxm/run-remote-fail", {
+  const failRemoteDel = cleanupMergedRunBranch("/repo", "kxmd/run-remote-fail", {
     removeWorktree: false,
     deleteRemote: true,
     execFn: (cmd, args) => {
@@ -379,7 +379,7 @@ test("an external-effects file written by the pre-refusal build is refused, not 
   // construction and only blew up later inside claimEffect as a raw SQL error. Opening now
   // goes through the shared version/shape gate, so the stale file is rejected up front and
   // left untouched.
-  const dir = mkdtempSync(join(tmpdir(), "kxm-effects-stale-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-effects-stale-"));
   try {
     const file = join(dir, "effects.db");
     const legacy = new DatabaseSync(file);

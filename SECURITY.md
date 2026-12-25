@@ -6,7 +6,7 @@ Security fixes are applied to the latest published release and the default branc
 
 ## Report a vulnerability
 
-Please do not open a public issue for a suspected vulnerability. Use [GitHub private vulnerability reporting](https://github.com/kontextmind/kxm/security/advisories/new) and include:
+Please do not open a public issue for a suspected vulnerability. Use [GitHub private vulnerability reporting](https://github.com/kontextmind/kxmd/security/advisories/new) and include:
 
 - affected version or commit;
 - impact and realistic attack scenario;
@@ -18,7 +18,7 @@ Do not include real credentials, private prompts, personal data, or unrelated re
 
 ## Security model
 
-This section summarizes KXM's security model. The [trust model](docs/concepts/trust-model.md) explains every credential, what it can reach, and where each boundary stops. [Data and storage](docs/concepts/data-and-storage.md) lists what each store keeps and how long.
+This section summarizes KXMD's security model. The [trust model](docs/concepts/trust-model.md) explains every credential, what it can reach, and where each boundary stops. [Data and storage](docs/concepts/data-and-storage.md) lists what each store keeps and how long.
 
 The current hub and Runtime provide:
 
@@ -62,25 +62,25 @@ Authentication does not make a peer message trustworthy. Agents must retain thei
 
 - Keep the hub on loopback whenever possible.
 - Use a long random token and load it from a secret manager or protected environment.
-- Use distinct project tokens when different teams share one hub, and list every project in `KXM_PROJECT_TOKENS` so the admin token stops working on agent routes.
+- Use distinct project tokens when different teams share one hub, and list every project in `KXMD_PROJECT_TOKENS` so the admin token stops working on agent routes.
 - Reserve a distinct administrative token for admin routes; give agents only their explicit project token. Never give a workflow callback or peer the admin token.
-- Set `KXM_AUTH_TOKEN` to the project token for Pi sessions and Pi workers. Without it, the Pi extension falls back to the admin token saved on the hub's machine.
-- Protect and back up `.kxm/state/kxm.db` because it contains message bodies and agent keys.
+- Set `KXMD_AUTH_TOKEN` to the project token for Pi sessions and Pi workers. Without it, the Pi extension falls back to the admin token saved on the hub's machine.
+- Protect and back up `.kxmd/state/kxmd.db` because it contains message bodies and agent keys.
 - Protect the user state root: `hub-env.json` holds the raw admin and project tokens, and the Runtime stores hold run prompts and event payloads.
-- Protect `.kxm/logs`; raw long-lived Pi process logs can contain model output, tool output, paths, and other sensitive operational data.
-- Keep secrets out of tracked `.kxm/*.yaml` configuration and `.kxm/assets`; runtime logs, generated assets, and state must remain uncommitted.
+- Protect `.kxmd/logs`; raw long-lived Pi process logs can contain model output, tool output, paths, and other sensitive operational data.
+- Keep secrets out of tracked `.kxmd/*.yaml` configuration and `.kxmd/assets`; runtime logs, generated assets, and state must remain uncommitted.
 - Store webhook secrets in dedicated environment variables through `secretEnv`; do not commit them in workflow JSON.
 - Use a separate `signalSecretEnv` for callbacks and never put credentials, private prompts, or sensitive incident details in a degradation reason.
 - Review every quorum degradation as a security-relevant decision. It must be declared by policy, limited to the current attempt, and followed by enough verified replies to meet the approved minimum.
-- Enforce read-only reviewer and single-writer coordinator roles with `KXM_WORKER_TOOLS`; prompt instructions do not remove shell, edit, or write capabilities.
+- Enforce read-only reviewer and single-writer coordinator roles with `KXMD_WORKER_TOOLS`; prompt instructions do not remove shell, edit, or write capabilities.
 - Treat verified evidence snapshots as sensitive metadata. They omit message bodies but retain agent names/IDs, workflow scope, timestamps, and content hashes beyond normal terminal-message retention.
 - Restrict webhook ingress by TLS, network policy, and provider configuration even when signatures are enabled.
 - Put TLS and network access controls in front of any non-loopback deployment.
 - Rotate the token after suspected disclosure.
 - Never expose the hub directly to the public internet.
 - Keep Node.js, Pi, Claude Code, and this package updated.
-- Import a third-party skill or plugin only after the review in [Review a third-party skill or plugin](docs/contributing/third-party-skills.md), including `kxm skills audit` on the directory you intend to add.
+- Import a third-party skill or plugin only after the review in [Review a third-party skill or plugin](docs/contributing/third-party-skills.md), including `kxmd skills audit` on the directory you intend to add.
 
 ## Third-party skills and plugins
 
-A skill or plugin from outside this repository needs the intake review in [Review a third-party skill or plugin](docs/contributing/third-party-skills.md). Record the original maintainer and the exact commit, read the diff, and run `kxm skills audit`. A signature on one file does not cover the other files in the directory. `kxm plugin install` installs the plugin that ships in this repository.
+A skill or plugin from outside this repository needs the intake review in [Review a third-party skill or plugin](docs/contributing/third-party-skills.md). Record the original maintainer and the exact commit, read the diff, and run `kxmd skills audit`. A signature on one file does not cover the other files in the directory. `kxmd plugin install` installs the plugin that ships in this repository.

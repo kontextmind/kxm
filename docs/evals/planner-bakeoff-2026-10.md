@@ -1,18 +1,18 @@
 # Planner bake-off, October 2026
 
-This page records a scored comparison of Claude Fable 5.1 and Claude Sonnet 5.5 on six KXM planning tasks. It is for maintainers deciding whether the planner primary should stay Fable. Routing was unchanged during the scored run.
+This page records a scored comparison of Claude Fable 5.1 and Claude Sonnet 5.5 on six KXMD planning tasks. It is for maintainers deciding whether the planner primary should stay Fable. Routing was unchanged during the scored run.
 
-The fallback recommended below is now admitted. Fable stays the planner primary. `claude-claude-sonnet-5-5` (selector `anthropic/claude-sonnet-5.5`) is the next planner route, ahead of `pi-qwen3-8-flash-openrouter`. The list price is a `.kxm/prices.yaml` row, verified on OpenRouter on 2026-10-20 at $2 input and $10 output per 1M tokens. The procedure is [Harness routing](../reference/harness-routing.md).
+The fallback recommended below is now admitted. Fable stays the planner primary. `claude-claude-sonnet-5-5` (selector `anthropic/claude-sonnet-5.5`) is the next planner route, ahead of `pi-qwen3-8-flash-openrouter`. The list price is a `.kxmd/prices.yaml` row, verified on OpenRouter on 2026-10-20 at $2 input and $10 output per 1M tokens. The procedure is [Harness routing](../reference/harness-routing.md).
 
 ## Recommendation
 
 Keep Fable as the planner primary. Treat Sonnet 5.5 as the fallback, not a replacement.
 
-Sonnet scored 126 and Fable scored 110, out of 150, on a blinded judge. Sonnet won four tasks and Fable won two. The two Fable wins include the Argon roster, which is the task closest to an admission decision, and Sonnet's Argon plan admitted only the medium pin and placed it after Flash. Six tasks, one judge, and a transport that is not the KXM planner route are not enough to replace the primary. List price favors Sonnet by about five to one, and a native Claude subscription records both as unmetered, so the invoice may not move.
+Sonnet scored 126 and Fable scored 110, out of 150, on a blinded judge. Sonnet won four tasks and Fable won two. The two Fable wins include the Argon roster, which is the task closest to an admission decision, and Sonnet's Argon plan admitted only the medium pin and placed it after Flash. Six tasks, one judge, and a transport that is not the KXMD planner route are not enough to replace the primary. List price favors Sonnet by about five to one, and a native Claude subscription records both as unmetered, so the invoice may not move.
 
 ## How this run was scored
 
-At the time of the run, the planner roster in `.kxm/roles/planner.yaml` was `claude-fable` at effort medium, then `pi-qwen3-8-flash-openrouter`. The native one-shot is `claude -p --model <model> --effort medium --output-format json` with the read-only arguments in `oneShotReadOnlyArgs` for `claude`. There is no command flag that swaps the planner model without editing the role and admitting a route. `kxm routing benchmark` prints placeholder numbers and does not call a model.
+At the time of the run, the planner roster in `.kxmd/roles/planner.yaml` was `claude-fable` at effort medium, then `pi-qwen3-8-flash-openrouter`. The native one-shot is `claude -p --model <model> --effort medium --output-format json` with the read-only arguments in `oneShotReadOnlyArgs` for `claude`. There is no command flag that swaps the planner model without editing the role and admitting a route. `kxmd routing benchmark` prints placeholder numbers and does not call a model.
 
 This machine has no `claude` binary, no Claude auth directory, and no `ANTHROPIC_API_KEY`. The committed plans are from Cursor subagents pinned to `claude-fable-5-1-thinking-medium` and `claude-sonnet-5-5-medium`. Both received the same prompt. They were told not to read the checkout, because the landed change would leak the answer. The Argon plans still name `pi-qwen3-coder-plus-openrouter` as writer number two, which the current tree no longer has, so they do not look like a read of the solution.
 
@@ -20,7 +20,7 @@ The judge is `gpt-5.6-sol-medium`. Labels were shuffled with seed `20261017` and
 
 Rubric, 0 to 5 each: correctness against what shipped (or, for the open journal gap, against the written constraints), completeness of files, tests, and docs, risk and fail-closed guards, sequencing, and conciseness. The cap in the prompt was 700 words.
 
-Tokens are `ceil(characters / 4)` on `prompts/` and `raw/`. That is not provider usage. Cache tokens were not observed, so cache rates are not applied. Fable uses the flat tier in `.kxm/prices.yaml` for `anthropic/fable`: $10 input and $50 output per 1M tokens. Sonnet 5.5 has no row in `.kxm/prices.yaml`. Its list estimate uses the standard tier in `.kxm/models/inventory.yaml` for `anthropic/claude-sonnet-5.5`: $2 and $10. `score.py` reads both files.
+Tokens are `ceil(characters / 4)` on `prompts/` and `raw/`. That is not provider usage. Cache tokens were not observed, so cache rates are not applied. Fable uses the flat tier in `.kxmd/prices.yaml` for `anthropic/fable`: $10 input and $50 output per 1M tokens. Sonnet 5.5 has no row in `.kxmd/prices.yaml`. Its list estimate uses the standard tier in `.kxmd/models/inventory.yaml` for `anthropic/claude-sonnet-5.5`: $2 and $10. `score.py` reads both files.
 
 Twelve plans ran in one parallel wave from 2026-10-17T17:48:29Z to 2026-10-17T17:51:03Z, 154 seconds. The transport did not return per-plan latency, so the table does not invent one.
 
@@ -50,8 +50,8 @@ Regenerate scores with `python3 docs/evals/planner-bakeoff-2026-10/score.py --sc
 
 | Model | List rate per 1M | List cost | Wins |
 | --- | --- | --- | --- |
-| Fable 5.1 | $10 / $50, from `.kxm/prices.yaml` | $0.460 | 2 |
-| Sonnet 5.5 | $2 / $10. The scored estimate read the inventory, because `.kxm/prices.yaml` had no row yet. The admitted row is the same rate. | $0.089 | 4 |
+| Fable 5.1 | $10 / $50, from `.kxmd/prices.yaml` | $0.460 | 2 |
+| Sonnet 5.5 | $2 / $10. The scored estimate read the inventory, because `.kxmd/prices.yaml` had no row yet. The admitted row is the same rate. | $0.089 | 4 |
 
 Input tokens are identical because the prompts were identical. Wall time for the wave is 154 seconds, shared.
 
@@ -70,7 +70,7 @@ Shipped in pull request 401: Argon high and medium on the writer roster, ahead o
 | Conciseness | 5 | 5 |
 | Total | 19 | 16 |
 
-Fable admitted high and medium and put them ahead of Flash, but swapped Flash medium and high and described the roster as living in `.kxm/routes.yaml`. Sonnet admitted only medium and appended it after both Flash entries. Both refused an OpenRouter Google route. List cost $0.084 versus $0.015.
+Fable admitted high and medium and put them ahead of Flash, but swapped Flash medium and high and described the roster as living in `.kxmd/routes.yaml`. Sonnet admitted only medium and appended it after both Flash entries. Both refused an OpenRouter Google route. List cost $0.084 versus $0.015.
 
 ## CLI reviewer switch
 
@@ -85,7 +85,7 @@ Shipped in pull request 402: `codex-gpt-6-1-sol` at effort low, then `pi-qwen3-8
 | Conciseness | 5 | 4 |
 | Total | 18 | 23 |
 
-Both named the shipped order, the pro alias, the native-vendor brake, and the doc set. The judge marked Sonnet higher because Fable placed the roster reorder inside `.kxm/routes.yaml`. Neither named `workforce-names.mjs`, the review template, or the generated bundles. List cost $0.077 versus $0.015.
+Both named the shipped order, the pro alias, the native-vendor brake, and the doc set. The judge marked Sonnet higher because Fable placed the roster reorder inside `.kxmd/routes.yaml`. Neither named `workforce-names.mjs`, the review template, or the generated bundles. List cost $0.077 versus $0.015.
 
 ## Writer number two
 
@@ -119,7 +119,7 @@ Both chose Monday 06:00 UTC and marked it as a choice, which the packet allowed.
 
 ## Knowledge wiki seed
 
-Shipped in pull request 405: hand-written pages under `.kxm/knowledge/`, not under `wiki/` and not under a handbook directory. Compile and ingest stayed unselected. No new test, script, or route edit.
+Shipped in pull request 405: hand-written pages under `.kxmd/knowledge/`, not under `wiki/` and not under a handbook directory. Compile and ingest stayed unselected. No new test, script, or route edit.
 
 | Dimension | Fable | Sonnet |
 | --- | --- | --- |
@@ -130,7 +130,7 @@ Shipped in pull request 405: hand-written pages under `.kxm/knowledge/`, not und
 | Conciseness | 4 | 4 |
 | Total | 18 | 21 |
 
-Sonnet put pages at `.kxm/knowledge/` and did not invent a browser flag. Fable used `.kxm/knowledge/handbook/` and named `KXM_BROWSER=steel`, which the packet said not to invent. Both refused ingest and a second glossary. List cost $0.074 versus $0.014.
+Sonnet put pages at `.kxmd/knowledge/` and did not invent a browser flag. Fable used `.kxmd/knowledge/handbook/` and named `KXMD_BROWSER=steel`, which the packet said not to invent. Both refused ingest and a second glossary. List cost $0.074 versus $0.014.
 
 ## Runtime journal gap
 
@@ -153,8 +153,8 @@ Both refused a store and refused invented schema versions. Sonnet stopped at cha
 - The judge saw condensations. Weekly is a one-point result and could flip. Argon, the reviewer switch, writer number two, and the journal gap are wider.
 - The judge is one model, GPT-5.6 Sol, which is the CLI critic family. It was blind to the author and not blind to the shipped outcome.
 - Token counts and list cost are estimates. Provider usage was not returned. A Claude subscription would record `costBasis: unmetered` for both models.
-- When these plans were scored, Sonnet's price was not in `.kxm/prices.yaml`. The list estimate came from the inventory. The admitted fallback now has that $2 / $10 row, verified on OpenRouter on 2026-10-20.
-- Cursor subagents are not `claude -p` and not the KXM planner route. Effort was medium on both, matching the roster.
+- When these plans were scored, Sonnet's price was not in `.kxmd/prices.yaml`. The list estimate came from the inventory. The admitted fallback now has that $2 / $10 row, verified on OpenRouter on 2026-10-20.
+- Cursor subagents are not `claude -p` and not the KXMD planner route. Effort was medium on both, matching the roster.
 - Pull request 398, the plan-link repair, was not run. The six tasks are the five roster and docs slices from 401 through 405, plus the open Runtime journal gap.
 - Plans were instructed not to use tools. A subagent that ignored that instruction could have read the landed diff. The Argon plans still describe the pre-change writer number two, which argues against that leak, and it is not proof.
 

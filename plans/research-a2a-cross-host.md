@@ -1,11 +1,11 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "RES-A2A-CROSS-HOST"
 type: "research"
 title: "Cross-host agent communication and the hosted control plane"
-project: "kxm"
+project: "kxmd"
 status: "draft"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-17"
 updated: "2026-09-24"
 authority: "hypothesis"
@@ -16,7 +16,7 @@ related:
   - implementation-plan.md
   - plan-per-tenant-hosting.md
   - plan-cross-host-phase.md
-  - plan-unified-kxm-milestones.md
+  - plan-unified-kxmd-milestones.md
   - plan-ssh-remote-execution.md
   - plan-agent-communication-steering.md
   - research-memory-studio-forks.md
@@ -71,15 +71,15 @@ body and this section disagree, this section is current.
   label, binds loopback, and interprets no browser identity; Authentik and the
   portal own the browser; the portal's server-side backend is the hub's hosted
   client with existing machine credentials; there is no PostgreSQL write path.
-  §16's `kxm-hubs` VM with per-account hub processes, §16's hub-as-OAuth-2.1
+  §16's `kxmd-hubs` VM with per-account hub processes, §16's hub-as-OAuth-2.1
   resource server with RFC 9728 metadata, and §18's ledger, firewall and
   split-DNS changes are superseded by those rulings. Hub-side JWT verification,
   token broker and OIDC callback are rejected, not deferred; reopening any of
   them needs a new written decision in Tracking.
-- **Cross-host today is `kxm peer`.** Live agent-to-agent traffic is
-  `kxm peer send`, `await`, `reply` and `fanout` over the hub HTTP API with
+- **Cross-host today is `kxmd peer`.** Live agent-to-agent traffic is
+  `kxmd peer send`, `await`, `reply` and `fanout` over the hub HTTP API with
   the existing bearer tokens, and in-hub handoffs use the
-  `kxm.assignment-request.v1` envelope family. The signed outbox and inbox,
+  `kxmd.assignment-request.v1` envelope family. The signed outbox and inbox,
   roster, presence leases and fenced run leases in §1, §2, §3 and §6 belong to
   Phase 8 (distributed synchronization), which stays post-MVP. Remote MCP on
   the hub (§1, §14) is not selected and has no trigger.
@@ -92,13 +92,13 @@ body and this section disagree, this section is current.
   "polling proved insufficient". `plan-agent-communication-steering.md` is a
   design reference, not a backlog. Polling is the MVP visibility model.
 - **Wiki compile and ingest (§13) are unselected.** The "punt until public
-  npm" reason expired when `@kontextmind/kxm@0.7.0` shipped. Expiry is not
+  npm" reason expired when `@kontextmind/kxmd@0.7.0` shipped. Expiry is not
   selection; a new decision is required.
 - **Peer-reply evidence (§8, §9).** `producerPolicy.acceptedStatuses` is a
   recorded gap with its trigger in Tracking, not scheduled work; nothing here
   changes settlement semantics.
 - **Naming.** Where the dated bodies say "vNext contracts" they mean the
-  contracts now under `docs/contracts/`. The product is KXM; no old name in
+  contracts now under `docs/contracts/`. The product is KXMD; no old name in
   the bodies is a current surface.
 - **Sequencing.** The M0–M9 mapping at the end of this file is the rejected
   2026-09-17 proposal, kept for the record. The current mapping is in
@@ -109,22 +109,22 @@ body and this section disagree, this section is current.
 | # | Topic | Recommendation | First slice | Deferred | Status (2026-09-20) |
 |---|---|---|---|---|---|
 | 1 | Transport | Signed pull-first outbox/inbox between Runtimes and hub; hub as remote MCP server for agent calls; SSH or Tailscale as substrate; A2A as an edge projection only | Outbox and peer-link tables, two peer endpoints, tools over Streamable HTTP with bearer token | NATS, SLIM, gRPC, stateless MCP mode, A2A push | Post-MVP (Phase 8); remote MCP and RFC 9728 not selected; A2A projection ruling kept |
-| 2 | Discovery | Signed roster with pinned keys plus hub presence leases; Tailscale tags for admission; A2A cards only with 1C | `roster.json`, presence heartbeats, `kxm_state` offline view | Registries, DHTs, mDNS | Post-MVP (Phase 8); per-workspace roster assumed §16, superseded there |
+| 2 | Discovery | Signed roster with pinned keys plus hub presence leases; Tailscale tags for admission; A2A cards only with 1C | `roster.json`, presence heartbeats, `kxmd_state` offline view | Registries, DHTs, mDNS | Post-MVP (Phase 8); per-workspace roster assumed §16, superseded there |
 | 3 | Coordinator | One coordinator per run under a hub-issued fenced lease; persistent identities with durable inboxes; wake hint plus mandatory polling | `run_lease` with generation, inbox cursors, SSE hint, rate limits | Email/SMS bindings, auto takeover, multi-hub election | Post-MVP; trigger: coordinator intake dispatch or rebinding selected |
-| 4 | Shared context | Event-sourced outbox plus a capped `kxm.context-bundle.v1` at stage boundaries; digests for blobs | The bundle event with a 16 KB cap | CRDTs, artifact store | Not selected (Phase 9 / proposed M5 scope) |
-| 5 | Memory | Git-backed markdown tree with promotion as a reviewed commit; per-Runtime FTS5 cache; `memoryRev` pinned | `memory/` tree, `kxm promote` commit, FTS5 recall | Embeddings, hub store, Mem0/Graphiti/Cognee | Not selected (Phase 9 / proposed M5 scope) |
+| 4 | Shared context | Event-sourced outbox plus a capped `kxmd.context-bundle.v1` at stage boundaries; digests for blobs | The bundle event with a 16 KB cap | CRDTs, artifact store | Not selected (Phase 9 / proposed M5 scope) |
+| 5 | Memory | Git-backed markdown tree with promotion as a reviewed commit; per-Runtime FTS5 cache; `memoryRev` pinned | `memory/` tree, `kxmd promote` commit, FTS5 recall | Embeddings, hub store, Mem0/Graphiti/Cognee | Not selected (Phase 9 / proposed M5 scope) |
 | 6 | Restarts | Keep the event-sourced Runtime; hub `leases` with fencing; heartbeats mark runs orphaned; Restate-style pause for unknown effects; Claude `SessionStore` mirror | Leases table, heartbeat rows, session mirror | Restate, Temporal, auto migration | Local restart path exists (S1); cross-host leases post-MVP (Phase 8) |
 | 7 | Telemetry | OTel-shaped JSONL as source of truth; trace-context contract; journal kept separate; Phoenix as first sink | Trace ids on every record, `TRACEPARENT` at spawn, cursor exporter | Native SDK, Langfuse v4 | Not selected; cost tracking is a Decided requirement, the exporter is not |
-| 8 | Workflows and gates | Gates as in-toto signed receipts; two-phase transitions; declarative stage graph with lint | `kxm.receipt.v1`, per-host keys, `kxm workflow lint` | A2A bindings, m-of-n UI | Existing receipts unchanged; signed receipts and lint not selected |
+| 8 | Workflows and gates | Gates as in-toto signed receipts; two-phase transitions; declarative stage graph with lint | `kxmd.receipt.v1`, per-host keys, `kxmd workflow lint` | A2A bindings, m-of-n UI | Existing receipts unchanged; signed receipts and lint not selected |
 | 9 | Tasks and goals | Hub journal as claim authority with leases and fencing; git for intent; trackers as projections | `attempts` table and claim protocol | Postgres, NATS, Beads | Not selected; peer-evidence gap recorded with trigger; Postgres ruled out as write path |
-| 10 | Plans | Git-authoritative plans with digest read model, schema lint, digest-bound tasks with drift flags | `revision` digest, `kxm plan lint`, `stale` flag | OpenSpec layout, CRDT | Plan authority settled by S0 prose; digest and lint not selected |
+| 10 | Plans | Git-authoritative plans with digest read model, schema lint, digest-bound tasks with drift flags | `revision` digest, `kxmd plan lint`, `stale` flag | OpenSpec layout, CRDT | Plan authority settled by S0 prose; digest and lint not selected |
 | 11 | Steering | Hub-relayed signed envelopes bound to attempt and fence with queued, acknowledged, applied states; tool narrowing at the Runtime | `seq`/`fence`/`ttl` on steer, ack and applied receipts, `PreToolUse` enforcement | Cedar/OPA, direct mTLS | Post-MVP; trigger: polling proved insufficient; design reference only |
-| 12 | Improvement | ACE-style delta candidates from each host, hub dedupe, PR-only activation; eval runner second | `kxm improve` deltas, weekly PR | GEPA/DSPy loops | Not selected (Phase 9) |
-| 13 | Wiki | Git-backed `docs/kb/` with provenance and `written_by`; hub as index and linter | `kxm kb lint`, `kxm kb index`, `kxm kb compile` design (shipping stays punted until public npm) | Graphs, CRDT editing, hosted mirrors | Unselected; npm reason expired, no new decision |
+| 12 | Improvement | ACE-style delta candidates from each host, hub dedupe, PR-only activation; eval runner second | `kxmd improve` deltas, weekly PR | GEPA/DSPy loops | Not selected (Phase 9) |
+| 13 | Wiki | Git-backed `docs/kb/` with provenance and `written_by`; hub as index and linter | `kxmd kb lint`, `kxmd kb index`, `kxmd kb compile` design (shipping stays punted until public npm) | Graphs, CRDT editing, hosted mirrors | Unselected; npm reason expired, no new decision |
 | 14 | MCP apps | Remote MCP hub plus stdio shim first; read-only app views over Studio read models second | Streamable HTTP endpoint, shim forwarding | Decision apps, A2A | Superseded for MVP by S2 portal reads; remote MCP not selected |
 | 15 | Secrets | Hub owns references and grants, never values; Proton Pass PAT per workspace as interim resolver; gitleaks gate | Env schema, `pass://` resolver, gitleaks gate | Hub-native store, OpenBao | Not selected; rotation stays with existing token resolution |
-| 16 | Hosted hub | One `kxm-hubs` VM on VLAN 30 with a hub process and SQLite per account; Authentik tokens; Caddy route; local Runtime per workspace | Systemd template, route, provider, roster enrol | Postgres RLS, Tailscale on workspaces | Superseded by the four per-tenant hosting rulings |
-| 17 | Agent lifecycle | Four classes (`task`, `session`, `resident`, `daemon`); "always-on" is a hub-side `resident` identity, not a process; Runtime launches systemd transient units inside workspace VMs; hub is the only scheduler and lease authority; cross-host launch is an admitted command with a spawn lease | `kxm.agent-spec/v1` with `task` and `session`, `kxm agent run --spec`, `POST /v1/launches`, `lost` state, orphan reconciliation | Hub cron, VM wake-on-launch, Podman, Firecracker, orchestrators | Not selected; VM launch substrate superseded with §16; taxonomy stays hypothesis |
+| 16 | Hosted hub | One `kxmd-hubs` VM on VLAN 30 with a hub process and SQLite per account; Authentik tokens; Caddy route; local Runtime per workspace | Systemd template, route, provider, roster enrol | Postgres RLS, Tailscale on workspaces | Superseded by the four per-tenant hosting rulings |
+| 17 | Agent lifecycle | Four classes (`task`, `session`, `resident`, `daemon`); "always-on" is a hub-side `resident` identity, not a process; Runtime launches systemd transient units inside workspace VMs; hub is the only scheduler and lease authority; cross-host launch is an admitted command with a spawn lease | `kxmd.agent-spec/v1` with `task` and `session`, `kxmd agent run --spec`, `POST /v1/launches`, `lost` state, orphan reconciliation | Hub cron, VM wake-on-launch, Podman, Firecracker, orchestrators | Not selected; VM launch substrate superseded with §16; taxonomy stays hypothesis |
 | 18 | Platform fit | The kxmd platform fits; three configuration changes needed | Ledger entry, one firewall rule, split DNS | Nothing architectural | Superseded; tenant box is already provisioned; S5 owns edge DNS/TLS/Authentik |
 
 ## How the pieces fit
@@ -136,13 +136,13 @@ tenant box (one tenant = one box = one hub; Tracking rulings 2026-09-20)
   portal backend ── existing machine credentials ──► hub (loopback)
                                                         ▲
   Runtime (loopback) ── execution, worktrees, harness ──┘
-  state set: .kxm/state/kxm.db, Runtime registry, per-project event stores,
+  state set: .kxmd/state/kxmd.db, Runtime registry, per-project event stores,
              bindings, prompt sidecars, configuration (backed up as one set)
 
 operator laptop (default, unchanged)
-  kxm hub start ── local token-authenticated hub
-  kxm peer send / await / reply / fanout ── over the hub HTTP API, bearer tokens
-  kxm hub bind <url> ── labelled loopback or remote; refused without a credential
+  kxmd hub start ── local token-authenticated hub
+  kxmd peer send / await / reply / fanout ── over the hub HTTP API, bearer tokens
+  kxmd hub bind <url> ── labelled loopback or remote; refused without a credential
 
 not drawn, not scheduled: signed outbox/inbox, roster, fenced leases (Phase 8);
 remote MCP on the hub (no decision); A2A Protocol (projection only, on demand)
@@ -180,7 +180,7 @@ and Workload Identity Federation (SEP-1933) proposals are still open.
 
 ### Options
 
-**1A. KXM-native signed envelope over HTTPS, pull-first outbox/inbox.**
+**1A. KXMD-native signed envelope over HTTPS, pull-first outbox/inbox.**
 Add `GET /v1/peer/outbox?cursor=` and `POST /v1/peer/inbox`. Each envelope is a
 detached JWS (Ed25519, `kid`, `iat`, `exp`, `jti`) over a canonical JSON body
 that carries the existing idempotency key, `messageId`, run id and a
@@ -190,29 +190,29 @@ a "you have mail" hint. This is the accepted sync-safe outbox contract made
 cross-host.
 Pros: no new protocol or broker, no second source of truth, replay is trivial
 (`jti` plus idempotency key), works unchanged over SSH tunnels or Tailscale.
-Cons: latency bounded by the poll interval without a hint channel; KXM owns the
+Cons: latency bounded by the poll interval without a hint channel; KXMD owns the
 envelope format; no third-party interop by itself.
 Ops low. Security: pinned keys, replay window, TLS or overlay. Maturity: the
 pattern is decades old; `jose` and Node `crypto` are mature.
 
 **1B. Hub as a remote MCP server (Streamable HTTP) for agent-to-hub calls.**
-Serve the existing tool set (`kxm_send`, `kxm_await`, `kxm_reply`,
-`kxm_fanout`, `kxm_inbox`, `kxm_workflow_*`) at `https://<hub>/mcp`. Map
-`kxm_await`, awaited `kxm_fanout` and `kxm_workflow_wait` to the Tasks
+Serve the existing tool set (`kxmd_send`, `kxmd_await`, `kxmd_reply`,
+`kxmd_fanout`, `kxmd_inbox`, `kxmd_workflow_*`) at `https://<hub>/mcp`. Map
+`kxmd_await`, awaited `kxmd_fanout` and `kxmd_workflow_wait` to the Tasks
 extension (`resultType: "task"`, `tasks/get`, `pollIntervalMs`); the SQLite
 journal is the durable task store the extension requires. Identity moves from
 static project tokens to OAuth 2.1 with RFC 9728 protected-resource metadata,
 RFC 8707 audience binding, and the OAuth Client Credentials extension (RFC 7523
 JWT bearer assertions, one client per agent instance). The stdio plugin becomes
-a thin shim that forwards to the remote hub when `KXM_HUB_URL` is set; the
+a thin shim that forwards to the remote hub when `KXMD_HUB_URL` is set; the
 Claude Code channel stays local stdio.
 Pros: every host reaches the same hub with the same tool names; Claude Code,
 Pi (via `@mariozechner/pi-mcp`), Claude web and ChatGPT can all connect.
-Cons: KXM must implement or front an authorization server; the hub moves from
+Cons: KXMD must implement or front an authorization server; the hub moves from
 loopback to a real origin with TLS; the 2026-07-28 stateless mode is only
 worth adopting once the SDK v2 client is default in the harnesses.
 Ops medium. Security: the strongest available for agent-to-hub. Maturity: spec
-stable; KXM implementation new.
+stable; KXMD implementation new.
 
 **1C. A2A as the interop dialect.**
 Publish an Agent Card per coordinator identity at
@@ -221,10 +221,10 @@ Publish an Agent Card per coordinator identity at
 `fanout` to N sends sharing a `contextId`, and gates to `INPUT_REQUIRED`.
 Pros: the only protocol with a signed-card discovery story and cloud-platform
 adoption (Bedrock AgentCore, Azure AI Foundry, Google); an extension slot for
-KXM provenance and quorum semantics.
+KXMD provenance and quorum semantics.
 Cons: A2A is request/response around Tasks, not a durable inbox; no replay
 protection beyond `messageId`; push notifications need a reachable webhook;
-KXM's peer primitives already exceed its task model, so for intra-KXM traffic
+KXMD's peer primitives already exceed its task model, so for intra-KXMD traffic
 it adds a second protocol without new capability.
 Ops moderate. Maturity: v1.0.1.
 
@@ -285,7 +285,7 @@ most 5 min and schema allowlisting before insert through the existing
 idempotency path; a jittered poll loop with an optional SSE hint; the existing
 tool set over Streamable HTTP on the legacy MCP revision behind a bearer
 project token, with RFC 9728 metadata and audience checks; the stdio plugin
-forwarding when `KXM_HUB_URL` is set. **Defer:** 2026-07-28 stateless mode,
+forwarding when `KXMD_HUB_URL` is set. **Defer:** 2026-07-28 stateless mode,
 enterprise-managed auth, A2A push notifications, gRPC, SLIM, brokers,
 mTLS/SPIFFE, RFC 9421 (JWS on the body first).
 
@@ -356,7 +356,7 @@ Registry).** Cross-organization discovery with rich taxonomies. Cons: heavy
 for a team; DHTs need bootstrap peers and are Sybil-exposed; the MCP Registry
 covers servers, not agents. Ops medium to high.
 
-**2E. LAN zero-conf and overlay identity.** `_kxm._tcp.local` SRV/TXT records
+**2E. LAN zero-conf and overlay identity.** `_kxmd._tcp.local` SRV/TXT records
 for same-LAN discovery; Tailscale MagicDNS names with tag-based grants so
 reachability implies membership, verified via LocalAPI `whois`. Cons: mDNS is
 unauthenticated and does not cross subnets; `tsnet` is Go-only so Node uses
@@ -382,7 +382,7 @@ already is one.
 
 **First slice:** signed `roster.json` (root key, per-agent `kid`, endpoints,
 capabilities, revocations, `version`) loaded by hub and Runtime; presence
-heartbeats with a 90 s lease in SQLite; presence surfaced in `kxm_state` and
+heartbeats with a 90 s lease in SQLite; presence surfaced in `kxmd_state` and
 the dash agents screen. **Defer:** extended-card auth, card crawling, mDNS,
 registry publication.
 
@@ -483,7 +483,7 @@ column, never advisory locks or Redlock.
 | Split-brain safety | Fencing | Inherits | None alone | Coordinator-held | Consensus |
 | Cross-host handoff | Lease transfer | Lease plus cursor replay | Natural | Natural | n/a |
 | Coordination cost | Low | Low | Medium | Medium to high | n/a |
-| KXM fit today | High (vNext) | High (decided) | Partial | High via fanout/quorum | Not needed |
+| KXMD fit today | High (vNext) | High (decided) | Partial | High via fanout/quorum | Not needed |
 
 ### Recommendation
 
@@ -495,7 +495,7 @@ data not consent, checkpoint everything, throttle loops.
 **First slice:** `run_lease` with `generation` and hub-side expiry, checked by
 every mutating endpoint; inbox cursor per hosting Runtime with
 `POST /v1/inbox/ack?cursor=`; a wake-hint SSE stream with 30 to 60 s jittered
-fallback polling; `offline` and "unread since" in `kxm_state`; per-sender rate
+fallback polling; `offline` and "unread since" in `kxmd_state`; per-sender rate
 limit and duplicate window on inbox insert. **Defer:** email/SMS bindings,
 proposal scoring, multi-hub election, automatic lease takeover.
 
@@ -535,7 +535,7 @@ memory in a git repo with one worktree per subagent. Karpathy's llm-wiki gist
 ### Options
 
 **4A. Handoff packets as A2A-shaped artifacts in sync events.** Define
-`kxm.context-bundle.v1` with `{runId, stage, bundleHash, goal, decisions[],
+`kxmd.context-bundle.v1` with `{runId, stage, bundleHash, goal, decisions[],
 openQuestions[], evidenceRefs[], producedBy{runtimeId, agent},
 redactionPolicyVersion, sizeBytes}`, emitted by the Pi supervisor at stage
 boundaries and on compaction, capped at 16 KB with evidence references only.
@@ -579,10 +579,10 @@ files; secrets can leak without a pre-commit redaction hook.
 
 **4B then 4A then 4D**, with **4E** as the promotion path for anything
 durable. The home Runtime stays the single writer. **Defer CRDTs**: they solve
-a concurrency problem KXM designed out and defeat the allowlist.
+a concurrency problem KXMD designed out and defeat the allowlist.
 
-**First slice:** the one sync-event type `kxm.context-bundle.v1` with a hard
-16 KB cap and a `kxm improve` bucket for rejected bundles. **Defer:** artifact
+**First slice:** the one sync-event type `kxmd.context-bundle.v1` with a hard
+16 KB cap and a `kxmd improve` bucket for rejected bundles. **Defer:** artifact
 store (use repo-relative paths and git LFS until a second host needs
 binaries), CRDTs, MCP `subscriptions/listen` integration.
 
@@ -625,7 +625,7 @@ MPBench study reports high injection success on runtime memory.
 **5A. Git-backed markdown memory with governed promotion.** A `memory/` tree
 with `proposed/`, `approved/`, `quarantined/` and an `INDEX.md` capped like
 `MEMORY.md`. Journal `lesson`, `hypothesis` and `skill-candidate` entries are
-the proposed state; `kxm promote` writes a commit citing the journal id and
+the proposed state; `kxmd promote` writes a commit citing the journal id and
 evidence refs; the run manifest pins `memoryRev` next to `repoRev`. Pros:
 reproducible, reviewable, cross-host by `git fetch`, matches the reviewed-Git
 activation rule. Cons: no semantic retrieval without an index; concurrent
@@ -672,7 +672,7 @@ runtimeId}, evidenceRefs[], validFrom, invalidatedAt, supersededBy,
 redactionPolicyVersion`. **Defer 5C** until cross-project recall is needed and
 **5D** indefinitely.
 
-**First slice:** the `memory/` tree, `kxm promote` writing the commit,
+**First slice:** the `memory/` tree, `kxmd promote` writing the commit,
 `memoryRev` in the run manifest, FTS5-only retrieval. **Defer:** embeddings,
 hub store, graph memory, per-team scope.
 
@@ -716,20 +716,20 @@ designs. NATS 2.11 per-key TTL and etcd 3.6 leases supply liveness primitives.
 
 ### Options
 
-**6A. Keep KXM's event-sourced Runtime; add leases, fencing and a resume
+**6A. Keep KXMD's event-sourced Runtime; add leases, fencing and a resume
 protocol.** A hub `leases` table `{resource, holderRuntimeId, fencingToken,
 expiresAt}` acquired by compare-and-swap; every shared action carries the token
 and targets reject stale ones. On restart the supervisor replays the journal
 to the last committed attempt, reissues the outbox from its cursor, and parks
 any attempt with an unknown side effect in `blocked_uncertain` with its
 idempotency key. Pros: no new dependency; matches every vNext contract. Cons:
-KXM owns correctness (heartbeat timeouts, token plumbing).
+KXMD owns correctness (heartbeat timeouts, token plumbing).
 
 **6B. Embed Restate per host.** Workflow runs as Restate Workflows, side
 effects as `ctx.run` with idempotency keys, cross-host waits as awakeables,
 `onJournalMismatchErrors: "pause"`. Pros: journaling, retries, timers and
 pause-on-mismatch for free; TypeScript-native; single binary. Cons: replaces
-the KXM journal or creates two sources of truth; RocksDB state per host.
+the KXMD journal or creates two sources of truth; RocksDB state per host.
 
 **6C. Embed DBOS as a library.** Least architectural change, but the
 TypeScript SDK needs Postgres, which breaks "one process owns one SQLite DB".
@@ -742,7 +742,7 @@ has to exist because non-idempotent activities remain the app's problem.
 **6E. Session-level resume via mirrored transcripts.** A `SessionStore`
 adapter for Claude sessions and a Pi equivalent syncing JSONL by `id/parentId`,
 keyed by `{project, agent, workflowRunId}` so history never crosses runs.
-Transcripts are the most sensitive data KXM would hold off-host: encrypt,
+Transcripts are the most sensitive data KXMD would hold off-host: encrypt,
 scope per project token, never through the hub outbox.
 
 ### Comparison
@@ -751,10 +751,10 @@ scope per project token, never through the hub outbox.
 |---|---|---|---|---|---|
 | One process, one SQLite | Yes | No | Postgres needed | No | Yes plus store |
 | Uncertain side effects | `blocked_uncertain` | Pause on mismatch | Step checkpoint | At-most-once activity | n/a |
-| Fencing and leases | KXM builds | Virtual object keys | Postgres locks | Server-owned | n/a |
-| Dead-host detection | KXM builds | Built in | Built in | Built in | n/a |
+| Fencing and leases | KXMD builds | Virtual object keys | Postgres locks | Server-owned | n/a |
+| Dead-host detection | KXMD builds | Built in | Built in | Built in | n/a |
 | Ops cost | Low | Moderate | Moderate | High | Low to moderate |
-| Maturity | KXM's | Production | High | Highest | New |
+| Maturity | KXMD's | Production | High | Highest | New |
 
 ### Recommendation
 
@@ -765,7 +765,7 @@ Copy Restate's `pause` semantics verbatim into `blocked_uncertain`: park and
 surface, never auto-retry.
 
 **First slice:** the `leases` table with CAS acquire, TTL and monotonic
-`fencingToken`; `{leaseId, fencingToken}` on every `kxm.sync-event.v1` and
+`fencingToken`; `{leaseId, fencingToken}` on every `kxmd.sync-event.v1` and
 shared action; a Runtime heartbeat row every 15 s with 45 s expiry that marks
 the Runtime's runs `orphaned` (never auto-migrated, since a run has one
 immutable home); a `SessionStore`-style mirror for Claude sessions. **Defer:**
@@ -816,16 +816,16 @@ observability (May 2026). LiteLLM's price map is the de facto open cost table.
 
 **7A. Local-first JSONL, OTel-shaped, optional OTLP exporter.** Keep
 `telemetry.jsonl` as the durable record; make each line an OTel-compatible
-span or event with `gen_ai.*` fields and a pinned `kxm.semconv.version`; add a
-cursor-based `kxm telemetry export --otlp`. Pros: no dependency by default;
-survives hub and Collector outages; `kxm improve` keeps reading the same file.
-Cons: KXM maintains the mapping as semconv moves.
+span or event with `gen_ai.*` fields and a pinned `kxmd.semconv.version`; add a
+cursor-based `kxmd telemetry export --otlp`. Pros: no dependency by default;
+survives hub and Collector outages; `kxmd improve` keeps reading the same file.
+Cons: KXMD maintains the mapping as semconv moves.
 
 **7B. Native OTel SDK plus a Collector per host.** Real distributed traces with
 zero custom code, at the cost of a Collector per host and exposure to
 attribute renames.
 
-**7C. Trace-context propagation as a KXM contract.** `traceparent`,
+**7C. Trace-context propagation as a KXMD contract.** `traceparent`,
 `tracestate` and bounded `baggage` (`runId`, `projectId`, `stage` only) in
 every sync-event envelope, every peer message `metadata`, MCP `params._meta`
 per SEP-414, and the `TRACEPARENT` env when spawning Pi or Claude Code;
@@ -838,7 +838,7 @@ redaction boundary must be upstream.
 
 **7E. Keep the improvement journal separate from ops telemetry.** Journal
 entries carry `traceId`/`spanId` references; spans carry `journalEntryId`;
-neither copies the other's payload. Already KXM's design and Anthropic's
+neither copies the other's payload. Already KXMD's design and Anthropic's
 production practice.
 
 ### Comparison
@@ -847,7 +847,7 @@ production practice.
 |---|---|---|---|---|---|
 | Works offline | Yes | Buffered only | n/a | No | Yes |
 | Cross-host correlation | With 7C | Yes | Enables | Displays | Via ids |
-| Redaction boundary | KXM write plus Collector | Collector | n/a | Upstream required | Structural |
+| Redaction boundary | KXMD write plus Collector | Collector | n/a | Upstream required | Structural |
 | Semconv drift exposure | Pinned internal schema | High | Low | Medium | Low |
 | New infra | None | Collector per host | None | One container or four services | None |
 
@@ -912,9 +912,9 @@ buys.
 
 ### Options
 
-**8A. A2A task vocabulary on KXM peer messages.** Adopt `Task`, `TaskState`,
+**8A. A2A task vocabulary on KXMD peer messages.** Adopt `Task`, `TaskState`,
 `contextId` and `referenceTaskIds` as names; `assignmentId` maps to `Task.id`;
-`input-required` maps to `kxm_workflow_wait`. No wire bindings. Cheap and
+`input-required` maps to `kxmd_workflow_wait`. No wire bindings. Cheap and
 interoperable, but A2A says nothing about leases, fencing or evidence.
 
 **8B. Temporal-style two-phase transitions.** Every stage transition is either
@@ -924,9 +924,9 @@ a Signal (durable, async, no reply) or an Update (validated, `accepted` then
 accepts the transition. Copy the semantics only; do not deploy Temporal.
 
 **8C. Gates as signed receipts (in-toto Statement v1 over DSSE).** Every gate
-emits `kxm.receipt.v1`: `subject = [{name: "git:<repo>", digest:
-{gitCommit|gitTree}}, {name: "kxm:attempt", digest: {sha256}}]`,
-`predicateType: https://kontextmind.dev/kxm/gate/v1`, `predicate: {gate,
+emits `kxmd.receipt.v1`: `subject = [{name: "git:<repo>", digest:
+{gitCommit|gitTree}}, {name: "kxmd:attempt", digest: {sha256}}]`,
+`predicateType: https://kontextmind.dev/kxmd/gate/v1`, `predicate: {gate,
 verdict, inputsDigest, toolVersions, hostId, ts}`, signed by the executing
 host's Ed25519 key (`ssh-keygen -Y sign` compatible). Quorum and provenance
 gates count unique verified signer key ids; the coordinator verifies
@@ -939,9 +939,9 @@ said so".
 
 **8D. Declarative stage graph plus code-first stage bodies.** The graph
 (stages, dependencies, gates, required critic count, allowed hosts) is a
-static JSON or YAML manifest validated by JSON Schema and a KXM linter
+static JSON or YAML manifest validated by JSON Schema and a KXMD linter
 (gate names exist, quorum at most eligible producers, no cycles). Bodies stay
-code. `kxm workflow lint` runs in CI.
+code. `kxmd workflow lint` runs in CI.
 
 **8E. Human m-of-n approval with separation of duties.** An approval stage
 suspends until N distinct approvers from a factor list sign; the trigger
@@ -966,10 +966,10 @@ receipt: it converts "quorum of unique producers" into "quorum of distinct
 verified signers", lets a cloud sandbox run a stage without the hub trusting
 its prose, and makes `artifacts-exist` meaningful across hosts.
 
-**First slice:** define `kxm.receipt.v1` as an in-toto Statement; per-host
+**First slice:** define `kxmd.receipt.v1` as an in-toto Statement; per-host
 Ed25519 keypair registered with the hub through a project token; `validate`
 and `artifacts-exist` emit receipts; the quorum gate counts unique signer key
-ids; `kxm workflow lint`. **Defer:** A2A wire bindings, Temporal or Nexus,
+ids; `kxmd workflow lint`. **Defer:** A2A wire bindings, Temporal or Nexus,
 m-of-n UI, reproducible-gate tool pins.
 
 ### Sources
@@ -1062,8 +1062,8 @@ Claim protocol: `claim(assignmentId, workerId, hostId, idemKey)` returns
 to ready and increments the fence so a late `complete` is rejected. Lease TTL
 5 min, heartbeat 60 s.
 
-**First slice:** the `attempts` table, `kxm task ready`, `claim`, `heartbeat`, `complete`, `reclaim`,
-and a fence check in `kxm_reply`. **Defer:** Postgres, NATS, Beads, Linear or
+**First slice:** the `attempts` table, `kxmd task ready`, `claim`, `heartbeat`, `complete`, `reclaim`,
+and a fence check in `kxmd_reply`. **Defer:** Postgres, NATS, Beads, Linear or
 Jira write-through.
 
 ### Sources
@@ -1106,18 +1106,18 @@ writes through the hub require `If-Match: <sha256>` and return 412 on
 conflict; cloud sandboxes get plans by clone. Pros: no new storage; git is
 the audit trail. Cons: no live co-editing.
 
-**10B. Structured schema plus linter.** Extend `kxm.doc.v1` with `revision`
+**10B. Structured schema plus linter.** Extend `kxmd.doc.v1` with `revision`
 (digest), `requirements[{id, text (SHALL), scenarios}]` and
-`tasks[{id, requires[], status}]`; `kxm plan lint` validates against JSON
+`tasks[{id, requires[], status}]`; `kxmd plan lint` validates against JSON
 Schema, checks referential integrity and forbids status transitions outside
 draft, reviewed, accepted, superseded. Critics sign the digest.
 
 **10C. OpenSpec-style change deltas as the layout.** Explicit drift model, but
-heavier than KXM's single-file plans and third-party tooling moves fast.
+heavier than KXMD's single-file plans and third-party tooling moves fast.
 Borrow only a `supersedes: <planId>@<digest>` field.
 
 **10D. Plan-to-task decomposition with digest binding and drift flags.** When
-a plan reaches accepted, `kxm plan decompose` creates tasks carrying
+a plan reaches accepted, `kxmd plan decompose` creates tasks carrying
 `plan: <id>@<sha256>`; a later edit bumps the digest and marks dependent tasks
 `stale` and open attempts `input-required`; receipts must cite the digest; a
 deterministic `drift` gate compares touched files against declared
@@ -1134,7 +1134,7 @@ inverts git-first authority and reviewers lose PR diffs. Defer.
 | Concurrent-edit safety | If-Match / 412 | n/a | Git merge | n/a | CRDT merge |
 | Static validation | No | Yes | Partial | Deterministic part | No |
 | Drift detection | No | Enables | Structural | Yes | No |
-| Fits `kxm.doc.v1` | Yes | Extends | Replaces | Yes | Replaces |
+| Fits `kxmd.doc.v1` | Yes | Extends | Replaces | Yes | Replaces |
 
 ### Recommendation
 
@@ -1144,8 +1144,8 @@ that survives hosts (a content digest, not mtime), a linter so critics review
 semantics rather than syntax, and a mechanical link from plan digest to tasks
 and attempts.
 
-**First slice:** `revision` = sha256 of body in `kxm.doc.v1`; `kxm plan lint`;
-`kxm plan index` populating the hub; tasks carry `plan@digest`; `stale` on
+**First slice:** `revision` = sha256 of body in `kxmd.doc.v1`; `kxmd plan lint`;
+`kxmd plan index` populating the hub; tasks carry `plan@digest`; `stale` on
 digest change. **Defer:** OpenSpec or spec-kit adoption, semantic drift
 critic, CRDT.
 
@@ -1203,7 +1203,7 @@ is evidence. Cons: latency is the poll interval; needs per-host keys shared
 with Topic 8.
 
 **11B. Vendor steering channels as adapters.** Remote Control, `--cloud`,
-cross-session messaging, a KXM channel plugin, Pi RPC `steer`, Cursor
+cross-session messaging, a KXMD channel plugin, Pi RPC `steer`, Cursor
 followup. Zero protocol work, but no attempt binding, preview-grade, and
 traffic transits vendor servers. Use under 11A, never as the contract.
 
@@ -1295,8 +1295,8 @@ write and retrieve memory more aggressively are more exploitable".
 ### Options
 
 **12A. Host-local reflection, git-only activation.** Each host runs
-`kxm_workflow_record` and `kxm improve` locally; output becomes ACE-style
-candidate bullets as `kxm.doc.v1` files with `authority: hypothesis`; the hub
+`kxmd_workflow_record` and `kxmd improve` locally; output becomes ACE-style
+candidate bullets as `kxmd.doc.v1` files with `authority: hypothesis`; the hub
 receives only allowlisted redacted candidates, de-duplicates by content hash
 then embedding, and opens or updates a PR. Nothing activates until merge.
 Smallest attack surface; humans are the eval.
@@ -1343,7 +1343,7 @@ candidate text renders in PRs inside a quoted untrusted block; keep write
 channels to one schema-validated tool and never auto-retrieve candidates into
 agent context.
 
-**First slice:** extend `kxm improve` to emit `docs/kb/candidates/*.md` in the
+**First slice:** extend `kxmd improve` to emit `docs/kb/candidates/*.md` in the
 delta format; a hub endpoint that ingests only those files, dedupes by hash,
 and posts one PR per improvement area per week; reuse retrospective exports
 for evidence links. **Defer:** GEPA or DSPy, automatic hypothesis generation,
@@ -1387,9 +1387,9 @@ bound to the manifest, "treat skill content as untrusted input").
 ### Options
 
 **13A. Git-backed markdown wiki in-repo, hub as read model plus search plus
-linter.** `docs/kb/` pages with `kxm.doc.v1` frontmatter; git is the
+linter.** `docs/kb/` pages with `kxmd.doc.v1` frontmatter; git is the
 transport; the hub indexes the checked-out tree into SQLite FTS5 and serves
-`kxm_recall` and Studio read models; a `compile` step turns journal `lesson`
+`kxmd_recall` and Studio read models; a `compile` step turns journal `lesson`
 and `state-change` entries into pages; `lint` runs Karpathy's checks plus
 schema validation in CI. Agent-written pages are data; `authority:
 instruction` is grantable only by a human-merged PR.
@@ -1428,7 +1428,7 @@ MUST carry `authority: hypothesis`; the linter rejects otherwise and the hub
 refuses to index a violating page. A wiki page is never loaded as a skill;
 skills stay in `skills/` with their own review and a page may only link to
 one. Lint in CI with `remark-lint-frontmatter-schema`, markdownlint-cli2,
-lychee, plus a KXM lint for contradictions, stale verified pages whose
+lychee, plus a KXMD lint for contradictions, stale verified pages whose
 provenance commits no longer exist, orphans, and imperative text on
 hypothesis pages (warn only). Search with FTS5 in the existing hub DB.
 Cross-host sync is git: `merge=union` in `.gitattributes` for `docs/kb/log.md`
@@ -1436,9 +1436,9 @@ and append-only indexes; sandboxes push to a branch; the hub's compile job
 rebases and opens one PR per day. Render pages to agents inside a delimiter
 that shows `authority` and `written_by`; retrieve on demand, never auto-load.
 
-**First slice:** `kxm kb lint` and `kxm kb index` over `docs/kb/`, a compile
+**First slice:** `kxmd kb lint` and `kxmd kb index` over `docs/kb/`, a compile
 that emits one page per approved lesson with provenance, FTS5 behind
-`kxm_recall`. **Defer:** embeddings, Graphiti-style temporal index, CRDT
+`kxmd_recall`. **Defer:** embeddings, Graphiti-style temporal index, CRDT
 editing, Obsidian bridging, hosted mirrors. This respects the existing
 decision to punt wiki compile and ingest until a public npm release; the
 slice above is the design to have ready for it.
@@ -1492,12 +1492,12 @@ registers MCP servers as tools.
 
 ### Options
 
-**14a1. Read-only MCP App views over hub read models.** `ui://kxm/inbox`,
-`ui://kxm/workflow/{runId}`, `ui://kxm/plans` rendered from the same read
+**14a1. Read-only MCP App views over hub read models.** `ui://kxmd/inbox`,
+`ui://kxmd/workflow/{runId}`, `ui://kxmd/plans` rendered from the same read
 models Studio will use; refresh tools with `visibility: ["app"]`; CSP limited
 to the hub origin; `ui/update-model-context` hands the model a short status
 summary. Works in Claude web and desktop, ChatGPT, VS Code, Cursor; not in
-Claude Code CLI or Pi, which is where KXM's agents actually run.
+Claude Code CLI or Pi, which is where KXMD's agents actually run.
 
 **14a2. Interactive decision apps (promotion, approvals) inside the host.**
 Decisions where the conversation is, but the iframe only has the connector's
@@ -1521,7 +1521,7 @@ edge projection only.
 **14b4. Claude Code channel fed by hub subscriptions.** The local channel
 server subscribes to the hub and re-emits `notifications/claude/channel`;
 unavailable on Bedrock, Vertex or Foundry sessions and only while a session
-is open, so `kxm_inbox` polling stays the fallback.
+is open, so `kxmd_inbox` polling stays the fallback.
 
 ### Comparison
 
@@ -1529,7 +1529,7 @@ is open, so `kxm_inbox` polling stays the fallback.
 |---|---|---|---|---|---|---|
 | Reaches Claude Code CLI and Pi | No | No | No | Yes | Yes | Claude Code only |
 | Reaches Claude web, ChatGPT, VS Code | Yes | Yes | Yes | Yes | No | No |
-| Auth model | Host connector OAuth | Same plus admin check | KXM auth | OAuth 2.1 plus client credentials | Env credential | Local |
+| Auth model | Host connector OAuth | Same plus admin check | KXMD auth | OAuth 2.1 plus client credentials | Env credential | Local |
 | Security | Strong (sandbox) | Needs per-call approval | Strong | Strong | Inherits b1 | Sender-gated |
 | Maturity | Stable spec, uneven hosts | Medium | Medium | High | High | Research preview |
 
@@ -1541,13 +1541,13 @@ client-credentials extension were designed for "agents on other hosts calling
 a hub". MCP Apps are worth doing once the hub is remote, because the same
 read models power app views and Studio, but they are a convenience for humans
 in chat clients, not the path by which agents communicate. Keep promotion and
-admin decisions in Studio where KXM controls auth and the append-only audit
+admin decisions in Studio where KXMD controls auth and the append-only audit
 trail. Keep the channel local and legacy. Publish a registry `server.json`
 only once the hub has a public origin.
 
 **First slice:** the current tool set over Streamable HTTP on the legacy
 revision behind a bearer project token with RFC 9728 metadata and audience
-checks; the stdio plugin forwarding when `KXM_HUB_URL` is set; the remote
+checks; the stdio plugin forwarding when `KXMD_HUB_URL` is set; the remote
 endpoint config for `@mariozechner/pi-mcp`. **Defer:** 2026-07-28 stateless
 mode until the SDK v2 client is default in Claude Code, EMA, registry
 publication, app views, any A2A surface.
@@ -1585,7 +1585,7 @@ untrusted content plus an exfiltration channel); a June 2026 incident with a
 forged Sentry report exfiltrating cloud and GitHub credentials made it
 concrete.
 
-KXM vNext already states the boundary: sync events carry only a secret's
+KXMD vNext already states the boundary: sync events carry only a secret's
 name, scope, status, source and version, never a value, and "secret values:
 host secret store, never replicated". The platform's CP-10 design (metadata,
 versions, bindings, bootstrap tokens and access-event tables; envelope
@@ -1713,7 +1713,7 @@ API-key harness path exists.
 
 ## 16. Hosted per-account hub topology
 
-**Superseded on 2026-09-20.** The topology below (one `kxm-hubs` VM on
+**Superseded on 2026-09-20.** The topology below (one `kxmd-hubs` VM on
 VLAN 30, a hub process and SQLite tree per account, the hub verifying
 Authentik tokens as an OAuth 2.1 resource server, roster enrolment from
 workspace VMs) predates the four per-tenant hosting rulings in
@@ -1735,7 +1735,7 @@ in) make per-tenant backup and restore routine. Postgres RLS write-ups in
 missing tenant-leading indexes, no resource isolation. MCP 2026-07-28 made
 every MCP server an OAuth 2.1 resource server with RFC 8707 and RFC 9728;
 the machine-to-machine client-credentials extension is still Draft with no
-client implementing it, so agent-to-hub auth must be KXM's own. Dev-VM
+client implementing it, so agent-to-hub auth must be KXMD's own. Dev-VM
 platforms bind identity at workspace creation and treat the VM as disposable
 with state elsewhere.
 
@@ -1747,8 +1747,8 @@ services, about 18 GiB for workspaces. The hub is Node 22.19+ or 24 with
 idle hub (estimate; measure and cap with `MemoryMax=384M`).
 
 **16A. One hub process and one SQLite tree per account on a single
-`kxm-hubs` VM on VLAN 30.** `kxm-hub@<account>.service` systemd template with
-`StateDirectory=kxm/%i` giving `/var/lib/kxm/<account>/{state/kxm.db,
+`kxmd-hubs` VM on VLAN 30.** `kxmd-hub@<account>.service` systemd template with
+`StateDirectory=kxmd/%i` giving `/var/lib/kxmd/<account>/{state/kxmd.db,
 memory/, plans/}`, `DynamicUser=yes`, `ProtectSystem=strict`, one loopback
 port or Unix socket per account fronted by Caddy VM 230. Litestream per DB to
 a path on VLAN 31 plus a nightly git push of memory and plans to a bare repo
@@ -1757,7 +1757,7 @@ process plus filesystem plus DB per account; restore and upgrade are per
 account.
 
 **16B. One multi-account hub with Postgres (VM 220) and RLS.** Requires a
-storage backend KXM does not have, a tenant id on every table, per-request
+storage backend KXMD does not have, a tenant id on every table, per-request
 `SET LOCAL`, and pooler discipline. Logical isolation only, whole-cluster
 restore, all-at-once upgrade. Right at hundreds of tenants, wrong for one
 node with an inactive Postgres VM.
@@ -1790,7 +1790,7 @@ Source; RFC 8628 device code (needs a stage-configuration flow as the brand's
 default code flow); RFC 8693 token exchange (delegation with `act` requires
 Agent accounts, Enterprise); per-provider RS256 signing keys; token lifetime
 by user attributes. `private_key_jwt` client auth is unverified. Recommended:
-one confidential provider `kxm-hub-<account>` with an RS256 key and 10 to 15
+one confidential provider `kxmd-hub-<account>` with an RS256 key and 10 to 15
 minute tokens; the hub verifies `aud`, `iss` and `exp` as an OAuth 2.1
 resource server against the JWKS at id.kxmd.dev and publishes RFC 9728
 metadata. Workspaces: the CP-10 bootstrap broker or pilot API publishes a
@@ -1798,25 +1798,25 @@ JWKS registered as a Federated OIDC Source, and the Runtime does JWT-assertion
 client credentials with its workspace identity; interim, the pilot API
 creates one Authentik service account per workspace with an app password
 expiring at the VM's TTL, delivered by cloud-init next to the bootstrap token
-and deleted on destroy. Humans use device code (`kxm login`) with
-`offline_access`. Groups `kxm:<account>:owner|member|viewer` and
-`kxm:<account>:<project>:writer` flow into a `groups` claim; a workspace's
+and deleted on destroy. Humans use device code (`kxmd login`) with
+`offline_access`. Groups `kxmd:<account>:owner|member|viewer` and
+`kxmd:<account>:<project>:writer` flow into a `groups` claim; a workspace's
 `sub` gets per-project rights from the roster, not from groups.
 
-**Scoping memory, plans and journal.** `/var/lib/kxm/<account>/state/kxm.db`
+**Scoping memory, plans and journal.** `/var/lib/kxmd/<account>/state/kxmd.db`
 holds journal, roster, runs and read models with project as a column; memory
 and plans are one git repo per account with per-project directories and
-`memory/_account/` for cross-project memory; `kxm.doc.v1` gains required
+`memory/_account/` for cross-project memory; `kxmd.doc.v1` gains required
 `account:` and `project:` fields. Per-host memory on a disposable VM is a
 cache plus an unsynced tail, never a source of truth: on destroy the pilot
-API triggers `kxm runtime drain --deadline 60s`, then deletes the roster
+API triggers `kxmd runtime drain --deadline 60s`, then deletes the roster
 entry; host facts worth keeping (toolchain versions, harness login status,
 template id) are roster attributes so a re-cloned VM inherits them by
 identity. Export is `git bundle` plus a Litestream restore.
 
 **Operational model.** cloud-init on clone installs the guest agent, the
 Runtime and pass-cli, writes the one-use bootstrap token to
-`/run/kxm/bootstrap`, and starts `kxm-runtime.service`. First boot exchanges
+`/run/kxmd/bootstrap`, and starts `kxmd-runtime.service`. First boot exchanges
 the bootstrap token at the broker for a workspace identity, obtains a hub
 token from Authentik, and enrols with `POST /v1/roster/hosts` and the VM's
 public key; the hub marks the host `pending` until an owner approves in the
@@ -1840,20 +1840,20 @@ and an export action.
 
 ### Recommendation
 
-**16D on 16A's topology.** One `kxm-hubs` VM on VLAN 30 (2 vCPU, 3 GiB),
-`kxm-hub@<account>` units with per-account SQLite and git trees, Litestream
+**16D on 16A's topology.** One `kxmd-hubs` VM on VLAN 30 (2 vCPU, 3 GiB),
+`kxmd-hub@<account>` units with per-account SQLite and git trees, Litestream
 and git backups to VLAN 31, Caddy routes with split-horizon DNS and one
 OPNsense rule, Authentik as token issuer, and the local Runtime on every
 workspace syncing allowlisted events. It is the only option that satisfies
 isolation, per-account restore and VM disposability with the available RAM,
-and it needs no new storage code in KXM.
+and it needs no new storage code in KXMD.
 
 **First slice:** the systemd template, state layout and Litestream for the
 operator's own account; the Caddy route, Unbound override and OPNsense rule;
 the Authentik provider with RS256 key and device-code flow, the hub verifying
 `aud`, `iss`, `exp` and mapping groups; roster enrol, drain and delete
 endpoints wired to the pilot API's clone and destroy; required `account:` and
-`project:` in `kxm.doc.v1`; portal cards for hub health, backup age and
+`project:` in `kxmd.doc.v1`; portal cards for hub health, backup age and
 roster. **Defer:** JWT assertion through the broker's JWKS until CP-10 is
 live; RFC 9728 metadata and MCP client credentials until a client implements
 the Draft; Tailscale for workspaces; any Postgres backend; per-account VMs
@@ -1908,7 +1908,7 @@ v1.17.0; Nomad at 2.0.6.
 
 ### Proposed lifecycle taxonomy
 
-KXM's contracts already fix the nouns: `assignmentId` is logical work,
+KXMD's contracts already fix the nouns: `assignmentId` is logical work,
 `attemptId` one execution, a run has one immutable home Runtime, shared
 mutable actions need a fenced lease, unknown side effects are never replayed.
 Four classes layer on top of that:
@@ -1923,10 +1923,10 @@ Four classes layer on top of that:
 The key decision: **"always-on" means `resident`, not `daemon`.** A
 resident's identity survives the workspace VM idle-sleeping; only daemons pin
 a VM awake. This is what Cloudflare, Foundry, Letta and Paperclip all sell:
-always addressable, zero compute when idle, expressed here in KXM's own
+always addressable, zero compute when idle, expressed here in KXMD's own
 journal (Topic 3's persistent coordinator identity is a `resident`).
 
-### Fields a `kxm.agent-spec/v1` needs
+### Fields a `kxmd.agent-spec/v1` needs
 
 Compare with Claude Code subagent frontmatter (`tools`, `disallowedTools`,
 `permissionMode`, `maxTurns`, `background`, `isolation`), Kubernetes Job
@@ -1935,10 +1935,10 @@ Cloudflare Agent options (`hibernate`, `keepAliveIntervalMs`), and Anthropic's
 runner flags.
 
 ```yaml
-apiVersion: kxm.agent-spec/v1
+apiVersion: kxmd.agent-spec/v1
 name: release-coordinator          # stable identity, unique per project
 class: resident                    # task | session | resident | daemon
-project: kxm
+project: kxmd
 harness: pi                        # pi | claude-code | codex | grok | kimi | antigravity
 model: { id: "...", effort: high } # pinned per run by the existing run pin
 prompt: { systemRef: "...", initial: "..." }
@@ -1951,7 +1951,7 @@ capabilities:
   network: { egress: allowlist, domains: [...] }
 placement:
   hostClass: dev-small                        # VM template class
-  requires: [ "repo:kxm", "tool:node22" ]     # labels a Runtime advertises
+  requires: [ "repo:kxmd", "tool:node22" ]     # labels a Runtime advertises
   home: sticky                                # one immutable home Runtime per run
   isolation: worktree                         # worktree | container | vm
 lifecycle:
@@ -1990,13 +1990,13 @@ known.
 
 **17A. Runtime-driven systemd transient units inside each workspace VM.**
 The Runtime launches every `task` or `session` as
-`systemd-run --user --unit=kxm-<attemptId> --collect -p RuntimeMaxSec=7200
+`systemd-run --user --unit=kxmd-<attemptId> --collect -p RuntimeMaxSec=7200
 -p MemoryMax=3G -p CPUQuota=150% -p TasksMax=512 -p KillMode=mixed
 -p TimeoutStopSec=30 --working-directory=<worktree> -- pi --mode rpc
 --session-dir ...`, or `StartTransientUnit` over D-Bus from Node so the
 Runtime can subscribe to unit exit. The existing supervisor script becomes
 the unit body; the unit name embeds `attemptId`, so orphan reconciliation on
-Runtime restart is `systemctl --user list-units 'kxm-*'` diffed against the
+Runtime restart is `systemctl --user list-units 'kxmd-*'` diffed against the
 hub's open attempts. Liveness is `WatchdogSec` plus `WATCHDOG=1` on
 `NOTIFY_SOCKET`; the same tick renews the hub lease. Pros: zero new
 infrastructure; per-attempt cgroup limits, hard deadlines and per-unit logs
@@ -2023,7 +2023,7 @@ practical boundary and the machinery already exists.
 
 **17D. Firecracker or Kata microVMs inside workspace VMs.** Best per-task
 isolation, the model E2B and AgentCore sell, but nested KVM on a single
-Proxmox node costs performance and forbids live migration, and KXM would be
+Proxmox node costs performance and forbids live migration, and KXMD would be
 building an E2B (rootfs images per harness, jailer, networking, snapshots).
 
 **17E. Delegate scheduling to Temporal, Kubernetes with KEDA, or Nomad.**
@@ -2041,7 +2041,7 @@ Kubernetes on one node is a large tax for a handful of agents.
 | Cost at idle | Zero | Zero | Near zero (asleep) | Zero | Control-plane overhead |
 | Cross-host placement | Needs hub | Needs hub | Native via control plane plus hub | Needs hub | Native |
 | Fit for one 62 GiB node | Excellent | Good | Good, 10 to 12 awake VMs | Poor (nested KVM) | Poor to fair |
-| Alignment with KXM contracts | High | High | High | Medium | Low (second journal) |
+| Alignment with KXMD contracts | High | High | High | Medium | Low (second journal) |
 | Declarative spec mapping | Direct (unit properties) | Direct (quadlet keys) | Placement layer only | New tooling | Translation layer |
 
 ### Recommendation
@@ -2053,10 +2053,10 @@ authority, and implement `resident` as hub-side state rather than a process.**
    `resident` is a journal row: name, spec hash, inbox, cron list, budget
    counters, last-wake receipt, home Runtime. Schedules are evaluated by the
    hub, not by systemd timers, so a sleeping VM never misses a tick; the
-   existing `kxm_workflow_wait` and signed-callback path is the resume
+   existing `kxmd_workflow_wait` and signed-callback path is the resume
    mechanism.
 2. **The Runtime executes, systemd contains.** Every attempt is a transient
-   unit named `kxm-<attemptId>`; the spec's `lifecycle` block maps one to one
+   unit named `kxmd-<attemptId>`; the spec's `lifecycle` block maps one to one
    onto `RuntimeMaxSec`, `MemoryMax`, `CPUQuota`, `TasksMax`,
    `TimeoutStopSec` and `WatchdogSec`. The Runtime advertises capacity and
    capability labels on registration and implements `idleReleaseSec`,
@@ -2078,7 +2078,7 @@ authority, and implement `resident` as hub-side state rather than a process.**
 4. **Launch from a workflow stage** is the same command issued by the stage
    runner with `triggers.workflowStage` matched, carrying the stage's
    `attemptId` as parent so receipts and budget roll up.
-5. **Orphans.** On Runtime start: list `kxm-*` units, read PID claim files,
+5. **Orphans.** On Runtime start: list `kxmd-*` units, read PID claim files,
    reconcile with the hub's open attempts; units without an open attempt are
    stopped; attempts without a unit are reported `lost`. On host death the
    hub's lease expiry does the same from the other side.
@@ -2092,10 +2092,10 @@ This extends the existing in-process `agent` and `agent_control` surface
 cheapest `task` class for work inside one session, and the spec is what lets
 the same request escape the process to a unit, a VM or another host.
 
-**First slice (one sprint):** `kxm.agent-spec/v1` with only `class: task |
+**First slice (one sprint):** `kxmd.agent-spec/v1` with only `class: task |
 session`, `harness: pi`, `capabilities.tools`, `placement.home: sticky` and
 the six lifecycle fields `maxWallClockSec`, `idleReleaseSec`, `maxTurns`,
-`budget.usd`, `stopGraceSec`, `heartbeatSec`; `kxm agent run --spec <file>
+`budget.usd`, `stopGraceSec`, `heartbeatSec`; `kxmd agent run --spec <file>
 --assignment <id>` on the Runtime rendering the transient unit around the
 existing supervisor script, writing the PID claim and emitting `started`,
 `heartbeat` and `finished` receipts; hub `POST /v1/launches` single-host with
@@ -2159,12 +2159,12 @@ architecture:
 - **The pilot API's create, start, stop, idle-sleep, pin, wake and destroy**
   are the placement and lifecycle primitives the agent launcher (Topic 17)
   drives for VM-class agents.
-- **Single node, no HA** matches KXM's stated production boundaries; a
+- **Single node, no HA** matches KXMD's stated production boundaries; a
   per-account hub is not clustered and does not need to be.
 
 Three things must change on the platform side:
 
-1. A `kxm-hubs` VM on VLAN 30 (2 vCPU, 3 GiB) needs a place in the INFRA-04
+1. A `kxmd-hubs` VM on VLAN 30 (2 vCPU, 3 GiB) needs a place in the INFRA-04
    capacity ledger; either it comes out of the platform reserve's slack or
    workspace capacity drops by 3 GiB. This is a ledger decision, not a
    technical blocker.
@@ -2177,29 +2177,29 @@ Three things must change on the platform side:
 
 This ten-step list targets the superseded §16 topology and is retained as dated evidence only; see Status against Tracking.
 
-1. **Hub VM.** Clone `kxm-hubs` on VLAN 30; install Node 24 and
-   `@kontextmind/kxm`; `kxm-hub@<account>.service` template with
+1. **Hub VM.** Clone `kxmd-hubs` on VLAN 30; install Node 24 and
+   `@kontextmind/kxmd`; `kxmd-hub@<account>.service` template with
    `StateDirectory`, `DynamicUser`, `MemoryMax=384M`; Litestream per account
    to VLAN 31; nightly git push of `memory/` and `plans/`.
 2. **Edge.** Caddy route `hub-<account>.kxmd.dev` to the account's loopback
    port; Unbound override; OPNsense allow rule; a route generator in the pilot
    API so a new account gets a route on creation.
-3. **Identity.** Authentik provider `kxm-hub-<account>` (RS256, 10 to 15 min
+3. **Identity.** Authentik provider `kxmd-hub-<account>` (RS256, 10 to 15 min
    tokens, `offline_access`); device-code flow enabled; groups
-   `kxm:<account>:*`; the hub validates tokens and maps groups; interim
+   `kxmd:<account>:*`; the hub validates tokens and maps groups; interim
    per-workspace service accounts created by the pilot API at clone time.
-4. **Workspace image.** Add the Runtime, `kxm-runtime.service`, pass-cli and
+4. **Workspace image.** Add the Runtime, `kxmd-runtime.service`, pass-cli and
    the harness snippets to template 9102 via cloud-init; write the bootstrap
-   token and interim credentials to `/run/kxm` (tmpfs); enrol on first boot
+   token and interim credentials to `/run/kxmd` (tmpfs); enrol on first boot
    with a generated Ed25519 host key.
 5. **Roster and leases.** Signed `roster.json` per account (root key held by
    the account owner, distributed by the hub), presence heartbeats, `run_lease`
-   and `attempts` tables with fencing, `kxm.receipt.v1` receipts signed by the
+   and `attempts` tables with fencing, `kxmd.receipt.v1` receipts signed by the
    host key.
 6. **Transport.** The signed outbox and inbox with cursors between each
    Runtime and its account hub; the existing tools over Streamable HTTP on the
    same origin for workstations and cloud sandboxes; the stdio plugin
-   forwarding when `KXM_HUB_URL` is set; the Pi remote endpoint.
+   forwarding when `KXMD_HUB_URL` is set; the Pi remote endpoint.
 7. **Secrets.** Per-project env schema and grants in the hub; `pass://`
    resolver in the Runtime with redactor registration; gitleaks gate on run
    diffs and memory promotion; revoke PAT, identity and virtual keys on
@@ -2322,12 +2322,12 @@ scope, not delivery order.
 
 | Order | Slice | Topics | Fits |
 |---|---|---|---|
-| 1 | Hub leases with fencing, `attempts` table, presence heartbeats, `kxm.receipt.v1` | 3, 6, 8, 9 | M0 contract repair, Phase 2 Runtime |
+| 1 | Hub leases with fencing, `attempts` table, presence heartbeats, `kxmd.receipt.v1` | 3, 6, 8, 9 | M0 contract repair, Phase 2 Runtime |
 | 2 | Signed roster with pinned keys, per-host Ed25519 keys, signed outbox/inbox with cursors, trace ids on every record | 1, 2, 7 | M2 durable intake, Phase 8 hub sync |
 | 3 | Existing tools over Streamable HTTP with bearer project token and RFC 9728 metadata; stdio shim forwarding; Pi remote endpoint | 1, 14 | M1 package and capabilities, Phase 6 remote |
-| 4 | `kxm.context-bundle.v1`, `memory/` tree with `memoryRev`, FTS5 recall, Claude `SessionStore` mirror | 4, 5, 6 | M5 memory and context recovery |
+| 4 | `kxmd.context-bundle.v1`, `memory/` tree with `memoryRev`, FTS5 recall, Claude `SessionStore` mirror | 4, 5, 6 | M5 memory and context recovery |
 | 5 | Steering envelopes with `seq`/`fence`/receipts, `allowed_tools[]` enforcement, JSON permit/forbid evaluator | 11 | M3 exact resume and steering |
-| 6 | `revision` digest and `kxm plan lint`, plan-bound tasks with `stale`, `kxm workflow lint` | 8, 10 | M6 workflow governance |
-| 7 | `kxm improve` delta candidates, hub dedupe and weekly PR, `kxm kb lint`, `kxm kb index`, `kxm kb compile` | 12, 13 | Phase 9 reviewed improvement (wiki compile stays punted until public npm) |
+| 6 | `revision` digest and `kxmd plan lint`, plan-bound tasks with `stale`, `kxmd workflow lint` | 8, 10 | M6 workflow governance |
+| 7 | `kxmd improve` delta candidates, hub dedupe and weekly PR, `kxmd kb lint`, `kxmd kb index`, `kxmd kb compile` | 12, 13 | Phase 9 reviewed improvement (wiki compile stays punted until public npm) |
 | 8 | OTLP exporter, Phoenix sink, Claude Code telemetry wiring | 7 | M7/M8 operator surfaces |
 | 9 | MCP App read-only views over Studio read models; A2A card only on external demand | 14, 1 | M7 Studio, later |

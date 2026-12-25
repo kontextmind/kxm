@@ -1,15 +1,15 @@
 /**
- * Pure text layout helpers for KXM terminal surfaces.
+ * Pure text layout helpers for KXMD terminal surfaces.
  *
  * Terminal rules are easy to get subtly wrong: an over-wide line corrupts the
  * frame, and padding must be measured on visible width because ANSI runs and
  * wide characters both lie about length. Width maths comes from Pi here so
- * `kxm dash` and the config surfaces agree on one implementation.
+ * `kxmd dash` and the config surfaces agree on one implementation.
  */
 
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
-export const KXM_TUI_ELLIPSIS = "…";
+export const KXMD_TUI_ELLIPSIS = "…";
 
 /** Truncate to an exact visible width, adding an ellipsis when cut. */
 export function fitText(text: string, width: number): string {
@@ -21,12 +21,12 @@ export function fitText(text: string, width: number): string {
     // styling, and a colourless frame must contain no escape codes at all.
     let out = "";
     for (const unit of Array.from(text)) {
-      if (visibleWidth(out) + visibleWidth(unit) > width - KXM_TUI_ELLIPSIS.length) break;
+      if (visibleWidth(out) + visibleWidth(unit) > width - KXMD_TUI_ELLIPSIS.length) break;
       out += unit;
     }
-    return out + KXM_TUI_ELLIPSIS;
+    return out + KXMD_TUI_ELLIPSIS;
   }
-  return truncateToWidth(text, width, KXM_TUI_ELLIPSIS);
+  return truncateToWidth(text, width, KXMD_TUI_ELLIPSIS);
 }
 
 /** Left text plus right-aligned detail with filler between, within `width`. */
@@ -102,7 +102,7 @@ export function progressBar(ratio: number | undefined, width = 10): string {
 }
 
 /** Glyph set shared by steppers, choice lists, and gate rows. */
-export const KXM_TUI_MARKS = Object.freeze({
+export const KXMD_TUI_MARKS = Object.freeze({
   pending: "○",
   active: "▶",
   waiting: "⧗",

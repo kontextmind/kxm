@@ -1,21 +1,21 @@
 # ADR-001: Local Runtime, project authority, and aggregate hub
 
 - **Status:** accepted target
-- **Scope:** KXM
+- **Scope:** KXMD
 - **Supersedes:** no current contract until migration activation
 
 ## Context
 
 The current implementation combines durable peer transport, workflow state,
-and context in one hub-oriented process. KXM must support multiple
+and context in one hub-oriented process. KXMD must support multiple
 projects and repositories while continuing useful work when a shared hub is
 unavailable. It must also prevent a hub, model, or learned record from silently
 becoming an execution or policy authority.
 
 ## Decision
 
-One auto-started **KXM Runtime** per OS user and machine owns execution. A
-Runtime may host many trusted local projects. The optional **KXM hub** accepts
+One auto-started **KXMD Runtime** per OS user and machine owns execution. A
+Runtime may host many trusted local projects. The optional **KXMD hub** accepts
 run requests, coordinates shared-operation leases, synchronizes safe events and
 promoted factual memory, and powers aggregate views. The hub does not execute
 agents and does not receive provider credentials or repository files.
@@ -23,10 +23,10 @@ agents and does not receive provider credentials or repository files.
 ```text
 Git-tracked project root                 machine-local authority
 ┌─────────────────────────┐             ┌─────────────────────────┐
-│ .kxm/project.yaml       │             │ KXM Runtime             │
-│ .kxm/agents/*.yaml      │──snapshot──▶│ workflow engine         │
-│ .kxm/models/*.yaml      │             │ Pi/SSH executors        │
-│ .kxm/workflows/*.yaml   │             │ worktrees + secrets     │
+│ .kxmd/project.yaml       │             │ KXMD Runtime             │
+│ .kxmd/agents/*.yaml      │──snapshot──▶│ workflow engine         │
+│ .kxmd/models/*.yaml      │             │ Pi/SSH executors        │
+│ .kxmd/workflows/*.yaml   │             │ worktrees + secrets     │
 │ project/repo skills, KB │             │ per-project event stores│
 └─────────────────────────┘             └───────────┬─────────────┘
                                                     │ sync-safe events
@@ -56,7 +56,7 @@ A projection is never an authority merely because it is easier to query.
 
 ## Project and repository boundary
 
-A project MUST have exactly one control Git root containing `.kxm/project.yaml`.
+A project MUST have exactly one control Git root containing `.kxmd/project.yaml`.
 A project MAY bind multiple member repositories. Logical repository IDs and
 portable remote identities are Git-tracked; absolute machine paths are
 Runtime-local bindings.
@@ -125,8 +125,8 @@ not a separate workflow implementation.
 The primary user path is:
 
 ```text
-kxm init
-kxm run <workflow> [prompt]
+kxmd init
+kxmd run <workflow> [prompt]
 ```
 
 The Runtime auto-starts when needed. Normal projects rely on built-in

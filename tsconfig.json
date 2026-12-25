@@ -17,7 +17,7 @@
     }
   },
   "include": [
-    "plugins/kxm/src/**/*.ts",
+    "plugins/kxmd/src/**/*.ts",
     "packages/core/*/src/**/*.ts",
     "packages/core/*/tests/**/*.ts",
     "test/**/*.ts",

@@ -7,15 +7,15 @@ import {
   TERMINAL_RECEIPT_SCHEMA,
   validateTerminalReceipt,
   ProtocolError,
-} from "../../plugins/kxm/src/protocol.ts";
+} from "../../plugins/kxmd/src/protocol.ts";
 import {
   checkpointRun,
   escalateWorkflowStage,
   resumeWorkflowFromRuling,
   type WorkflowRun,
   type WorkflowStageState,
-} from "../../plugins/kxm/src/workflow.ts";
-import { runCli, type CliIo } from "../../plugins/kxm/src/cli.ts";
+} from "../../plugins/kxmd/src/workflow.ts";
+import { runCli, type CliIo } from "../../plugins/kxmd/src/cli.ts";
 
 test("TerminalReceipt: schema validation, status enforcement, and failure modes", () => {
   // 1. Valid accepted receipt
@@ -28,7 +28,7 @@ test("TerminalReceipt: schema validation, status enforcement, and failure modes"
     host: "grok",
     model: "grok-4.6",
     evidence: {
-      verifiedFiles: ["plugins/kxm/src/role.ts"],
+      verifiedFiles: ["plugins/kxmd/src/role.ts"],
       gitHash: "abc1234",
       testSummary: { passed: 10, failed: 0, skipped: 0 },
     },
@@ -46,7 +46,7 @@ test("TerminalReceipt: schema validation, status enforcement, and failure modes"
 
   // 2. Valid audit_escalation receipt
   const validEscalation = validateTerminalReceipt({
-    schema: "kxm.terminal-receipt.v1",
+    schema: "kxmd.terminal-receipt.v1",
     status: "audit_escalation",
     seat: "critic-arch",
     runId: "run_test123",
@@ -147,12 +147,12 @@ test("Workflow governance: autoResumeLimit bounds retries and triggers audit esc
   assert.ok(stageDef.summary?.includes("Waive rule 42"));
 });
 
-test("CLI commands: kxm role resume resumes an audit-escalated run in database", async () => {
+test("CLI commands: kxmd role resume resumes an audit-escalated run in database", async () => {
   const { DatabaseSync } = await import("node:sqlite");
-  const tempRepoDir = mkdtempSync(join(tmpdir(), "kxm-cli-resume-"));
-  const tempStateDir = join(tempRepoDir, ".kxm", "state");
+  const tempRepoDir = mkdtempSync(join(tmpdir(), "kxmd-cli-resume-"));
+  const tempStateDir = join(tempRepoDir, ".kxmd", "state");
   mkdirSync(tempStateDir, { recursive: true });
-  const dbPath = join(tempStateDir, "kxm.db");
+  const dbPath = join(tempStateDir, "kxmd.db");
 
   const db = new DatabaseSync(dbPath);
   db.exec(`

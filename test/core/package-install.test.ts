@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { npmPackArtifacts } from "../../scripts/npm-pack-json.mjs";
-import { hubEnvFile } from "../../plugins/kxm/src/hub-env.ts";
+import { hubEnvFile } from "../../plugins/kxmd/src/hub-env.ts";
 
 function makeGitRoot(root: string): void {
   const initialized = spawnSync("git", ["-c", "init.defaultBranch=main", "init", "--quiet", root], { encoding: "utf8", windowsHide: true });
@@ -78,30 +78,30 @@ test("packed npm artifact runs the operator CLI and hub outside the repository",
     ], consumer);
     assert.equal(installed.status, 0, `${installed.stderr}\n${installed.stdout}`);
 
-    const packageRoot = join(consumer, "node_modules", "@kontextmind", "kxm");
-    const cli = spawnSync(process.execPath, [join(packageRoot, "scripts", "kxm.mjs"), "hub", "help"], {
+    const packageRoot = join(consumer, "node_modules", "@kontextmind", "kxmd");
+    const cli = spawnSync(process.execPath, [join(packageRoot, "scripts", "kxmd.mjs"), "hub", "help"], {
       cwd: consumer,
       encoding: "utf8",
     });
     assert.equal(cli.status, 0, `${cli.stderr}\n${cli.stdout}`);
-    assert.match(cli.stdout, /Usage: kxm hub/);
+    assert.match(cli.stdout, /Usage: kxmd hub/);
     assert.doesNotMatch(cli.stderr, /ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING/);
 
-    const installedBin = runNpm(["exec", "--offline", "--", "kxm", "hub", "help"], consumer);
+    const installedBin = runNpm(["exec", "--offline", "--", "kxmd", "hub", "help"], consumer);
     assert.equal(installedBin.status, 0, `${installedBin.stderr}\n${installedBin.stdout}`);
-    assert.match(installedBin.stdout, /Usage: kxm hub/);
+    assert.match(installedBin.stdout, /Usage: kxmd hub/);
 
     writeFileSync(join(consumer, "import-seams.mjs"), `${[
-      "const core = await import('@kontextmind/kxm/core');",
-      "const runtime = await import('@kontextmind/kxm/runtime');",
-      "const client = await import('@kontextmind/kxm/client');",
+      "const core = await import('@kontextmind/kxmd/core');",
+      "const runtime = await import('@kontextmind/kxmd/runtime');",
+      "const client = await import('@kontextmind/kxmd/client');",
       "if (typeof core.redactSecrets !== 'function') throw new Error('missing redactSecrets');",
-      "if (typeof runtime.kxmRuntimePaths !== 'function') throw new Error('missing kxmRuntimePaths');",
+      "if (typeof runtime.kxmdRuntimePaths !== 'function') throw new Error('missing kxmdRuntimePaths');",
       "if (typeof client.HubClient !== 'function') throw new Error('missing HubClient');",
       "const { existsSync } = await import('node:fs');",
       "const { fileURLToPath } = await import('node:url');",
-      "const extensionUrl = import.meta.resolve('@kontextmind/kxm/extension');",
-      "const mcpUrl = import.meta.resolve('@kontextmind/kxm/mcp');",
+      "const extensionUrl = import.meta.resolve('@kontextmind/kxmd/extension');",
+      "const mcpUrl = import.meta.resolve('@kontextmind/kxmd/mcp');",
       "if (!existsSync(fileURLToPath(extensionUrl))) throw new Error('extension export did not resolve');",
       "if (!existsSync(fileURLToPath(mcpUrl))) throw new Error('mcp export did not resolve');",
     ].join("\n")}\n`);
@@ -112,58 +112,58 @@ test("packed npm artifact runs the operator CLI and hub outside the repository",
     assert.equal(librarySmoke.status, 0, `${librarySmoke.stderr}\n${librarySmoke.stdout}`);
     assert.doesNotMatch(librarySmoke.stderr, /ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING/);
 
-    const unknownMesh = spawnSync(process.execPath, [join(packageRoot, "scripts", "kxm.mjs"), "mesh"], {
+    const unknownMesh = spawnSync(process.execPath, [join(packageRoot, "scripts", "kxmd.mjs"), "mesh"], {
       cwd: consumer,
       encoding: "utf8",
     });
     assert.equal(unknownMesh.status, 2, `${unknownMesh.stderr}\n${unknownMesh.stdout}`);
-    assert.match(unknownMesh.stderr, /kxm mesh was removed/);
+    assert.match(unknownMesh.stderr, /kxmd mesh was removed/);
     assert.equal(unknownMesh.stdout, "");
 
-    const kxmProject = join(consumer, "kxm-project");
-    const packedState = join(consumer, "kxm-state");
-    mkdirSync(kxmProject);
-    makeGitRoot(kxmProject);
-    const kxmInit = spawnSync(process.execPath, [
-      join(packageRoot, "scripts", "kxm.mjs"),
+    const kxmdProject = join(consumer, "kxmd-project");
+    const packedState = join(consumer, "kxmd-state");
+    mkdirSync(kxmdProject);
+    makeGitRoot(kxmdProject);
+    const kxmdInit = spawnSync(process.execPath, [
+      join(packageRoot, "scripts", "kxmd.mjs"),
       "init",
       "--json",
       "--name",
       "Packed Project",
       "--project-id",
       "prj_01JPACKEDPROJECT00000000000",
-    ], { cwd: kxmProject, encoding: "utf8", env: { ...process.env, KXM_STATE_HOME: packedState } });
-    assert.equal(kxmInit.status, 0, `${kxmInit.stderr}\n${kxmInit.stdout}`);
-    const kxmPayload = JSON.parse(kxmInit.stdout) as { action: string; configRevision: string };
-    assert.equal(kxmPayload.action, "created");
-    assert.match(kxmPayload.configRevision, /^sha256:[a-f0-9]{64}$/);
-    const packedProjectFile = join(kxmProject, ".kxm", "project.yaml");
+    ], { cwd: kxmdProject, encoding: "utf8", env: { ...process.env, KXMD_STATE_HOME: packedState } });
+    assert.equal(kxmdInit.status, 0, `${kxmdInit.stderr}\n${kxmdInit.stdout}`);
+    const kxmdPayload = JSON.parse(kxmdInit.stdout) as { action: string; configRevision: string };
+    assert.equal(kxmdPayload.action, "created");
+    assert.match(kxmdPayload.configRevision, /^sha256:[a-f0-9]{64}$/);
+    const packedProjectFile = join(kxmdProject, ".kxmd", "project.yaml");
     assert.equal(existsSync(packedProjectFile), true);
-    assert.equal(existsSync(join(kxmProject, ".kxm", "template-provenance.yaml")), true);
+    assert.equal(existsSync(join(kxmdProject, ".kxmd", "template-provenance.yaml")), true);
     assert.equal(existsSync(join(packageRoot, "schemas", "project.schema.json")), true);
     assert.equal(existsSync(join(packageRoot, "schemas", "template-provenance.schema.json")), true);
     assert.equal(existsSync(join(packageRoot, "schemas", "init-operation.schema.json")), true);
 
     const unsupportedWorkspace = spawnSync(process.execPath, [
-      join(packageRoot, "scripts", "kxm.mjs"), "--workspace", join(kxmProject, "wrong"), "init", "--json",
-    ], { cwd: kxmProject, encoding: "utf8" });
+      join(packageRoot, "scripts", "kxmd.mjs"), "--workspace", join(kxmdProject, "wrong"), "init", "--json",
+    ], { cwd: kxmdProject, encoding: "utf8" });
     assert.equal(unsupportedWorkspace.status, 2, `${unsupportedWorkspace.stderr}\n${unsupportedWorkspace.stdout}`);
     assert.match(unsupportedWorkspace.stderr, /workspace_option_unsupported/);
 
     const packedProjectYaml = readFileSync(packedProjectFile, "utf8");
     writeFileSync(packedProjectFile, packedProjectYaml.replace("pathHint: .", "pathHint: COM¹"));
     const invalidPortablePath = spawnSync(process.execPath, [
-      join(packageRoot, "scripts", "kxm.mjs"), "init", "--json",
-    ], { cwd: kxmProject, encoding: "utf8" });
+      join(packageRoot, "scripts", "kxmd.mjs"), "init", "--json",
+    ], { cwd: kxmdProject, encoding: "utf8" });
     assert.equal(invalidPortablePath.status, 1, `${invalidPortablePath.stderr}\n${invalidPortablePath.stdout}`);
     assert.match(invalidPortablePath.stderr, /schema_pattern/);
     writeFileSync(packedProjectFile, packedProjectYaml);
 
-    const invalidDryRun = join(consumer, "invalid-kxm-project");
+    const invalidDryRun = join(consumer, "invalid-kxmd-project");
     mkdirSync(invalidDryRun);
     makeGitRoot(invalidDryRun);
     const invalidProvisioning = spawnSync(process.execPath, [
-      join(packageRoot, "scripts", "kxm.mjs"), "init", "--json", "--dry-run", "--project-id", "invalid",
+      join(packageRoot, "scripts", "kxmd.mjs"), "init", "--json", "--dry-run", "--project-id", "invalid",
     ], { cwd: invalidDryRun, encoding: "utf8" });
     assert.equal(invalidProvisioning.status, 1, `${invalidProvisioning.stderr}\n${invalidProvisioning.stdout}`);
     assert.match(invalidProvisioning.stderr, /project_id_invalid/);
@@ -171,9 +171,9 @@ test("packed npm artifact runs the operator CLI and hub outside the repository",
     const packedMember = join(consumer, "packed-api");
     mkdirSync(packedMember);
     makeGitRoot(packedMember);
-    mkdirSync(join(packedMember, ".kxm", "repo"), { recursive: true });
-    writeFileSync(join(packedMember, ".kxm", "repo", "repo.yaml"), [
-      "schema: kxm.repository.v1",
+    mkdirSync(join(packedMember, ".kxmd", "repo"), { recursive: true });
+    writeFileSync(join(packedMember, ".kxmd", "repo", "repo.yaml"), [
+      "schema: kxmd.repository.v1",
       "projectId: prj_01JPACKEDPROJECT00000000000",
       "repositoryId: api",
       "defaultAccess: write",
@@ -184,10 +184,10 @@ test("packed npm artifact runs the operator CLI and hub outside the repository",
       "    pathHint: .\n  - id: api\n    role: member\n    required: true\n",
     );
     writeFileSync(packedProjectFile, joinProjectYaml);
-    const joinEnvironment = { ...process.env, KXM_STATE_HOME: packedState };
+    const joinEnvironment = { ...process.env, KXMD_STATE_HOME: packedState };
     const packedJoin = spawnSync(process.execPath, [
-      join(packageRoot, "scripts", "kxm.mjs"), "init", "--json", "--repository", `api=${packedMember}`,
-    ], { cwd: kxmProject, encoding: "utf8", env: joinEnvironment });
+      join(packageRoot, "scripts", "kxmd.mjs"), "init", "--json", "--repository", `api=${packedMember}`,
+    ], { cwd: kxmdProject, encoding: "utf8", env: joinEnvironment });
     assert.equal(packedJoin.status, 0, `${packedJoin.stderr}\n${packedJoin.stdout}`);
     const packedJoinPayload = JSON.parse(packedJoin.stdout) as { action: string; localBindingFile: string };
     assert.equal(packedJoinPayload.action, "joined");
@@ -197,40 +197,40 @@ test("packed npm artifact runs the operator CLI and hub outside the repository",
     assert.equal(existsSync(join(packedState, "projects", packedProjectStateDirs[0]!, "repository-bindings.json")), true);
     assert.equal(readFileSync(packedProjectFile, "utf8"), joinProjectYaml);
     const packedJoinRepeated = spawnSync(process.execPath, [
-      join(packageRoot, "scripts", "kxm.mjs"), "init", "--json",
-    ], { cwd: kxmProject, encoding: "utf8", env: joinEnvironment });
+      join(packageRoot, "scripts", "kxmd.mjs"), "init", "--json",
+    ], { cwd: kxmdProject, encoding: "utf8", env: joinEnvironment });
     assert.equal(packedJoinRepeated.status, 0, `${packedJoinRepeated.stderr}\n${packedJoinRepeated.stdout}`);
     assert.match(packedJoinRepeated.stdout, /"action":"validated"/);
 
     // Packed consumer: a natively initialised project that carries the writer agent and
     // the `fix` workflow the trust and run-lifecycle sections below exercise. This block
-    // used to build the same tree through `kxm migrate plan/apply/verify`; that legacy
+    // used to build the same tree through `kxmd migrate plan/apply/verify`; that legacy
     // conversion path was deleted under the single-operator decision, so the fixture is
     // authored directly and the downstream coverage is unchanged.
     const nativeConsumer = join(consumer, "native-project");
     mkdirSync(nativeConsumer);
     makeGitRoot(nativeConsumer);
     const nativeInit = spawnSync(process.execPath, [
-      join(packageRoot, "scripts", "kxm.mjs"), "init", "--json",
+      join(packageRoot, "scripts", "kxmd.mjs"), "init", "--json",
       "--name", "Native Project", "--project-id", "prj_01JNATIVEPROJECT0000000000",
     ], { cwd: nativeConsumer, encoding: "utf8", env: joinEnvironment });
     assert.equal(nativeInit.status, 0, `${nativeInit.stderr}\n${nativeInit.stdout}`);
-    const agentDir = join(nativeConsumer, ".kxm", "agents");
+    const agentDir = join(nativeConsumer, ".kxmd", "agents");
     mkdirSync(agentDir, { recursive: true });
     writeFileSync(join(agentDir, "writer.yaml"), [
-      "schema: kxm.agent.v1",
+      "schema: kxmd.agent.v1",
       "purpose: Writes and verifies the change.",
       "tools:",
       "  preset: workspace-writer",
       "defaultRepositoryAccess: write",
       "network: provider-only",
-      "resultSchema: kxm.assignment-result.v1",
+      "resultSchema: kxmd.assignment-result.v1",
       "",
     ].join("\n"));
-    const workflowDir = join(nativeConsumer, ".kxm", "workflows");
+    const workflowDir = join(nativeConsumer, ".kxmd", "workflows");
     mkdirSync(workflowDir, { recursive: true });
     writeFileSync(join(workflowDir, "fix.yaml"), [
-      "schema: kxm.workflow.v1",
+      "schema: kxmd.workflow.v1",
       "description: Plan, implement, and verify one bounded change.",
       "coordinator: writer",
       "limits:",
@@ -256,26 +256,26 @@ test("packed npm artifact runs the operator CLI and hub outside the repository",
     // Re-running init loads the whole bundle: it is the check that the fixture above is
     // a valid project, so a broken agent/workflow file cannot slip through silently.
     const nativeValidated = spawnSync(process.execPath, [
-      join(packageRoot, "scripts", "kxm.mjs"), "init", "--json",
+      join(packageRoot, "scripts", "kxmd.mjs"), "init", "--json",
     ], { cwd: nativeConsumer, encoding: "utf8", env: joinEnvironment });
     assert.equal(nativeValidated.status, 0, `${nativeValidated.stderr}\n${nativeValidated.stdout}`);
     assert.match(nativeValidated.stdout, /"action":"validated"/);
 
     // Packed consumer: trust diff/check against HEAD on the migrated project.
-    // Commit the native tree first so HEAD is a loadable KXM base, then
+    // Commit the native tree first so HEAD is a loadable KXMD base, then
     // expand a permission and observe the check fail until committed.
     spawnSync("git", ["-C", nativeConsumer, "add", "-A"], { windowsHide: true });
     const nativeCommit = spawnSync("git", ["-C", nativeConsumer, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--quiet", "-m", "initialise"], { windowsHide: true });
     assert.equal(nativeCommit.status, 0, nativeCommit.stderr as unknown as string);
     const trustClean = spawnSync(process.execPath, [
-      join(packageRoot, "scripts", "kxm.mjs"), "trust", "check", "--json",
+      join(packageRoot, "scripts", "kxmd.mjs"), "trust", "check", "--json",
     ], { cwd: nativeConsumer, encoding: "utf8", env: joinEnvironment });
     assert.equal(trustClean.status, 0, `${trustClean.stderr}\n${trustClean.stdout}`);
     assert.match(trustClean.stdout, /"requiresReview":false/);
-    const trustAgentFile = join(nativeConsumer, ".kxm", "agents", "writer.yaml");
+    const trustAgentFile = join(nativeConsumer, ".kxmd", "agents", "writer.yaml");
     writeFileSync(trustAgentFile, readFileSync(trustAgentFile, "utf8").replace("network: provider-only", "network: host"), "utf8");
     const trustExpanded = spawnSync(process.execPath, [
-      join(packageRoot, "scripts", "kxm.mjs"), "trust", "check", "--json",
+      join(packageRoot, "scripts", "kxmd.mjs"), "trust", "check", "--json",
     ], { cwd: nativeConsumer, encoding: "utf8", env: joinEnvironment });
     assert.equal(trustExpanded.status, 1, `${trustExpanded.stderr}\n${trustExpanded.stdout}`);
     assert.match(trustExpanded.stderr, /"requiresReview":true/);
@@ -283,15 +283,15 @@ test("packed npm artifact runs the operator CLI and hub outside the repository",
     const trustCommit = spawnSync("git", ["-C", nativeConsumer, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--quiet", "-m", "grant host network"], { windowsHide: true });
     assert.equal(trustCommit.status, 0, trustCommit.stderr as unknown as string);
     const trustCommitted = spawnSync(process.execPath, [
-      join(packageRoot, "scripts", "kxm.mjs"), "trust", "check", "--json",
+      join(packageRoot, "scripts", "kxmd.mjs"), "trust", "check", "--json",
     ], { cwd: nativeConsumer, encoding: "utf8", env: joinEnvironment });
     assert.equal(trustCommitted.status, 0, `${trustCommitted.stderr}\n${trustCommitted.stdout}`);
     assert.match(trustCommitted.stdout, /"requiresReview":false/);
     assert.equal(existsSync(join(packageRoot, "schemas", "permission-diff.schema.json")), true);
 
-    // Packed consumer: KXM run lifecycle with an auto-started supervisor.
+    // Packed consumer: KXMD run lifecycle with an auto-started supervisor.
     const packedRun = spawnSync(process.execPath, [
-      join(packageRoot, "scripts", "kxm.mjs"), "run", "fix", "--json", "smoke the runtime",
+      join(packageRoot, "scripts", "kxmd.mjs"), "run", "fix", "--json", "smoke the runtime",
     ], { cwd: nativeConsumer, encoding: "utf8", env: joinEnvironment, timeout: 120_000 });
     assert.equal(packedRun.status, 0, `${packedRun.stderr}\n${packedRun.stdout}`);
     const packedRunPayload = JSON.parse(packedRun.stdout) as { run: { runId: string; status: string }; supervisor: { started: boolean } };
@@ -299,20 +299,20 @@ test("packed npm artifact runs the operator CLI and hub outside the repository",
     assert.equal(packedRunPayload.supervisor.started, true);
     assert(!packedRun.stdout.includes("smoke the runtime"), "prompt content never appears in output");
     const packedRunsList = spawnSync(process.execPath, [
-      join(packageRoot, "scripts", "kxm.mjs"), "runs", "list", "--json",
+      join(packageRoot, "scripts", "kxmd.mjs"), "runs", "list", "--json",
     ], { cwd: nativeConsumer, encoding: "utf8", env: joinEnvironment, timeout: 60_000 });
     assert.equal(packedRunsList.status, 0, `${packedRunsList.stderr}\n${packedRunsList.stdout}`);
     assert.match(packedRunsList.stdout, new RegExp(packedRunPayload.run.runId));
     const packedCancel = spawnSync(process.execPath, [
-      join(packageRoot, "scripts", "kxm.mjs"), "runs", "cancel", packedRunPayload.run.runId, "--json",
+      join(packageRoot, "scripts", "kxmd.mjs"), "runs", "cancel", packedRunPayload.run.runId, "--json",
     ], { cwd: nativeConsumer, encoding: "utf8", env: joinEnvironment, timeout: 60_000 });
     assert.equal(packedCancel.status, 0, `${packedCancel.stderr}\n${packedCancel.stdout}`);
     assert.match(packedCancel.stdout, /"status":"cancelled"/);
     const packedStop = spawnSync(process.execPath, [
-      join(packageRoot, "scripts", "kxm.mjs"), "runtime", "stop", "--json",
+      join(packageRoot, "scripts", "kxmd.mjs"), "runtime", "stop", "--json",
     ], { cwd: nativeConsumer, encoding: "utf8", env: joinEnvironment, timeout: 60_000 });
     assert.equal(packedStop.status, 0, `${packedStop.stderr}\n${packedStop.stdout}`);
-    assert.equal(existsSync(join(packageRoot, "plugins", "kxm", "dist", "runtime-supervisor.js")), true);
+    assert.equal(existsSync(join(packageRoot, "plugins", "kxmd", "dist", "runtime-supervisor.js")), true);
 
     const globalInstall = runNpm([
       "install",
@@ -326,34 +326,34 @@ test("packed npm artifact runs the operator CLI and hub outside the repository",
     ], consumer);
     assert.equal(globalInstall.status, 0, `${globalInstall.stderr}\n${globalInstall.stdout}`);
     const operatorBin = process.platform === "win32"
-      ? join(globalPrefix, "kxm.cmd")
-      : join(globalPrefix, "bin", "kxm");
+      ? join(globalPrefix, "kxmd.cmd")
+      : join(globalPrefix, "bin", "kxmd");
     assert.equal(existsSync(operatorBin), true);
     const globalCli = runOperatorBin(operatorBin, ["hub", "help"], consumer);
     assert.equal(globalCli.status, 0, `${globalCli.stderr}\n${globalCli.stdout}`);
-    assert.match(globalCli.stdout, /Usage: kxm hub/);
+    assert.match(globalCli.stdout, /Usage: kxmd hub/);
 
     const environment = { ...process.env };
     for (const key of [
-      "KXM_WORKSPACE_DIR",
-      "KXM_CONFIG_DIR",
-      "KXM_LOGS_DIR",
-      "KXM_ASSETS_DIR",
-      "KXM_STATE_DIR",
-      "KXM_DATA_PATH",
-      "KXM_LOG_PATH",
-      "KXM_WEBHOOK_WORKFLOWS",
-      "KXM_WEBHOOK_WORKFLOWS_FILE",
+      "KXMD_WORKSPACE_DIR",
+      "KXMD_CONFIG_DIR",
+      "KXMD_LOGS_DIR",
+      "KXMD_ASSETS_DIR",
+      "KXMD_STATE_DIR",
+      "KXMD_DATA_PATH",
+      "KXMD_LOG_PATH",
+      "KXMD_WEBHOOK_WORKFLOWS",
+      "KXMD_WEBHOOK_WORKFLOWS_FILE",
     ]) delete environment[key];
     Object.assign(environment, {
-      KXM_HOST: "127.0.0.1",
-      KXM_PORT: "0",
-      KXM_AUTH_TOKEN: "packed-consumer-test-token",
+      KXMD_HOST: "127.0.0.1",
+      KXMD_PORT: "0",
+      KXMD_AUTH_TOKEN: "packed-consumer-test-token",
       // Isolate user state so the wrapper never persists this fixture token
       // into the developer's real hub-env.json.
-      KXM_STATE_HOME: packedState,
+      KXMD_STATE_HOME: packedState,
     });
-    hub = spawn(process.execPath, [join(packageRoot, "scripts", "kxm-hub.mjs")], {
+    hub = spawn(process.execPath, [join(packageRoot, "scripts", "kxmd-hub.mjs")], {
       cwd: runtime,
       env: environment,
       stdio: ["ignore", "pipe", "pipe"],
@@ -366,7 +366,7 @@ test("packed npm artifact runs the operator CLI and hub outside the repository",
     const url = await new Promise<string>((resolveUrl, reject) => {
       const timeout = setTimeout(() => reject(new Error(`packed hub did not start: ${stdout}\n${stderr}`)), 10_000);
       const inspect = () => {
-        const match = stdout.match(/kxm hub listening at (http:\/\/[^;]+);/);
+        const match = stdout.match(/kxmd hub listening at (http:\/\/[^;]+);/);
         if (!match) return;
         clearTimeout(timeout);
         resolveUrl(match[1]!);
@@ -383,7 +383,7 @@ test("packed npm artifact runs the operator CLI and hub outside the repository",
       realHubEnvBefore,
       "packed consumer must not write the developer's persisted hub env",
     );
-    const stateDirectory = join(runtime, ".kxm", "state");
+    const stateDirectory = join(runtime, ".kxmd", "state");
     const record = JSON.parse(readFileSync(join(stateDirectory, "hub.pid"), "utf8")) as { startedAt: string };
     writeFileSync(join(stateDirectory, "hub.stop"), JSON.stringify({
       startedAt: record.startedAt,
@@ -391,7 +391,7 @@ test("packed npm artifact runs the operator CLI and hub outside the repository",
     }));
     assert.equal(await hubExit, 0);
     assert.equal(stderr, "");
-    assert.match(readFileSync(join(runtime, ".kxm", "logs", "kxm-hub.jsonl"), "utf8"), /"event":"hub_stopping"/);
+    assert.match(readFileSync(join(runtime, ".kxmd", "logs", "kxmd-hub.jsonl"), "utf8"), /"event":"hub_stopping"/);
   } finally {
     if (hub?.exitCode === null) hub.kill("SIGKILL");
     if (hubExit) await hubExit;

@@ -5,14 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { parse, stringify } from "yaml";
-import type { PriceCatalog } from "../../plugins/kxm/src/price-calc.ts";
-import { hashPriceCatalog, parsePriceCatalog } from "../../plugins/kxm/src/prices.ts";
+import type { PriceCatalog } from "../../plugins/kxmd/src/price-calc.ts";
+import { hashPriceCatalog, parsePriceCatalog } from "../../plugins/kxmd/src/prices.ts";
 import {
   loadCatalogReferences,
   planModelCatalogRefresh,
   type CatalogReference,
-} from "../../plugins/kxm/src/model-catalog-refresh.ts";
-import type { InventoryModel, InventoryPrice, ModelInventory } from "../../plugins/kxm/src/model-inventory.ts";
+} from "../../plugins/kxmd/src/model-catalog-refresh.ts";
+import type { InventoryModel, InventoryPrice, ModelInventory } from "../../plugins/kxmd/src/model-inventory.ts";
 
 const DATE = "2026-10-19";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/models";
@@ -43,7 +43,7 @@ function inventoryModel(id: string, standard?: InventoryPrice, sources: string[]
 
 function inventoryFile(models: InventoryModel[], fetchedAt = "2026-10-17T13:45:00.000Z"): { inventory: ModelInventory; text: string } {
   const inventory: ModelInventory = {
-    schema: "kxm.model-inventory.v1",
+    schema: "kxmd.model-inventory.v1",
     fetchedAt,
     currency: "USD",
     sources: {
@@ -57,7 +57,7 @@ function inventoryFile(models: InventoryModel[], fetchedAt = "2026-10-17T13:45:0
 
 function priceText(models: Array<Record<string, unknown>>, date = "2026-10-17"): string {
   const body = {
-    schema: "kxm.prices.v1" as const,
+    schema: "kxmd.prices.v1" as const,
     date,
     currency: "USD",
     models,
@@ -233,7 +233,7 @@ test("float noise and an unchanged catalog do not rewrite the dated fields", () 
 test("shared price anchors stay intact and a comment survives a real reprice", () => {
   const bare = [
     "# weekly refresh keeps this note",
-    "schema: kxm.prices.v1",
+    "schema: kxmd.prices.v1",
     "date: \"2026-10-17\"",
     "sha256: placeholder",
     "currency: USD",
@@ -254,7 +254,7 @@ test("shared price anchors stay intact and a comment survives a real reprice", (
     "      - *a3",
     "",
   ].join("\n");
-  const parsed = parse(bare) as { sha256?: string; schema: "kxm.prices.v1"; date: string; currency: string; models: unknown[] };
+  const parsed = parse(bare) as { sha256?: string; schema: "kxmd.prices.v1"; date: string; currency: string; models: unknown[] };
   const { sha256: _ignored, ...rest } = parsed;
   const prices = bare.replace("sha256: placeholder", `sha256: ${hashPriceCatalog(rest as unknown as Omit<PriceCatalog, "sha256">)}`);
   parsePriceCatalog(prices);
@@ -277,7 +277,7 @@ test("shared price anchors stay intact and a comment survives a real reprice", (
 
 test("a shared anchor that a non-OpenRouter row depends on is not rewritten", () => {
   const bare = [
-    "schema: kxm.prices.v1",
+    "schema: kxmd.prices.v1",
     "date: \"2026-10-17\"",
     "sha256: placeholder",
     "currency: USD",
@@ -314,7 +314,7 @@ test("a shared anchor that a non-OpenRouter row depends on is not rewritten", ()
     "      - *plan",
     "",
   ].join("\n");
-  const parsed = parse(bare) as { sha256?: string; schema: "kxm.prices.v1"; date: string; currency: string; models: unknown[] };
+  const parsed = parse(bare) as { sha256?: string; schema: "kxmd.prices.v1"; date: string; currency: string; models: unknown[] };
   const { sha256: _ignored, ...rest } = parsed;
   const prices = bare.replace("sha256: placeholder", `sha256: ${hashPriceCatalog(rest as unknown as Omit<PriceCatalog, "sha256">)}`);
   parsePriceCatalog(prices);
@@ -356,7 +356,7 @@ test("a shared anchor that a non-OpenRouter row depends on is not rewritten", ()
 
 test("non-OpenRouter rows that share an anchor still take one OpenRouter reprice", () => {
   const bare = [
-    "schema: kxm.prices.v1",
+    "schema: kxmd.prices.v1",
     "date: \"2026-10-17\"",
     "sha256: placeholder",
     "currency: USD",
@@ -377,7 +377,7 @@ test("non-OpenRouter rows that share an anchor still take one OpenRouter reprice
     "      - *a2",
     "",
   ].join("\n");
-  const parsed = parse(bare) as { sha256?: string; schema: "kxm.prices.v1"; date: string; currency: string; models: unknown[] };
+  const parsed = parse(bare) as { sha256?: string; schema: "kxmd.prices.v1"; date: string; currency: string; models: unknown[] };
   const { sha256: _ignored, ...rest } = parsed;
   const prices = bare.replace("sha256: placeholder", `sha256: ${hashPriceCatalog(rest as unknown as Omit<PriceCatalog, "sha256">)}`);
   parsePriceCatalog(prices);
@@ -506,14 +506,14 @@ test("the weekly workflow opens the pull request with the model-refresh GitHub A
   assert.match(text, /cron: "0 13 \* \* 1"/);
   assert.match(text, /workflow_dispatch:/);
   assert.match(text, /actions\/create-github-app-token@v3/);
-  assert.match(text, /app-id: \$\{\{ secrets\.KXM_REFRESH_APP_ID \}\}/);
-  assert.match(text, /private-key: \$\{\{ secrets\.KXM_REFRESH_APP_PRIVATE_KEY \}\}/);
+  assert.match(text, /app-id: \$\{\{ secrets\.KXMD_REFRESH_APP_ID \}\}/);
+  assert.match(text, /private-key: \$\{\{ secrets\.KXMD_REFRESH_APP_PRIVATE_KEY \}\}/);
   assert.match(text, /permission-contents: write/);
   assert.match(text, /permission-pull-requests: write/);
-  assert.match(text, /repositories: kxm/);
+  assert.match(text, /repositories: kxmd/);
   assert.match(text, /Missing repository secret/);
-  assert.match(text, /KXM_REFRESH_APP_ID \(the GitHub App id\)/);
-  assert.match(text, /KXM_REFRESH_APP_PRIVATE_KEY \(the App PEM private key\)/);
+  assert.match(text, /KXMD_REFRESH_APP_ID \(the GitHub App id\)/);
+  assert.match(text, /KXMD_REFRESH_APP_PRIVATE_KEY \(the App PEM private key\)/);
   assert.match(text, /steps\.app-token\.outputs\.token/);
   assert.match(text, /automation\/model-refresh/);
   assert.match(text, /model-catalog-guard/);
@@ -522,18 +522,18 @@ test("the weekly workflow opens the pull request with the model-refresh GitHub A
 });
 
 test("the refresh script dry-run writes nothing and reports JSON", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-catalog-refresh-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-catalog-refresh-"));
   try {
     const prices = priceText([
       { id: "openrouter/keep/model", provider: "openrouter", model: "keep/model", tiers: [rates(1, 2)] },
     ]);
     const { text } = inventoryFile([inventoryModel("keep/model", rates(1, 2))]);
-    const kxm = join(root, ".kxm");
-    const modelsDir = join(kxm, "models");
+    const kxmd = join(root, ".kxmd");
+    const modelsDir = join(kxmd, "models");
     mkdirSync(modelsDir, { recursive: true });
-    writeFileSync(join(kxm, "prices.yaml"), prices);
+    writeFileSync(join(kxmd, "prices.yaml"), prices);
     writeFileSync(join(modelsDir, "inventory.yaml"), text);
-    writeFileSync(join(kxm, "routes.yaml"), "schema: kxm.routes.v2\nadmitted:\n  - openrouter/keep/model\ndisabled: []\n");
+    writeFileSync(join(kxmd, "routes.yaml"), "schema: kxmd.routes.v2\nadmitted:\n  - openrouter/keep/model\ndisabled: []\n");
     const fixture = join(root, "openrouter.json");
     writeFileSync(fixture, JSON.stringify([orItem("keep/model", 1, 4)]));
     const result = spawnSync(process.execPath, [
@@ -554,7 +554,7 @@ test("the refresh script dry-run writes nothing and reports JSON", () => {
     assert.equal(report.dryRun, true);
     assert.equal(report.changed, true);
     assert.deepEqual(report.priceRepriced, ["openrouter/keep/model"]);
-    assert.equal(readFileSync(join(kxm, "prices.yaml"), "utf8"), prices);
+    assert.equal(readFileSync(join(kxmd, "prices.yaml"), "utf8"), prices);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

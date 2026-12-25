@@ -1,16 +1,16 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "REVIEW-DOCS-SITE-ARCH"
 type: "architecture"
 title: "Architecture review of the docs-site lane, commits e3d6329 to d57bcd0 (2026-09-26)"
-project: "kxm"
+project: "kxmd"
 status: "draft"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-26"
 updated: "2026-09-26"
 authority: "hypothesis"
 confidence: "verified"
-summary: "PASS with three notes, pending the follow-up commits. The four commits implement the adapted specification: MkDocs Material config as specified, tailnet-only serve script that refuses wildcard and non-tailnet binds and returns 403 to listed crawlers, a deterministic roadmap generator over plans/kxm-roadmap/state.json (kxm.roadmap.v1) with seven phases seeded from the plans and the tracker, no done task without evidence, five drift rows that match the uncommitted planner files in main, an access schema that marks only the two permission claims and the read-only preset as enforced, and a hosted-direction page labeled as a target. All eight acceptance checks were run with evidence. Notes: the serve script's missing-site message still names a just recipe, the just recipes and their test pin are being removed by the follow-up, and the lane is one merge behind main. Planner record, not assignment, witness or acceptance proof."
+summary: "PASS with three notes, pending the follow-up commits. The four commits implement the adapted specification: MkDocs Material config as specified, tailnet-only serve script that refuses wildcard and non-tailnet binds and returns 403 to listed crawlers, a deterministic roadmap generator over plans/kxmd-roadmap/state.json (kxmd.roadmap.v1) with seven phases seeded from the plans and the tracker, no done task without evidence, five drift rows that match the uncommitted planner files in main, an access schema that marks only the two permission claims and the read-only preset as enforced, and a hosted-direction page labeled as a target. All eight acceptance checks were run with evidence. Notes: the serve script's missing-site message still names a just recipe, the just recipes and their test pin are being removed by the follow-up, and the lane is one merge behind main. Planner record, not assignment, witness or acceptance proof."
 tags: ["review", "docs", "roadmap", "site"]
 related:
   - ../plan-lane-cli.md
@@ -21,9 +21,9 @@ blocked_by: []
 details:
   reviewed_commits: "e3d6329, 687015e, 82ed448, d57bcd0"
   base_commit: "1d0de97"
-  lane: "../kxm-docs-site"
+  lane: "../kxmd-docs-site"
   writer: "grok-4.7 via just impl-bg, ~28 min"
-  follow_up: ".kxm/briefs/docs-site-logo.md (portal mark, palette, kxm docs build|serve, recipe removal)"
+  follow_up: ".kxmd/briefs/docs-site-logo.md (portal mark, palette, kxmd docs build|serve, recipe removal)"
 ---
 
 # Architecture review of the docs-site lane
@@ -43,10 +43,10 @@ or must fix before landing. Re-review after the follow-up lands on the lane.
   8765 to 8780; the three headers on every response; 403 for user agents
   listed in `docs/robots.txt`. Verified live from this session: home 200,
   GPTBot 403, headers present, loopback refused.
-- `plans/kxm-roadmap/state.json`: `kxm.roadmap.v1`, seven phases, sources
+- `plans/kxmd-roadmap/state.json`: `kxmd.roadmap.v1`, seven phases, sources
   named, two `later` phases, `architecture.verified` null, five drift rows,
   zero contacts, and no task marked done without an `evidence` field.
-- `plans/kxm-roadmap/update-dashboard.mjs`: Node only, deterministic, does
+- `plans/kxmd-roadmap/update-dashboard.mjs`: Node only, deterministic, does
   not write `state.json`, tries `mkdocs` on `PATH` then
   `uv tool run --from mkdocs-material mkdocs build`. The writer found that
   `uv tool install mkdocs-material` cannot work because the package
@@ -73,13 +73,13 @@ or must fix before landing. Re-review after the follow-up lands on the lane.
 ## Notes
 
 1. **`ops/docs-site/serve.py` line 160 still says "Run: just docs-build".**
-   The follow-up removes the `docs-build` recipe and adds `kxm docs build`;
+   The follow-up removes the `docs-build` recipe and adds `kxmd docs build`;
    that message must change with it. Not in the follow-up brief by name;
    the CLI critic's brief will ask for it, and it is a one-line fix if the
    writer misses it.
 2. **The just recipes and their test pin** (`82ed448`) contradict the
    migration rule that arrived after the brief was written. The follow-up
-   brief removes both and adds the `kxm docs` group with skill ownership.
+   brief removes both and adds the `kxmd docs` group with skill ownership.
 3. **The lane is one merge behind `main`** (#330 landed while it was
    written). Landing needs a rebase; the conflict surface is `CHANGELOG.md`
    Unreleased and `justfile`, both small.

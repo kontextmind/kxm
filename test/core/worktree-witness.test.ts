@@ -4,11 +4,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import type { KxmProducerResult } from "../../plugins/kxm/src/engine.ts";
-import { applyAuthoringWitness, captureWorktreeWitness } from "../../plugins/kxm/src/worktree-witness.ts";
+import type { KxmdProducerResult } from "../../plugins/kxmd/src/engine.ts";
+import { applyAuthoringWitness, captureWorktreeWitness } from "../../plugins/kxmd/src/worktree-witness.ts";
 import { makeGitRoot } from "../helpers/git-root.ts";
 
-const passed: KxmProducerResult = {
+const passed: KxmdProducerResult = {
   outcome: "passed",
   costBasis: "unmetered",
   providerMetadata: { authored: true },
@@ -33,7 +33,7 @@ function commitFile(cwd: string, name: string, contents: string, message: string
 }
 
 function withRepo(run: (root: string) => void): void {
-  const root = mkdtempSync(join(tmpdir(), "kxm-witness-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-witness-"));
   try {
     makeGitRoot(root);
     run(root);
@@ -87,7 +87,7 @@ test("a read-only step over a committed change reports readonly_mutated and fail
 });
 
 test("a git failure stays unwitnessed and keeps the current authoring outcomes", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-witness-nogit-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-witness-nogit-"));
   try {
     const before = captureWorktreeWitness(root);
     const after = captureWorktreeWitness(root);

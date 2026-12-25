@@ -23,7 +23,7 @@ Do this:
    names plus the assertion each makes, and risks where the unit and the code
    genuinely disagree.
 4. **Launch in the background, read-only.** Prefer the one-step workflow:
-   `kxm lane run <unit> --brief <file> --workflow review-arch-only`
+   `kxmd lane run <unit> --brief <file> --workflow review-arch-only`
 5. **Review the plan yourself** before handing it to a writer. Check the
    `file:line` anchors actually say what the plan claims. Flag anything that
    busts the unit's diff budget and needs splitting.

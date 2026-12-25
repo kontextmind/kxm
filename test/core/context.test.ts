@@ -22,20 +22,20 @@ import {
   validateContextPacketContents,
   type ContextItem,
   type ContextPacket,
-} from "../../plugins/kxm/src/context.ts";
+} from "../../plugins/kxmd/src/context.ts";
 import {
   ContextProviderRegistry,
   type ContextProvider,
   type StateChangeProposal,
   type StateProvider,
-} from "../../plugins/kxm/src/context/providers.ts";
-import { MeshStore } from "../../plugins/kxm/src/store.ts";
+} from "../../plugins/kxmd/src/context/providers.ts";
+import { MeshStore } from "../../plugins/kxmd/src/store.ts";
 
 function item(overrides: Record<string, unknown> = {}): ContextItem {
   return parseContextItem({
     id: "ctx_test1",
     kind: "evidence",
-    project: "kxm",
+    project: "kxmd",
     summary: "repro test failed on CI worker 2",
     provenance: { sourceType: "workflow", sourceRef: "run_1/stage/repro" },
     authority: "evidence",
@@ -50,7 +50,7 @@ test("parseContextItem round-trips every item kind with stable schema", () => {
     const stateExtras = kind === "state" ? { stateKey: "ci.pipeline", status: "current" } : {};
     const parsed = item({ id: `ctx_${kind}`, kind, ...stateExtras });
     assert.equal(parsed.kind, kind);
-    assert.equal(parsed.project, "kxm");
+    assert.equal(parsed.project, "kxmd");
     assert.equal(parsed.provenance.sourceType, "workflow");
     assert.equal(parsed.authority, "evidence");
     assert.equal(parsed.confidence, "verified");
@@ -58,7 +58,7 @@ test("parseContextItem round-trips every item kind with stable schema", () => {
     const restored = parseContextItem(JSON.parse(JSON.stringify(parsed)));
     assert.deepEqual(restored, parsed);
   }
-  assert.equal(CONTEXT_ITEM_SCHEMA, "kxm.context-item.v1");
+  assert.equal(CONTEXT_ITEM_SCHEMA, "kxmd.context-item.v1");
 });
 
 test("parseContextItem fails closed on invalid and hostile input", () => {
@@ -82,38 +82,38 @@ test("parseContextItem fails closed on invalid and hostile input", () => {
 
 test("parseContextRequest enforces project scoping and budget bounds", () => {
   const request = parseContextRequest({
-    project: "kxm",
+    project: "kxmd",
     role: "planner",
     task: "plan the fix",
     budgetTokens: 8_000,
     includeKinds: ["state", "knowledge"],
   });
-  assert.equal(request.project, "kxm");
+  assert.equal(request.project, "kxmd");
   assert.equal(request.role, "planner");
   assert.equal(request.budgetTokens, 8_000);
   assert.deepEqual(request.includeKinds, ["state", "knowledge"]);
 
   assert.throws(() => parseContextRequest({ role: "planner", task: "t" }), /project/);
-  assert.throws(() => parseContextRequest({ project: "kxm", task: "t" }), /role/);
-  assert.throws(() => parseContextRequest({ project: "kxm", role: "planner" }), /task/);
+  assert.throws(() => parseContextRequest({ project: "kxmd", task: "t" }), /role/);
+  assert.throws(() => parseContextRequest({ project: "kxmd", role: "planner" }), /task/);
   assert.throws(
-    () => parseContextRequest({ project: "kxm", role: "planner", task: "t", budgetTokens: MIN_CONTEXT_BUDGET_TOKENS - 1 }),
+    () => parseContextRequest({ project: "kxmd", role: "planner", task: "t", budgetTokens: MIN_CONTEXT_BUDGET_TOKENS - 1 }),
     /budgetTokens/,
   );
   assert.throws(
-    () => parseContextRequest({ project: "kxm", role: "planner", task: "t", budgetTokens: MAX_CONTEXT_BUDGET_TOKENS + 1 }),
+    () => parseContextRequest({ project: "kxmd", role: "planner", task: "t", budgetTokens: MAX_CONTEXT_BUDGET_TOKENS + 1 }),
     /budgetTokens/,
   );
   assert.throws(
-    () => parseContextRequest({ project: "kxm", role: "planner", task: "t", includeKinds: [] }),
+    () => parseContextRequest({ project: "kxmd", role: "planner", task: "t", includeKinds: [] }),
     /includeKinds/,
   );
-  assert.equal(parseContextRequest({ project: "kxm", role: "critic", task: "t" }).budgetTokens, undefined);
+  assert.equal(parseContextRequest({ project: "kxmd", role: "critic", task: "t" }).budgetTokens, undefined);
   assert.equal(DEFAULT_CONTEXT_BUDGET_TOKENS, 32_000);
 });
 
 test("validateContextPacketContents fails closed on cross-project and unrequested kinds", () => {
-  const request = parseContextRequest({ project: "kxm", role: "planner", task: "t" });
+  const request = parseContextRequest({ project: "kxmd", role: "planner", task: "t" });
   const packet: ContextPacket = {
     workingState: {},
     currentState: [item()],
@@ -141,7 +141,7 @@ test("validateContextPacketContents fails closed on cross-project and unrequeste
   );
 
   const scopedRequest = parseContextRequest({
-    project: "kxm",
+    project: "kxmd",
     role: "planner",
     task: "t",
     includeKinds: ["state"],
@@ -165,7 +165,7 @@ test("authority cannot increase through derivation", () => {
   const hypothesis = item({ id: "ctx_hy1", authority: "hypothesis" });
 
   const summaryOfSummaries = deriveContextItem(
-    { project: "kxm", kind: "knowledge", summary: "compiled from evidence" },
+    { project: "kxmd", kind: "knowledge", summary: "compiled from evidence" },
     "instruction",
     [evidence, hypothesis],
     "wiki/compiler",
@@ -176,7 +176,7 @@ test("authority cannot increase through derivation", () => {
   assert.equal(summaryOfSummaries.authority, "evidence");
 
   const plain = deriveContextItem(
-    { project: "kxm", kind: "knowledge", summary: "derived note" },
+    { project: "kxmd", kind: "knowledge", summary: "derived note" },
     "hypothesis",
     [evidence],
   );
@@ -225,16 +225,16 @@ test("provider registry fails closed and hides provider failures", async () => {
   };
   registry.registerContextProvider(healthy);
   registry.registerContextProvider(broken);
-  const results = await registry.recallFromAll({ project: "kxm", kinds: ["evidence"], limit: 4 });
+  const results = await registry.recallFromAll({ project: "kxmd", kinds: ["evidence"], limit: 4 });
   assert.equal(results.length, 1);
-  assert.equal(results[0]?.project, "kxm");
+  assert.equal(results[0]?.project, "kxmd");
   assert.deepEqual(registry.contextProviderNames, ["broken", "native"]);
 });
 
 test("state provider seam carries the v1 proposal schema", () => {
   const proposal: StateChangeProposal = {
-    schema: "kxm.state-change-proposal.v1",
-    project: "kxm",
+    schema: "kxmd.state-change-proposal.v1",
+    project: "kxmd",
     key: "ci.pipeline",
     summary: "pipeline moved to gitlab",
     authority: "evidence",
@@ -243,7 +243,7 @@ test("state provider seam carries the v1 proposal schema", () => {
     proposedBy: "agent_repro",
     origin: "peer",
   };
-  assert.equal(proposal.schema, "kxm.state-change-proposal.v1");
+  assert.equal(proposal.schema, "kxmd.state-change-proposal.v1");
   const provider: StateProvider = {
     name: "native",
     get: async () => null,
@@ -257,27 +257,27 @@ test("state provider seam carries the v1 proposal schema", () => {
 });
 
 test("context items persist project-isolated across restarts", () => {
-  const directory = mkdtempSync(join(tmpdir(), "kxm-context-"));
-  const path = join(directory, "kxm.db");
+  const directory = mkdtempSync(join(tmpdir(), "kxmd-context-"));
+  const path = join(directory, "kxmd.db");
   try {
     const first = new MeshStore(path);
-    first.saveContextItem(item({ id: "ctx_keep", project: "kxm" }));
+    first.saveContextItem(item({ id: "ctx_keep", project: "kxmd" }));
     first.saveContextItem(item({ id: "ctx_other", project: "other" }));
     first.close();
 
     const second = new MeshStore(path);
-    const kxmItems = second.listContextItems("kxm");
-    assert.equal(kxmItems.length, 1);
-    assert.equal(kxmItems[0]?.id, "ctx_keep");
+    const kxmdItems = second.listContextItems("kxmd");
+    assert.equal(kxmdItems.length, 1);
+    assert.equal(kxmdItems[0]?.id, "ctx_keep");
     assert.equal(second.listContextItems("other").length, 1);
     assert.equal(second.listContextItems("missing").length, 0);
     // Cross-project lookup by ID fails closed to undefined.
-    assert.equal(second.getContextItem("ctx_other", "kxm"), undefined);
-    assert.equal(second.getContextItem("ctx_keep", "kxm")?.id, "ctx_keep");
+    assert.equal(second.getContextItem("ctx_other", "kxmd"), undefined);
+    assert.equal(second.getContextItem("ctx_keep", "kxmd")?.id, "ctx_keep");
     assert.equal(second.getContextItem("ctx_missing"), undefined);
     // Kind filtering is honored.
-    assert.equal(second.listContextItems("kxm", ["state"]).length, 0);
-    assert.equal(second.listContextItems("kxm", ["evidence"]).length, 1);
+    assert.equal(second.listContextItems("kxmd", ["state"]).length, 0);
+    assert.equal(second.listContextItems("kxmd", ["evidence"]).length, 1);
     second.close();
 
     // An older stamped database is refused, not upgraded in place: there are no

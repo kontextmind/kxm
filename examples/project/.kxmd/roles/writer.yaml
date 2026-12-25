@@ -1,0 +1,9 @@
+schema: kxmd.role.v2
+id: writer
+purpose: writer
+permission: edit
+outputStyle: terse
+description: Primary implementation agent for the example project.
+roster:
+  - route: primary
+    effort: medium

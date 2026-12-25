@@ -1,11 +1,11 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "REVIEW-ROUTING-RULE-DRIFT"
 type: "architecture"
 title: "Routing and cost rules that disagree with the code (2026-09-23)"
-project: "kxm"
+project: "kxmd"
 status: "draft"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-23"
 updated: "2026-09-23"
 authority: "hypothesis"
@@ -54,7 +54,7 @@ impersonate a logged-in subscription CLI … Pi's `xai` provider is not a writer
 `antigravity` for Gemini only (`:234-248`, segment rule in `scripts/harness-run.mjs`), and the
 Claude bridge "stays experiment-only" (`:259`, `AGENTS.md:100`).
 
-**Code.** `validateHarnessModelPair("pi", …)` (`plugins/kxm/src/harness.ts:1069-1085`) tests
+**Code.** `validateHarnessModelPair("pi", …)` (`plugins/kxmd/src/harness.ts:1069-1085`) tests
 only the first segment against `PI_NATIVE_BRAKE_PROVIDERS` (`:130-137`). Reproduced — all
 valid on `0aba4b2`: `openrouter/x-ai/grok-4.6`, `openrouter/anthropic/claude-fable-5`,
 `openai-codex/gpt-5.6-sol`, `kimi-coding/k3`, `moonshotai/kimi-k3`, `google-vertex/gemini-2.5-pro`,
@@ -63,7 +63,7 @@ spells Moonshot `moonshot`, but Pi 0.87.1's provider ids are `moonshotai`, `moon
 `kimi-coding`, so the Moonshot entry never matched a real Pi id; and the vendor segment of an
 aggregator id is never read. The dev helper had the same aggregator gap for non-writer roles
 (`scripts/harness-run.mjs:1538-1551`; `openrouter/anthropic/…` passed as `planner`). The
-long-lived worker had no brake at all (`scripts/kxm-worker.mjs:35`, `cli/hub.ts:373`), and
+long-lived worker had no brake at all (`scripts/kxmd-worker.mjs:35`, `cli/hub.ts:373`), and
 `docs/configuration.md:256-257` showed `--model antigravity/claude-sonnet-4-6 --fallback-models xai/grok-4.6`.
 
 **Fix.** The pair check now resolves the model's vendor three ways — a braked provider id
@@ -73,13 +73,13 @@ or the vendor segment of `provider/vendor/model` using the roster policy's alias
 `moonshotai`, `google-ai`). `antigravity/gemini-*` stays open as the decided Google route. The
 helper gets the same vendor-segment check after its existing writer pin; the worker script runs
 every primary and fallback selector through the pair check before Pi starts (covering both
-`kxm agent worker` and a direct `scripts/kxm-worker.mjs` launch). Four doc examples launched
+`kxmd agent worker` and a direct `scripts/kxmd-worker.mjs` launch). Four doc examples launched
 workers the brake now refuses and were moved to admitted non-native routes:
 `docs/configuration.md:256-257`, `README.md:157` (`xai/grok-4.6` primary), the release smoke in
 `docs/operations.md:100,107` (`xai/grok-4.6,anthropic/claude-sonnet-4-5`) and the provenance
 reviewers in `docs/provenance-gates.md:141-142`, whose ids `reviewer-claude`/`reviewer-grok`
 stay because `examples/provenance-workflow.json` and its test pin them. No admitted route
-changes: every id in `.kxm/routes.yaml` and `.kxm/roster.yaml` validates exactly as before on
+changes: every id in `.kxmd/routes.yaml` and `.kxmd/roster.yaml` validates exactly as before on
 every harness (checked against `0aba4b2`'s function).
 
 Tests (each mutation-checked — reverting the rule turns exactly its test red):
@@ -106,7 +106,7 @@ the same table then covers the rest.
 runs Pi's own default model, and a bare id (`grok-4.6`) lets Pi pick the provider; neither
 names a vendor the brake can check. Requiring a provider-qualified model would refuse existing
 launches (the provenance coordinator has none), so it is a choice, not a fix. Also stale, and
-untouched: `.kxm/assets/run-provenance-workflow.ps1` still names `antigravity/claude-sonnet-4-6`
+untouched: `.kxmd/assets/run-provenance-workflow.ps1` still names `antigravity/claude-sonnet-4-6`
 and `xai/grok-4.6`, and was already unusable on `PI_MESH_*` variables and `mesh status`.
 
 ## 2. Google route — (b)
@@ -118,11 +118,11 @@ witness". `AGENTS.md:97-100` adds "with the deprecated `gemini` entry kept".
 
 **Code.** Google still flows to `agy` everywhere: `NATIVE_HARNESS_PROVIDERS` maps `agy → google`
 (`harness.ts:116`); guide setup maps `google → agy` (`init-guide-setup.ts:53`); the helper admits
-`agy` as writer/experiment with `edit` (`harness-run.mjs:141-148`); `.kxm/routes.yaml:5-6` admits
+`agy` as writer/experiment with `edit` (`harness-run.mjs:141-148`); `.kxmd/routes.yaml:5-6` admits
 `google/gemini-3.8-flash-*`, which on the Runtime drive only `harness: agy` can run
 (`runtime-supervisor.ts:810-824`). The Runtime Pi one-shot passes `--no-extensions`
 (`harness.ts:487`, `oneshot-producer.ts:226-239`), and `antigravity` is registered by the bundled
-KXM extension, so that path cannot reach the decided route at all. There is no `gemini` catalog
+KXMD extension, so that path cannot reach the decided route at all. There is no `gemini` catalog
 entry in `BUILTIN_HARNESSES`; only the helper's fail-closed `UNVERIFIED_HARNESSES` names it
 (`harness-run.mjs:178`). The operator still used `agy` as a writer on 2026-09-16 (`:2089`).
 
@@ -150,7 +150,7 @@ Either way, drop "with the deprecated `gemini` entry kept" from `AGENTS.md:99-10
 **Code.** `harness.ts:121-127` exports `PI_ALLOWED_PROVIDERS` = `openrouter`, `nous-portal`,
 `nous`, `nous-proxy`, and nothing reads it; the product brake is a denylist. The helper's own
 `PI_ALLOWED_PROVIDERS` (`harness-run.mjs:76`) is `openrouter`, `nous-portal`, `antigravity`. The
-product path's actual admission is `.kxm/routes.yaml`, which admits `zai-coding-cn/*` and
+product path's actual admission is `.kxmd/routes.yaml`, which admits `zai-coding-cn/*` and
 `qwen-token-plan/*` — in neither list. Tracking says the brake uses "allowlisted aggregator
 prefixes `openrouter/*`, `nous-portal/*`, `nous/*`, `nous-proxy/*`" (`:1427-1428`) and that the
 helper's prefixes are `openrouter` and `nous-portal` (`:2211-2212`); both are stale.
@@ -177,7 +177,7 @@ spend" (`AGENTS.md:131`). Tracking says the cap is enforced (`:1294`, `:2476`).
 `metered`: the Pi producer hard-codes `unknown` (`pi-producer.ts:632`); the one-shot writes
 `unmetered` for three observed subscription methods and otherwise `unknown`
 (`oneshot-producer.ts:330-331`). Grok auth sets no method (`harness.ts:805`), so Grok runs are
-`unknown`. So a declared cap (`examples/project/.kxm/workflows/fix.yaml` declares `40`) never
+`unknown`. So a declared cap (`examples/project/.kxmd/workflows/fix.yaml` declares `40`) never
 trips on a live run; only a simulated producer reporting `metered` exercises it.
 
 **Why not a fix.** The code already states a policy for unknown cost: up to 100
@@ -203,7 +203,7 @@ two "enforced" sentences as inert for live runs; it changes no budget behaviour.
 
 ## 5. DeepSeek billed through Alibaba's plan — (b)
 
-**Code.** `.kxm/routes.yaml:11` admits `qwen-token-plan/deepseek-v4.1-flash`. DeepSeek is a
+**Code.** `.kxmd/routes.yaml:11` admits `qwen-token-plan/deepseek-v4.1-flash`. DeepSeek is a
 braked vendor (`harness.ts:118`, `:130-137`), but its native harness can never be eligible:
 auth is always `unknown` (`harness.ts:103`) and helper dispatch fails closed
 (`harness-run.mjs:178`). The route passes the brake (fixed or not) because the id has no vendor
@@ -245,5 +245,5 @@ metered-plus-unknown routes; it fails with the old predicate.
 
 ## Not changed here
 
-`.kxm/routes.yaml`, `.kxm/roster.yaml`, `AGENTS.md`, the one-shot `--no-extensions` containment,
+`.kxmd/routes.yaml`, `.kxmd/roster.yaml`, `AGENTS.md`, the one-shot `--no-extensions` containment,
 budget enforcement, `roster-policy.mjs` and `policy-draft.mjs` (both already check the vendor).

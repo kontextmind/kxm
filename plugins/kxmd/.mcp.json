@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "kxmd": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/dist/mcp-server.js"
+      ],
+      "env": {
+        "KXMD_SERVER_URL": "${user_config.server_url}",
+        "KXMD_AUTH_TOKEN": "${user_config.auth_token}",
+        "KXMD_AGENT_NAME": "${user_config.agent_name}",
+        "KXMD_AGENT_PURPOSE": "${user_config.agent_purpose}",
+        "KXMD_PROJECT": "${user_config.project}",
+        "KXMD_PROJECT_DIR": "${CLAUDE_PROJECT_DIR}"
+      }
+    }
+  }
+}

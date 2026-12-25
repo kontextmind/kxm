@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Landing stages for one KXM branch. Each stage prints one JSON line
+ * Landing stages for one KXMD branch. Each stage prints one JSON line
  * {stage, ok, code?, detail?} and the process exits 0, 1 (refused), or 2 (usage).
  * gh and git are argv arrays. GIT_* is stripped from every child.
- * Writes only inside the repo and .kxm/logs/.
+ * Writes only inside the repo and .kxmd/logs/.
  */
 
 import { spawnSync } from "node:child_process";
@@ -25,9 +25,9 @@ const STAGES = Object.freeze([
 
 const VERIFY_FRESH_MS = 30 * 60 * 1000;
 const REBASE_ROUNDS = 5;
-const POLL_MS = positiveInt(process.env.KXM_LAND_POLL_MS, 30_000);
-const MERGE_STATE_WAIT_MS = positiveInt(process.env.KXM_LAND_MERGE_STATE_WAIT_MS, 120_000);
-const MERGE_STATE_POLL_MS = positiveInt(process.env.KXM_LAND_MERGE_STATE_POLL_MS, 1_000);
+const POLL_MS = positiveInt(process.env.KXMD_LAND_POLL_MS, 30_000);
+const MERGE_STATE_WAIT_MS = positiveInt(process.env.KXMD_LAND_MERGE_STATE_WAIT_MS, 120_000);
+const MERGE_STATE_POLL_MS = positiveInt(process.env.KXMD_LAND_MERGE_STATE_POLL_MS, 1_000);
 const MERGE_STATE_POLL_CAP_MS = 30_000;
 const MERGE_READY = new Set(["CLEAN", "HAS_HOOKS", "ABSENT", ""]);
 const MERGE_REBASE = new Set(["BEHIND", "DIRTY"]);
@@ -37,10 +37,10 @@ const RELEASE_WAIT_MS = 20 * 60 * 1000;
 const RELEASE_PROGRESS_MS = 2 * 60 * 1000;
 const PUBLISH_WAIT_MS = 10 * 60 * 1000;
 const DOCS_COMMIT = "docs(roadmap): regenerate after verify";
-const GENERATOR = "plans/kxm-roadmap/update-dashboard.mjs";
-const STATE_FILE = "plans/kxm-roadmap/state.json";
-const PHASE_SNAPSHOT = ".kxm/logs/land-phases-before.json";
-const RELEASE_CONTEXT = ".kxm/logs/land-release-context.json";
+const GENERATOR = "plans/kxmd-roadmap/update-dashboard.mjs";
+const STATE_FILE = "plans/kxmd-roadmap/state.json";
+const PHASE_SNAPSHOT = ".kxmd/logs/land-phases-before.json";
+const RELEASE_CONTEXT = ".kxmd/logs/land-release-context.json";
 const LANDED_HEADING = "### Landed in this tree (unreleased)";
 const UNRELEASED_HEADING = "## Unreleased";
 
@@ -217,7 +217,7 @@ function ghJson(args) {
 }
 
 function logsDir() {
-  const dir = join(root, ".kxm", "logs");
+  const dir = join(root, ".kxmd", "logs");
   mkdirSync(dir, { recursive: true });
   return dir;
 }
@@ -328,7 +328,7 @@ function verifyStage() {
   const tree = treeHash();
   if (!tree) return refuse("verify", "land_verify_failed", "git rev-parse HEAD^{tree} failed");
   const receiptName = `land-verify-${tree}.json`;
-  const receiptPath = join(root, ".kxm", "logs", receiptName);
+  const receiptPath = join(root, ".kxmd", "logs", receiptName);
   if (existsSync(receiptPath)) {
     const age = Date.now() - statSync(receiptPath).mtimeMs;
     const prior = readJson(receiptPath);
@@ -339,7 +339,7 @@ function verifyStage() {
   const verified = run("npm", ["run", "verify"], 3_600_000);
   if (verified.status !== 0) {
     const logName = `land-verify-${tree}.log`;
-    const logRel = `.kxm/logs/${logName}`;
+    const logRel = `.kxmd/logs/${logName}`;
     const report = verifyFailureReport(verified.stdout, verified.stderr);
     const excerpt = report.excerpt || "(no output)";
     writeTextLog(logName, redact(`exit ${verified.status}\n--- stdout ---\n${verified.stdout}\n--- stderr ---\n${verified.stderr}\n`));
@@ -374,7 +374,7 @@ function verifyStage() {
 function docsAllowed(path) {
   if (path === STATE_FILE) return false;
   return path.startsWith("docs/roadmap/")
-    || path.startsWith("plans/kxm-roadmap/")
+    || path.startsWith("plans/kxmd-roadmap/")
     || path.startsWith("docs/architecture/");
 }
 
@@ -384,7 +384,7 @@ function snapshotPhases() {
   const statePath = join(root, STATE_FILE);
   if (!existsSync(statePath)) return;
   const raw = readFileSync(statePath, "utf8");
-  mkdirSync(join(root, ".kxm", "logs"), { recursive: true });
+  mkdirSync(join(root, ".kxmd", "logs"), { recursive: true });
   writeFileSync(join(root, PHASE_SNAPSHOT), raw.endsWith("\n") ? raw : `${raw}\n`, { encoding: "utf8", mode: 0o600 });
 }
 
@@ -632,7 +632,7 @@ function resolveConflicts() {
     dist = false;
     const manuals = [];
     for (const path of pending) {
-      if (path === "plugins/kxm/dist" || path.startsWith("plugins/kxm/dist/")) {
+      if (path === "plugins/kxmd/dist" || path.startsWith("plugins/kxmd/dist/")) {
         dist = true;
         continue;
       }
@@ -641,12 +641,12 @@ function resolveConflicts() {
     }
     if (manuals.length > 0) return { ok: false, paths: manuals };
     if (dist) {
-      const checked = run("git", ["checkout", "origin/main", "--", "plugins/kxm/dist"]);
-      if (checked.status !== 0) return { ok: false, paths: ["plugins/kxm/dist"], detail: checked.stderr };
+      const checked = run("git", ["checkout", "origin/main", "--", "plugins/kxmd/dist"]);
+      if (checked.status !== 0) return { ok: false, paths: ["plugins/kxmd/dist"], detail: checked.stderr };
       const built = run("npm", ["run", "build"], 3_600_000);
-      if (built.status !== 0) return { ok: false, paths: ["plugins/kxm/dist"], detail: built.stderr || built.stdout };
-      const staged = run("git", ["add", "--", "plugins/kxm/dist"]);
-      if (staged.status !== 0) return { ok: false, paths: ["plugins/kxm/dist"], detail: staged.stderr };
+      if (built.status !== 0) return { ok: false, paths: ["plugins/kxmd/dist"], detail: built.stderr || built.stdout };
+      const staged = run("git", ["add", "--", "plugins/kxmd/dist"]);
+      if (staged.status !== 0) return { ok: false, paths: ["plugins/kxmd/dist"], detail: staged.stderr };
     }
     for (const path of pending) {
       if (path !== "CHANGELOG.md" && path !== "plans/implementation-plan.md") continue;
@@ -1007,7 +1007,7 @@ function releaseStage() {
       "gh run list --workflow=auto-release.yml --json databaseId,status,conclusion,displayTitle,createdAt",
       "git ls-remote --tags origin",
       "gh run list --workflow=release.yml --json databaseId,status,conclusion,displayTitle,createdAt",
-      "npm view @kontextmind/kxm@<version> version",
+      "npm view @kontextmind/kxmd@<version> version",
     ], "npm poll is 10 minutes; Release is matched by time after Auto-Release");
   }
   const context = readReleaseContext();
@@ -1030,11 +1030,11 @@ function releaseStage() {
   writeReleaseContext({ autoReleaseRunId, releaseRunId });
   const version = tags.tag.replace(/^v/, "");
   const published = poll(PUBLISH_WAIT_MS, () => {
-    const viewed = run("npm", ["view", `@kontextmind/kxm@${version}`, "version"]);
+    const viewed = run("npm", ["view", `@kontextmind/kxmd@${version}`, "version"]);
     if (viewed.status === 0 && viewed.stdout.trim() === version) return { done: true, version };
     return { done: false };
   });
-  if (!published.version) return refuse("release", "land_publish_timeout", `npm view @kontextmind/kxm@${version} version`);
+  if (!published.version) return refuse("release", "land_publish_timeout", `npm view @kontextmind/kxmd@${version} version`);
   return pass("release", { detail: `PUBLISHED ${published.version} auto-release ${autoReleaseRunId} release ${releaseRunId}` });
 }
 

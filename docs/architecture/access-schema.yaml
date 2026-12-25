@@ -1,23 +1,23 @@
-schema: kxm.access.v1
+schema: kxmd.access.v1
 objects:
   - kind: principal
     id: writer
-    source: .kxm/roles/writer.yaml
+    source: .kxmd/roles/writer.yaml
     enforced: false
     note: Roster only. This file has no tools block. role.ts counts tools.allow and does not enforce it.
   - kind: principal
     id: planner
-    source: .kxm/roles/planner.yaml
+    source: .kxmd/roles/planner.yaml
     enforced: false
     note: Roster only. This file has no tools block.
   - kind: principal
     id: reviewer-arch
-    source: .kxm/roles/reviewer-arch.yaml
+    source: .kxmd/roles/reviewer-arch.yaml
     enforced: false
     note: Roster only. This file has no tools block.
   - kind: principal
     id: reviewer-cli
-    source: .kxm/roles/reviewer-cli.yaml
+    source: .kxmd/roles/reviewer-cli.yaml
     enforced: false
     note: Roster only. This file has no tools block.
   - kind: group
@@ -33,16 +33,16 @@ objects:
   - kind: claim
     id: edit
     enforced: true
-    note: oneShotWriterArgs in plugins/kxm/src/harness.ts for pi, omp, and grok.
+    note: oneShotWriterArgs in plugins/kxmd/src/harness.ts for pi, omp, and grok.
   - kind: claim
     id: read-only
     enforced: true
-    note: oneShotReadOnlyArgs in plugins/kxm/src/harness.ts, and isToolAllowed in plugins/kxm/src/commands.ts when preset is read-only.
+    note: oneShotReadOnlyArgs in plugins/kxmd/src/harness.ts, and isToolAllowed in plugins/kxmd/src/commands.ts when preset is read-only.
   - kind: grant
     id: coordinator
     source: BUILTIN_TOOL_PRESETS
     enforced: false
-    note: Accepted preset name in plugins/kxm/src/project-config.ts. isToolAllowed does not special-case it.
+    note: Accepted preset name in plugins/kxmd/src/project-config.ts. isToolAllowed does not special-case it.
   - kind: grant
     id: read-only
     source: BUILTIN_TOOL_PRESETS

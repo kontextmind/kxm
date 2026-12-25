@@ -1,0 +1,21 @@
+schema: kxmd.model.v2
+harness: grok
+model: grok-4.6
+vendor: xai
+status: admitted
+permissions:
+  - edit
+thinking: high
+tags:
+  - primary
+  - planning
+capabilities:
+  - tools
+  - structured-output
+priority: 100
+fallbacks:
+  - profile: implementation
+limits:
+  contextTokens: 200000
+  outputTokens: 32000
+  timeoutMs: 1800000

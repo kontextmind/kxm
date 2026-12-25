@@ -10,11 +10,11 @@ import {
   renderWorkflowTuiText,
   renderWorkflowWidgetLines,
   type WorkflowProgressState,
-} from "../../plugins/kxm/src/workflow-tui.ts";
+} from "../../plugins/kxmd/src/workflow-tui.ts";
 import {
-  kxmSlashCompletions,
-  parseKxmSlashArgs,
-} from "../../plugins/kxm/src/session-work.ts";
+  kxmdSlashCompletions,
+  parseKxmdSlashArgs,
+} from "../../plugins/kxmd/src/session-work.ts";
 
 test("formatStageStepper formats horizontal stepper with correct status icons", () => {
   // Empty
@@ -46,7 +46,7 @@ test("formatStageStepper formats horizontal stepper with correct status icons", 
 test("renderWorkflowWidgetLines renders idle widget when state is missing", () => {
   const lines = renderWorkflowWidgetLines(undefined);
   assert.equal(lines.length, 3);
-  assert.match(lines[0]!, /KXM Workflow/);
+  assert.match(lines[0]!, /KXMD Workflow/);
   assert.match(lines[1]!, /No active workflow running/);
 });
 
@@ -77,7 +77,7 @@ test("renderWorkflowWidgetLines renders complete stepper, role, model, and token
 
   const lines = renderWorkflowWidgetLines(state);
   assert.ok(lines.length >= 5);
-  assert.match(lines[0]!, /KXM Workflow: feature-delivery \(run_0123456789ab\)/);
+  assert.match(lines[0]!, /KXMD Workflow: feature-delivery \(run_0123456789ab\)/);
   assert.match(lines[1]!, /Stage: \[✔ implement\] ──> \[▶ review-arch\] ──> \[○ verify\]/);
   assert.match(lines[2]!, /Status: RUNNING \(Attempt 2\) · Role: critic/);
   assert.match(lines[3]!, /Model: grok:grok-4\.6 \(medium\) · Spend: \$0\.42/);
@@ -99,13 +99,13 @@ test("loadActiveWorkflowProgress returns undefined when state DB is absent", () 
 test("loadActiveWorkflowProgress loads active run from DB and aggregates telemetry spend", () => {
   const testDir = mkdtempSync(join(tmpdir(), "tui-live-"));
   try {
-    const kxmDir = join(testDir, ".kxm");
+    const kxmDir = join(testDir, ".kxmd");
     const stateDir = join(kxmDir, "state");
     const logsDir = join(kxmDir, "logs");
     mkdirSync(stateDir, { recursive: true });
     mkdirSync(logsDir, { recursive: true });
 
-    const db = new DatabaseSync(join(stateDir, "kxm.db"));
+    const db = new DatabaseSync(join(stateDir, "kxmd.db"));
     db.exec(`
       CREATE TABLE workflow_runs (
         id TEXT PRIMARY KEY,
@@ -140,7 +140,7 @@ test("loadActiveWorkflowProgress loads active run from DB and aggregates telemet
     const telemEvent1 = {
       timestamp: new Date().toISOString(),
       routing: {
-        schema: "kxm.routing-record.v2",
+        schema: "kxmd.routing-record.v2",
         runId,
         stage: "implement",
         harness: "grok",
@@ -154,7 +154,7 @@ test("loadActiveWorkflowProgress loads active run from DB and aggregates telemet
     const telemEvent2 = {
       timestamp: new Date().toISOString(),
       routing: {
-        schema: "kxm.routing-record.v2",
+        schema: "kxmd.routing-record.v2",
         runId,
         stage: "review-arch",
         harness: "claude",
@@ -193,14 +193,14 @@ test("loadActiveWorkflowProgress loads active run from DB and aggregates telemet
   }
 });
 
-test("session-work parses /kxm progress and workflow slash subcommands", () => {
-  assert.equal(parseKxmSlashArgs("progress"), "progress");
-  assert.equal(parseKxmSlashArgs("workflow"), "workflow");
-  assert.deepEqual(kxmSlashCompletions("pro"), [{ value: "progress", label: "progress" }]);
-  assert.deepEqual(kxmSlashCompletions("work"), [{ value: "workflow", label: "workflow" }]);
+test("session-work parses /kxmd progress and workflow slash subcommands", () => {
+  assert.equal(parseKxmdSlashArgs("progress"), "progress");
+  assert.equal(parseKxmdSlashArgs("workflow"), "workflow");
+  assert.deepEqual(kxmdSlashCompletions("pro"), [{ value: "progress", label: "progress" }]);
+  assert.deepEqual(kxmdSlashCompletions("work"), [{ value: "workflow", label: "workflow" }]);
 });
 
-test("Pi extension registers /kxm progress and /workflow commands", async () => {
+test("Pi extension registers /kxmd progress and /workflow commands", async () => {
   const commands = new Map<string, { handler: (args: string | undefined, ctx: any) => Promise<void> }>();
   const fakePi = {
     on() {},
@@ -212,10 +212,10 @@ test("Pi extension registers /kxm progress and /workflow commands", async () => 
     getSessionName() { return "test-session"; },
   };
 
-  const piMeshExtension = (await import("../../plugins/kxm/src/extension.ts")).default;
+  const piMeshExtension = (await import("../../plugins/kxmd/src/extension.ts")).default;
   piMeshExtension(fakePi as any);
 
-  assert.ok(commands.has("kxm"), "Expected kxm command to be registered");
+  assert.ok(commands.has("kxmd"), "Expected kxmd command to be registered");
   assert.ok(commands.has("workflow"), "Expected workflow command to be registered");
 
   const widgets: Array<{ key: string; lines: string[] | undefined }> = [];
@@ -232,8 +232,8 @@ test("Pi extension registers /kxm progress and /workflow commands", async () => 
     },
   };
 
-  // 1. /kxm progress with no active run
-  await commands.get("kxm")!.handler("progress", ctx);
+  // 1. /kxmd progress with no active run
+  await commands.get("kxmd")!.handler("progress", ctx);
   assert.ok(notices.some((n) => n.message.includes("no active workflow run")));
 
   // 2. /workflow with no active run

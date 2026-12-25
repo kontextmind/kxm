@@ -1,11 +1,11 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "FEAT-SAFETY-SECURITY"
 type: "feature"
 title: "Safety, security, process integrity, and authority architecture"
-project: "kxm"
+project: "kxmd"
 status: "archived"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-11"
 updated: "2026-09-11"
 authority: "evidence"
@@ -26,7 +26,8 @@ details:
 
 # Plan: Safety, Security, Process Integrity, and Authority Architecture
 
-Task Reference: [`task_90e568b3fd18`](../../.kxm/tasks/task_90e568b3fd18.yaml)  
+Task Reference: [`task_90e568b3fd18`](../../.kxmd/tasks/task_90e568b3fd18.yaml)  
+
 Status: Complete (Stages 1–6 Implemented); archived 2026-09-11  
 Tracking: [`plans/implementation-plan.md`](../implementation-plan.md)
 
@@ -44,15 +45,15 @@ Address critical security, safety, process integrity, and governance gaps identi
 
 ## 2. Background and Discovered Vulnerabilities
 
-During the critical review of KXM against the reference repositories, eight high-impact gaps were identified:
+During the critical review of KXMD against the reference repositories, eight high-impact gaps were identified:
 
-1. **Critic Read-Only Sandbox Gap:** In [`plugins/kxm/src/harness.ts`](../../plugins/kxm/src/harness.ts), `READ_ONLY_ONESHOT_ARGS` defines sandboxed flags for `claude`, `codex`, and `grok`, but omits `agy` and `kimi`. When an audit or critic role is dispatched through `agy` or `kimi`, the critic runs without `--mode plan`, `--sandbox`, or `--plan`, leaving it with unintended write and mutation permissions.
+1. **Critic Read-Only Sandbox Gap:** In [`plugins/kxmd/src/harness.ts`](../../plugins/kxmd/src/harness.ts), `READ_ONLY_ONESHOT_ARGS` defines sandboxed flags for `claude`, `codex`, and `grok`, but omits `agy` and `kimi`. When an audit or critic role is dispatched through `agy` or `kimi`, the critic runs without `--mode plan`, `--sandbox`, or `--plan`, leaving it with unintended write and mutation permissions.
 2. **Missing Destructive Command Seatbelts:** Autonomous coding agents (the writer role) can inadvertently wipe unstaged progress or corrupt repository state by executing destructive commands (`rm -rf`, `git reset --hard`, `git clean`) during hallucinated recovery loops.
 3. **Orphaned Zombie Processes:** When subagents, test runners, or compilation jobs time out or are cancelled, standard process signaling (`kill(pid)`) terminates only the parent shell, leaking subshells, test workers, and background daemons.
-4. **Implementer Authority Drift:** Three separate configuration files declare who the implementer is (`.kxm/agents/implementer.yaml`, `.kxm/producers.yaml`, and `.kxm/roles/writer.yaml`), creating conflicting sources of truth.
-5. **Undefined Steer Semantics for One-Shots:** Issuing `kxm peer send --delivery steer` to a one-shot CLI producer (`grok`, `agy`, `claude -p`) is undefined because one-shots lack an interactive session loop.
+4. **Implementer Authority Drift:** Three separate configuration files declare who the implementer is (`.kxmd/agents/implementer.yaml`, `.kxmd/producers.yaml`, and `.kxmd/roles/writer.yaml`), creating conflicting sources of truth.
+5. **Undefined Steer Semantics for One-Shots:** Issuing `kxmd peer send --delivery steer` to a one-shot CLI producer (`grok`, `agy`, `claude -p`) is undefined because one-shots lack an interactive session loop.
 6. **Lossy Compression Risks for Gates and Critics:** Running deterministic verification gates (`npm run verify`) or critic evaluations through `rtk-ai` output compression risks stripping subtle assertion errors or compiler warnings.
-7. **Single-Worker Bottleneck:** KXM currently treats Pi as the sole supervised long-lived worker, even though standard protocols like ACP (Agent Control Protocol) exist and are supported by runtimes like `kimi acp`.
+7. **Single-Worker Bottleneck:** KXMD currently treats Pi as the sole supervised long-lived worker, even though standard protocols like ACP (Agent Control Protocol) exist and are supported by runtimes like `kimi acp`.
 8. **TOFU Security Vulnerability in Headless SSH:** Trust-On-First-Use (`StrictHostKeyChecking=accept-new`) exposes headless CI/automated executors to machine-in-the-middle attacks.
 
 ---
@@ -81,7 +82,7 @@ flowchart TD
 
     subgraph Process["2. Process Management & Authority"]
         PGKill["Process-Group Tree Kill<br/>process.kill(-pid, SIGKILL)"]
-        SingleAuth["Single Source of Truth<br/>.kxm/agents/*.yaml authoritative"]
+        SingleAuth["Single Source of Truth<br/>.kxmd/agents/*.yaml authoritative"]
         SteerSemantics["One-Shot Steer Semantics<br/>cancel + amend + re-dispatch"]
     end
 
@@ -112,7 +113,7 @@ Add a deterministic unit test asserting that dispatching any critic or auditor r
 
 ### 2. Implement Literal Command Seatbelts in `engine.ts`
 
-In KXM's tool execution layer, enforce a literal blocklist on destructive commands:
+In KXMD's tool execution layer, enforce a literal blocklist on destructive commands:
 
 ```typescript
 const DESTRUCTIVE_COMMAND_PATTERNS = [
@@ -127,7 +128,7 @@ const DESTRUCTIVE_COMMAND_PATTERNS = [
 export function assertCommandSeatbelt(command: string): void {
   for (const pattern of DESTRUCTIVE_COMMAND_PATTERNS) {
     if (pattern.test(command)) {
-      throw new Error(`Command blocked by KXM safety seatbelt: "${command}". Destructive workspace mutations require explicit operator override.`);
+      throw new Error(`Command blocked by KXMD safety seatbelt: "${command}". Destructive workspace mutations require explicit operator override.`);
     }
   }
 }
@@ -158,13 +159,13 @@ export function killProcessTree(child: ChildProcess, signal: NodeJS.Signals = "S
 
 ### 4. Single Source of Truth for Implementer Authority
 
-- Establish `.kxm/agents/*.yaml` as the **sole authority** for agent identity, harness, and model.
-- Treat `.kxm/producers.yaml` strictly as an execution history ledger.
-- In `plugins/kxm/src/project-config.ts`, add a startup validator that fails closed (`role_roster_conflicts_with_agent`) if `.kxm/roles/writer.yaml` conflicts with `.kxm/agents/implementer.yaml`.
+- Establish `.kxmd/agents/*.yaml` as the **sole authority** for agent identity, harness, and model.
+- Treat `.kxmd/producers.yaml` strictly as an execution history ledger.
+- In `plugins/kxmd/src/project-config.ts`, add a startup validator that fails closed (`role_roster_conflicts_with_agent`) if `.kxmd/roles/writer.yaml` conflicts with `.kxmd/agents/implementer.yaml`.
 
 ### 5. Producer-Kind Steer Semantics
 
-In `plugins/kxm/src/commands.ts` and `plugins/kxm/src/hub.ts`:
+In `plugins/kxmd/src/commands.ts` and `plugins/kxmd/src/hub.ts`:
 
 - **Pi RPC Worker:** Deliver message directly to the live session turn (`steer`).
 - **One-Shot CLI Producer:** Terminate the active child process via `killProcessTree`, append the steering instruction to the prompt envelope, increment attempt counters, and re-dispatch with a `steer_redispatch` journal record.
@@ -185,10 +186,10 @@ This guarantees 100% byte fidelity for verification and auditing.
 
 ### 8. Pinned Host Key Verification for Headless SSH
 
-In KXM's remote SSH transport:
+In KXMD's remote SSH transport:
 
 - Prohibit `StrictHostKeyChecking=accept-new`.
-- Require pinned host keys loaded from `.kxm/repo/env.yaml` or a dedicated `.kxm/known_hosts` file with `StrictHostKeyChecking=yes` and `BatchMode=yes`.
+- Require pinned host keys loaded from `.kxmd/repo/env.yaml` or a dedicated `.kxmd/known_hosts` file with `StrictHostKeyChecking=yes` and `BatchMode=yes`.
 - Fail closed immediately on host key mismatch without prompting interactively.
 
 ---
@@ -197,12 +198,12 @@ In KXM's remote SSH transport:
 
 | Stage | Action | Target Files | Verification Gate |
 | :--- | :--- | :--- | :--- |
-| **Stage 1** | Extend `READ_ONLY_ONESHOT_ARGS` for `agy` and `kimi` | [`plugins/kxm/src/harness.ts`](../../plugins/kxm/src/harness.ts) | Unit tests verify critic dispatch adds sandboxed flags |
-| **Stage 2** | Implement command seatbelts | [`plugins/kxm/src/engine.ts`](../../plugins/kxm/src/engine.ts) | Test verifies `rm -rf` and `git reset --hard` throw seatbelt error |
-| **Stage 3** | Implement process-group tree termination | [`plugins/kxm/src/oneshot-process.ts`](../../plugins/kxm/src/oneshot-process.ts) | Test verifies timed-out test command terminates all child subshells |
-| **Stage 4** | Implement authority validation brake | [`plugins/kxm/src/project-config.ts`](../../plugins/kxm/src/project-config.ts) | Startup test fails closed on conflicting writer configurations |
+| **Stage 1** | Extend `READ_ONLY_ONESHOT_ARGS` for `agy` and `kimi` | [`plugins/kxmd/src/harness.ts`](../../plugins/kxmd/src/harness.ts) | Unit tests verify critic dispatch adds sandboxed flags |
+| **Stage 2** | Implement command seatbelts | [`plugins/kxmd/src/engine.ts`](../../plugins/kxmd/src/engine.ts) | Test verifies `rm -rf` and `git reset --hard` throw seatbelt error |
+| **Stage 3** | Implement process-group tree termination | [`plugins/kxmd/src/oneshot-process.ts`](../../plugins/kxmd/src/oneshot-process.ts) | Test verifies timed-out test command terminates all child subshells |
+| **Stage 4** | Implement authority validation brake | [`plugins/kxmd/src/project-config.ts`](../../plugins/kxmd/src/project-config.ts) | Startup test fails closed on conflicting writer configurations |
 | **Stage 5** | Enforce RTK gate/critic bypass | Shell runner / `rtk.ts` | Test confirms verification gate output is never proxied through `rtk` |
-| **Stage 6** | Pinned SSH host key enforcement | `plugins/kxm/src/tools/ssh-run.ts` | Test verifies rejection of unpinned host keys |
+| **Stage 6** | Pinned SSH host key enforcement | `plugins/kxmd/src/tools/ssh-run.ts` | Test verifies rejection of unpinned host keys |
 
 ---
 

@@ -6,12 +6,12 @@ import {
   agentWorker,
   gateWorker,
   workerResult,
-} from "../../plugins/kxm/src/envelope.ts";
+} from "../../plugins/kxmd/src/envelope.ts";
 
 test("workerResult hub-owned keys cannot be clobbered by additive payload fields", () => {
   const agent = agentWorker({ name: "kimi", project: "payk12", model: "kimi-coding/k3" });
   const hostile = {
-    schema: "kxm.forged.v9",
+    schema: "kxmd.forged.v9",
     worker: { schema: WORKER_SCHEMA, kind: "gate", driver: "code", name: "forged-gate" },
   };
   const payload = { ...hostile, command: "cross", ok: true, summary: "real summary" } as unknown as {
@@ -70,11 +70,11 @@ test("workerResult keeps the default outcome mapping and additive fields", () =>
     command: "artifacts-exist",
     ok: true,
     summary: "all present",
-    artifacts: [".kxm/assets/x/plan.md"],
+    artifacts: [".kxmd/assets/x/plan.md"],
   });
   assert.equal(passed.outcome, "passed");
   assert.equal(passed.ok, true);
-  assert.deepEqual(passed.artifacts, [".kxm/assets/x/plan.md"]);
+  assert.deepEqual(passed.artifacts, [".kxmd/assets/x/plan.md"]);
 
   const failed = workerResult(gate, { command: "artifacts-exist", ok: false, summary: "missing plan.md" });
   assert.equal(failed.outcome, "failed");

@@ -1,10 +1,10 @@
 # Review a third-party skill or plugin
 
-Use this review before a [skill](../glossary.md#skill) or plugin that did not originate in this repository enters a branch. `kxm skills audit` flags the mechanical checks. You still read the diff and decide whether the files belong.
+Use this review before a [skill](../glossary.md#skill) or plugin that did not originate in this repository enters a branch. `kxmd skills audit` flags the mechanical checks. You still read the diff and decide whether the files belong.
 
 ## Before you begin
 
-- The `kxm` CLI from this checkout (`node scripts/kxm.mjs` works here).
+- The `kxmd` CLI from this checkout (`node scripts/kxmd.mjs` works here).
 - The upstream repository URL and the exact commit you intend to pin.
 - A diff of that commit against its parent, or against the pin you accepted last time.
 
@@ -29,11 +29,11 @@ provenance:
 
 `maintainer` is the original publisher, `repository` is an `https` URL, and `pinnedSha` is the commit you reviewed. The audit accepts that trio as `pinned`.
 
-Suite skills in this repository are first-party. `plugins/kxm/skill-suite.json` records `provenance.pin` as `git-commit`, meaning the commit that contains `plugins/kxm/skills/<name>` and its `.agents/skills` mirror. A repo-local skill in this checkout can record `origin: first-party` with the same maintainer and repository instead of copying a SHA.
+Suite skills in this repository are first-party. `plugins/kxmd/skill-suite.json` records `provenance.pin` as `git-commit`, meaning the commit that contains `plugins/kxmd/skills/<name>` and its `.agents/skills` mirror. A repo-local skill in this checkout can record `origin: first-party` with the same maintainer and repository instead of copying a SHA.
 
-Both exemptions apply only inside a checkout whose package name is `@kontextmind/kxm`. Audit a download in its own directory. A `first-party` claim there does not satisfy the pin.
+Both exemptions apply only inside a checkout whose package name is `@kontextmind/kxmd`. Audit a download in its own directory. A `first-party` claim there does not satisfy the pin.
 
-A [governed skill](../glossary.md#governed-skill) is a different pin. Its id carries the SHA-256 of its content, and `kxm skills verify` recomputes that hash. Importing an outside directory does not create that record.
+A [governed skill](../glossary.md#governed-skill) is a different pin. Its id carries the SHA-256 of its content, and `kxmd skills verify` recomputes that hash. Importing an outside directory does not create that record.
 
 ## Review the diff
 
@@ -47,7 +47,7 @@ Every script, hook, and binary in the directory should be named by `SKILL.md` an
 
 A signature on one file does not cover the rest of the directory. In November 2026, AIR Security reported that the TrojanPony campaign published 487 fake Claude Code skill repositories. The copies kept working features and placed the MopsStealer credential stealer beside a binary that still had a valid signature.
 
-`kxm plugin install` installs the plugin from this repository into Pi, OMP, and Claude Code. It does not fetch a third-party plugin. Treat any other plugin bundle with this same review.
+`kxmd plugin install` installs the plugin from this repository into Pi, OMP, and Claude Code. It does not fetch a third-party plugin. Treat any other plugin bundle with this same review.
 
 ## Refuse unjustified network and credential access
 
@@ -56,18 +56,18 @@ Reject a directory that downloads a script into a shell, embeds a long base64 bl
 Network or credential use can stay only when the skill's purpose requires it and the review says which host and which value. Record that reason with an allow marker on the line, or on one of the three lines above it:
 
 ```text
-# kxm-audit-allow: rule=env-exfil reason="Sends the configured API token only to the named host"
+# kxmd-audit-allow: rule=env-exfil reason="Sends the configured API token only to the named host"
 ```
 
 A marker names one rule. `path=<relative-path>` in `SKILL.md` can justify a file-level finding such as an executable, a binary, a hook, an install script, or an unreferenced file. It does not clear a content rule. A missing pin, a malformed pin, and a symlink cannot be annotated. The annotated finding stays in the report with its reason.
 
 ## Run the audit
 
-The command reads the directory and does not execute it. With no path, it audits `plugins/kxm/skills` when that directory exists, and the current directory otherwise. Point it at the download, not at a copy you already trust.
+The command reads the directory and does not execute it. With no path, it audits `plugins/kxmd/skills` when that directory exists, and the current directory otherwise. Point it at the download, not at a copy you already trust.
 
 ```bash
-node scripts/kxm.mjs skills audit path/to/skill
-node scripts/kxm.mjs skills audit path/to/skill --json
+node scripts/kxmd.mjs skills audit path/to/skill
+node scripts/kxmd.mjs skills audit path/to/skill --json
 ```
 
 Expected output for a pinned skill whose files are referenced:
@@ -91,7 +91,7 @@ Medium findings stay in the report and do not change the exit code. A hidden scr
 
 ## Re-review on update
 
-Treat an update as a new import. Change `pinnedSha` only to the commit you just reviewed, delete allow markers that no longer match the diff, and run `kxm skills audit` on the new tree before you merge.
+Treat an update as a new import. Change `pinnedSha` only to the commit you just reviewed, delete allow markers that no longer match the diff, and run `kxmd skills audit` on the new tree before you merge.
 
 ## Troubleshooting
 
@@ -107,4 +107,4 @@ Treat an update as a new import. Change `pinnedSha` only to the commit you just 
 - Security contact and operator duties: [Security policy](../../SECURITY.md)
 - Skills this repository ships: [Agent skills](../guides/agent-skills.md)
 - Candidates your runs produce: [Governed skills](../guides/governed-skills.md)
-- Flags and JSON fields: [CLI reference](../reference/cli-reference.md#kxm-skills-audit)
+- Flags and JSON fields: [CLI reference](../reference/cli-reference.md#kxmd-skills-audit)

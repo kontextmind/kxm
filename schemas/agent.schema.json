@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/agent.schema.json",
-  "title": "KXM agent definition",
+  "$id": "https://schemas.kxmd.dev/agent.schema.json",
+  "title": "KXMD agent definition",
   "description": "The filename determines the agent identity.",
   "type": "object",
   "required": ["schema", "purpose"],
   "properties": {
-    "schema": { "const": "kxm.agent.v1" },
+    "schema": { "const": "kxmd.agent.v1" },
     "purpose": { "type": "string", "minLength": 1, "maxLength": 2000 },
     "instructions": { "type": "string", "maxLength": 16000 },
     "model": { "$ref": "common.schema.json#/$defs/modelSelector" },

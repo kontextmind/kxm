@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "ADR-0004"
 type: "adr"
 title: "Edge identity with Authentik; the hub owns no browser identity"
-project: "kxm"
+project: "kxmd"
 status: "accepted"
 owner: "@operator"
 created: "2026-09-17"
@@ -31,15 +31,15 @@ Accepted on 2026-09-20. This record replaces the research note "Authentik (OIDC)
 
 ## Context
 
-KXM is hosted as **one tenant per box**: each tenant gets its own hub and Runtime on a dedicated machine, behind a web portal. Browsers need real user authentication for that portal. The question was where user identity should live.
+KXMD is hosted as **one tenant per box**: each tenant gets its own hub and Runtime on a dedicated machine, behind a web portal. Browsers need real user authentication for that portal. The question was where user identity should live.
 
 The hub knows three machine credentials, and none carries a user, role, or group:
 
-1. **The admin token** (`KXM_AUTH_TOKEN`), generated and saved by `kxm hub start` when absent. It gates admin routes such as `/metrics`, the operations stream, quorum degradation, and state promotion.
-2. **Project tokens** (`KXM_PROJECT_TOKENS`), a static map read at startup. Every agent route checks the caller's project token.
+1. **The admin token** (`KXMD_AUTH_TOKEN`), generated and saved by `kxmd hub start` when absent. It gates admin routes such as `/metrics`, the operations stream, quorum degradation, and state promotion.
+2. **Project tokens** (`KXMD_PROJECT_TOKENS`), a static map read at startup. Every agent route checks the caller's project token.
 3. **Agent keys**, minted at registration and rotated at every reconnect. An agent record has no owner or principal field.
 
-The hub binds loopback by default and refuses to bind beyond loopback without an admin token. Roles and tool policies are not hub-authenticated: the role sent with a context request only selects a context budget and journal categories, and tool policy comes from unsigned, locally minted session tokens. No OIDC, JWT, or JWKS code exists in KXM.
+The hub binds loopback by default and refuses to bind beyond loopback without an admin token. Roles and tool policies are not hub-authenticated: the role sent with a context request only selects a context budget and journal categories, and tool policy comes from unsigned, locally minted session tokens. No OIDC, JWT, or JWKS code exists in KXMD.
 
 ## Decision drivers
 
@@ -81,11 +81,11 @@ Authentik authenticates and authorizes browsers at each tenant's reverse proxy, 
 
 These stay exactly as they are: the admin-token requirement for a non-loopback bind, the generated and saved admin token, project tokens read at startup, and loopback convenience for local use.
 
-Hub-side JWT verification, mapping groups to tool policies, token signing, dynamic per-user token stores, and OAuth client-credentials or device-flow login for agents are **rejected, not deferred**. Reopening any of them requires a new written decision that names what the portal boundary cannot do, such as per-user attribution of hub writes inside KXM, which per-box tenancy does not need.
+Hub-side JWT verification, mapping groups to tool policies, token signing, dynamic per-user token stores, and OAuth client-credentials or device-flow login for agents are **rejected, not deferred**. Reopening any of them requires a new written decision that names what the portal boundary cannot do, such as per-user attribution of hub writes inside KXMD, which per-box tenancy does not need.
 
 ## Consequences
 
-- Per-user identity, authorization, and audit belong to the portal and the proxy, not to KXM.
+- Per-user identity, authorization, and audit belong to the portal and the proxy, not to KXMD.
 - Never configure the proxy to add the admin token to every authenticated request. The portal backend holds hub credentials server-side.
 - Agents keep authenticating with project tokens. Holders of one project token remain one trust domain, as the [trust model](../concepts/trust-model.md) describes.
 - Session tokens remain unsigned local tool-policy hints, not identity.
@@ -94,6 +94,6 @@ Hub-side JWT verification, mapping groups to tool policies, token signing, dynam
 ## Related
 
 - [Trust model](../concepts/trust-model.md)
-- [Deploy KXM](../operations/deploy.md)
+- [Deploy KXMD](../operations/deploy.md)
 - [Architecture](../concepts/architecture.md)
 - [Architecture decision records](README.md)

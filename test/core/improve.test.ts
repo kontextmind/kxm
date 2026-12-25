@@ -16,34 +16,34 @@ import {
   CANDIDATE_SCHEMA,
   type ImprovementCandidate,
   type PromotionReadiness,
-} from "../../plugins/kxm/src/improve.ts";
+} from "../../plugins/kxmd/src/improve.ts";
 import {
   ensureSkillFrontmatter,
   parseSkillFrontmatter,
   SkillLifecycle,
-} from "../../plugins/kxm/src/skills.ts";
+} from "../../plugins/kxmd/src/skills.ts";
 import {
   computeDecayedWeight,
   evaluateCircuitBreaker,
   type RoutingRecordV2,
-} from "../../plugins/kxm/src/routing.ts";
+} from "../../plugins/kxmd/src/routing.ts";
 import { exportAssignmentRoutingRecords } from "../../scripts/assignment-run.mjs";
 import {
   exportFederatedTelemetry,
   readFederatedTelemetry,
-} from "../../plugins/kxm/src/telemetry.ts";
-import type { CliIo } from "../../plugins/kxm/src/cli.ts";
-import { loadKxmProject } from "../../plugins/kxm/src/project-config.ts";
+} from "../../plugins/kxmd/src/telemetry.ts";
+import type { CliIo } from "../../plugins/kxmd/src/cli.ts";
+import { loadKxmdProject } from "../../plugins/kxmd/src/project-config.ts";
 import {
-  createKxmSimulatedProducer,
-  driveKxmRun,
-  pinKxmCompiledPlan,
-} from "../../plugins/kxm/src/engine.ts";
+  createKxmdSimulatedProducer,
+  driveKxmdRun,
+  pinKxmdCompiledPlan,
+} from "../../plugins/kxmd/src/engine.ts";
 import {
-  acceptKxmRun,
-  closeKxmRuntimeContext,
-  openKxmRuntimeContext,
-} from "../../plugins/kxm/src/runtime-service.ts";
+  acceptKxmdRun,
+  closeKxmdRuntimeContext,
+  openKxmdRuntimeContext,
+} from "../../plugins/kxmd/src/runtime-service.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const HOME = "rtm_01JDRIVER0000000000000000";
@@ -76,7 +76,7 @@ function sampleRoutingRecord(overrides: SampleRecordInput = {}): RoutingRecordV2
   };
 
   return {
-    schema: "kxm.routing-record.v2",
+    schema: "kxmd.routing-record.v2",
     runId: `run_sample_${sampleCounter}`,
     stepId: "verify",
     assignmentId: "asg_sample_1",
@@ -229,10 +229,10 @@ test("groupRoutingRecords groups by (workflowHash, step, role, promptHash) and c
   assert.equal(weighted.find((g) => g.stepId === "undated")?.undatedRecords, 1);
 });
 
-test("buildImprovementReport emits valid kxm.candidate.v1 files and diffs", () => {
-  const tempDir = mkdtempSync(join(tmpdir(), "kxm-improve-report-"));
+test("buildImprovementReport emits valid kxmd.candidate.v1 files and diffs", () => {
+  const tempDir = mkdtempSync(join(tmpdir(), "kxmd-improve-report-"));
   try {
-    const candidatesDir = join(tempDir, ".kxm", "candidates");
+    const candidatesDir = join(tempDir, ".kxmd", "candidates");
     const records: RoutingRecordV2[] = [
       sampleRoutingRecord({ stepId: "lint", agentRole: "verifier", costUsd: 0.01, latencyMs: 200 }),
       sampleRoutingRecord({ stepId: "lint", agentRole: "verifier", costUsd: 0.01, latencyMs: 250 }),
@@ -249,7 +249,7 @@ test("buildImprovementReport emits valid kxm.candidate.v1 files and diffs", () =
       minPassRate: 0.75,
     });
 
-    assert.equal(report.schema, "kxm.improvement-report.v2");
+    assert.equal(report.schema, "kxmd.improvement-report.v2");
     assert.equal(report.recordsCount, 6);
     assert.equal(report.candidates.length, 3);
 
@@ -302,7 +302,7 @@ test("buildImprovementReport emits valid kxm.candidate.v1 files and diffs", () =
     const writtenPath = writeImprovementReport(reportsDir, report);
     assert.equal(existsSync(writtenPath), true);
     const writtenReport = JSON.parse(readFileSync(writtenPath, "utf8"));
-    assert.equal(writtenReport.schema, "kxm.improvement-report.v2");
+    assert.equal(writtenReport.schema, "kxmd.improvement-report.v2");
     assert.equal(writtenReport.candidates.length, 3);
 
     // Assert formatImprovementReport
@@ -316,10 +316,10 @@ test("buildImprovementReport emits valid kxm.candidate.v1 files and diffs", () =
   }
 });
 
-test("kxm improve report CLI reads telemetry routing records and emits candidates", async () => {
-  const { runCli: runCliImpl } = await import("../../plugins/kxm/src/cli.ts");
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-improve-cli-"));
-  const logs = mkdtempSync(join(tmpdir(), "kxm-improve-logs-"));
+test("kxmd improve report CLI reads telemetry routing records and emits candidates", async () => {
+  const { runCli: runCliImpl } = await import("../../plugins/kxmd/src/cli.ts");
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-improve-cli-"));
+  const logs = mkdtempSync(join(tmpdir(), "kxmd-improve-logs-"));
   try {
     makeGitRoot(cwd);
     const telemetryFile = join(logs, "telemetry.jsonl");
@@ -339,8 +339,8 @@ test("kxm improve report CLI reads telemetry routing records and emits candidate
       };
     };
 
-    // Run kxm improve report --json --file <telemetryFile>; isolated from the real user config and state.
-    const env = { KXM_LOGS_DIR: logs, KXM_USER_CONFIG_DIR: logs, KXM_STATE_HOME: logs };
+    // Run kxmd improve report --json --file <telemetryFile>; isolated from the real user config and state.
+    const env = { KXMD_LOGS_DIR: logs, KXMD_USER_CONFIG_DIR: logs, KXMD_STATE_HOME: logs };
     const jsonIo = capture();
     const jsonCode = await runCliImpl(
       ["improve", "report", "--json", "--file", telemetryFile],
@@ -358,12 +358,12 @@ test("kxm improve report CLI reads telemetry routing records and emits candidate
     // --file reads only the named file.
     assert.deepEqual(jsonOut.sources, [{ kind: "file", path: telemetryFile, exists: true, records: 2, duplicatesDropped: 0 }]);
 
-    // Verify candidate file exists under cwd/.kxm/candidates/
+    // Verify candidate file exists under cwd/.kxmd/candidates/
     const candidate = jsonOut.candidates[0];
-    assert.equal(existsSync(join(cwd, ".kxm", "candidates", `${candidate.id}.json`)), true);
-    assert.equal(existsSync(join(cwd, ".kxm", "candidates", `${candidate.id}.diff`)), true);
+    assert.equal(existsSync(join(cwd, ".kxmd", "candidates", `${candidate.id}.json`)), true);
+    assert.equal(existsSync(join(cwd, ".kxmd", "candidates", `${candidate.id}.diff`)), true);
 
-    // Run kxm improve report without --json (formatted text)
+    // Run kxmd improve report without --json (formatted text)
     const textIo = capture();
     const textCode = await runCliImpl(
       ["improve", "report", "--file", telemetryFile],
@@ -380,22 +380,22 @@ test("kxm improve report CLI reads telemetry routing records and emits candidate
   }
 });
 
-test("kxm improve report resolves Runtime-settled attempts from the event log and flags only same-ask cross-run repeats", async () => {
-  const { runCli: runCliImpl } = await import("../../plugins/kxm/src/cli.ts");
-  const root = mkdtempSync(join(tmpdir(), "kxm-improve-engine-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-improve-engine-state-"));
-  const logs = mkdtempSync(join(tmpdir(), "kxm-improve-engine-logs-"));
+test("kxmd improve report resolves Runtime-settled attempts from the event log and flags only same-ask cross-run repeats", async () => {
+  const { runCli: runCliImpl } = await import("../../plugins/kxmd/src/cli.ts");
+  const root = mkdtempSync(join(tmpdir(), "kxmd-improve-engine-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-improve-engine-state-"));
+  const logs = mkdtempSync(join(tmpdir(), "kxmd-improve-engine-logs-"));
   try {
     cpSync(join(repoRoot, "examples/project"), root, { recursive: true });
-    cpSync(join(repoRoot, "test/fixtures/engine/agent-only.yaml"), join(root, ".kxm", "workflows", "agent-only.yaml"));
+    cpSync(join(repoRoot, "test/fixtures/engine/agent-only.yaml"), join(root, ".kxmd", "workflows", "agent-only.yaml"));
     makeGitRoot(root);
     makeGitRoot(join(root, "repositories", "api"));
     makeGitRoot(join(root, "repositories", "web"));
     const gateScriptPath = join(root, "gate-script.cjs");
     writeFileSync(gateScriptPath, "process.exit(0);\n");
     writeFileSync(
-      join(root, ".kxm", "gates.yaml"),
-      `schema: kxm.gate-registry.v1
+      join(root, ".kxmd", "gates.yaml"),
+      `schema: kxmd.gate-registry.v1
 gates:
   test:
     kind: command
@@ -414,19 +414,19 @@ gates:
       { windowsHide: true },
     );
 
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     const enginePath = context.eventStore.path;
     let firstPlanRecord: RoutingRecordV2 | undefined;
     try {
       const drive = async (
         workflowId: string,
         prompt: string,
-        script: Parameters<typeof createKxmSimulatedProducer>[0],
+        script: Parameters<typeof createKxmdSimulatedProducer>[0],
       ): Promise<string> => {
-        const accepted = acceptKxmRun(context, bundle, { workflowId, prompt });
-        pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-        const driven = await driveKxmRun(context, accepted.run.runId, createKxmSimulatedProducer(script), { allowLimits: true });
+        const accepted = acceptKxmdRun(context, bundle, { workflowId, prompt });
+        pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+        const driven = await driveKxmdRun(context, accepted.run.runId, createKxmdSimulatedProducer(script), { allowLimits: true });
         assert.equal(driven.state.status, "completed");
         return accepted.run.runId;
       };
@@ -446,13 +446,13 @@ gates:
         .map((event) => (event.payload as unknown as { routing: RoutingRecordV2 }).routing)
         .find((record) => record.stepId === "plan");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
     assert.ok(firstPlanRecord);
     // The same attempt mirrored into telemetry is dropped in favour of the engine's copy.
     writeFileSync(join(logs, "telemetry.jsonl"), `${JSON.stringify({ eventType: "routing.attempt.recorded", payload: { routing: firstPlanRecord } })}\n`);
 
-    const env = { KXM_STATE_HOME: stateRoot, KXM_LOGS_DIR: logs, KXM_USER_CONFIG_DIR: join(stateRoot, "user-config") };
+    const env = { KXMD_STATE_HOME: stateRoot, KXMD_LOGS_DIR: logs, KXMD_USER_CONFIG_DIR: join(stateRoot, "user-config") };
     const capture = () => {
       let stdout = "";
       let stderr = "";
@@ -519,8 +519,8 @@ gates:
 
     assert.equal(out.candidatesCount, 2);
     for (const candidate of out.candidates) {
-      assert.equal(existsSync(join(root, ".kxm", "candidates", `${candidate.id}.json`)), true);
-      assert.equal(existsSync(join(root, ".kxm", "candidates", `${candidate.id}.diff`)), true);
+      assert.equal(existsSync(join(root, ".kxmd", "candidates", `${candidate.id}.json`)), true);
+      assert.equal(existsSync(join(root, ".kxmd", "candidates", `${candidate.id}.diff`)), true);
     }
     for (const g of groups) assert.match(g.promptHash, /^sha256:[a-f0-9]{64}$/);
     assert.equal(out.report.promotion.length, 2);
@@ -534,7 +534,7 @@ gates:
     assert.match(textIo.read().stdout, /Sources:/);
     assert.ok(textIo.read().stdout.includes(enginePath));
 
-    // `kxm routing report` without --file ranks the same resolved records.
+    // `kxmd routing report` without --file ranks the same resolved records.
     const routingIo = capture();
     assert.equal(await runCliImpl(["--json", "routing", "report"], env, routingIo, root), 0, routingIo.read().stderr);
     const routing = JSON.parse(routingIo.read().stdout) as { file: string; report: { totalAttempts: number }; sources: Array<{ path: string }> };
@@ -548,21 +548,21 @@ gates:
   }
 });
 
-test("kxm improve report and kxm routing report from the primary include an attempt recorded only in a registered lane", async () => {
-  const { runCli: runCliImpl } = await import("../../plugins/kxm/src/cli.ts");
-  const root = mkdtempSync(join(tmpdir(), "kxm-improve-lane-"));
+test("kxmd improve report and kxmd routing report from the primary include an attempt recorded only in a registered lane", async () => {
+  const { runCli: runCliImpl } = await import("../../plugins/kxmd/src/cli.ts");
+  const root = mkdtempSync(join(tmpdir(), "kxmd-improve-lane-"));
   const worktree = join(dirname(root), `${basename(root)}-lane`);
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-improve-lane-state-"));
-  const logs = mkdtempSync(join(tmpdir(), "kxm-improve-lane-logs-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-improve-lane-state-"));
+  const logs = mkdtempSync(join(tmpdir(), "kxmd-improve-lane-logs-"));
   try {
     cpSync(join(repoRoot, "examples/project"), root, { recursive: true });
-    cpSync(join(repoRoot, "test/fixtures/engine/agent-only.yaml"), join(root, ".kxm", "workflows", "agent-only.yaml"));
+    cpSync(join(repoRoot, "test/fixtures/engine/agent-only.yaml"), join(root, ".kxmd", "workflows", "agent-only.yaml"));
     makeGitRoot(root);
     const gateScriptPath = join(root, "gate-script.cjs");
     writeFileSync(gateScriptPath, "process.exit(0);\n");
     writeFileSync(
-      join(root, ".kxm", "gates.yaml"),
-      `schema: kxm.gate-registry.v1
+      join(root, ".kxmd", "gates.yaml"),
+      `schema: kxmd.gate-registry.v1
 gates:
   test:
     kind: command
@@ -593,23 +593,23 @@ gates:
     }
 
 
-    const env = { KXM_STATE_HOME: stateRoot, KXM_LOGS_DIR: logs, KXM_USER_CONFIG_DIR: join(stateRoot, "user-config") };
-    const primary = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const env = { KXMD_STATE_HOME: stateRoot, KXMD_LOGS_DIR: logs, KXMD_USER_CONFIG_DIR: join(stateRoot, "user-config") };
+    const primary = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     const homePath = primary.eventStore.path;
-    closeKxmRuntimeContext(primary);
-    const lane = openKxmRuntimeContext(worktree, { stateRoot, homeRuntimeId: HOME });
+    closeKxmdRuntimeContext(primary);
+    const lane = openKxmdRuntimeContext(worktree, { stateRoot, homeRuntimeId: HOME });
     const lanePath = lane.eventStore.path;
     let attemptIds: string[] = [];
     try {
       assert.equal(lane.registry.projectByRoot(root)?.laneOf, undefined);
       assert.ok(lane.registry.projectByRoot(worktree)?.laneOf);
-      const bundle = loadKxmProject(worktree);
-      const accepted = acceptKxmRun(lane, bundle, { workflowId: "agent-only", prompt: "Recorded only in the lane" });
-      pinKxmCompiledPlan(lane, bundle, accepted.run.runId);
-      const driven = await driveKxmRun(
+      const bundle = loadKxmdProject(worktree);
+      const accepted = acceptKxmdRun(lane, bundle, { workflowId: "agent-only", prompt: "Recorded only in the lane" });
+      pinKxmdCompiledPlan(lane, bundle, accepted.run.runId);
+      const driven = await driveKxmdRun(
         lane,
         accepted.run.runId,
-        createKxmSimulatedProducer(() => ({ outcome: "passed", harness: "pi" })),
+        createKxmdSimulatedProducer(() => ({ outcome: "passed", harness: "pi" })),
         { allowLimits: true },
       );
       assert.equal(driven.state.status, "completed");
@@ -624,7 +624,7 @@ gates:
         `${JSON.stringify({ eventType: "routing.attempt.recorded", payload: { routing: laneRecords[0] } })}\n`,
       );
     } finally {
-      closeKxmRuntimeContext(lane);
+      closeKxmdRuntimeContext(lane);
     }
 
     const capture = () => {
@@ -705,7 +705,7 @@ test("skills frontmatter handling and patch emission on promotion", () => {
   assert.equal(parsed.frontmatter?.description, "Retry flaky gates safely");
   assert.equal(parsed.body.trim(), "Retry a flaky gate twice with jittered backoff.");
 
-  const root = mkdtempSync(join(tmpdir(), "kxm-skills-patch-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-skills-patch-"));
   try {
     const store = new SkillLifecycle(root);
     const candidate = store.create({
@@ -729,7 +729,7 @@ test("skills frontmatter handling and patch emission on promotion", () => {
 
     assert.ok(promoted.patch);
     assert.equal(existsSync(promoted.patchPath), true);
-    assert.match(readFileSync(promoted.patchPath, "utf8"), /diff --git a\/\.kxm\/skills\/promoted/);
+    assert.match(readFileSync(promoted.patchPath, "utf8"), /diff --git a\/\.kxmd\/skills\/promoted/);
     // Candidate directory is not deleted
     assert.equal(store.list("candidate").length, 1);
     assert.equal(store.list("promoted").length, 1);
@@ -738,9 +738,9 @@ test("skills frontmatter handling and patch emission on promotion", () => {
   }
 });
 
-test("improve.yaml workflow completes on the KXM driver", async () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-improve-workflow-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-improve-workflow-state-"));
+test("improve.yaml workflow completes on the KXMD driver", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kxmd-improve-workflow-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-improve-workflow-state-"));
   try {
     cpSync(join(repoRoot, "examples/project"), root, { recursive: true });
     makeGitRoot(root);
@@ -751,8 +751,8 @@ test("improve.yaml workflow completes on the KXM driver", async () => {
     writeFileSync(gateScriptPath, "process.exit(0);\n");
 
     writeFileSync(
-      join(root, ".kxm", "gates.yaml"),
-      `schema: kxm.gate-registry.v1
+      join(root, ".kxmd", "gates.yaml"),
+      `schema: kxmd.gate-registry.v1
 gates:
   test:
     kind: command
@@ -772,22 +772,22 @@ gates:
       { windowsHide: true },
     );
 
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, {
+      const accepted = acceptKxmdRun(context, bundle, {
         workflowId: "improve",
         prompt: "Propose improvements from telemetry routing records",
       });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
 
       const visitedSteps: string[] = [];
-      const producer = createKxmSimulatedProducer(async (req) => {
+      const producer = createKxmdSimulatedProducer(async (req) => {
         visitedSteps.push(req.stepId);
         return { outcome: "passed" };
       });
 
-      const result = await driveKxmRun(context, accepted.run.runId, producer, { allowLimits: true });
+      const result = await driveKxmdRun(context, accepted.run.runId, producer, { allowLimits: true });
       assert.equal(result.state.status, "completed");
       assert.equal(result.handoff, undefined);
 
@@ -802,7 +802,7 @@ gates:
       );
       assert.equal(events.some((e) => e.eventType === "effect.settled" && e.payload.outcome === "passed"), true);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -898,7 +898,7 @@ test("evaluateCircuitBreaker soft-demotes or quarantines degraded routes (Decisi
 });
 
 test("exportFederatedTelemetry and readFederatedTelemetry isolate code and prompts (Decision Q15)", () => {
-  const tempDir = mkdtempSync(join(tmpdir(), "kxm-federated-telemetry-"));
+  const tempDir = mkdtempSync(join(tmpdir(), "kxmd-federated-telemetry-"));
   try {
     const records = [
       sampleRoutingRecord({
@@ -954,7 +954,7 @@ test("evaluatePromotionPolicy enforces governed promotion policies (Decision Q11
     },
     declaredOutcome: "Deterministic verification",
     measure: "100% cost reduction",
-    proposedDiffPath: ".kxm/candidates/cand_gate_test_01.diff",
+    proposedDiffPath: ".kxmd/candidates/cand_gate_test_01.diff",
     status: "proposed",
     createdAt: new Date().toISOString(),
   };
@@ -968,7 +968,7 @@ test("evaluatePromotionPolicy enforces governed promotion policies (Decision Q11
   // manual_pr: ready for the operator's PR review.
   const manual = evaluate(candidate, "manual_pr");
   assert.equal(manual.readyForReview, true);
-  assert.match(manual.reason, /operator PR applying \.kxm\/candidates\/cand_gate_test_01\.diff required/);
+  assert.match(manual.reason, /operator PR applying \.kxmd\/candidates\/cand_gate_test_01\.diff required/);
 
   // critic_quorum: two distinct, non-empty critic receipts.
   assert.equal(evaluate(candidate, "critic_quorum", { criticReceipts: ["fable", "astra"] }).readyForReview, true);
@@ -1003,8 +1003,8 @@ test("evaluatePromotionPolicy enforces governed promotion policies (Decision Q11
   }
 });
 
-test("kxm routing benchmark command executes side-by-side comparison (Decision Q12)", async () => {
-  const { runCli: runCliImpl } = await import("../../plugins/kxm/src/cli.ts");
+test("kxmd routing benchmark command executes side-by-side comparison (Decision Q12)", async () => {
+  const { runCli: runCliImpl } = await import("../../plugins/kxmd/src/cli.ts");
   const capture = () => {
     let stdout = "";
     let stderr = "";
@@ -1040,11 +1040,11 @@ test("kxm routing benchmark command executes side-by-side comparison (Decision Q
   assert.match(tableIo.read().stdout, /grok-4\.6/);
 });
 
-test("assignment routing export resolves outcomes from accepted.json and groups repeated briefs for kxm improve", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-routing-export-"));
+test("assignment routing export resolves outcomes from accepted.json and groups repeated briefs for kxmd improve", () => {
+  const root = mkdtempSync(join(tmpdir(), "kxmd-routing-export-"));
   const hex = "ab".repeat(32);
   const record = (dirName: string, stageId: string, agentRole: string, reworkOf?: string) => ({
-    schema: "kxm.routing-record.v1",
+    schema: "kxmd.routing-record.v1",
     behavioralHashVersion: 1,
     behavioralSha256: hex,
     workflowRunId: dirName,
@@ -1078,7 +1078,7 @@ test("assignment routing export resolves outcomes from accepted.json and groups 
     writeAssignment("task-a", "asg-review-cli-1", "review-cli", "R", "reviewer-cli");
     writeAssignment("task-a", "asg-writer-3", "implement", "W1", "writer", undefined, false);
     writeFileSync(join(root, "task-a", "accepted.json"), JSON.stringify({
-      schema: "kxm.task-accepted.v1",
+      schema: "kxmd.task-accepted.v1",
       task_id: "task-a",
       writer: { assignment_id: "asg-writer-2" },
       critics: [{ assignment_id: "asg-review-cli-1" }],
@@ -1086,7 +1086,7 @@ test("assignment routing export resolves outcomes from accepted.json and groups 
     writeAssignment("task-b", "asg-writer-1", "implement", "W2", "writer");
     writeAssignment("task-b", "asg-review-cli-1", "review-cli", "R", "reviewer-cli");
     writeFileSync(join(root, "task-b", "accepted.json"), JSON.stringify({
-      schema: "kxm.task-accepted.v1",
+      schema: "kxmd.task-accepted.v1",
       task_id: "task-b",
       writer: { assignment_id: "asg-writer-1" },
       critics: [{ assignment_id: "asg-review-cli-1" }],

@@ -7,33 +7,33 @@
  * key, and closing the panel hands back the owner's last published value.
  *
  * Nothing here knows what a roster, a route, or a gate is. The registry does,
- * which is why the same adapter serves every KXM surface.
+ * which is why the same adapter serves every KXMD surface.
  */
 
-import { KxmTuiPanelComponent } from "../tui/panelComponent.ts";
-import type { KxmTuiRegistry } from "../services/registry.ts";
-import { createKxmTuiThemeFromPi, type PiThemeLike } from "../tui/theme.ts";
+import { KxmdTuiPanelComponent } from "../tui/panelComponent.ts";
+import type { KxmdTuiRegistry } from "../services/registry.ts";
+import { createKxmdTuiThemeFromPi, type PiThemeLike } from "../tui/theme.ts";
 import {
-  createKxmTuiOmpOverlay,
-  type KxmTuiOmpOverlayComponent,
-  type KxmTuiOmpOverlayOptions,
+  createKxmdTuiOmpOverlay,
+  type KxmdTuiOmpOverlayComponent,
+  type KxmdTuiOmpOverlayOptions,
 } from "./omp.ts";
 
 /** The renderer handle Pi passes to a custom component. */
-export interface KxmTuiCustomTui {
+export interface KxmdTuiCustomTui {
   requestRender(): void;
 }
 
 /** The component shape Pi's `ctx.ui.custom` consumes. */
-export interface KxmTuiCustomComponent {
+export interface KxmdTuiCustomComponent {
   render(width: number): string[];
   handleInput(data: string): void;
   invalidate(): void;
 }
 
-export interface KxmTuiPiPanelOptions {
-  readonly registry: KxmTuiRegistry;
-  readonly tui: KxmTuiCustomTui;
+export interface KxmdTuiPiPanelOptions {
+  readonly registry: KxmdTuiRegistry;
+  readonly tui: KxmdTuiCustomTui;
   readonly theme: PiThemeLike;
   readonly title: string;
   readonly breadcrumb?: string;
@@ -43,8 +43,8 @@ export interface KxmTuiPiPanelOptions {
   readonly done?: (closed: true) => void;
 }
 
-export interface KxmTuiPiOverlayOptions extends KxmTuiOmpOverlayOptions {}
-export type KxmTuiPiOverlayComponent = KxmTuiOmpOverlayComponent;
+export interface KxmdTuiPiOverlayOptions extends KxmdTuiOmpOverlayOptions {}
+export type KxmdTuiPiOverlayComponent = KxmdTuiOmpOverlayComponent;
 
 /**
  * Create a collapsible Task & Plan overlay for Pi.
@@ -52,7 +52,7 @@ export type KxmTuiPiOverlayComponent = KxmTuiOmpOverlayComponent;
  * Reuses the differential rendering engine and OMP overlay model,
  * compatible with Pi's `ctx.ui.custom` hook and keybinding stack.
  */
-export const createKxmTuiPiOverlay = createKxmTuiOmpOverlay;
+export const createKxmdTuiPiOverlay = createKxmdTuiOmpOverlay;
 
 /**
  * Format widget lines for Pi's `ctx.ui.setWidget`.
@@ -67,8 +67,8 @@ export function renderPiWorkflowWidget(options: {
   const filled = Math.min(10, Math.max(0, Math.round((options.progressPercent / 100) * 10)));
   const bar = `[${"█".repeat(filled)}${"░".repeat(10 - filled)}] ${options.progressPercent}%`;
   const mode = options.autoDispatch ? "AUTO" : "STEP";
-  const line1 = `[KXM] Goal: ${options.goal} ── Stage: ${options.stage} (${bar}) [${mode}]`;
-  const line2 = options.activeTask ? `  Active: ${options.activeTask}` : `  Waiting for next dispatch (use /kxm progress)`;
+  const line1 = `[KXMD] Goal: ${options.goal} ── Stage: ${options.stage} (${bar}) [${mode}]`;
+  const line2 = options.activeTask ? `  Active: ${options.activeTask}` : `  Waiting for next dispatch (use /kxmd progress)`;
   return [line1, line2];
 }
 
@@ -78,11 +78,11 @@ export function renderPiWorkflowWidget(options: {
  * The panel is disposed on close, so a reopened surface must be built again
  * rather than reused: Pi drops a custom component when it is closed.
  */
-export function createKxmTuiPiPanel(options: KxmTuiPiPanelOptions): KxmTuiCustomComponent {
+export function createKxmdTuiPiPanel(options: KxmdTuiPiPanelOptions): KxmdTuiCustomComponent {
   let closed = false;
-  const panel = new KxmTuiPanelComponent({
+  const panel = new KxmdTuiPanelComponent({
     registry: options.registry,
-    theme: createKxmTuiThemeFromPi(options.theme),
+    theme: createKxmdTuiThemeFromPi(options.theme),
     title: options.title,
     ...(options.breadcrumb === undefined ? {} : { breadcrumb: options.breadcrumb }),
     ...(options.helpLines === undefined ? {} : { helpLines: options.helpLines }),

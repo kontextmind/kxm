@@ -2,12 +2,12 @@ import { strict as assert } from "node:assert";
 import test from "node:test";
 import { createServer } from "node:http";
 import { parse } from "yaml";
-import { compileKxmWorkflow } from "../../plugins/kxm/src/engine-compile.ts";
-import { generateStudioLayout, STUDIO_LAYOUT_SCHEMA, createStudioServer } from "../../plugins/kxm/src/studio-layout.ts";
-import { assembleTenantStatus, formatTenantStatus } from "../../plugins/kxm/src/tenant-status.ts";
-import { runtimeError } from "../../plugins/kxm/src/runtime-store.ts";
-import { runCli } from "../../plugins/kxm/src/cli.ts";
-import { initializeKxmProject } from "../../plugins/kxm/src/init.ts";
+import { compileKxmdWorkflow } from "../../plugins/kxmd/src/engine-compile.ts";
+import { generateStudioLayout, STUDIO_LAYOUT_SCHEMA, createStudioServer } from "../../plugins/kxmd/src/studio-layout.ts";
+import { assembleTenantStatus, formatTenantStatus } from "../../plugins/kxmd/src/tenant-status.ts";
+import { runtimeError } from "../../plugins/kxmd/src/runtime-store.ts";
+import { runCli } from "../../plugins/kxmd/src/cli.ts";
+import { initializeKxmdProject } from "../../plugins/kxmd/src/init.ts";
 import { makeGitRoot } from "../helpers/git-root.ts";
 import { removeTempDir } from "../helpers.ts";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -17,7 +17,7 @@ import { join } from "node:path";
 
 test("generateStudioLayout compiles plan into Decision D14 DAG, stepper, and Temporal swimlanes", () => {
   const yamlContent = `
-schema: kxm.workflow.v1
+schema: kxmd.workflow.v1
 description: Test workflow for studio layout
 coordinator: coordinator
 limits:
@@ -56,7 +56,7 @@ steps:
 `;
 
   const parsed = parse(yamlContent) as any;
-  const plan = compileKxmWorkflow({ id: "test-workflow", value: parsed });
+  const plan = compileKxmdWorkflow({ id: "test-workflow", value: parsed });
   const layout = generateStudioLayout(plan);
 
   assert.equal(layout.schema, STUDIO_LAYOUT_SCHEMA);
@@ -90,7 +90,7 @@ steps:
 
 test("generateStudioLayout supports approval, wait, moa steps and runtime state overlays", () => {
   const yamlContent = `
-schema: kxm.workflow.v1
+schema: kxmd.workflow.v1
 description: Test multi-kind workflow
 coordinator: coordinator
 limits:
@@ -127,7 +127,7 @@ steps:
 `;
 
   const parsed = parse(yamlContent) as any;
-  const plan = compileKxmWorkflow({ id: "multi-kind", value: parsed });
+  const plan = compileKxmdWorkflow({ id: "multi-kind", value: parsed });
   const mockState = {
     currentStep: { stepId: "gate-approve", status: "running" as const, stepAttempt: 1 },
     stepAttempts: { review: 1 },
@@ -166,7 +166,7 @@ test("createStudioServer serves health check and embedded dashboard", async () =
     const indexRes = await fetch(`http://127.0.0.1:${port}/`);
     assert.equal(indexRes.status, 200);
     const html = await indexRes.text();
-    assert.ok(html.includes("KXM Web Studio"));
+    assert.ok(html.includes("KXMD Web Studio"));
   } finally {
     await serverHandle.close();
   }
@@ -174,7 +174,7 @@ test("createStudioServer serves health check and embedded dashboard", async () =
 
 test("createStudioServer serves /api/layout with active plan or 404 when absent", async () => {
   const yamlContent = `
-schema: kxm.workflow.v1
+schema: kxmd.workflow.v1
 description: Test workflow
 coordinator: coordinator
 limits:
@@ -192,7 +192,7 @@ steps:
         target: $terminal
         terminalStatus: failed
 `;
-  const plan = compileKxmWorkflow({ id: "server-plan", value: parse(yamlContent) as any });
+  const plan = compileKxmdWorkflow({ id: "server-plan", value: parse(yamlContent) as any });
 
   // 1. Without plan
   const serverWithoutPlan = createStudioServer({ port: 0 });
@@ -320,7 +320,7 @@ test("createStudioServer enforces strict audit parity and SessionToken auth on /
 });
 
 test("CLI studio serve supports dry-run flag", async () => {
-  const { runCli } = await import("../../plugins/kxm/src/cli.ts");
+  const { runCli } = await import("../../plugins/kxmd/src/cli.ts");
   let stdoutData = "";
   let stderrData = "";
   const io = {
@@ -337,9 +337,9 @@ test("CLI studio serve supports dry-run flag", async () => {
 });
 
 test("CLI studio serve launches server and handles error gracefully", async () => {
-  const { runCli } = await import("../../plugins/kxm/src/cli.ts");
+  const { runCli } = await import("../../plugins/kxmd/src/cli.ts");
 
-  // 1. Launch with KXM_STUDIO_ONCE
+  // 1. Launch with KXMD_STUDIO_ONCE
   let stdoutData = "";
   const io = {
     stdout: (text: string) => { stdoutData += text; },
@@ -347,7 +347,7 @@ test("CLI studio serve launches server and handles error gracefully", async () =
   };
   const exitCode = await runCli(
     ["--json", "studio", "serve", "--port", "0"],
-    { KXM_STUDIO_ONCE: "1" },
+    { KXMD_STUDIO_ONCE: "1" },
     io,
   );
   assert.equal(exitCode, 0);
@@ -418,7 +418,7 @@ test("portal reads distinguish hub metadata from Runtime run state and unavailab
   } as Parameters<typeof assembleTenantStatus>[0]);
 
   const both = await assemble({});
-  assert.equal(both.schema, "kxm.tenant-status.v1");
+  assert.equal(both.schema, "kxmd.tenant-status.v1");
   assert.equal(both.bindingScope, "loopback", "loopback binding is labelled so the portal can show it");
   assert.equal(both.degraded, false);
   assert.equal(both.hub.state, "ok");
@@ -561,14 +561,14 @@ test("portal reads distinguish hub metadata from Runtime run state and unavailab
 
 test("portal create-drive-cancel preserves command identity and reports authoritative settlement", async () => {
   // S4's parity witness: the portal drives a workflow through the same three verbs an
-  // operator does — `kxm run`, `kxm runs drive`, `kxm runs cancel` — with no parallel
+  // operator does — `kxmd run`, `kxmd runs drive`, `kxmd runs cancel` — with no parallel
   // surface minting its own ids. The runId accepted at create is the id every later
   // command addresses; the driveId accepted at drive is the id the receipt settles; and
   // the settlement reported is the Runtime's own (verified receipt), not a projection.
   // A settled run refuses a second drive (run_busy) — "started, never completed" means
   // the portal can re-read state freely but cannot re-drive history.
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-s4-portal-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-s4-portal-state-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-s4-portal-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-s4-portal-state-"));
   const io = () => {
     let stdout = "";
     let stderr = "";
@@ -596,22 +596,22 @@ test("portal create-drive-cancel preserves command identity and reports authorit
   const cli = async (argv: string[]) => {
     const captured = io();
     const code = await bounded(
-      runCli(argv, { KXM_STATE_HOME: stateRoot, KXM_LOGS_DIR: stateRoot }, captured, cwd),
+      runCli(argv, { KXMD_STATE_HOME: stateRoot, KXMD_LOGS_DIR: stateRoot }, captured, cwd),
       30_000,
-      `kxm ${argv.join(" ")}`,
+      `kxmd ${argv.join(" ")}`,
     );
     return { code, ...captured.read() };
   };
   try {
     makeGitRoot(cwd);
-    initializeKxmProject(cwd, { projectId: "prj_01JS4PORTALDRIVE00000000", projectName: "S4 Portal" });
+    initializeKxmdProject(cwd, { projectId: "prj_01JS4PORTALDRIVE00000000", projectName: "S4 Portal" });
     // A slim agent-only workflow, as the S1 tenant recipe intends the portal to drive.
     // An explicit workflow still declares `limits.maxAgentTimeMs`, which the direct-drive
     // path refuses on purpose (`limit_unsupported`: agent-time budget enforcement is not
     // available in this slice) — asserted below. The slim workflow omits that limit.
-    mkdirSync(join(cwd, ".kxm", "workflows"), { recursive: true });
-    writeFileSync(join(cwd, ".kxm", "workflows", "agent-time.yaml"), [
-      "schema: kxm.workflow.v1",
+    mkdirSync(join(cwd, ".kxmd", "workflows"), { recursive: true });
+    writeFileSync(join(cwd, ".kxmd", "workflows", "agent-time.yaml"), [
+      "schema: kxmd.workflow.v1",
       "description: Still-unsupported agent-time budget.",
       "coordinator: coordinator",
       "limits:",
@@ -630,8 +630,8 @@ test("portal create-drive-cancel preserves command identity and reports authorit
       "        terminalStatus: failed",
       "",
     ].join("\n"));
-    writeFileSync(join(cwd, ".kxm", "workflows", "portal.yaml"), [
-      "schema: kxm.workflow.v1",
+    writeFileSync(join(cwd, ".kxmd", "workflows", "portal.yaml"), [
+      "schema: kxmd.workflow.v1",
       "description: Slim portal-driven workflow.",
       "coordinator: coordinator",
       "limits:",

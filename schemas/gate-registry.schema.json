@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/gate-registry.schema.json",
-  "title": "KXM gate registry",
+  "$id": "https://schemas.kxmd.dev/gate-registry.schema.json",
+  "title": "KXMD gate registry",
   "type": "object",
   "required": [
     "schema",
@@ -9,7 +9,7 @@
   ],
   "properties": {
     "schema": {
-      "const": "kxm.gate-registry.v1"
+      "const": "kxmd.gate-registry.v1"
     },
     "gates": {
       "type": "object",

@@ -1,6 +1,6 @@
 # Configuration and contract validation
 
-KXM uses deterministic validation for configuration, commands, events, and
+KXMD uses deterministic validation for configuration, commands, events, and
 results. A model may explain an error but MUST NOT decide whether invalid input
 is accepted.
 
@@ -22,14 +22,14 @@ The `schema` field is required. For agent, model, and workflow files, identity i
 the normalized filename without `.yaml`; an in-document identity field is
 forbidden.
 
-The shared implementation is `plugins/kxm/src/restricted-yaml.mjs`. Public
-`project-config` callers still receive `KxmConfigError` issue codes, paths, and
+The shared implementation is `plugins/kxmd/src/restricted-yaml.mjs`. Public
+`project-config` callers still receive `KxmdConfigError` issue codes, paths, and
 messages.
 
-`schemas/policy-draft` (`kxm.model.v2`, `kxm.role.v2`) and
+`schemas/policy-draft` (`kxmd.model.v2`, `kxmd.role.v2`) and
 `validatePolicyDraft` are non-authoritative scaffolding. They are not live
 registry identities, operator settings, or admission. Live model files remain
-`kxm.model.v2` under `schemas`.
+`kxmd.model.v2` under `schemas`.
 
 ## Validation pipeline
 
@@ -67,7 +67,7 @@ are rejected unless a schema explicitly defines an extension map.
 #### Managed-template reconciliation
 
 A project created by the built-in initializer records an exact, bounded
-`kxm.template-provenance.v1` manifest. SHA-256 covers the UTF-8/LF file bytes;
+`kxmd.template-provenance.v1` manifest. SHA-256 covers the UTF-8/LF file bytes;
 comments and formatting therefore count as user edits. The separate authority
 hash excludes only names/descriptions/purpose prose and conservatively includes
 repository access, tools, network, secrets, executors, gates, assignment
@@ -86,7 +86,7 @@ first-class value:
 | Otherwise | `conflict` | Preserve and report |
 
 A new managed path or deletion requires review in this slice. Provenance-free
-projects remain valid when their resources are valid, but KXM MUST NOT infer a
+projects remain valid when their resources are valid, but KXMD MUST NOT infer a
 baseline or adopt their files automatically.
 
 Before repair changes any project file, it constructs and validates a bounded
@@ -102,7 +102,7 @@ truth from destination hashes rather than trusting the recorded phase. A target
 already present is complete, a matching preimage is pending, and any third
 value blocks without overwrite. Repair moves a verified preimage aside and uses
 a same-directory hard link as a conditional no-replace install; a path recreated
-by a non-KXM writer is preserved and blocks repair. A filesystem without local
+by a non-KXMD writer is preserved and blocks repair. A filesystem without local
 hard-link support fails safely. Create keeps its same-volume directory rename.
 A newer process must finish the pinned transaction before planning another
 template revision.
@@ -110,13 +110,13 @@ template revision.
 #### Legacy configuration is refused, not migrated
 
 This build carries **no** legacy conversion path. A tree that still holds
-`.kxm/config` JSON fails closed:
+`.kxmd/config` JSON fails closed:
 
-- `loadKxmProject` rejects it with `legacy_state_unsupported` per legacy file, and
+- `loadKxmdProject` rejects it with `legacy_state_unsupported` per legacy file, and
   no receipt, plan, or option unlocks it any more.
-- `kxm init` classifies the tree as `mode: "legacy"`, reports the discovered
+- `kxmd init` classifies the tree as `mode: "legacy"`, reports the discovered
   `legacyInputs`, and performs **no writes** — it never converts on the side.
-- `kxm migrate` is not a command; invoking it is an unknown-command error.
+- `kxmd migrate` is not a command; invoking it is an unknown-command error.
 
 The operator decision behind this is recorded in
 [`plans/implementation-plan.md`](../../plans/implementation-plan.md): single
@@ -201,12 +201,12 @@ Compare the new resolved bundle with the trusted revision. Flag increases in:
 Permission expansion requires an explicit reviewed trust action. Formatting or
 description-only changes do not.
 
-#### Structured projections and the `kxm trust` gate
+#### Structured projections and the `kxmd trust` gate
 
 The implemented workflow projects every resource into deterministic,
-field-addressed authority entries (`kxmAuthorityEntries`) covering the
+field-addressed authority entries (`kxmdAuthorityEntries`) covering the
 categories above, then diffs two complete bundles into a
-`kxm.permission-diff.v1` report. Every change is classified conservatively:
+`kxmd.permission-diff.v1` report. Every change is classified conservatively:
 
 - ordered lattices: repository access (`none` < `read` < `write`), network
   (`none` < `provider-only` < `restricted` < `host`), snapshot untracked
@@ -225,7 +225,7 @@ categories above, then diffs two complete bundles into a
   (name/description/purpose/instructions) surface as neutral and never
   require review.
 
-`kxm trust diff [--base <rev>]` prints the report; `kxm trust check`
+`kxmd trust diff [--base <rev>]` prints the report; `kxmd trust check`
 (--base defaults to `HEAD`) exits non-zero when any expansion exists, so an
 authority-bearing change cannot merge without a reviewed Git change. Base
 revisions are pinned to their tree SHA once, materialized from Git into a
@@ -285,10 +285,10 @@ the committed JSON Schemas.
 
 ## Gate registry foundation
 
-Projects with gate steps must declare `.kxm/gates.yaml`:
+Projects with gate steps must declare `.kxmd/gates.yaml`:
 
 ```yaml
-schema: kxm.gate-registry.v1
+schema: kxmd.gate-registry.v1
 gates:
   test:
     kind: command
@@ -305,14 +305,14 @@ argument must be a bare executable name or an absolute POSIX path; relative
 paths such as `./test.sh` and directory names `.` and `..` refuse. Optional
 `cwd` can only be `control`.
 `env`, `shell`, and undeclared fields refuse. Artifact paths use the shared
-portable relative-path grammar beneath `.kxm/assets`; `.` and traversal refuse.
+portable relative-path grammar beneath `.kxmd/assets`; `.` and traversal refuse.
 Artifact definitions have no timeout. `kind: reserved` registers an id without
 claiming executable support. Registries contain 1–64 named definitions.
 
 Workflow gate steps accept `expect: pass` (default) or `expect: fail`.
 Non-gate `expect` is invalid. Use `implementation-failure` and `repro-missing`
 for gate outcomes; their old underscore spellings are rejected. The former
-`registeredGates` caller option and `kxm.gates.v1` identity are also rejected.
+`registeredGates` caller option and `kxmd.gates.v1` identity are also rejected.
 A project without gate steps may omit the registry.
 
 These are configuration and compilation contracts. Gate execution, artifact

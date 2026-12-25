@@ -8,7 +8,7 @@ for contributors who use coding agents on this repository.
 
 The skill lives at `.agents/skills/repo-work-delivery/SKILL.md`. It is a
 repository-local skill: it is not part of the bundled suite in
-`plugins/kxm/skills/`, and it ships in neither the npm package nor the Claude
+`plugins/kxmd/skills/`, and it ships in neither the npm package nor the Claude
 plugin.
 
 ## What the skill requires
@@ -30,9 +30,9 @@ The skill requires the executor to:
 
 ## Workflow selection
 
-The skill first reads the repository's workflow guidance. For KXM, that
-includes the `kxm-workflow` skill (`.agents/skills/kxm-workflow/SKILL.md`, the
-generated mirror of `plugins/kxm/skills/kxm-workflow/`). It chooses the least
+The skill first reads the repository's workflow guidance. For KXMD, that
+includes the `kxmd-workflow` skill (`.agents/skills/kxmd-workflow/SKILL.md`, the
+generated mirror of `plugins/kxmd/skills/kxmd-workflow/`). It chooses the least
 complex safe workflow that guidance prescribes.
 
 ### One-shot work
@@ -102,5 +102,5 @@ A prompt produced with this skill includes:
 ## Related
 
 - [Agent skills](../guides/agent-skills.md): the bundled command-suite skills
-- [Governed skills](../guides/governed-skills.md): `kxm skills` candidates
+- [Governed skills](../guides/governed-skills.md): `kxmd skills` candidates
 - [Assignment runner](assignment-runner.md): how maintainers accept delegated work

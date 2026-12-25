@@ -1,7 +1,7 @@
 /**
- * Standalone driver for a KXM panel surface.
+ * Standalone driver for a KXMD panel surface.
  *
- * `kxm dash` already owns its hub and SSE loop, so the kit does not duplicate
+ * `kxmd dash` already owns its hub and SSE loop, so the kit does not duplicate
  * it. This is the small alternative for a local, file-backed surface — a config
  * or roster panel that repaints when an owner republishes and stops when the
  * operator leaves.
@@ -12,21 +12,21 @@
  */
 
 import { ProcessTerminal, TuiAltScreen, stripTerminalSequences, type Terminal } from "@earendil-works/pi-tui";
-import { KxmTuiPanelComponent } from "../tui/panelComponent.ts";
-import { initialKxmTuiPanelState } from "../tui/panel.ts";
-import { renderKxmTuiPanel } from "../tui/render.ts";
-import type { KxmTuiRegistry } from "../services/registry.ts";
-import { createDefaultKxmTuiTheme, createPlainKxmTuiTheme, type KxmTuiTheme } from "../tui/theme.ts";
+import { KxmdTuiPanelComponent } from "../tui/panelComponent.ts";
+import { initialKxmdTuiPanelState } from "../tui/panel.ts";
+import { renderKxmdTuiPanel } from "../tui/render.ts";
+import type { KxmdTuiRegistry } from "../services/registry.ts";
+import { createDefaultKxmdTuiTheme, createPlainKxmdTuiTheme, type KxmdTuiTheme } from "../tui/theme.ts";
 
-export interface RunKxmTuiPanelInput {
-  readonly registry: KxmTuiRegistry;
+export interface RunKxmdTuiPanelInput {
+  readonly registry: KxmdTuiRegistry;
   readonly title: string;
   readonly breadcrumb?: string;
   readonly helpLines?: readonly string[];
   readonly stdout: (text: string) => void;
   readonly terminal?: Terminal;
   readonly isTty?: boolean;
-  readonly theme?: KxmTuiTheme;
+  readonly theme?: KxmdTuiTheme;
   readonly abort?: AbortSignal;
   /** Repaint interval for surfaces whose owners can change outside this process. */
   readonly pollMs?: number;
@@ -34,18 +34,18 @@ export interface RunKxmTuiPanelInput {
 }
 
 /** Draw one frame without a terminal. Used by `--dry-run` and CI smoke. */
-export function renderKxmTuiPanelFrame(input: {
-  registry: KxmTuiRegistry;
+export function renderKxmdTuiPanelFrame(input: {
+  registry: KxmdTuiRegistry;
   title: string;
-  theme?: KxmTuiTheme;
+  theme?: KxmdTuiTheme;
   width?: number;
   nowMs?: number;
   footer?: string;
 }): string {
-  const theme = input.theme ?? createPlainKxmTuiTheme();
-  const lines = renderKxmTuiPanel(
+  const theme = input.theme ?? createPlainKxmdTuiTheme();
+  const lines = renderKxmdTuiPanel(
     input.registry.getSections(),
-    initialKxmTuiPanelState(input.registry.getSections()),
+    initialKxmdTuiPanelState(input.registry.getSections()),
     theme,
     { title: input.title, footer: input.footer ?? "non-interactive frame", nowMs: input.nowMs ?? Date.now() },
     input.width ?? 100,
@@ -54,11 +54,11 @@ export function renderKxmTuiPanelFrame(input: {
 }
 
 /** Run a panel until it quits, the caller aborts, or one frame is enough. */
-export async function runKxmTuiPanel(input: RunKxmTuiPanelInput): Promise<number> {
-  const theme = input.theme ?? createDefaultKxmTuiTheme();
+export async function runKxmdTuiPanel(input: RunKxmdTuiPanelInput): Promise<number> {
+  const theme = input.theme ?? createDefaultKxmdTuiTheme();
   const tty = input.isTty ?? Boolean(process.stdin.isTTY && process.stdout.isTTY);
   if (!tty) {
-    input.stdout(renderKxmTuiPanelFrame({
+    input.stdout(renderKxmdTuiPanelFrame({
       registry: input.registry,
       title: input.title,
       theme,
@@ -85,7 +85,7 @@ export async function runKxmTuiPanel(input: RunKxmTuiPanelInput): Promise<number
     tui.stop();
     finished();
   };
-  const panel = new KxmTuiPanelComponent({
+  const panel = new KxmdTuiPanelComponent({
     registry: input.registry,
     theme,
     title: input.title,

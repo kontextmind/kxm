@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import test from "node:test";
-import { parseWorkflowDefinitions } from "../../plugins/kxm/src/workflow.ts";
+import { parseWorkflowDefinitions } from "../../plugins/kxmd/src/workflow.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -24,7 +24,7 @@ test("self-contained roundtrip example executes successfully", async () => {
 test("provenance example and command-first guide share one runnable topology", () => {
   const raw = readFileSync("examples/provenance-workflow.json", "utf8");
   const [workflow] = parseWorkflowDefinitions(raw, {
-    KXM_WORKFLOW_SECRET: "example-provenance-secret-value",
+    KXMD_WORKFLOW_SECRET: "example-provenance-secret-value",
   });
   assert.equal(workflow!.id, "provenance-review");
   assert.equal(workflow!.project, "provenance-demo");
@@ -42,7 +42,7 @@ test("provenance example and command-first guide share one runnable topology", (
   assert.match(guide, /--name reviewer-claude --project provenance-demo/);
   assert.match(guide, /--name reviewer-grok --project provenance-demo/);
 
-  const launcher = readFileSync(join(process.cwd(), ".kxm", "assets", "run-provenance-workflow.ps1"), "utf8");
+  const launcher = readFileSync(join(process.cwd(), ".kxmd", "assets", "run-provenance-workflow.ps1"), "utf8");
   assert.match(launcher, /\$projectName = "provenance-demo"/);
   assert.match(launcher, /Name = "coordinator"/);
   assert.match(launcher, /Name = "reviewer-claude"/);

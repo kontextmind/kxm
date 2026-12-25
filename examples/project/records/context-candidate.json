@@ -1,5 +1,5 @@
 {
-  "schema": "kxm.context-candidate.v1",
+  "schema": "kxmd.context-candidate.v1",
   "id": "candidate_01JCANDIDATE0000000000",
   "projectId": "prj_01JPROJECT00000000000000000",
   "sourceRunId": "run_01JRUN00000000000000000000",
@@ -15,7 +15,7 @@
   "confidence": "probable",
   "status": "review-required",
   "activation": "review-required",
-  "targetPath": ".kxm/repo/skills/oauth-refresh/SKILL.md",
+  "targetPath": ".kxmd/repo/skills/oauth-refresh/SKILL.md",
   "proposedChange": {
     "id": "artifact_01JARTIFACT00000000000",
     "kind": "candidate-patch",

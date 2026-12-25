@@ -1,6 +1,6 @@
 ---
 title: "Decisions"
-description: "Decisions of medium significance or higher made by automated KXM work in this repository. One entry per decision: the options evaluated with their weights, and why the selected option won. Recorded the turn the decision is taken."
+description: "Decisions of medium significance or higher made by automated KXMD work in this repository. One entry per decision: the options evaluated with their weights, and why the selected option won. Recorded the turn the decision is taken."
 audience: "agents and maintainers"
 updated: "2026-12-10"
 ---
@@ -16,7 +16,7 @@ a choice.
 
 Entries run oldest first. Retention: this file keeps the last 50 entries. When one more would exceed
 the cap, the oldest entries rotate to
-`docs/contributing/decisions-archive.jsonl` as `kxm.decision-archive.v1`
+`docs/contributing/decisions-archive.jsonl` as `kxmd.decision-archive.v1`
 lines (date, title, area, options with weights, selected, why, evidence),
 oldest first. The archive is append-only cold storage; the md stays the
 working set.
@@ -24,7 +24,7 @@ working set.
 ## 2026-09-26 — P2 critic transport while the engine was schema-blocked (dispatch)
 
 - Context: installed 0.7.130 refused the P2 lane's new agent schemas, so
-  `kxm run`, drive, cancel, and receipt all answered 400. Both critics
+  `kxmd run`, drive, cancel, and receipt all answered 400. Both critics
   still had to review the unit, and loop-dispatch wanted engine attempts.
 - Options:
   - Wait until #343 ships, then run critics through the engine — weight
@@ -57,7 +57,7 @@ Evidence: Evidence: the P2 lane store (bae17379) held the settled attempts while
 - Selected: every tick. The operator's order named the tick cadence; the
   improvement loop's anchor was always the half hour. Stated in the report
   so it can be flipped back with one word.
-Evidence: Evidence: plans/kxm-roadmap/supervisor-prompt.md and the operator order of 2026-09-26.
+Evidence: Evidence: plans/kxmd-roadmap/supervisor-prompt.md and the operator order of 2026-09-26.
 
 ## 2026-09-27 — Authoring witness misses committed work (engine)
 
@@ -132,8 +132,8 @@ Evidence: Evidence: test/core/oneshot-producer.test.ts (real reviewer shapes), r
 
 ## 2026-09-27 — PR #345: rebase, close, or port (dispatch)
 
-- Context: #345 adds `kxm vision assert`, but its base predates the CLI
-  restructure that deleted `plugins/kxm/src/cli/vnext.ts`; GitHub reports
+- Context: #345 adds `kxmd vision assert`, but its base predates the CLI
+  restructure that deleted `plugins/kxmd/src/cli/vnext.ts`; GitHub reports
   DIRTY/CONFLICTING. The gate module `vision-gate.ts` already exists on
   main; only the command surface is missing.
 - Options:
@@ -157,12 +157,12 @@ Evidence: Evidence: merge-base 77beda4 predates the CLI restructure; merge-tree 
 - Context: `feat/update-npm-default-and-all` was based on 2026-09-24 main
   and still uncommitted. `origin/main` had moved about 66 commits and
   already contained the claude-bridge `apiKey` registration fix and the
-  `gh`/`curl` release downloader. `kxm land`'s rebase stage only resolves
-  union conflicts, which cannot merge the `planKxmPackageUpdate` signature
+  `gh`/`curl` release downloader. `kxmd land`'s rebase stage only resolves
+  union conflicts, which cannot merge the `planKxmdPackageUpdate` signature
   clash (`downloader` vs `localRoot`).
 - Options:
-  - Rebase the 2026-09-24 branch through `kxm land`'s rebase stage — weight
-    0.2. Its union-only resolver cannot handle the `planKxmPackageUpdate`
+  - Rebase the 2026-09-24 branch through `kxmd land`'s rebase stage — weight
+    0.2. Its union-only resolver cannot handle the `planKxmdPackageUpdate`
     signature clash.
   - Stash-apply onto a fresh lane, take upstream for claude-bridge, `dist`,
     and `package.json`, and merge the rest — weight 0.9. Keeps the reviewed
@@ -175,18 +175,18 @@ Evidence: Evidence: `git diff HEAD origin/main` on the stale branch showed upstr
 
 ## 2026-10-11 — OMP subscription status integration (extension)
 
-- Context: KXM's extension already owns a hook status line while OMP can
+- Context: KXMD's extension already owns a hook status line while OMP can
   render OAuth subscription quota through its native cached `usage`
-  segment. Adding quota to KXM's line would duplicate OMP data; changing
+  segment. Adding quota to KXMD's line would duplicate OMP data; changing
   the OMP layout during every plugin install would unexpectedly overwrite
   an operator's chosen status line.
 - Options:
-  - Run `omp usage` from the KXM extension — weight 0.1. Direct, but adds
+  - Run `omp usage` from the KXMD extension — weight 0.1. Direct, but adds
     process work to refreshes, duplicates OMP's cache and rendering, and
     expands the credential-bearing boundary.
   - Configure the native OMP segment on every install — weight 0.3.
     Discoverable, but silently mutates unrelated user configuration.
-  - Add explicit `kxm plugin install --omp --status-band` opt-in and use
+  - Add explicit `kxmd plugin install --omp --status-band` opt-in and use
     OMP's native `usage` segment — weight 0.9. No duplicate quota
     implementation; configuration mutation is deliberate and verifiable.
 - Selected: explicit opt-in. The installer snapshots the three global
@@ -194,10 +194,10 @@ Evidence: Evidence: `git diff HEAD origin/main` on the stale branch showed upstr
   values in the current working directory, restores prior values, and
   resets entries that were previously absent or `null`.
 - Solid recommendation: keep subscription quota in OMP's native `usage`
-  segment and KXM workflow state in the separate hook status line.
+  segment and KXMD workflow state in the separate hook status line.
 - Interim recommendation: use the opt-in installer until OMP exposes a
   first-class transactional status-preset API.
-Evidence: `plugins/kxm/src/cli/plugins.ts`, `plugins/kxm/src/session-work.ts`, and `test/core/cli.test.ts`.
+Evidence: `plugins/kxmd/src/cli/plugins.ts`, `plugins/kxmd/src/session-work.ts`, and `test/core/cli.test.ts`.
 
 ## 2026-10-11 — Bring the witnessed MG1 Python foundation onto main (migration)
 
@@ -209,7 +209,7 @@ Evidence: `plugins/kxm/src/cli/plugins.ts`, `plugins/kxm/src/session-work.ts`, a
   - Keep MG1 off-repo and start the roadmap's role-authority work — weight 0.2.
     Avoids a CI change, but preserves the tracker/source contradiction and risks
     losing the only implementation matching the deployed witness.
-  - Import MG1 at `python/kxm-control`, keep Node as the current product owner,
+  - Import MG1 at `python/kxmd-control`, keep Node as the current product owner,
     and add a required Python/PostgreSQL contract lane — weight 0.9. Makes the
     accepted foundation reproducible without claiming a Python cutover.
   - Replace the Node CLI and Runtime with the Python package now — weight 0.1.
@@ -228,13 +228,13 @@ Evidence: `plugins/kxm/src/cli/plugins.ts`, `plugins/kxm/src/session-work.ts`, a
   Python source; retain the off-repo tracker wording rather than claiming an
   unverified gate.
 Evidence: `plans/implementation-plan.md`, `plans/plan-python-migration.md`,
-`python/kxm-control/tests/test_mg1.py`, and `.github/workflows/ci.yml`.
+`python/kxmd-control/tests/test_mg1.py`, and `.github/workflows/ci.yml`.
 
-## 2026-10-21 — How `kxm init` admits the vision route (routing)
+## 2026-10-21 — How `kxmd init` admits the vision route (routing)
 
-- Context: Eddie approved moving `kxm vision assert` to
-  `openrouter/z-ai/glm-5.3-flash` and asked `kxm init` to admit that route
-  when the change stays small. The gate checks `.kxm/routes.yaml` only.
+- Context: Eddie approved moving `kxmd vision assert` to
+  `openrouter/z-ai/glm-5.3-flash` and asked `kxmd init` to admit that route
+  when the change stays small. The gate checks `.kxmd/routes.yaml` only.
   Workforce lint treats an admitted selector with no model file as a warning
   (`admitted_unrouted`), and a model file that no roster names as an error
   (`route_unused`).
@@ -250,15 +250,15 @@ Evidence: `plans/implementation-plan.md`, `plans/plan-python-migration.md`,
 - Solid recommendation: when a vision role exists, give the route its own
   read-only model file and roster so the warning goes away without sharing
   the writer.
-- Interim recommendation: the admitted selector is enough for `kxm vision assert`.
-Evidence: `plugins/kxm/src/template.ts`, `plugins/kxm/src/workforce-names.mjs`, and `test/core/vision-gate.test.ts`.
+- Interim recommendation: the admitted selector is enough for `kxmd vision assert`.
+Evidence: `plugins/kxmd/src/template.ts`, `plugins/kxmd/src/workforce-names.mjs`, and `test/core/vision-gate.test.ts`.
 
 ## 2026-12-10 — Writer admission needs a live tool-call canary (routing)
 
 - Context: a route can be admitted because a catalog row lists `tools` in
   `supported_parameters`. Models that print a tool call as text still pass
   that lookup and fail only after a full authoring attempt. The operator
-  asked for `kxm routes check <selector>` and for admission step 8 to
+  asked for `kxmd routes check <selector>` and for admission step 8 to
   include it. The command had to choose which id a selector is, and
   whether every roster entry, including read-only critics, must pass a
   write.
@@ -274,16 +274,16 @@ Evidence: `plugins/kxm/src/template.ts`, `plugins/kxm/src/workforce-names.mjs`, 
     decision — weight 0.9. It uses the same authoring witness as a live
     attempt, ignores the model's own `passed` text, and does not spawn an
     unaudited edit profile.
-- Selected: the canary gates writer admission. `kxm routes check` resolves
+- Selected: the canary gates writer admission. `kxmd routes check` resolves
   a route id, alias, or model selector, spawns the oneshot edit profile in
   a scratch git checkout, and passes only on a witnessed nonce match.
   Claude, Codex, agy, and Kimi fail closed with `writer_profile_unaudited`
-  and are not writers. The command does not edit `.kxm/routes.yaml` and
+  and are not writers. The command does not edit `.kxmd/routes.yaml` and
   does not run on dispatch.
 - Solid recommendation: keep the canary as a reviewed admission step for
   any route whose job is to edit, and keep the witness plus the nonce as
   the only pass signal.
-- Interim recommendation: run `kxm routes check <selector>` by hand before
+- Interim recommendation: run `kxmd routes check <selector>` by hand before
   admitting a writer. Do not auto-run it on dispatch until that cost is a
   separate decision.
-Evidence: `plugins/kxm/src/route-canary.ts`, `docs/reference/harness-routing.md`, and `test/core/route-canary.test.ts`.
+Evidence: `plugins/kxmd/src/route-canary.ts`, `docs/reference/harness-routing.md`, and `test/core/route-canary.test.ts`.

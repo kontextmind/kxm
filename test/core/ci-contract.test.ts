@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parse } from "yaml";
-import { kxmReleaseAssetName } from "../../plugins/kxm/src/kxm-update.ts";
+import { kxmdReleaseAssetName } from "../../plugins/kxmd/src/kxmd-update.ts";
 // @ts-expect-error Workflow scripts ship without a declaration file.
 import { classifyPaths, isDocsPath, isPlatformPath, unboundedClassification } from "../../scripts/ci-classify.mjs";
 // @ts-expect-error Workflow scripts ship without a declaration file.
@@ -16,7 +16,7 @@ const nightlyText = readFileSync(".github/workflows/nightly.yml", "utf8");
 const template = readFileSync(".github/pull_request_template.md", "utf8");
 const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { scripts?: Record<string, string> };
 const ARC_RUNNER = "kontextmind-doks";
-const SMOKE_IF = "${{ vars.KXM_SMOKE_RUNNER == 'kontextmind-doks' }}";
+const SMOKE_IF = "${{ vars.KXMD_SMOKE_RUNNER == 'kontextmind-doks' }}";
 // Pull requests only. Push and workflow_dispatch keep the scale set.
 const PR_HOSTED_RUNS_ON =
   "${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'kontextmind-doks' }}";
@@ -67,13 +67,13 @@ function assertSmokeEqualityGate(doc: WorkflowDoc): void {
   assert.equal(doc.jobs?.smoke?.if, SMOKE_IF);
 }
 
-test("npm pack asset name in release.yml is kxmReleaseAssetName", () => {
-  assert.match(releaseText, /KXM_ASSET=kxm-\$\{version\}\.tgz/);
+test("npm pack asset name in release.yml is kxmdReleaseAssetName", () => {
+  assert.match(releaseText, /KXMD_ASSET=kxmd-\$\{version\}\.tgz/);
   const version = "0.5.2";
-  const fromTemplate = `kxm-${version}.tgz`;
-  assert.equal(fromTemplate, kxmReleaseAssetName(version));
-  assert.match(releaseText, /kontextmind-kxm-\$\{VERSION\}\.tgz/);
-  assert.match(releaseText, /mv "\$RUNNER_TEMP\/kontextmind-kxm-\$\{VERSION\}\.tgz" "\$RUNNER_TEMP\/\$\{KXM_ASSET\}"/);
+  const fromTemplate = `kxmd-${version}.tgz`;
+  assert.equal(fromTemplate, kxmdReleaseAssetName(version));
+  assert.match(releaseText, /kontextmind-kxmd-\$\{VERSION\}\.tgz/);
+  assert.match(releaseText, /mv "\$RUNNER_TEMP\/kontextmind-kxmd-\$\{VERSION\}\.tgz" "\$RUNNER_TEMP\/\$\{KXMD_ASSET\}"/);
   assert.doesNotMatch(releaseText, /--clobber/);
 });
 
@@ -94,9 +94,9 @@ test("release workflow is tag- and dispatch-triggered, fail-closed, and npm publ
   assert.equal(doc.jobs?.["publish-npm"]?.["runs-on"], ARC_RUNNER);
   assert.match(releaseText, /draft: false/);
   assert.match(releaseText, /npm-publish/);
-  assert.match(releaseText, /scripts\/kxm-publish-npm\.mjs/);
-  assert.match(releaseText, /KXM_RELEASE_TAG/);
-  assert.match(releaseText, /path: \.kxm-release-tools/);
+  assert.match(releaseText, /scripts\/kxmd-publish-npm\.mjs/);
+  assert.match(releaseText, /KXMD_RELEASE_TAG/);
+  assert.match(releaseText, /path: \.kxmd-release-tools/);
   assert.match(releaseText, /registry\.npmjs\.org/);
 });
 
@@ -228,10 +228,10 @@ test("CI lanes keep one aggregate required check and the main validate matrix", 
   assert.equal(pythonSteps.some((step) => step.name === "Use Python 3.13"), true);
   assert.equal(pythonSteps.some((step) => step.name === "Install uv"), true);
   assert.match(pythonRuns, /bash scripts\/ci-postgres-17\.sh/);
-  assert.match(pythonRuns, /uv run --project python --frozen python -m unittest discover -s python\/kxm-control\/tests/);
+  assert.match(pythonRuns, /uv run --project python --frozen python -m unittest discover -s python\/kxmd-control\/tests/);
   const pythonContracts = pythonSteps.find((step) => step.name === "Run Python control-plane contracts");
-  assert.equal(pythonContracts?.env?.KXM_MG1_ADMIN_DSN, "host=127.0.0.1 port=5432 dbname=postgres user=postgres password=postgres");
-  assert.equal(pythonContracts?.env?.KXM_MG1_TEST_DSN, "host=127.0.0.1 port=5432 dbname=kxm_mg1_test user=postgres password=postgres");
+  assert.equal(pythonContracts?.env?.KXMD_MG1_ADMIN_DSN, "host=127.0.0.1 port=5432 dbname=postgres user=postgres password=postgres");
+  assert.equal(pythonContracts?.env?.KXMD_MG1_TEST_DSN, "host=127.0.0.1 port=5432 dbname=kxmd_mg1_test user=postgres password=postgres");
   const postgresScript = readFileSync("scripts/ci-postgres-17.sh", "utf8");
   assert.match(postgresScript, /version=17\.11\.0/);
   assert.match(postgresScript, /sha256=b7a1ba6bae6499d8296e3e81b0171eecfd1766ca9aaa0057e41ad3e844e5e2e0/);
@@ -291,9 +291,9 @@ test("coverage excludes stay file-scoped and never hide the antigravity or claud
   const coverageComplete = pkg.scripts?.["test:coverage:complete"] ?? "";
   // Spawned entrypoints: covered by process/install tests, not line-counted here.
   for (const script of [coverageCore, coverageComplete]) {
-    assert.match(script, /--test-coverage-exclude=plugins\/kxm\/src\/server\.ts/);
-    assert.match(script, /--test-coverage-exclude=plugins\/kxm\/src\/mcp-server\.ts/);
-    assert.match(script, /--test-coverage-exclude=plugins\/kxm\/src\/runtime-supervisor\.ts/);
+    assert.match(script, /--test-coverage-exclude=plugins\/kxmd\/src\/server\.ts/);
+    assert.match(script, /--test-coverage-exclude=plugins\/kxmd\/src\/mcp-server\.ts/);
+    assert.match(script, /--test-coverage-exclude=plugins\/kxmd\/src\/runtime-supervisor\.ts/);
     assert.doesNotMatch(script, /providers\/antigravity\/\*\*/);
     assert.doesNotMatch(script, /providers\/claude-bridge\/\*\*/);
   }
@@ -352,7 +352,7 @@ test("Linux workflow selectors keep the ARC scale set except approved pull-reque
   assert.throws(() => assertArcScaleSetSelectors([mutatedCi, release, smoke, nightly]));
   const mutatedSmoke = structuredClone(smoke);
   assert.ok(mutatedSmoke.jobs?.smoke);
-  mutatedSmoke.jobs.smoke.if = "${{ vars.KXM_SMOKE_RUNNER != '' }}";
+  mutatedSmoke.jobs.smoke.if = "${{ vars.KXMD_SMOKE_RUNNER != '' }}";
   assert.throws(() => assertSmokeEqualityGate(mutatedSmoke));
 });
 
@@ -366,30 +366,30 @@ test("pull request classification skips docs and plans, and flags platform paths
   assert.equal(isDocsPath("README.md"), true);
   assert.equal(isDocsPath("plans/implementation-plan.md"), true);
   assert.equal(isDocsPath("docs/contributing/ci-and-release.md"), true);
-  assert.equal(isDocsPath("plans/kxm-roadmap/update-dashboard.mjs"), false);
+  assert.equal(isDocsPath("plans/kxmd-roadmap/update-dashboard.mjs"), false);
   assert.equal(classifyPaths(["README.md", "plans/implementation-plan.md"], "pull_request").code, false);
-  assert.equal(classifyPaths(["plugins/kxm/src/store.ts"], "pull_request").code, true);
-  assert.equal(classifyPaths(["plugins/kxm/src/store.ts"], "pull_request").platform, false);
-  assert.equal(classifyPaths(["plugins/kxm/src/store.ts"], "pull_request").runValidate, false);
-  assert.equal(classifyPaths(["plugins/kxm/src/store.ts"], "push").runValidate, true);
+  assert.equal(classifyPaths(["plugins/kxmd/src/store.ts"], "pull_request").code, true);
+  assert.equal(classifyPaths(["plugins/kxmd/src/store.ts"], "pull_request").platform, false);
+  assert.equal(classifyPaths(["plugins/kxmd/src/store.ts"], "pull_request").runValidate, false);
+  assert.equal(classifyPaths(["plugins/kxmd/src/store.ts"], "push").runValidate, true);
   assert.equal(classifyPaths(["README.md"], "push").runValidate, false);
   for (const file of [
     "package.json",
     "package-lock.json",
     "packages/core/tui/package.json",
     ".github/workflows/ci.yml",
-    "scripts/kxm-worker.mjs",
-    "plugins/kxm/src/oneshot-process.ts",
-    "plugins/kxm/src/runtime-paths.ts",
-    "plugins/kxm/src/runtime-supervisor.ts",
-    "plugins/kxm/src/repo-root.ts",
+    "scripts/kxmd-worker.mjs",
+    "plugins/kxmd/src/oneshot-process.ts",
+    "plugins/kxmd/src/runtime-paths.ts",
+    "plugins/kxmd/src/runtime-supervisor.ts",
+    "plugins/kxmd/src/repo-root.ts",
     "test/core/worker.test.ts",
     "test/core/studio-layout.test.ts",
     "test/helpers/mcp-spawn.ts",
   ]) {
     assert.equal(isPlatformPath(file), true, file);
   }
-  assert.equal(isPlatformPath("plugins/kxm/src/store.ts"), false);
+  assert.equal(isPlatformPath("plugins/kxmd/src/store.ts"), false);
   assert.deepEqual(unboundedClassification(), { code: true, platform: false, runValidate: true });
   assert.match(ciText, /node scripts\/ci-classify\.mjs/);
   const changes = JSON.stringify((parse(ciText) as { jobs?: CiJobs }).jobs?.changes?.steps ?? []);
@@ -480,7 +480,7 @@ test("playwright e2e stays on Obscura outside node --test and outside ci.yml", (
   const steps = JSON.stringify(doc.jobs?.obscura?.steps ?? []);
   assert.match(steps, /npm ci/);
   assert.match(steps, /npm run e2e/);
-  assert.match(steps, /\.kxm\/bin/);
+  assert.match(steps, /\.kxmd\/bin/);
   assert.match(e2eText, /obscura-v0\.2\.3/);
   assert.doesNotMatch(e2eText, /playwright install/);
   assert.doesNotMatch(ciText, /npm run e2e/);
@@ -499,7 +499,7 @@ test("smoke workflow is manual, equality-gated, keeps model inputs", () => {
   assert.equal(doc.jobs?.smoke?.["timeout-minutes"], 20);
   const stepText = JSON.stringify(doc.jobs?.smoke?.steps ?? []);
   assert.match(stepText, /node scripts\/smoke-multi-pi\.mjs/);
-  assert.match(smokeText, /KXM_SMOKE: "1"/);
-  assert.match(smokeText, /inputs\.models \|\| vars\.KXM_SMOKE_MODELS/);
+  assert.match(smokeText, /KXMD_SMOKE: "1"/);
+  assert.match(smokeText, /inputs\.models \|\| vars\.KXMD_SMOKE_MODELS/);
   assert.doesNotMatch(smokeText, /secrets\./);
 });

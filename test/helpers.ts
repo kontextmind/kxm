@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
-import { HubClient } from "../plugins/kxm/src/client.ts";
-import { createMeshHub, type MeshHub, type MeshHubOptions } from "../plugins/kxm/src/hub.ts";
+import { HubClient } from "../plugins/kxmd/src/client.ts";
+import { createMeshHub, type MeshHub, type MeshHubOptions } from "../plugins/kxmd/src/hub.ts";
 
 export interface TestMesh {
   hub: MeshHub;
@@ -119,9 +119,9 @@ export function symlinkOrSkip(t: TestContext, target: string, path: string, type
   }
 }
 
-/** Concatenate every log under <workdir>/.kxm/logs for failure messages. */
+/** Concatenate every log under <workdir>/.kxmd/logs for failure messages. */
 export function workerLogs(workdir: string): string {
-  const dir = join(workdir, ".kxm", "logs");
+  const dir = join(workdir, ".kxmd", "logs");
   if (!existsSync(dir)) return "(no logs)";
   return readdirSync(dir)
     .map((name) => `--- ${name} ---\n${readFileSync(join(dir, name), "utf8")}`)

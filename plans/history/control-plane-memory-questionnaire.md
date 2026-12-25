@@ -1,11 +1,11 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "ARCH-CONTROL-PLANE-QUESTIONNAIRE"
 type: "architecture"
 title: "Control plane, 5-layer memory, and self-improving architecture questionnaire"
-project: "kxm"
+project: "kxmd"
 status: "archived"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-08"
 updated: "2026-09-11"
 authority: "evidence"
@@ -22,12 +22,12 @@ details:
   superseded_by: "../implementation-plan.md"
 ---
 
-# KXM Control Plane, 5-Layer Memory & Self-Improving Architecture: Review & Questionnaire
+# KXMD Control Plane, 5-Layer Memory & Self-Improving Architecture: Review & Questionnaire
 
 **Document Version:** 1.0.0  
 **Status:** Closed design record (2026-09-10); archived to `plans/history/` (2026-09-11)
 
-**Scope:** TUI (`kxm dash`), Web Studio (Phase 10), Temporal Workflow Engine, 5-Layer Memory, Context Arbiter, Formal Packets, Structured Handoffs, Side-Effect Idempotency, Descriptive Branches, Documentation Templates, and Self-Improving Cycles.
+**Scope:** TUI (`kxmd dash`), Web Studio (Phase 10), Temporal Workflow Engine, 5-Layer Memory, Context Arbiter, Formal Packets, Structured Handoffs, Side-Effect Idempotency, Descriptive Branches, Documentation Templates, and Self-Improving Cycles.
 
 > This questionnaire is no longer an active plan. Its decisions and landed slices
 > are recorded in [`implementation-plan.md`](../implementation-plan.md), which is
@@ -38,42 +38,42 @@ details:
 
 ## 1. Executive Summary of Landed Implementations
 
-During this design and implementation cycle, the following core architecture slices were developed and verified green across 1,008 tests in the KXM tree:
+During this design and implementation cycle, the following core architecture slices were developed and verified green across 1,008 tests in the KXMD tree:
 
 1. **Slice A: 5-Layer Memory Architecture & Context Arbiter Bridge:**
-   - Updated `plugins/kxm/src/context.ts` to support the `_shared` defaults scope alongside project identifiers without tripping `context_isolation_violation`.
-   - Updated `plugins/kxm/src/arbiter.ts` to rank project-specific items ahead of `_shared` items when ranking is otherwise equal, preserving project sovereignty.
-   - Connected Git-authored memory in `.kxm/memory/` into `hub.ts:projectContextPool()` via `memoryRecordToContextItem()`.
+   - Updated `plugins/kxmd/src/context.ts` to support the `_shared` defaults scope alongside project identifiers without tripping `context_isolation_violation`.
+   - Updated `plugins/kxmd/src/arbiter.ts` to rank project-specific items ahead of `_shared` items when ranking is otherwise equal, preserving project sovereignty.
+   - Connected Git-authored memory in `.kxmd/memory/` into `hub.ts:projectContextPool()` via `memoryRecordToContextItem()`.
    - Verified in `test/core/arbiter.test.ts`.
 
 2. **Slice B: Formal Context Packets & Structured Handoffs:**
-   - Created JSON schemas `schemas/context-packet.schema.json` (`kxm.context-packet.v2`) and `schemas/handoff-manifest.schema.json` (`kxm.handoff-manifest.v1`).
-   - Implemented packet assembly, token budgeting, and clean markdown prompt formatting in `plugins/kxm/src/context-packet.ts`.
+   - Created JSON schemas `schemas/context-packet.schema.json` (`kxmd.context-packet.v2`) and `schemas/handoff-manifest.schema.json` (`kxmd.handoff-manifest.v1`).
+   - Implemented packet assembly, token budgeting, and clean markdown prompt formatting in `plugins/kxmd/src/context-packet.ts`.
    - Bound context packet generation and antecedent handoff injection directly into `vnext-engine.ts:birthMember`.
    - Verified in `test/core/context-packet.test.ts`.
 
 3. **Slice C: External Side-Effect Idempotency & Descriptive Branch Naming:**
-   - Implemented `plugins/kxm/src/external-effects.ts` featuring Check-And-Set (CAS) leasing (`claimEffect`), commit/abort lifecycle, and SQLite `external_effects` receipts store using Node 22 native `DatabaseSync` (`node:sqlite`).
-   - Implemented human-readable descriptive branch naming in `deterministicRunBranch` supporting slugified workflow IDs, issue keys, and descriptions (e.g. `kxm/run-01928abc-fix-issue-127-memory-arbiter` and `kxm/fix-issue-127-memory-arbiter-run-01928abc`).
+   - Implemented `plugins/kxmd/src/external-effects.ts` featuring Check-And-Set (CAS) leasing (`claimEffect`), commit/abort lifecycle, and SQLite `external_effects` receipts store using Node 22 native `DatabaseSync` (`node:sqlite`).
+   - Implemented human-readable descriptive branch naming in `deterministicRunBranch` supporting slugified workflow IDs, issue keys, and descriptions (e.g. `kxmd/run-01928abc-fix-issue-127-memory-arbiter` and `kxmd/fix-issue-127-memory-arbiter-run-01928abc`).
    - Verified in `test/core/external-effects.test.ts`.
 
-4. **Access Control Plane & Interactive TUI (`kxm dash`):**
-   - Extended `plugins/kxm/src/tui.ts` with interactive Blessed control actions (`a` approve, `r` reject, `d` degrade, `s` signal, `c` cancel) dispatching authenticated callbacks to hub endpoints `/v1/runs/:id/signal` and `/cancel`.
+4. **Access Control Plane & Interactive TUI (`kxmd dash`):**
+   - Extended `plugins/kxmd/src/tui.ts` with interactive Blessed control actions (`a` approve, `r` reject, `d` degrade, `s` signal, `c` cancel) dispatching authenticated callbacks to hub endpoints `/v1/runs/:id/signal` and `/cancel`.
    - Verified in `test/core/tui.test.ts`.
 
 5. **Web Studio Layout Engine (Decision D14):**
-   - Implemented `plugins/kxm/src/studio-layout.ts` generating form/stepper stages, ELK/React Flow layered DAG coordinates, and Temporal activity Gantt swimlanes without manual YAML coordinates. Exposed via `kxm studio layout <workflowPath>`.
+   - Implemented `plugins/kxmd/src/studio-layout.ts` generating form/stepper stages, ELK/React Flow layered DAG coordinates, and Temporal activity Gantt swimlanes without manual YAML coordinates. Exposed via `kxmd studio layout <workflowPath>`.
    - Verified in `test/core/studio-layout.test.ts`.
 
 6. **Developer Workflow Tooling & Tracker Synchronization:**
-   - Implemented `plugins/kxm/src/config.ts` (`kxm.config.v1` loader/writer), `plugins/kxm/src/autocomplete.ts` (bash/zsh/fish completions), `plugins/kxm/src/suggest.ts` (keyword & skill workflow matching), and `plugins/kxm/src/task-manager.ts` (`kxm goal` / `kxm task` syncing with GitHub and Jira).
+   - Implemented `plugins/kxmd/src/config.ts` (`kxmd.config.v1` loader/writer), `plugins/kxmd/src/autocomplete.ts` (bash/zsh/fish completions), `plugins/kxmd/src/suggest.ts` (keyword & skill workflow matching), and `plugins/kxmd/src/task-manager.ts` (`kxmd goal` / `kxmd task` syncing with GitHub and Jira).
    - Verified in `test/core/cli-experience.test.ts`.
 
 7. **Closed-Loop Self-Improvement & Telemetry Clustering:**
-   - Clustered 152 historical attempts from `.kxm/logs/telemetry.jsonl` ($26.58 spend, 24.11M tokens), proving that native Grok 4.6 low-thinking ($0.17/attempt, 84% pass rate) outperforms medium-thinking ($0.60/attempt, 86.7% pass rate) with 72% cost savings and 4.5x speedup; Pi wrapper suffered 100% rework.
-   - Implemented `plugins/kxm/src/improve.ts` clustering by `(workflowId, stepId, role, intent)` for automated gate promotion and dynamic effort stepping.
+   - Clustered 152 historical attempts from `.kxmd/logs/telemetry.jsonl` ($26.58 spend, 24.11M tokens), proving that native Grok 4.6 low-thinking ($0.17/attempt, 84% pass rate) outperforms medium-thinking ($0.60/attempt, 86.7% pass rate) with 72% cost savings and 4.5x speedup; Pi wrapper suffered 100% rework.
+   - Implemented `plugins/kxmd/src/improve.ts` clustering by `(workflowId, stepId, role, intent)` for automated gate promotion and dynamic effort stepping.
 
-8. **KXM Documentation Templates Suite (`docs/templates/`):**
+8. **KXMD Documentation Templates Suite (`docs/templates/`):**
    - Added 12 standardized Markdown templates with YAML frontmatter and Mermaid diagrams, mapped 1:1 to the 7 Areas and 22 Workflows in `docs/workflow-guide.md`.
    - Enforced mandatory reproduction tests before fixes (`bug-fix.md`), arc42 architecture design (`architecture.md`), MADR decision records (`adr.md`), and dual-critic reports (`review.md`).
 
@@ -101,8 +101,8 @@ Following the `AGENTS.md` orchestration policy, all designs were evaluated indep
 |---|---|---|---|
 | **CAS Lease Expiry** | 5-minute hard timeout | Heartbeat-based lease extension | Hard 5-minute timeout with worker heartbeat refresh every 30s. |
 | **Degrade (`d`) Behavior** | Pause run indefinitely | Spawn worktree and hand off to dev | Detach worker, print worktree path, keep run in `degraded_manual` state until human signals completion. |
-| **Studio Layout Engine** | Precompute layout on hub server | Client-side ELK execution in browser | Hub CLI (`kxm studio layout`) computes layout JSON; web UI renders via React Flow canvas. |
-| **Learned Promotion** | Strict human Git PR only | Allow 2-critic auto-promotion | Engine synthesizes candidates under `.kxm/memory/candidates/`; promotion strictly requires operator commit. |
+| **Studio Layout Engine** | Precompute layout on hub server | Client-side ELK execution in browser | Hub CLI (`kxmd studio layout`) computes layout JSON; web UI renders via React Flow canvas. |
+| **Learned Promotion** | Strict human Git PR only | Allow 2-critic auto-promotion | Engine synthesizes candidates under `.kxmd/memory/candidates/`; promotion strictly requires operator commit. |
 | **Route Circuit Breaking** | Manual operator triage | Hard trip after 3 consecutive fails | Automated trip to `quarantined` state after 3 fails; actionable unquarantine command provided. |
 
 ---
@@ -113,11 +113,11 @@ Following the `AGENTS.md` orchestration policy, all designs were evaluated indep
 
 #### Question 1: Degrade-to-Human (`d`) Invariants & Worktree Isolation
 
-- **Context:** When an operator presses `d` in `kxm dash` during a struggling run, what workspace state is created?
+- **Context:** When an operator presses `d` in `kxmd dash` during a struggling run, what workspace state is created?
 
 - **Option A (In-Place Pause):** Halt worker in active directory. (Pros: No extra disk space. Cons: Dirty index collision, blocks concurrent runs).
 
-- **Option B (Isolated Worktree Spawn - Recommended):** Run `git worktree add -b kxm/run-<id>-<desc> .kxm/worktrees/run-<id>-<desc>`, copy path to clipboard, print CLI jump command. (Pros: Pristine commit snapshot, zero collision, enables concurrency. Cons: Disk space).
+- **Option B (Isolated Worktree Spawn - Recommended):** Run `git worktree add -b kxmd/run-<id>-<desc> .kxmd/worktrees/run-<id>-<desc>`, copy path to clipboard, print CLI jump command. (Pros: Pristine commit snapshot, zero collision, enables concurrency. Cons: Disk space).
 
 - **Option C (Interactive Modal):** Prompt operator to choose A or B each time. (Pros: Discretionary. Cons: Operational friction).
 
@@ -125,13 +125,13 @@ Following the `AGENTS.md` orchestration policy, all designs were evaluated indep
 
 #### Question 2: Interactive SessionToken Persistence
 
-- **Context:** How should interactive `SessionTokens` minted for `kxm dash` be managed across terminal multiplexers (tmux/zellij) or SSH disconnects?
+- **Context:** How should interactive `SessionTokens` minted for `kxmd dash` be managed across terminal multiplexers (tmux/zellij) or SSH disconnects?
 
 - **Option A (Strictly Ephemeral):** Token held in memory only; invalid on TUI exit. (Pros: Maximum security. Cons: Disconnect forces full re-authentication).
 
-- **Option B (Persisted with 24-Hour Expiration - Recommended):** Token encrypted in `~/.config/kxm/session.token` with 24-hour TTL. (Pros: Seamless reconnection across multiplexers and terminal restarts. Cons: Token on disk).
+- **Option B (Persisted with 24-Hour Expiration - Recommended):** Token encrypted in `~/.config/kxmd/session.token` with 24-hour TTL. (Pros: Seamless reconnection across multiplexers and terminal restarts. Cons: Token on disk).
 
-- **Option C (Project-Scoped Token):** Saved to `.kxm/state/session.token` with git-ignore check. (Pros: Project isolation. Cons: Risk of accidental git add).
+- **Option C (Project-Scoped Token):** Saved to `.kxmd/state/session.token` with git-ignore check. (Pros: Project isolation. Cons: Risk of accidental git add).
 
 - **Recommendation:** Option B.
 
@@ -161,13 +161,13 @@ Following the `AGENTS.md` orchestration policy, all designs were evaluated indep
 
 #### Question 5: Memory Revision Invalidation Policy
 
-- **Context:** If a developer edits `.kxm/memory/architecture.md` while a multi-step workflow run is active, how does the engine react?
+- **Context:** If a developer edits `.kxmd/memory/architecture.md` while a multi-step workflow run is active, how does the engine react?
 
 - **Option A (Pinned Run Invariant - Recommended):** Running steps continue with their pinned `ctxrev_<sha256>`. Next fresh run picks up new revision. (Pros: Deterministic execution; prevents mid-flight contract changes).
 
 - **Option B (Mid-Flight Re-arbitration):** Active run detects file change, pauses, and re-arbitrates context for the next step. (Pros: Immediately uses latest knowledge. Cons: Can break assumptions made by earlier steps in the same run).
 
-- **Option C (Warning on Mismatch):** Continue with pinned revision but emit a warning in `kxm dash`. (Pros: Visibility without disruption).
+- **Option C (Warning on Mismatch):** Continue with pinned revision but emit a warning in `kxmd dash`. (Pros: Visibility without disruption).
 
 - **Recommendation:** Option A (with Option C visibility in dashboard).
 
@@ -177,7 +177,7 @@ Following the `AGENTS.md` orchestration policy, all designs were evaluated indep
 
 - **Option A (5-Minute Timeout with 30s Heartbeats - Recommended):** 300-second hard lease timeout; worker refreshes heartbeat every 30s. Stale lease auto-reclaims. (Pros: Recovers cleanly from unhandled crashes. Cons: Requires background heartbeat).
 
-- **Option B (Indefinite Hold until Manual Release):** Stuck until human operator calls `kxm effects release <key>`. (Pros: Zero risk of duplicate execution. Cons: Halts automated workflows).
+- **Option B (Indefinite Hold until Manual Release):** Stuck until human operator calls `kxmd effects release <key>`. (Pros: Zero risk of duplicate execution. Cons: Halts automated workflows).
 
 - **Option C (Process Death Watchdog):** Hub tracks worker PID and immediately releases lease upon process exit. (Pros: Instant recovery. Cons: Fails if worker was remote or containerized).
 
@@ -185,25 +185,25 @@ Following the `AGENTS.md` orchestration policy, all designs were evaluated indep
 
 #### Question 7: Deterministic Branch Retention Policy
 
-- **Context:** What happens to `kxm/run-<id>-<description>` branches after successful PR merge and acceptance?
+- **Context:** What happens to `kxmd/run-<id>-<description>` branches after successful PR merge and acceptance?
 
 - **Option A (Auto-Delete Merged Branches - Recommended):** Hub deletes local and remote run branches upon receiving `pr_merged` signal. (Pros: Prevents git ref clutter. Cons: Loses branch ref unless commit is tagged).
 
 - **Option B (Retain All Indefinitely):** Keep all run branches forever. (Pros: Forensic replay. Cons: Massive repo bloat over hundreds of runs).
 
-- **Option C (Archive as Git Tags):** Delete branch but create lightweight tag `refs/tags/kxm-runs/<id>`. (Pros: Clean branch list while preserving commit pointers).
+- **Option C (Archive as Git Tags):** Delete branch but create lightweight tag `refs/tags/kxmd-runs/<id>`. (Pros: Clean branch list while preserving commit pointers).
 
 - **Recommendation:** Option A.
 
 #### Question 8: Web Studio Hosting Topology
 
-- **Context:** Where does Web Studio (`@kontextmind/kxm-studio`) run?
+- **Context:** Where does Web Studio (`@kontextmind/kxmd-studio`) run?
 
-- **Option A (Embedded in Local Hub Daemon - Recommended):** `kxm hub` serves Vite SPA on `http://localhost:4242`. (Pros: Zero extra setup, direct local SQLite access, single process).
+- **Option A (Embedded in Local Hub Daemon - Recommended):** `kxmd hub` serves Vite SPA on `http://localhost:4242`. (Pros: Zero extra setup, direct local SQLite access, single process).
 
 - **Option B (Standalone Hosted Web Application):** Hosted SaaS or corporate web dashboard communicating via signed WebSockets/SSE. (Pros: Team dashboard. Cons: Heavy hosting infrastructure, multi-tenant complexity).
 
-- **Option C (Static Export Only):** `kxm studio export` generates static HTML reports. (Pros: Zero daemon. Cons: Non-interactive; no live approval controls).
+- **Option C (Static Export Only):** `kxmd studio export` generates static HTML reports. (Pros: Zero daemon. Cons: Non-interactive; no live approval controls).
 
 - **Recommendation:** Option A.
 
@@ -213,7 +213,7 @@ Following the `AGENTS.md` orchestration policy, all designs were evaluated indep
 
 - **Option A (Auto-Pass on Non-Blocking Warnings - Recommended):** Step passes automatically if all warnings have severity `warning` or `info`; fails closed only on `blocker`. (Pros: Fast developer flow; avoids unnecessary human bottlenecks).
 
-- **Option B (Mandatory Human Signoff on Any Dissent):** Any non-consensus requires interactive approval in `kxm dash`. (Pros: Maximum safety. Cons: Excessive operator interruptions for minor lints).
+- **Option B (Mandatory Human Signoff on Any Dissent):** Any non-consensus requires interactive approval in `kxmd dash`. (Pros: Maximum safety. Cons: Excessive operator interruptions for minor lints).
 
 - **Option C (Tie-Breaker Critic):** Dispatch third model to break tie. (Pros: Automated. Cons: Expensive, violates dual-critic economy).
 
@@ -237,23 +237,23 @@ Following the `AGENTS.md` orchestration policy, all designs were evaluated indep
 
 #### Question 11: Automated Promotion vs. Human Signoff for Learned Gates & Skills
 
-- **Context:** When `kxm improve report` identifies a repeat manual step that can be codified into a deterministic test script/gate (`.kxm/gates.yaml`) or a distilled reusable skill (`.kxm/skills/promoted/`), who authorizes promotion?
+- **Context:** When `kxmd improve report` identifies a repeat manual step that can be codified into a deterministic test script/gate (`.kxmd/gates.yaml`) or a distilled reusable skill (`.kxmd/skills/promoted/`), who authorizes promotion?
 
 - **Option A (Fully Automated at Confidence Thresholds):** Auto-promotes when $N \ge 10$, pass rate $\ge 95\%$, and cost savings $> 50\%$. (Pros: Zero friction self-optimization. Cons: High security risk of poisoned prompts or malicious auto-code).
 
 - **Option B (Two-Critic Quorum Automated):** Fable + Astra must both PASS the generated skill before auto-merge. (Pros: Verified by independent models. Cons: Still lacks human accountability).
 
-- **Option C (Strict Operator Signoff via Git PR / CLI - Recommended):** Engine synthesizes candidates under `.kxm/memory/candidates/`; promotion strictly requires operator `AdminToken` commit/merge. (Pros: Adheres to fail-closed anti-privilege-escalation invariant; completely prevents prompt injection).
+- **Option C (Strict Operator Signoff via Git PR / CLI - Recommended):** Engine synthesizes candidates under `.kxmd/memory/candidates/`; promotion strictly requires operator `AdminToken` commit/merge. (Pros: Adheres to fail-closed anti-privilege-escalation invariant; completely prevents prompt injection).
 
 - **Recommendation:** Option C.
 
 #### Question 12: Exploration vs. Exploitation Budgeting for Model Discovery
 
-- **Context:** Grok 4.6 low-thinking is currently the empirical champion. How should KXM test new models (e.g. Gemini 2.5 via AGY, Qwen 3 Coder Plus via Pi, Claude 3.7 Sonnet) without wasting operator funds or risking production regressions?
+- **Context:** Grok 4.6 low-thinking is currently the empirical champion. How should KXMD test new models (e.g. Gemini 2.5 via AGY, Qwen 3 Coder Plus via Pi, Claude 3.7 Sonnet) without wasting operator funds or risking production regressions?
 
 - **Option A (Fixed Exploration Percentage):** Automatically allocate 10% of attempts on non-critical stages to candidate models. (Pros: Continuous discovery. Cons: Can break production workflows; unbudgeted spend).
 
-- **Option B (Dedicated Benchmark Command - Recommended):** Never explore during production runs; provide an explicit CLI command (`kxm routing benchmark --task <fixture> --arms <models>`). (Pros: Zero risk to production; controlled cost; reproducible side-by-side evidence).
+- **Option B (Dedicated Benchmark Command - Recommended):** Never explore during production runs; provide an explicit CLI command (`kxmd routing benchmark --task <fixture> --arms <models>`). (Pros: Zero risk to production; controlled cost; reproducible side-by-side evidence).
 
 - **Option C (Shadow Execution):** Run candidate models in read-only shadow mode alongside production runs, recording latency and potential diffs without executing side effects. (Pros: Real-world comparison. Cons: Double billing on every run).
 
@@ -263,7 +263,7 @@ Following the `AGENTS.md` orchestration policy, all designs were evaluated indep
 
 - **Context:** Historical telemetry revealed that Grok 4.6 via the Pi wrapper suffered a 100% rework rate and 40% pass rate. How should the router protect developer spend when an API route degrades?
 
-- **Option A (Hard Tripping / Quarantine - Recommended):** After 3 consecutive fails/reworks or rate-limits within 1 hour, automatically trip the circuit and exclude the route from rotation until manual operator reset (`kxm routing unquarantine <id>`). (Pros: Prevents spend drain; forces remediation of broken routes).
+- **Option A (Hard Tripping / Quarantine - Recommended):** After 3 consecutive fails/reworks or rate-limits within 1 hour, automatically trip the circuit and exclude the route from rotation until manual operator reset (`kxmd routing unquarantine <id>`). (Pros: Prevents spend drain; forces remediation of broken routes).
 
 - **Option B (Soft Demotion / Penalty Weighting):** Incrementally penalize the route's routing score, allowing it to be chosen as a last resort if all other routes fail. (Pros: Never completely runs out of routes. Cons: Can still fail and bill user).
 
@@ -285,13 +285,13 @@ Following the `AGENTS.md` orchestration policy, all designs were evaluated indep
 
 #### Question 15: Cross-Project Federated Memory vs. Strict Repository Siloing
 
-- **Context:** When an operator runs KXM across multiple repositories/clients, should self-improvement telemetry, distilled skills, and performance benchmarks be federated into a global `~/.config/kxm/telemetry/` or strictly kept local to each repository (`.kxm/`)?
+- **Context:** When an operator runs KXMD across multiple repositories/clients, should self-improvement telemetry, distilled skills, and performance benchmarks be federated into a global `~/.config/kxmd/telemetry/` or strictly kept local to each repository (`.kxmd/`)?
 
-- **Option A (Global Federation with Anonymization - Recommended):** Share model routing metrics ($/token, latency, pass rate) globally across all repos, but keep prompts, code skills, and project memory strictly local to `.kxm/`. (Pros: Cross-project learning for model pricing and speed; zero IP or secret leakage).
+- **Option A (Global Federation with Anonymization - Recommended):** Share model routing metrics ($/token, latency, pass rate) globally across all repos, but keep prompts, code skills, and project memory strictly local to `.kxmd/`. (Pros: Cross-project learning for model pricing and speed; zero IP or secret leakage).
 
-- **Option B (Strict 100% Repository Isolation):** Zero cross-repo data sharing. Everything in `.kxm/`. (Pros: Maximum isolation. Cons: Each new repo starts with cold-start telemetry and must re-learn model efficiency).
+- **Option B (Strict 100% Repository Isolation):** Zero cross-repo data sharing. Everything in `.kxmd/`. (Pros: Maximum isolation. Cons: Each new repo starts with cold-start telemetry and must re-learn model efficiency).
 
-- **Option C (Opt-In Enterprise Hub Sync):** Local by default, with explicit `kxm hub bind <enterprise-url>` to sync company-wide benchmarks and vetted skills. (Pros: Enterprise control. Cons: Out of scope for local-first MVP).
+- **Option C (Opt-In Enterprise Hub Sync):** Local by default, with explicit `kxmd hub bind <enterprise-url>` to sync company-wide benchmarks and vetted skills. (Pros: Enterprise control. Cons: Out of scope for local-first MVP).
 
 - **Recommendation:** Option A.
 
@@ -302,7 +302,7 @@ Following the `AGENTS.md` orchestration policy, all designs were evaluated indep
 | # | Question Title | Proposed Recommendation | Operator Decision | Notes / Adjustments |
 |---|---|---|---|---|
 | **1** | Degrade-to-Human Invariants | Option B (Isolated Worktree Spawn) | **Approved: Option B** | Auto worktree spawn with descriptive branch and clipboard path |
-| **2** | SessionToken Persistence | Option B (24-Hour Disk Token) | **Approved: Option B** | User-level `~/.config/kxm/session.token` with 24-hour TTL & 0600 mode |
+| **2** | SessionToken Persistence | Option B (24-Hour Disk Token) | **Approved: Option B** | User-level `~/.config/kxmd/session.token` with 24-hour TTL & 0600 mode |
 | **3** | Replay vs Re-execution | Option C (Cached default + audit flag) | **Approved: Option C** | Strict offline cached replay by default; optional `--verify-external` flag |
 | **4** | Context Budget Pruning Order | Option A (L1 Defaults $\rightarrow$ L2 $\rightarrow$ L5) | **Approved: Option A** | L1 Defaults $\rightarrow$ L2 Episodes $\rightarrow$ L2 Docs $\rightarrow$ L5 Artifacts; L3 Task inviolable |
 | **5** | Memory Revision Invalidation | Option A (Pinned `ctxrev_` per run) | **Approved: Option A** | Pinned `ctxrev_` epoch per run; dashboard shows drift tag |
@@ -312,10 +312,10 @@ Following the `AGENTS.md` orchestration policy, all designs were evaluated indep
 | **9** | Critic Quorum & Dissent | Option A (Auto-pass on non-blocking warns)| **Approved: Option A** | Auto-pass on warnings/info; block strictly on `blocker`; record warnings to journal |
 | **10** | Automatic Effort Stepping | Option A (Dynamic: low default $\rightarrow$ med) | **Approved: Option A** | Default `low` thinking for Attempt 1; escalate to `medium` on rework |
 | **11** | Learned Gate/Skill Promotion | Option C (Strict Operator Git PR) | **Approved: Configurable** | All 3 supported via `config.improvement.promotionPolicy`: `manual_pr` (default), `critic_quorum`, `auto_threshold` |
-| **12** | Model Exploration Budget | Option B (Dedicated Benchmark Command) | **Approved: Option B + Shadow** | Explicit `kxm routing benchmark` command + configurable shadow execution (`routing.shadowExecution.enabled` + `sampleRate`) |
+| **12** | Model Exploration Budget | Option B (Dedicated Benchmark Command) | **Approved: Option B + Shadow** | Explicit `kxmd routing benchmark` command + configurable shadow execution (`routing.shadowExecution.enabled` + `sampleRate`) |
 | **13** | Route Circuit Breaking | Option A (Hard trip after 3 fails) | **Approved: Option B** | Soft demotion / 5.0x penalty weighting; configurable via `routing.circuitBreaker.mode = "soft_demotion" \| "quarantine"` |
 | **14** | Telemetry Drift & Decay | Option A (14-day exponential half-life) | **Approved: Option A** | Exponential decay $w = 2^{-\Delta t / t_{\text{half}}}$ with 14-day default (`config.improvement.telemetryHalfLifeDays: 14`) |
-| **15** | Federated Memory & Telemetry | Option A (Anonymized global metrics, local code) | **Approved: Option A** | Anonymized routing metrics federated to `~/.config/kxm/telemetry/`; prompts and code memory 100% siloed in repo `.kxm/` |
+| **15** | Federated Memory & Telemetry | Option A (Anonymized global metrics, local code) | **Approved: Option A** | Anonymized routing metrics federated to `~/.config/kxmd/telemetry/`; prompts and code memory 100% siloed in repo `.kxmd/` |
 
 ---
 
@@ -329,7 +329,7 @@ This roadmap restructures the implementation phases by strict contract dependenc
 
 ```mermaid
 flowchart TD
-    P1["Phase 1: Security, Auth & Config Foundation<br/>(3-tier tokens, kxm.config.v1, budget ceilings)"]
+    P1["Phase 1: Security, Auth & Config Foundation<br/>(3-tier tokens, kxmd.config.v1, budget ceilings)"]
     P2["Phase 2: Context Substrate & 5-Layer Memory<br/>(_shared scope, L1-L5 pruning, formal packets, handoffs)"]
     P3["Phase 3: Execution Determinism & Side-Effect Safety<br/>(CAS leasing, receipts store, deterministic branches, worktree locks)"]
     P4["Phase 4: Operator Control Plane & CLI Ergonomics<br/>(Interactive TUI dash a/r/d/s/c, degrade worktree spawn, autocomplete, tasks)"]
@@ -347,8 +347,8 @@ flowchart TD
 
 - **Objective:** Establish the tamper-proof security floor, configuration precedence, and token isolation before any worker process or agent is spawned.
 - **Components & Invariants:**
-  1. **3-Tier Token Model:** `AdminToken` (`KXM_AUTH_TOKEN` / human signoff), `SessionToken` (interactive `kxm dash`, 24hr TTL at `~/.config/kxm/session.token`), and `AttemptToken` (ephemeral worker scoped to `runId:stepId:attemptId`). Zero self-privilege escalation.
-  2. **Unified Configuration (`plugins/kxm/src/config.ts`):** `kxm.config.v1` deep-merged across Base $\rightarrow$ User (`~/.config/kxm/config.yaml`) $\rightarrow$ Repo (`.kxm/config.yaml`).
+  1. **3-Tier Token Model:** `AdminToken` (`KXMD_AUTH_TOKEN` / human signoff), `SessionToken` (interactive `kxmd dash`, 24hr TTL at `~/.config/kxmd/session.token`), and `AttemptToken` (ephemeral worker scoped to `runId:stepId:attemptId`). Zero self-privilege escalation.
+  2. **Unified Configuration (`plugins/kxmd/src/config.ts`):** `kxmd.config.v1` deep-merged across Base $\rightarrow$ User (`~/.config/kxmd/config.yaml`) $\rightarrow$ Repo (`.kxmd/config.yaml`).
   3. **Fail-Closed Permissions:** Reject missing or unauthenticated roles; constant-time token comparison.
 - **Witness Gate:** `test/core/cli-experience.test.ts` & `test/core/vnext-permission.test.ts`.
 
@@ -356,18 +356,18 @@ flowchart TD
 
 - **Objective:** Provide role-bounded, deterministic knowledge assembly and inter-agent communication manifests.
 - **Components & Invariants:**
-  1. **5-Layer Memory Arbiter (`plugins/kxm/src/arbiter.ts`, `context.ts`):** Supports `_shared` defaults across projects; ranks project-specific knowledge ahead of shared defaults; pinned revision hashes (`ctxrev_<sha256>`).
+  1. **5-Layer Memory Arbiter (`plugins/kxmd/src/arbiter.ts`, `context.ts`):** Supports `_shared` defaults across projects; ranks project-specific knowledge ahead of shared defaults; pinned revision hashes (`ctxrev_<sha256>`).
   2. **Deterministic Pruning Hierarchy (Decision Q4):** L1 Defaults $\rightarrow$ L2 Historical Episodes $\rightarrow$ L2 Project Docs $\rightarrow$ L5 Artifacts; L3 Task Objective is inviolable.
-  3. **Formal Context Packets & Handoffs (`plugins/kxm/src/context-packet.ts`):** Compiles `kxm.context-packet.v2` and `kxm.handoff-manifest.v1` schemas; injects structured handoffs into `vnext-engine.ts:birthMember`.
+  3. **Formal Context Packets & Handoffs (`plugins/kxmd/src/context-packet.ts`):** Compiles `kxmd.context-packet.v2` and `kxmd.handoff-manifest.v1` schemas; injects structured handoffs into `vnext-engine.ts:birthMember`.
 - **Witness Gate:** `test/core/arbiter.test.ts` & `test/core/context-packet.test.ts`.
 
 ### Phase 3: Execution Determinism & External Side-Effect Safety
 
 - **Objective:** Guarantee that workflow executions and external mutations (PRs, issues, commits) are reproducible, crash-resilient, and non-colliding.
 - **Components & Invariants:**
-  1. **External Side-Effects Ledger (`plugins/kxm/src/external-effects.ts`):** Preflight Check-And-Set (CAS) leasing (`claimEffect`), commit/abort lifecycle, and SQLite `external_effects` receipts store via Node 22 native `DatabaseSync` (`node:sqlite`).
+  1. **External Side-Effects Ledger (`plugins/kxmd/src/external-effects.ts`):** Preflight Check-And-Set (CAS) leasing (`claimEffect`), commit/abort lifecycle, and SQLite `external_effects` receipts store via Node 22 native `DatabaseSync` (`node:sqlite`).
   2. **Crash-Resilient Lease Heartbeats (Decision Q6):** 300s lease timeout + 30s worker heartbeat with automatic stale-claim recovery.
-  3. **Deterministic Branch Naming & Concurrency:** Slugified human-readable branches (`kxm/run-<id>-<description>`) and `.git/kxm-worktree.lock` wrapping concurrent worktree additions.
+  3. **Deterministic Branch Naming & Concurrency:** Slugified human-readable branches (`kxmd/run-<id>-<description>`) and `.git/kxmd-worktree.lock` wrapping concurrent worktree additions.
   4. **Strict Branch Cleanup (Decision Q7):** Auto-delete merged run branch and worktree upon successful acceptance.
 - **Witness Gate:** `test/core/external-effects.test.ts`.
 
@@ -375,9 +375,9 @@ flowchart TD
 
 - **Objective:** Empower human operators with interactive oversight and provide frictionless CLI developer tooling.
 - **Components & Invariants:**
-  1. **Interactive TUI Access Control (`plugins/kxm/src/tui.ts`):** Real-time hotkeys in `kxm dash`: `a` (approve), `r` (reject / rework), `d` (degrade), `s` (signal), `c` (cancel) dispatching signed callbacks to hub endpoints.
+  1. **Interactive TUI Access Control (`plugins/kxmd/src/tui.ts`):** Real-time hotkeys in `kxmd dash`: `a` (approve), `r` (reject / rework), `d` (degrade), `s` (signal), `c` (cancel) dispatching signed callbacks to hub endpoints.
   2. **Automated Degrade Worktree Spawn (Decision Q1):** Pressing `d` automatically runs `git worktree add` on an isolated branch, detaches the AI worker, and copies the directory path to the clipboard.
-  3. **Developer CLI Suite:** `kxm completion <shell>` (bash/zsh/fish in `autocomplete.ts`), `kxm suggest` (`suggest.ts` matching workflows to active authenticated harnesses), and `kxm goal` / `kxm task` (`task-manager.ts` syncing with GitHub & Jira).
+  3. **Developer CLI Suite:** `kxmd completion <shell>` (bash/zsh/fish in `autocomplete.ts`), `kxmd suggest` (`suggest.ts` matching workflows to active authenticated harnesses), and `kxmd goal` / `kxmd task` (`task-manager.ts` syncing with GitHub & Jira).
 - **Witness Gate:** `test/core/tui.test.ts` & `test/core/cli-experience.test.ts`.
 
 ### Phase 5: Closed-Loop Self-Improvement & Spend Protection
@@ -386,16 +386,16 @@ flowchart TD
 - **Components & Invariants:**
   1. **Circuit Breaker Soft Demotion (Decision Q13):** Applies `5.0x` penalty multiplier after 3 consecutive failures/reworks in 1 hour; routes demoted to last-resort fallback. Configurable via `routing.circuitBreaker.mode = "soft_demotion" | "quarantine"`.
   2. **Telemetry Half-Life Decay (Decision Q14):** Weight samples exponentially ($w = 2^{-\Delta t / 14\text{d}}$) so recent model changes dominate while preserving sample density.
-  3. **Federated Anonymized Aggregates (Decision Q15):** Share model $/token and latency metrics globally at `~/.config/kxm/telemetry/`; code, prompts, and project memory remain 100% siloed in repo `.kxm/`.
-  4. **Model Discovery & Shadow Sampling (Decision Q12):** Dedicated offline benchmark command (`kxm routing benchmark`) + configurable live shadow execution (`routing.shadowExecution.enabled` + `sampleRate`).
-  5. **Governed Promotion Policy (Decision Q11):** Candidate gates synthesized under `.kxm/memory/candidates/`; promotion governed by `config.improvement.promotionPolicy` (`manual_pr` default, `critic_quorum`, `auto_threshold`).
+  3. **Federated Anonymized Aggregates (Decision Q15):** Share model $/token and latency metrics globally at `~/.config/kxmd/telemetry/`; code, prompts, and project memory remain 100% siloed in repo `.kxmd/`.
+  4. **Model Discovery & Shadow Sampling (Decision Q12):** Dedicated offline benchmark command (`kxmd routing benchmark`) + configurable live shadow execution (`routing.shadowExecution.enabled` + `sampleRate`).
+  5. **Governed Promotion Policy (Decision Q11):** Candidate gates synthesized under `.kxmd/memory/candidates/`; promotion governed by `config.improvement.promotionPolicy` (`manual_pr` default, `critic_quorum`, `auto_threshold`).
 - **Witness Gate:** `test/core/improve.test.ts` & `test/core/cli-experience.test.ts`.
 
 ### Phase 6: Web Studio Layout & Visual DAG Engine (Phase 10 Alignment)
 
 - **Objective:** Deliver modern graphical workflow visualization and orchestration without corrupting Git YAML configs.
 - **Components & Invariants:**
-  1. **Layout Engine (Decision D14 in `plugins/kxm/src/studio-layout.ts`):** Form/stepper stages, React Flow layered DAG positions derived via ELK algorithms, and Temporal Gantt swimlanes.
+  1. **Layout Engine (Decision D14 in `plugins/kxmd/src/studio-layout.ts`):** Form/stepper stages, React Flow layered DAG positions derived via ELK algorithms, and Temporal Gantt swimlanes.
   2. **Hybrid Hosting Topology (Decision Q8):** Embedded local server on `http://localhost:4242` for individual developers; decoupled REST/SSE API for standalone enterprise portal deployment.
   3. **Strict Audit Parity:** Every web mutation is authenticated via SessionToken and maps 1:1 to an underlying CLI command; no web-only workflow logic.
 - **Witness Gate:** `test/core/studio-layout.test.ts`.

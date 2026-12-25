@@ -1,11 +1,11 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "ARCH-V05-CONTEXT-OS"
 type: "architecture"
-title: "KXM v0.5 context operating system"
-project: "kxm"
+title: "KXMD v0.5 context operating system"
+project: "kxmd"
 status: "superseded"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-08-31"
 updated: "2026-09-11"
 authority: "evidence"
@@ -22,7 +22,7 @@ details:
   superseded_by: "../implementation-plan.md"
 ---
 
-# KXM v0.5 — Context Operating System
+# KXMD v0.5 — Context Operating System
 
 > **Status: Superseded design record (2026-09-10); archived to
 > `plans/history/` (2026-09-11).** The context operating
@@ -33,9 +33,9 @@ details:
 
 ## Goal
 
-Extend KXM from a durable multi-agent communication and workflow plane into a context operating system for long-running coding agents without replacing the existing hub, workflow journal, provenance, gate, and session-isolation foundations.
+Extend KXMD from a durable multi-agent communication and workflow plane into a context operating system for long-running coding agents without replacing the existing hub, workflow journal, provenance, gate, and session-isolation foundations.
 
-KXM remains the stable public contract. Pi, Claude Code, Codex, Gemini, and future clients consume KXM context tools rather than binding directly to AgentMemory, Graphiti, Hindsight, GBrain, or another memory implementation.
+KXMD remains the stable public contract. Pi, Claude Code, Codex, Gemini, and future clients consume KXMD context tools rather than binding directly to AgentMemory, Graphiti, Hindsight, GBrain, or another memory implementation.
 
 ## Design principles
 
@@ -47,13 +47,13 @@ KXM remains the stable public contract. Pi, Claude Code, Codex, Gemini, and futu
 6. **Context is role-aware and budgeted.** Repro, planner, critic, implementer, and verifier agents receive different context packets.
 7. **Authority never increases through summarization.** Repository/tool/peer/memory content remains evidence unless an external policy grants authority.
 8. **Control-plane rules remain deterministic.** Permissions, approvals, attempt budgets, required gates, and irreversible-action rules remain outside mutable memory/skills.
-9. **Single writer remains the default.** The context layer must not weaken KXM's filesystem ownership model.
-10. **Backends are replaceable.** Optional providers may implement temporal state or retrieval, but agents interact only with KXM tools.
+9. **Single writer remains the default.** The context layer must not weaken KXMD's filesystem ownership model.
+10. **Backends are replaceable.** Optional providers may implement temporal state or retrieval, but agents interact only with KXMD tools.
 
 ## Target architecture
 
 ```text
-                       KXM HUB / WORKFLOW ENGINE
+                       KXMD HUB / WORKFLOW ENGINE
                                   │
              ┌────────────────────┼────────────────────┐
              │                    │                    │
@@ -83,30 +83,30 @@ KXM remains the stable public contract. Pi, Claude Code, Codex, Gemini, and futu
                     receipts + improvement journal
 ```
 
-## KXM context surfaces
+## KXMD context surfaces
 
 ### CLI
 
 ```text
-kxm context get
-kxm context recall
-kxm context state
-kxm context episode
-kxm context promote
-kxm context explain
+kxmd context get
+kxmd context recall
+kxmd context state
+kxmd context episode
+kxmd context promote
+kxmd context explain
 ```
 
 ### Pi / MCP tools
 
 ```text
-kxm_context
-kxm_recall
-kxm_state
-kxm_episode
-kxm_promote
+kxmd_context
+kxmd_recall
+kxmd_state
+kxmd_episode
+kxmd_promote
 ```
 
-`kxm_context` is the normal entry point. Agents should not query provider-specific memory systems directly.
+`kxmd_context` is the normal entry point. Agents should not query provider-specific memory systems directly.
 
 ## Core schemas
 
@@ -192,16 +192,16 @@ Required capabilities:
 - contradiction detection;
 - historical query (`asOf`).
 
-An optional provider adapter may initially delegate graph operations to Graphiti, but the KXM schema/API is authoritative.
+An optional provider adapter may initially delegate graph operations to Graphiti, but the KXMD schema/API is authoritative.
 
 ## Knowledge wiki
 
-Add `.kxm/knowledge/wiki/` as a version-controlled compiled knowledge surface.
+Add `.kxmd/knowledge/wiki/` as a version-controlled compiled knowledge surface.
 
 Suggested layout:
 
 ```text
-.kxm/knowledge/wiki/
+.kxmd/knowledge/wiki/
 ├── architecture/
 ├── decisions/
 ├── incidents/
@@ -316,7 +316,7 @@ promote / quarantine / reject
 Suggested storage:
 
 ```text
-.kxm/skills/
+.kxmd/skills/
 ├── candidates/
 ├── promoted/
 ├── quarantined/
@@ -343,12 +343,12 @@ interface StateProvider {
 
 Potential providers:
 
-- native SQLite/KXM state provider;
+- native SQLite/KXMD state provider;
 - Graphiti temporal graph adapter;
 - optional Hindsight adapter for experiments;
 - filesystem/Git wiki provider.
 
-AgentMemory and GBrain should not be required dependencies in v0.5 because KXM already owns durable workflow/episode history and the public context contract.
+AgentMemory and GBrain should not be required dependencies in v0.5 because KXMD already owns durable workflow/episode history and the public context contract.
 
 ## Security and authority rules
 
@@ -385,8 +385,8 @@ particular, no compatibility or bulk-migration lane may be inferred from this
 older v0.5 proposal.
 
 1. Add schemas/interfaces without changing existing mesh/workflow behavior.
-2. Expose journal-backed `kxm context recall` and `kxm context episode`.
-3. Add native temporal state storage and `kxm context state`.
+2. Expose journal-backed `kxmd context recall` and `kxmd context episode`.
+3. Add native temporal state storage and `kxmd context state`.
 4. Add role-aware context packet assembly.
 5. Add compiled wiki generation.
 6. Add promotion flow and skill candidates.

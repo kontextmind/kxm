@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/environment.schema.json",
-  "title": "KXM portable environment overrides",
+  "$id": "https://schemas.kxmd.dev/environment.schema.json",
+  "title": "KXMD portable environment overrides",
   "type": "object",
   "required": ["schema"],
   "properties": {
-    "schema": { "const": "kxm.environment.v1" },
+    "schema": { "const": "kxmd.environment.v1" },
     "values": {
       "type": "object",
       "propertyNames": {

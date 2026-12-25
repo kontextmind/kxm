@@ -5,16 +5,16 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { assistantFailure } from "../../plugins/kxm/src/extension.ts";
-import piMeshExtension from "../../plugins/kxm/src/extension.ts";
-import { looksLikeSecret } from "../../plugins/kxm/src/redact.ts";
+import { assistantFailure } from "../../plugins/kxmd/src/extension.ts";
+import piMeshExtension from "../../plugins/kxmd/src/extension.ts";
+import { looksLikeSecret } from "../../plugins/kxmd/src/redact.ts";
 import {
   NOUS_DIRECT_BASE_URL,
   NOUS_DIRECT_ID,
   NOUS_PROXY_ID,
   NOUS_PROXY_PLACEHOLDER_KEY,
-} from "../../plugins/kxm/src/nous-provider.ts";
-import { nousFactoryWork, registerNousProviders } from "../../plugins/kxm/src/nous-pi.ts";
+} from "../../plugins/kxmd/src/nous-provider.ts";
+import { nousFactoryWork, registerNousProviders } from "../../plugins/kxmd/src/nous-pi.ts";
 import { preflightRequest, REQUEST_SCHEMA } from "../../scripts/harness-run.mjs";
 
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures", "nous");
@@ -34,10 +34,10 @@ const PI_AI = installedPiModule("@earendil-works/pi-ai");
 const PI_AI_COMPLETIONS = installedPiModule("@earendil-works/pi-ai/api/openai-completions.lazy");
 
 const ENV_KEYS = [
-  "KXM_NOUS_PROVIDERS",
-  "KXM_NOUS_PROXY_URL",
-  "KXM_NOUS_DISCOVERY_TIMEOUT_MS",
-  "KXM_NOUS_CATALOG_FILE",
+  "KXMD_NOUS_PROVIDERS",
+  "KXMD_NOUS_PROXY_URL",
+  "KXMD_NOUS_DISCOVERY_TIMEOUT_MS",
+  "KXMD_NOUS_CATALOG_FILE",
   "NOUS_API_KEY",
   "OPENROUTER_API_KEY",
 ] as const;
@@ -122,21 +122,21 @@ test("unset env does not fetch or register and keeps the factory synchronous", a
     assert.equal(report.optedIn, false);
     assert.equal(fetched, 0);
     assert.equal(pi.providers.size, 0);
-    assert.ok(pi.tools.has("kxm_fanout") || pi.tools.size > 0);
+    assert.ok(pi.tools.has("kxmd_fanout") || pi.tools.size > 0);
   });
 });
 
 test("unknown token registers nothing, keeps hub tools, and reports an error", async () => {
   await isolateEnv(async () => {
-    process.env.KXM_NOUS_PROVIDERS = "direct,weird";
+    process.env.KXMD_NOUS_PROVIDERS = "direct,weird";
     const pi = fakePi();
     const returned = piMeshExtension(pi.api);
     assert.equal(returned, undefined);
     assert.equal(pi.providers.has("antigravity"), true);
     assert.equal(pi.providers.has(NOUS_DIRECT_ID), false);
     assert.equal(pi.providers.has(NOUS_PROXY_ID), false);
-    assert.ok([...pi.tools.keys()].some((name) => name.startsWith("kxm_")));
-    const report = await registerNousProviders(pi.api, { env: { KXM_NOUS_PROVIDERS: "direct,weird" } });
+    assert.ok([...pi.tools.keys()].some((name) => name.startsWith("kxmd_")));
+    const report = await registerNousProviders(pi.api, { env: { KXMD_NOUS_PROVIDERS: "direct,weird" } });
     assert.equal(report.registeredProviders.length, 0);
     assert.ok(report.guidance.some((item) => item.level === "error" && /unknown/.test(item.message)));
   });
@@ -146,7 +146,7 @@ test("direct without a key registers, does not fetch, and does not read other ke
   const pi = fakePi();
   let fetched = 0;
   const report = await registerNousProviders(pi.api, {
-    env: { KXM_NOUS_PROVIDERS: "direct", OPENROUTER_API_KEY: "or-secret-key" },
+    env: { KXMD_NOUS_PROVIDERS: "direct", OPENROUTER_API_KEY: "or-secret-key" },
     fetch: async () => {
       fetched += 1;
       return jsonResponse(withCapacity);
@@ -167,7 +167,7 @@ test("direct discovery sends only the Nous bearer and never OpenRouter", async (
   const pi = fakePi();
   await registerNousProviders(pi.api, {
     env: {
-      KXM_NOUS_PROVIDERS: "direct",
+      KXMD_NOUS_PROVIDERS: "direct",
       NOUS_API_KEY: "nous-only-secret",
       OPENROUTER_API_KEY: "or-secret-key",
     },
@@ -187,9 +187,9 @@ test("proxy never sends NOUS_API_KEY and uses a placeholder bearer", async () =>
   const pi = fakePi();
   await registerNousProviders(pi.api, {
     env: {
-      KXM_NOUS_PROVIDERS: "proxy",
+      KXMD_NOUS_PROVIDERS: "proxy",
       NOUS_API_KEY: "nous-only-secret",
-      KXM_NOUS_CATALOG_FILE: pinPath,
+      KXMD_NOUS_CATALOG_FILE: pinPath,
     },
     nowMs: FIXTURE_NOW_MS,
     fetch: async (_url, init) => {
@@ -210,7 +210,7 @@ test("non-loopback proxy URL fails closed without fetch", async () => {
   let fetched = 0;
   const pi = fakePi();
   const report = await registerNousProviders(pi.api, {
-    env: { KXM_NOUS_PROVIDERS: "proxy", KXM_NOUS_PROXY_URL: "http://example.com:8645/v1" },
+    env: { KXMD_NOUS_PROVIDERS: "proxy", KXMD_NOUS_PROXY_URL: "http://example.com:8645/v1" },
     fetch: async () => {
       fetched += 1;
       return jsonResponse(idsOnly);
@@ -224,7 +224,7 @@ test("non-loopback proxy URL fails closed without fetch", async () => {
 test("proxy ECONNREFUSED registers zero models with start/status guidance", async () => {
   const pi = fakePi();
   const report = await registerNousProviders(pi.api, {
-    env: { KXM_NOUS_PROVIDERS: "proxy" },
+    env: { KXMD_NOUS_PROVIDERS: "proxy" },
     fetch: async () => {
       const error = new Error("connect ECONNREFUSED 127.0.0.1:8645");
       (error as { code?: string }).code = "ECONNREFUSED";
@@ -241,7 +241,7 @@ test("proxy ECONNREFUSED registers zero models with start/status guidance", asyn
 test("proxy 401 names hermes login --provider nous first", async () => {
   const pi = fakePi();
   const report = await registerNousProviders(pi.api, {
-    env: { KXM_NOUS_PROVIDERS: "proxy" },
+    env: { KXMD_NOUS_PROVIDERS: "proxy" },
     fetch: async () => jsonResponse({ error: "not logged in" }, 401),
   });
   assert.equal(report.proxy.error, "auth");
@@ -252,7 +252,7 @@ test("proxy 401 names hermes login --provider nous first", async () => {
 test("discovery timeout aborts and reports", async () => {
   const pi = fakePi();
   const report = await registerNousProviders(pi.api, {
-    env: { KXM_NOUS_PROVIDERS: "direct", NOUS_API_KEY: "k", KXM_NOUS_DISCOVERY_TIMEOUT_MS: "15" },
+    env: { KXMD_NOUS_PROVIDERS: "direct", NOUS_API_KEY: "k", KXMD_NOUS_DISCOVERY_TIMEOUT_MS: "15" },
     fetch: (_url, init) => new Promise((_, reject) => {
       init?.signal?.addEventListener("abort", () => {
         const error = new Error("aborted");
@@ -269,9 +269,9 @@ test("pin registers known models and skips the rest; malformed pin is unused", a
   const pi = fakePi();
   const report = await registerNousProviders(pi.api, {
     env: {
-      KXM_NOUS_PROVIDERS: "direct",
+      KXMD_NOUS_PROVIDERS: "direct",
       NOUS_API_KEY: "k",
-      KXM_NOUS_CATALOG_FILE: pinPath,
+      KXMD_NOUS_CATALOG_FILE: pinPath,
     },
     nowMs: FIXTURE_NOW_MS,
     fetch: async () => jsonResponse(idsOnly),
@@ -283,9 +283,9 @@ test("pin registers known models and skips the rest; malformed pin is unused", a
   const broken = fakePi();
   const bad = await registerNousProviders(broken.api, {
     env: {
-      KXM_NOUS_PROVIDERS: "direct",
+      KXMD_NOUS_PROVIDERS: "direct",
       NOUS_API_KEY: "k",
-      KXM_NOUS_CATALOG_FILE: join(fixtureDir, "models-ids-only.json"),
+      KXMD_NOUS_CATALOG_FILE: join(fixtureDir, "models-ids-only.json"),
     },
     fetch: async () => jsonResponse(idsOnly),
   });
@@ -297,9 +297,9 @@ test("no guidance contains a bearer or key", async () => {
   const pi = fakePi();
   const report = await registerNousProviders(pi.api, {
     env: {
-      KXM_NOUS_PROVIDERS: "direct,proxy",
+      KXMD_NOUS_PROVIDERS: "direct,proxy",
       NOUS_API_KEY: "sk-leaked-nous-value",
-      KXM_NOUS_PROXY_URL: "http://127.0.0.1:8645/v1",
+      KXMD_NOUS_PROXY_URL: "http://127.0.0.1:8645/v1",
     },
     fetch: async () => jsonResponse({ error: "Bearer sk-leaked-nous-value" }, 401),
   });
@@ -312,7 +312,7 @@ test("no guidance contains a bearer or key", async () => {
 test("live public catalog registers observed metadata, upper-bound rates, and discovery provenance", async () => {
   const pi = fakePi();
   const report = await registerNousProviders(pi.api, {
-    env: { KXM_NOUS_PROVIDERS: "direct", NOUS_API_KEY: "k" },
+    env: { KXMD_NOUS_PROVIDERS: "direct", NOUS_API_KEY: "k" },
     nowMs: FIXTURE_NOW_MS,
     fetch: async () => jsonResponse(livePublic),
   });
@@ -349,7 +349,7 @@ test("live public catalog registers observed metadata, upper-bound rates, and di
 test("Pi calculateCost keeps a constant Qwen upper bound at exact tier thresholds", async () => {
   const pi = fakePi();
   await registerNousProviders(pi.api, {
-    env: { KXM_NOUS_PROVIDERS: "direct", NOUS_API_KEY: "k" },
+    env: { KXMD_NOUS_PROVIDERS: "direct", NOUS_API_KEY: "k" },
     fetch: async () => jsonResponse(livePublic),
   });
   const models = pi.providers.get(NOUS_DIRECT_ID)?.models as Array<{
@@ -390,7 +390,7 @@ test("Pi calculateCost keeps a constant Qwen upper bound at exact tier threshold
 test("helper brake still refuses nous/* and nous-proxy/*", () => {
   const request = {
     schema: REQUEST_SCHEMA,
-    harness: "pi",
+    harness: "opencode",
     role: "experiment",
     permission: "read-only",
     prompt_file: "prompt.md",
@@ -401,14 +401,14 @@ test("helper brake still refuses nous/* and nous-proxy/*", () => {
 
 test("factory is async when opted in so discovery finishes before list-models", async () => {
   await isolateEnv(async () => {
-    process.env.KXM_NOUS_PROVIDERS = "direct";
+    process.env.KXMD_NOUS_PROVIDERS = "direct";
     process.env.NOUS_API_KEY = "k";
     const pi = fakePi();
     let reportReady = false;
     const pending = nousFactoryWork(pi.api, () => {
       reportReady = true;
     }, {
-      env: { KXM_NOUS_PROVIDERS: "direct", NOUS_API_KEY: "k" },
+      env: { KXMD_NOUS_PROVIDERS: "direct", NOUS_API_KEY: "k" },
       fetch: async () => jsonResponse(withCapacity),
     });
     assert.equal(typeof (pending as Promise<void>)?.then, "function");

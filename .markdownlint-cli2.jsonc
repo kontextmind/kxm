@@ -10,7 +10,7 @@
   },
   "globs": [
     "*.md",
-    ".kxm/**/*.md",
+    ".kxmd/**/*.md",
     "docs/**/*.md",
     "plans/**/*.md",
     "plugins/**/*.md",
@@ -19,8 +19,8 @@
   "ignores": [
     "node_modules/**",
     "plugins/**/node_modules/**",
-    ".kxm/logs/**",
-    ".kxm/briefs/**",
+    ".kxmd/logs/**",
+    ".kxmd/briefs/**",
     "docs/roadmap/**"
   ]
 }

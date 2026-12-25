@@ -13,7 +13,7 @@ import {
   docSchemaStatusEnum,
   splitFrontmatter,
   type DocStatus,
-} from "../../plugins/kxm/src/doc-schema.ts";
+} from "../../plugins/kxmd/src/doc-schema.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const planPath = join(repoRoot, "plans/plan-pi-context-trimming.md");
@@ -24,9 +24,9 @@ function frontmatter(status: DocStatus): Record<string, unknown> {
     id: "PLAN-STATUS",
     type: "feature",
     title: "Status fixture",
-    project: "kxm",
+    project: "kxmd",
     status,
-    owner: "kxm",
+    owner: "kxmd",
     created: "2026-12-10",
     updated: "2026-12-10",
     authority: "hypothesis",
@@ -37,7 +37,7 @@ function frontmatter(status: DocStatus): Record<string, unknown> {
   };
 }
 
-test("kxm.doc.v1 status enum includes blocked with the document statuses", () => {
+test("kxmd.doc.v1 status enum includes blocked with the document statuses", () => {
   assert.deepEqual(docSchemaStatusEnum(), [...DOC_STATUSES]);
   for (const status of ["draft", "in_review", "approved", "superseded", "archived", "blocked"] as const) {
     assert.equal(DOC_STATUSES.includes(status), true, status);
@@ -45,7 +45,7 @@ test("kxm.doc.v1 status enum includes blocked with the document statuses", () =>
   }
 });
 
-test("kxm.doc.v1 rejects an unknown status", () => {
+test("kxmd.doc.v1 rejects an unknown status", () => {
   assert.equal((DOC_STATUSES as readonly string[]).includes("paused"), false);
   const invalid = frontmatter("draft");
   invalid.status = "paused";
@@ -65,12 +65,12 @@ test("plans/plan-pi-context-trimming.md stays blocked and schema-valid", () => {
   assert.equal(docFrontmatterErrors(value), undefined);
 });
 
-test("every kxm.doc.v1 file in the repository validates", () => {
+test("every kxmd.doc.v1 file in the repository validates", () => {
   assert.deepEqual(checkDocTree(repoRoot), []);
 });
 
 test("checkDocTree reports a blocked document as valid and an unknown status as invalid", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-doc-schema-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-doc-schema-"));
   try {
     mkdirSync(join(root, "plans"));
     const document = (status: string) => [
@@ -79,9 +79,9 @@ test("checkDocTree reports a blocked document as valid and an unknown status as 
       "id: PLAN-FIXTURE",
       "type: feature",
       "title: Fixture",
-      "project: kxm",
+      "project: kxmd",
       `status: "${status}"`,
-      "owner: kxm",
+      "owner: kxmd",
       "created: \"2026-12-10\"",
       "updated: \"2026-12-10\"",
       "authority: hypothesis",

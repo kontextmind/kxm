@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "RES-0001"
 type: "research"
 title: "Research: <topic or spike question>"
-project: "kxm"
+project: "kxmd"
 status: "draft" # draft | in_review | approved | superseded | archived | blocked
 owner: "@owner"
 created: "2026-09-08"
@@ -60,7 +60,7 @@ flowchart LR
 
 | Evidence ID | Claim / Finding | Source Artifact / Telemetry Run | Version / Date | Confidence |
 |---|---|---|---|---|
-| EV-01 | <Empirical claim> | `artifact:.kxm/logs/telemetry.jsonl@sha256:...` | 2026-09-08 | verified |
+| EV-01 | <Empirical claim> | `artifact:.kxmd/logs/telemetry.jsonl@sha256:...` | 2026-09-08 | verified |
 | EV-02 | <Model behavior observation> | `<run-id>` transcript | 2026-09-08 | probable |
 
 ## Option comparison matrix

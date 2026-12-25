@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/modes.schema.json",
-  "title": "KXM Modes Configuration",
+  "$id": "https://schemas.kxmd.dev/modes.schema.json",
+  "title": "KXMD Modes Configuration",
   "description": "Declarative major modes and domain modules for selective tool loading and context scoping",
   "type": "object",
   "required": ["schema", "majorModes"],
   "properties": {
-    "schema": { "const": "kxm.modes.v1" },
+    "schema": { "const": "kxmd.modes.v1" },
     "majorModes": {
       "type": "object",
       "additionalProperties": {
@@ -15,6 +15,14 @@
         "properties": {
           "description": { "type": "string" },
           "baseTools": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "mcpTools": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "skills": {
             "type": "array",
             "items": { "type": "string" }
           },
@@ -39,6 +47,14 @@
         "properties": {
           "description": { "type": "string" },
           "tools": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "mcpTools": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "skills": {
             "type": "array",
             "items": { "type": "string" }
           },

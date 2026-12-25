@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { looksLikeSecret, redactSecrets } from "../../plugins/kxm/src/redact.ts";
+import { looksLikeSecret, redactSecrets } from "../../plugins/kxmd/src/redact.ts";
 import {
   NOUS_CATALOG_SCHEMA,
   NOUS_PRICE_UNITS,
@@ -17,7 +17,7 @@ import {
   parseNousEnv,
   sanitizeNousText,
   type NousCatalogPin,
-} from "../../plugins/kxm/src/nous-provider.ts";
+} from "../../plugins/kxmd/src/nous-provider.ts";
 
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures", "nous");
 const FIXTURE_NOW_MS = Date.parse("2026-09-07T18:00:08.000Z");
@@ -28,14 +28,14 @@ function readJson(name: string): unknown {
 
 test("parseNousEnv is unset when empty and fails closed on unknown tokens", () => {
   assert.equal(parseNousEnv({}).status, "unset");
-  assert.equal(parseNousEnv({ KXM_NOUS_PROVIDERS: "  " }).status, "unset");
-  const invalid = parseNousEnv({ KXM_NOUS_PROVIDERS: "direct,nous,proxy" });
+  assert.equal(parseNousEnv({ KXMD_NOUS_PROVIDERS: "  " }).status, "unset");
+  const invalid = parseNousEnv({ KXMD_NOUS_PROVIDERS: "direct,nous,proxy" });
   assert.equal(invalid.status, "invalid");
   if (invalid.status === "invalid") {
     assert.deepEqual(invalid.unknownTokens, ["nous"]);
     assert.match(invalid.error, /unknown/);
   }
-  const ready = parseNousEnv({ KXM_NOUS_PROVIDERS: "proxy,direct,direct" });
+  const ready = parseNousEnv({ KXMD_NOUS_PROVIDERS: "proxy,direct,direct" });
   assert.equal(ready.status, "ready");
   if (ready.status === "ready") {
     assert.deepEqual(ready.providers, ["proxy", "direct"]);
@@ -222,7 +222,7 @@ test("discovery timeout, 401, and connection refused are classified without leak
 
 test("guidance names installed Hermes login first and never includes bearers", () => {
   const messages = guidanceFor({
-    parsed: parseNousEnv({ KXM_NOUS_PROVIDERS: "direct,proxy" }),
+    parsed: parseNousEnv({ KXMD_NOUS_PROVIDERS: "direct,proxy" }),
     directHasKey: false,
     proxyUrlInvalid: true,
     proxyDiscovery: { ok: false, error: "connection-refused", reason: "connection refused" },
@@ -235,7 +235,7 @@ test("guidance names installed Hermes login first and never includes bearers", (
   assert.match(text, /hermes proxy start/);
   assert.match(text, /hermes proxy status/);
   const auth = guidanceFor({
-    parsed: parseNousEnv({ KXM_NOUS_PROVIDERS: "proxy" }),
+    parsed: parseNousEnv({ KXMD_NOUS_PROVIDERS: "proxy" }),
     proxyDiscovery: { ok: false, error: "auth", status: 401, reason: "HTTP 401" },
   });
   assert.match(auth[0]?.message ?? "", /hermes login --provider nous/);

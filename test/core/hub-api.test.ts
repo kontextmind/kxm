@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { HubClient, HubHttpError } from "../../plugins/kxm/src/client.ts";
+import { HubClient, HubHttpError } from "../../plugins/kxmd/src/client.ts";
 import {
   ExternalEffectsLedger,
   claimSharedEffect,
@@ -13,10 +13,10 @@ import {
   deterministicRunBranch,
   effectRequiresHubLease,
   heartbeatSharedEffect,
-} from "../../plugins/kxm/src/external-effects.ts";
-import { createMeshHub } from "../../plugins/kxm/src/hub.ts";
-import { MAX_BODY_BYTES, type AgentRecord } from "../../plugins/kxm/src/protocol.ts";
-import { workflowWebhookHeaders, type WebhookWorkflowDefinition } from "../../plugins/kxm/src/workflow.ts";
+} from "../../plugins/kxmd/src/external-effects.ts";
+import { createMeshHub } from "../../plugins/kxmd/src/hub.ts";
+import { MAX_BODY_BYTES, type AgentRecord } from "../../plugins/kxmd/src/protocol.ts";
+import { workflowWebhookHeaders, type WebhookWorkflowDefinition } from "../../plugins/kxmd/src/workflow.ts";
 import { createTestMesh, responseJson, waitFor } from "../helpers.ts";
 
 interface RawIdentity {
@@ -43,8 +43,8 @@ function identityHeaders(identity: RawIdentity, token: string): Record<string, s
   return {
     "content-type": "application/json",
     ...(token ? { authorization: `Bearer ${token}` } : {}),
-    "x-kxm-agent-id": identity.agent.id,
-    "x-kxm-agent-key": identity.agentKey,
+    "x-kxmd-agent-id": identity.agent.id,
+    "x-kxmd-agent-key": identity.agentKey,
   };
 }
 
@@ -94,12 +94,12 @@ test("health, readiness, metrics, request IDs, and security headers are operatio
   const metrics = await fetch(`${address.url}/metrics`, { headers: { authorization: `Bearer ${token}` } });
   assert.equal(metrics.status, 200);
   const metricsText = await metrics.text();
-  assert.match(metricsText, /kxm_requests_total/);
+  assert.match(metricsText, /kxmd_requests_total/);
   assert.doesNotMatch(metricsText, /pi_mesh_/);
-  assert.doesNotMatch(metricsText, /pi_kxm_/);
-  assert.match(metricsText, /kxm_context_requests_total/);
-  assert.match(metricsText, /kxm_attempt_latency_seconds_total/);
-  assert.match(metricsText, /kxm_metered_cost_usd_total/);
+  assert.doesNotMatch(metricsText, /pi_kxmd_/);
+  assert.match(metricsText, /kxmd_context_requests_total/);
+  assert.match(metricsText, /kxmd_attempt_latency_seconds_total/);
+  assert.match(metricsText, /kxmd_metered_cost_usd_total/);
 });
 
 test("registration validates content type, JSON shape, required fields, and size", async (context) => {
@@ -161,8 +161,8 @@ test("project tokens isolate authentication and discovery", async (context) => {
   const wrongProjectToken = await fetch(`${mesh.address.url}/v1/agents`, {
     headers: {
       authorization: "Bearer admin-token",
-      "x-kxm-agent-id": alpha.agent!.id,
-      "x-kxm-agent-key": String((alpha as unknown as { agentKey: string }).agentKey),
+      "x-kxmd-agent-id": alpha.agent!.id,
+      "x-kxmd-agent-key": String((alpha as unknown as { agentKey: string }).agentKey),
     },
   });
   assert.equal(wrongProjectToken.status, 401);
@@ -386,9 +386,9 @@ test("terminal messages are removed after the configured retention window", asyn
   const metrics = await fetch(`${mesh.address.url}/metrics`, {
     headers: { authorization: `Bearer ${mesh.token}` },
   }).then((response) => response.text());
-  assert.match(metrics, /kxm_messages_purged_total 1/);
+  assert.match(metrics, /kxmd_messages_purged_total 1/);
   assert.doesNotMatch(metrics, /pi_mesh_/);
-  assert.doesNotMatch(metrics, /pi_kxm_/);
+  assert.doesNotMatch(metrics, /pi_kxmd_/);
 });
 
 test("idempotency keys deduplicate exact retries and reject conflicting reuse", async (context) => {
@@ -510,7 +510,7 @@ test("rate limiting returns retry guidance and resets after the window", async (
 
 test("SQLite persistence retains messages and resumes identities across hub restarts", async (context) => {
   const directory = mkdtempSync(join(tmpdir(), "pi-mesh-test-"));
-  const database = join(directory, "kxm.db");
+  const database = join(directory, "kxmd.db");
   const token = "persistent-token";
   const hub1 = createMeshHub({ port: 0, authToken: token, dataPath: database, rateLimit: false });
   const address1 = await hub1.start();
@@ -628,7 +628,7 @@ test("legacy TUI fallback receives presence-only SSE and never queued message bo
     { headers: identityHeaders(observer, mesh.token) },
   );
   assert.equal(eventsResponse.status, 200);
-  assert.equal(eventsResponse.headers.get("x-kxm-events-mode"), "presence");
+  assert.equal(eventsResponse.headers.get("x-kxmd-events-mode"), "presence");
   const events = sseData(eventsResponse);
   context.after(() => events.close());
   await events.next(); // ready
@@ -733,9 +733,9 @@ test("signed Jira webhooks start durable workflows, deduplicate retries, journal
   const runId = acceptedBody.run.id;
   assert.equal(mesh.hub.state.messages.get(acceptedBody.run.messageId)?.workflowRunId, runId);
   await waitFor(() => inbound?.includes("PROD-42") ?? false);
-  assert.match(inbound!, /kxm_workflow_record/);
-  assert.match(inbound!, /YAML directly under \.kxm\/ /);
-  assert.doesNotMatch(inbound!, /configuration in \.kxm\/config/, "the prompt must not steer agents into the refused legacy layout");
+  assert.match(inbound!, /kxmd_workflow_record/);
+  assert.match(inbound!, /YAML directly under \.kxmd\/ /);
+  assert.doesNotMatch(inbound!, /configuration in \.kxmd\/config/, "the prompt must not steer agents into the refused legacy layout");
   assert.equal((await sendWebhook("jira-delivery-42")).status, 200);
   assert.equal((await coordinator.listWorkflows()).length, 1);
   await assert.rejects(() => observer.getWorkflow(runId), (error: unknown) => {
@@ -818,7 +818,7 @@ test("a captured workflow-start webhook cannot start a second run under a new de
   const workflow = { project: "test-project", target: "coordinator", secret, delivery: "followUp" as const, promptTemplate: "Handle {{task}}", stages };
   const mesh = await createTestMesh(context, {
     webhookWorkflows: [
-      { id: "kxm-start", source: "generic", ...workflow },
+      { id: "kxmd-start", source: "generic", ...workflow },
       { id: "github-start", source: "github", ...workflow },
     ],
   });
@@ -838,27 +838,27 @@ test("a captured workflow-start webhook cannot start a second run under a new de
   };
   const bodySignature = (body: string) => `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`;
 
-  // KXM senders sign the delivery ID, timestamp, and definition with the body.
-  const captured = workflowWebhookHeaders({ secret, scope: { definitionId: "kxm-start" }, deliveryId: "kxm-1", body: payload });
-  const first = await post("kxm-start", captured);
+  // KXMD senders sign the delivery ID, timestamp, and definition with the body.
+  const captured = workflowWebhookHeaders({ secret, scope: { definitionId: "kxmd-start" }, deliveryId: "kxmd-1", body: payload });
+  const first = await post("kxmd-start", captured);
   assert.equal(first.status, 202);
   const runId = first.body.runId as string;
-  assert.deepEqual(await post("kxm-start", captured), { status: 200, body: { duplicate: true, runId, status: "running" } });
-  const renamed = await post("kxm-start", { ...captured, "x-kxm-delivery-id": "kxm-2" });
+  assert.deepEqual(await post("kxmd-start", captured), { status: 200, body: { duplicate: true, runId, status: "running" } });
+  const renamed = await post("kxmd-start", { ...captured, "x-kxmd-delivery-id": "kxmd-2" });
   assert.deepEqual([renamed.status, renamed.body.code], [401, "webhook_signature_invalid"]);
-  const stale = await post("kxm-start", workflowWebhookHeaders({
+  const stale = await post("kxmd-start", workflowWebhookHeaders({
     secret,
-    scope: { definitionId: "kxm-start" },
-    deliveryId: "kxm-3",
+    scope: { definitionId: "kxmd-start" },
+    deliveryId: "kxmd-3",
     body: payload,
     nowMs: Date.now() - 301_000,
   }));
   assert.deepEqual([stale.status, stale.body.code], [401, "webhook_timestamp_expired"]);
-  const bodyOnly = await post("kxm-start", { "x-kxm-delivery-id": "kxm-4", "x-hub-signature-256": bodySignature(payload) });
+  const bodyOnly = await post("kxmd-start", { "x-kxmd-delivery-id": "kxmd-4", "x-hub-signature-256": bodySignature(payload) });
   assert.deepEqual([bodyOnly.status, bodyOnly.body.code], [401, "webhook_signature_missing"]);
   const reused = await post(
-    "kxm-start",
-    workflowWebhookHeaders({ secret, scope: { definitionId: "kxm-start" }, deliveryId: "kxm-1", body: other }),
+    "kxmd-start",
+    workflowWebhookHeaders({ secret, scope: { definitionId: "kxmd-start" }, deliveryId: "kxmd-1", body: other }),
     other,
   );
   assert.deepEqual([reused.status, reused.body.code], [409, "webhook_delivery_conflict"]);
@@ -920,7 +920,7 @@ test("a captured signal callback cannot be replayed under a new delivery ID, aga
   const scopeA = { definitionId: "signal-replay", runId: runA, signalKey: "ci" };
   const captured = workflowWebhookHeaders({ secret: signalSecret, scope: scopeA, deliveryId: "ci-1", body: failed });
   assert.equal((await signal(runA, captured))[0], 202);
-  assert.deepEqual(await signal(runA, { ...captured, "x-kxm-delivery-id": "ci-2" }), [401, "webhook_signature_invalid"]);
+  assert.deepEqual(await signal(runA, { ...captured, "x-kxmd-delivery-id": "ci-2" }), [401, "webhook_signature_invalid"]);
   assert.deepEqual(await signal(runB, captured), [401, "webhook_signature_invalid"]);
   assert.deepEqual(
     await signal(runA, workflowWebhookHeaders({
@@ -934,7 +934,7 @@ test("a captured signal callback cannot be replayed under a new delivery ID, aga
   );
   assert.deepEqual(
     await signal(runA, {
-      "x-kxm-delivery-id": "ci-4",
+      "x-kxmd-delivery-id": "ci-4",
       "x-hub-signature-256": `sha256=${createHmac("sha256", signalSecret).update(failed).digest("hex")}`,
     }),
     [401, "webhook_signature_missing"],
@@ -961,7 +961,7 @@ test("webhook workflows reject unsigned deliveries and unknown coordinators", as
   const url = `${mesh.address.url}/v1/webhooks/unknown-target`;
   const unsigned = await fetch(url, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-kxm-delivery-id": "unsigned" },
+    headers: { "content-type": "application/json", "x-kxmd-delivery-id": "unsigned" },
     body: payload,
   });
   assert.equal(unsigned.status, 401);
@@ -1447,7 +1447,7 @@ test("a shared external effect cannot commit with a fencing token the hub has su
   assert.equal(effectRequiresHubLease("git-branch", targetRef, runA), false);
   assert.equal(effectRequiresHubLease("git-commit", targetRef, runA), false);
   assert.equal(effectRequiresHubLease("git-push", targetRef, runA), true);
-  assert.equal(effectRequiresHubLease("pr-create", "kontextmind/kxm#274", runA), true);
+  assert.equal(effectRequiresHubLease("pr-create", "kontextmind/kxmd#274", runA), true);
 
   const claimA = await claimSharedEffect({ ledger: ledgerA, lease: boxA, runId: runA, attemptId: "att_a1", ...shared });
   if (!claimA.ok) throw new Error(`box A should have taken the lease: ${claimA.error}`);
@@ -1545,4 +1545,48 @@ test("a shared external effect cannot commit with a fencing token the hub has su
   assert.equal(offlineHub.ok, false);
   assert.equal(!offlineHub.ok && offlineHub.code, "effect_lease_unavailable");
   assert.equal(ledgerB.getReceipt(computeEffectKey("run_cccccccc", "push", "git-push", targetRef)), undefined);
+});
+
+test("hub context and skill pool serves checkout memory and skills only to the matching project.yaml identity", async (context) => {
+  const { mkdirSync, writeFileSync } = await import("node:fs");
+  const root = mkdtempSync(join(tmpdir(), "kxmd-hub-pool-guard-"));
+  try {
+    mkdirSync(join(root, ".kxmd", "memory"), { recursive: true });
+    mkdirSync(join(root, ".kxmd", "skills", "promoted", "alpha-skill"), { recursive: true });
+    writeFileSync(join(root, ".kxmd", "project.yaml"), "schema: kxmd.project.v1\nid: prj_alpha\nname: alpha\ndefaultWorkflow: default\ndefaultExecutor: local\nrepositories:\n  - id: main\n    role: control\n    required: true\n    pathHint: .\n");
+    writeFileSync(
+      join(root, ".kxmd", "memory", "alpha-secret.md"),
+      "---\nschema: kxmd.memory.v1\nid: alpha_only\nscope: project\nkind: decision\nsummary: Alpha private architecture fact.\nprovenance:\n  sourceType: git\nauthority: instruction\nconfidence: verified\nlifecycle: active\nevidenceRefs: []\n---\n\nAlpha private architecture fact.\n",
+    );
+    const hub = createMeshHub({
+      port: 0,
+      host: "127.0.0.1",
+      dataPath: ":memory:",
+      repoRoot: root,
+      authToken: "admin-token",
+      projectTokens: { prj_alpha: "tok-alpha", prj_beta: "tok-beta" },
+    });
+    const addr = await hub.start();
+    context.after(() => hub.close());
+
+    const alphaRes = await fetch(`${addr.url}/v1/context/recall`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer admin-token" },
+      body: JSON.stringify({ project: "prj_alpha", query: "Alpha private architecture" }),
+    });
+    assert.equal(alphaRes.status, 200);
+    const alphaBody = await alphaRes.json() as { items: Array<{ id: string }> };
+    assert.ok(alphaBody.items.some((item) => item.id.includes("alpha")), "matching project receives checkout memory");
+
+    const betaRes = await fetch(`${addr.url}/v1/context/recall`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer admin-token" },
+      body: JSON.stringify({ project: "prj_beta", query: "Alpha private architecture" }),
+    });
+    assert.equal(betaRes.status, 200);
+    const betaBody = await betaRes.json() as { items: Array<{ id: string }> };
+    assert.equal(betaBody.items.length, 0, "other project must not read hub checkout memory");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

@@ -4,32 +4,32 @@ import { build } from "esbuild";
 
 await build({
   entryPoints: [
-    "plugins/kxm/src/cli.ts",
-    "plugins/kxm/src/server.ts",
-    "plugins/kxm/src/runtime-supervisor.ts",
-    "plugins/kxm/src/claude-hook.ts",
+    "plugins/kxmd/src/cli.ts",
+    "plugins/kxmd/src/server.ts",
+    "plugins/kxmd/src/runtime-supervisor.ts",
+    "plugins/kxmd/src/claude-hook.ts",
   ],
   bundle: true,
   platform: "node",
   format: "esm",
   target: "node22",
-  outdir: "plugins/kxm/dist",
+  outdir: "plugins/kxmd/dist",
   entryNames: "[name]",
   banner: { js: "#!/usr/bin/env node" },
 });
 
 await build({
   entryPoints: [
-    "plugins/kxm/src/core.ts",
-    "plugins/kxm/src/runtime.ts",
-    "plugins/kxm/src/client.ts",
-    "plugins/kxm/src/extension.ts",
+    "plugins/kxmd/src/core.ts",
+    "plugins/kxmd/src/runtime.ts",
+    "plugins/kxmd/src/client.ts",
+    "plugins/kxmd/src/extension.ts",
   ],
   bundle: true,
   platform: "node",
   format: "esm",
   target: "node22",
-  outdir: "plugins/kxm/dist",
+  outdir: "plugins/kxmd/dist",
   entryNames: "[name]",
   external: [
     "@earendil-works/pi-coding-agent",
@@ -39,34 +39,41 @@ await build({
 });
 
 const shebang = "#!/usr/bin/env node\n";
-const createRequire = "import { createRequire as __kxmCreateRequire } from 'node:module'; const require = __kxmCreateRequire(import.meta.url);\n";
+const createRequire = "import { createRequire as __kxmdCreateRequire } from 'node:module'; const require = __kxmdCreateRequire(import.meta.url);\n";
 // The bundled YAML CommonJS internals use dynamic require, which is
 // unsupported in ESM output; provide createRequire for every runtime bundle.
 for (const bundlePath of [
-  "plugins/kxm/dist/cli.js",
-  "plugins/kxm/dist/server.js",
-  "plugins/kxm/dist/runtime-supervisor.js",
-  "plugins/kxm/dist/claude-hook.js",
+  "plugins/kxmd/dist/cli.js",
+  "plugins/kxmd/dist/server.js",
+  "plugins/kxmd/dist/runtime-supervisor.js",
+  "plugins/kxmd/dist/claude-hook.js",
   // The MCP bundle is produced by build:mcp, then this script runs. It now
   // imports the project-id resolver, which pulls in the YAML package. That
   // package's dynamic require needs the same createRequire shim.
-  "plugins/kxm/dist/mcp-server.js",
+  "plugins/kxmd/dist/mcp-server.js",
 ]) {
   const bundled = readFileSync(bundlePath, "utf8");
   if (!bundled.startsWith(shebang)) throw new Error(`runtime bundle is missing its executable shebang: ${bundlePath}`);
-  if (bundled.includes("__kxmCreateRequire")) continue;
+  if (bundled.includes("__kxmdCreateRequire")) continue;
   writeFileSync(bundlePath, `${shebang}${createRequire}${bundled.slice(shebang.length)}`);
 }
 
-const runtimeLibrary = "plugins/kxm/dist/runtime.js";
-const runtimeLibraryText = readFileSync(runtimeLibrary, "utf8");
-if (runtimeLibraryText.startsWith(shebang)) {
-  throw new Error(`library bundle must not have an executable shebang: ${runtimeLibrary}`);
+for (const libraryPath of [
+  "plugins/kxmd/dist/core.js",
+  "plugins/kxmd/dist/runtime.js",
+  "plugins/kxmd/dist/client.js",
+  "plugins/kxmd/dist/extension.js",
+]) {
+  const libraryText = readFileSync(libraryPath, "utf8");
+  if (libraryText.startsWith(shebang)) {
+    throw new Error(`library bundle must not have an executable shebang: ${libraryPath}`);
+  }
+  if (libraryText.includes("__kxmdCreateRequire")) continue;
+  writeFileSync(libraryPath, `${createRequire}${libraryText}`);
 }
-writeFileSync(runtimeLibrary, `${createRequire}${runtimeLibraryText}`);
 
 const { emitCodexArtifacts } = await import("./emit-codex-artifacts.mjs");
 emitCodexArtifacts();
 
-const { syncHarnessMemory } = await import("../plugins/kxm/src/memory.ts");
+const { syncHarnessMemory } = await import("../plugins/kxmd/src/memory.ts");
 syncHarnessMemory(process.cwd());

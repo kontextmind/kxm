@@ -1,1 +1,1 @@
-../../../plans/kxm-roadmap/phases/01-planner-loop.md
+../../../plans/kxmd-roadmap/phases/01-planner-loop.md

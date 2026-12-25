@@ -1,11 +1,11 @@
-export const ASSIGNMENT_SCHEMA: "kxm.assignment.v1";
-export const PLAN_POINTER_SCHEMA: "kxm.plan-pointer.v1";
+export const ASSIGNMENT_SCHEMA: "kxmd.assignment.v1";
+export const PLAN_POINTER_SCHEMA: "kxmd.plan-pointer.v1";
 export const PLAN_POINTER_FILENAME: "plan-current.json";
-export const COMPLETION_SCHEMA: "kxm.assignment-completion.v1";
-export const REFUSAL_SCHEMA: "kxm.assignment-refusal.v1";
-export const ASSIGNMENT_DISPATCH_SCHEMA: "kxm.assignment-dispatch.v1";
-export const TELEMETRY_SCHEMA: "kxm.telemetry.v1";
-export const RECORDING_RESOLUTION_SCHEMA: "kxm.assignment-recording-resolution.v1";
+export const COMPLETION_SCHEMA: "kxmd.assignment-completion.v1";
+export const REFUSAL_SCHEMA: "kxmd.assignment-refusal.v1";
+export const ASSIGNMENT_DISPATCH_SCHEMA: "kxmd.assignment-dispatch.v1";
+export const TELEMETRY_SCHEMA: "kxmd.telemetry.v1";
+export const RECORDING_RESOLUTION_SCHEMA: "kxmd.assignment-recording-resolution.v1";
 export const RUNNER_CODES: readonly string[];
 export const VERIFY_WITNESS_ID: "verify";
 export const VALIDATE_CI_WITNESS_ID: "validate-ci";
@@ -14,11 +14,11 @@ export const FIXED_GATES: Readonly<{
   verify: readonly ["npm", "run", "verify"];
   "validate-ci": readonly ["npm", "run", "validate:ci"];
 }>;
-export const WITNESS_SCHEMA: "kxm.assignment-witness.v1";
-export const WITNESS_LATEST_SCHEMA: "kxm.assignment-witness-latest.v1";
+export const WITNESS_SCHEMA: "kxmd.assignment-witness.v1";
+export const WITNESS_LATEST_SCHEMA: "kxmd.assignment-witness-latest.v1";
 export const WITNESS_RESULTS: readonly string[];
 export const WITNESS_CODES: readonly string[];
-export const ACCEPTED_SCHEMA: "kxm.task-accepted.v1";
+export const ACCEPTED_SCHEMA: "kxmd.task-accepted.v1";
 export const ACCEPTED_FILENAME: "accepted.json";
 export const ACCEPTED_NOTE: string;
 export const REQUIRED_ACCEPT_CRITICS: Readonly<Record<string, Readonly<{
@@ -48,7 +48,7 @@ export interface ValidatedAssignmentGit {
 }
 
 export interface ValidatedAssignment {
-  readonly schema: "kxm.assignment.v1";
+  readonly schema: "kxmd.assignment.v1";
   readonly task_id: string;
   readonly assignment_id: string;
   readonly rework_of?: string;
@@ -92,7 +92,7 @@ export function validateAssignmentManifest(manifest: unknown, deps?: {
 }): ValidatedAssignment;
 
 export interface AssignmentCompletion {
-  readonly schema: "kxm.assignment-completion.v1";
+  readonly schema: "kxmd.assignment-completion.v1";
   readonly task_id: string;
   readonly assignment_id: string;
   readonly rework_of?: string;
@@ -162,7 +162,7 @@ export function runAssignment(manifest: unknown, deps?: Record<string, unknown>)
 export function observeAssignment(outputDir: string, deps?: Record<string, unknown>): Promise<boolean>;
 
 export interface AssignmentWitnessReceipt {
-  readonly schema: "kxm.assignment-witness.v1";
+  readonly schema: "kxmd.assignment-witness.v1";
   readonly receipt_id: string;
   readonly task_id: string;
   readonly assignment_id: string;
@@ -206,7 +206,7 @@ export interface AssignmentWitnessReceipt {
 export function witnessAssignment(recordDir: string, deps?: Record<string, unknown>): Promise<AssignmentWitnessReceipt>;
 
 export interface TaskAccepted {
-  readonly schema: "kxm.task-accepted.v1";
+  readonly schema: "kxmd.task-accepted.v1";
   readonly task_id: string;
   readonly commit: string;
   readonly tree: string;
@@ -256,7 +256,7 @@ export function acceptAssignment(request: {
 }, deps?: Record<string, unknown>): Promise<TaskAccepted>;
 
 export interface AssignmentRecordingResolution {
-  readonly schema: "kxm.assignment-recording-resolution.v1";
+  readonly schema: "kxmd.assignment-recording-resolution.v1";
   readonly task_id: string;
   readonly assignment_id: string;
   readonly resolvedAt?: string;
@@ -278,11 +278,11 @@ export function main(argv?: string[], io?: {
   now?: () => number;
 }): Promise<AssignmentCompletion | AssignmentRecordingResolution | AssignmentWitnessReceipt | TaskAccepted | CostObservationReceipt | AttributionPointer | ReturnType<typeof changeReport> | ReturnType<typeof writeCurrentPlan>>;
 
-export const COST_OBSERVATION_SCHEMA: "kxm.cost-observation.v1";
-export const ATTRIBUTION_SCHEMA: "kxm.assignment-attribution.v1";
+export const COST_OBSERVATION_SCHEMA: "kxmd.cost-observation.v1";
+export const ATTRIBUTION_SCHEMA: "kxmd.assignment-attribution.v1";
 export const ATTRIBUTION_CLASSES: readonly string[];
 export interface CostObservation {
-  schema: "kxm.cost-observation.v1";
+  schema: "kxmd.cost-observation.v1";
   task_id: string;
   assignment_id: string;
   kind: string;
@@ -310,7 +310,7 @@ export interface CostObservation {
   rework_of?: string;
 }
 export interface CostObservationReceipt {
-  schema: "kxm.cost-observation.v1";
+  schema: "kxmd.cost-observation.v1";
   task_id: string;
   assignment_id: string;
   cost_only: true;
@@ -318,7 +318,7 @@ export interface CostObservationReceipt {
   sha256: string;
 }
 export interface AttributionPointer {
-  schema: "kxm.assignment-attribution.v1";
+  schema: "kxmd.assignment-attribution.v1";
   id: string;
   classification: "orchestration" | "model" | "environment" | "unclassified";
   sha256: string;
@@ -326,9 +326,9 @@ export interface AttributionPointer {
 export function observeAssignmentCost(request: { taskDir: string; observation: CostObservation }, deps?: Record<string, unknown>): CostObservationReceipt;
 export function attributeAssignment(request: { taskDir: string; recordDir: string; classification: string; explanation: string }, deps?: Record<string, unknown>): AttributionPointer;
 
-export const CHANGE_REPORT_SCHEMA: "kxm.change-report.v1";
+export const CHANGE_REPORT_SCHEMA: "kxmd.change-report.v1";
 export function changeReport(request: { taskDir: string }, deps?: Record<string, unknown>): {
-  schema: "kxm.change-report.v1";
+  schema: "kxmd.change-report.v1";
   task_id: string;
   assignments: Array<Record<string, any>>;
   totals: Record<string, any>;
@@ -339,9 +339,9 @@ export function changeReport(request: { taskDir: string }, deps?: Record<string,
   ranking: "not-ranked";
   orchestration_usage: "unavailable";
 };
-export const ROUTING_EXPORT_SCHEMA: "kxm.assignment-routing-export.v1";
+export const ROUTING_EXPORT_SCHEMA: "kxmd.assignment-routing-export.v1";
 export function exportAssignmentRoutingRecords(request: { taskDir: string }, deps?: Record<string, unknown>): {
-  schema: "kxm.assignment-routing-export.v1";
+  schema: "kxmd.assignment-routing-export.v1";
   task_id: string;
   records: Array<Record<string, any>>;
   skipped: Array<{ assignment_id: string | null; reason: "acceptance_record_invalid" | "no_routing_record" | "routing_record_invalid" | "manifest_invalid" }>;
@@ -349,7 +349,7 @@ export function exportAssignmentRoutingRecords(request: { taskDir: string }, dep
 export function writeCurrentPlan(request: {
   taskDir: string; plan: string; sha256: string; baseCommit: string; expectedGeneration: number; settledDecisions?: string[];
 }, deps?: Record<string, unknown>): {
-  schema: "kxm.plan-pointer.v1";
+  schema: "kxmd.plan-pointer.v1";
   task_id: string;
   generation: number;
   plan_path: string;

@@ -1,17 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { HubClient } from "../plugins/kxm/src/client.ts";
+import { HubClient } from "../plugins/kxmd/src/client.ts";
 
 const [target, ...contentParts] = process.argv.slice(2);
 if (!target || contentParts.length === 0) {
   throw new Error("usage: requester.ts <target> <request text>");
 }
 
-const authToken = process.env.KXM_AUTH_TOKEN;
+const authToken = process.env.KXMD_AUTH_TOKEN;
 const client = new HubClient({
-  serverUrl: process.env.KXM_SERVER_URL ?? "http://127.0.0.1:7331",
-  name: process.env.KXM_AGENT_NAME ?? `example-requester-${process.pid}`,
-  purpose: process.env.KXM_AGENT_PURPOSE ?? "Sends a request from the command line",
-  project: process.env.KXM_PROJECT ?? "example",
+  serverUrl: process.env.KXMD_SERVER_URL ?? "http://127.0.0.1:7331",
+  name: process.env.KXMD_AGENT_NAME ?? `example-requester-${process.pid}`,
+  purpose: process.env.KXMD_AGENT_PURPOSE ?? "Sends a request from the command line",
+  project: process.env.KXMD_PROJECT ?? "example",
   ...(authToken ? { authToken } : {}),
 });
 

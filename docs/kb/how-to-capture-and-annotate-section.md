@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "KB-BROWSER-009"
 type: "kb"
 title: "How do I capture a UI section and annotate changes for an agent?"
-project: "kxm"
+project: "kxmd"
 status: "accepted"
 owner: "@operator"
 created: "2026-09-14"
@@ -26,19 +26,19 @@ component, annotate it, and send a structured change request back to an agent.
    the affected container:
 
    ```typescript
-   await page.locator(".billing-card").screenshot({ path: ".kxm/artifacts/browser/billing-card.png" });
+   await page.locator(".billing-card").screenshot({ path: ".kxmd/artifacts/browser/billing-card.png" });
    ```
 
 2. **Write the annotation feedback.** Record the target selector, the observed
    issues and the required fixes:
 
    ```typescript
-   import { createAnnotationFeedback, formatAnnotationFeedbackPrompt } from "@kontextmind/kxm/runtime";
+   import { createAnnotationFeedback, formatAnnotationFeedbackPrompt } from "@kontextmind/kxmd/runtime";
 
    const feedback = createAnnotationFeedback({
      url: "https://app.example.com/settings/billing",
      sectionSelector: ".billing-card",
-     screenshotPath: ".kxm/artifacts/browser/billing-card.png",
+     screenshotPath: ".kxmd/artifacts/browser/billing-card.png",
      overallSummary: "Billing tier layout breaks on mobile viewport",
      annotations: [
        {

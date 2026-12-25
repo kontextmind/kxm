@@ -1,17 +1,17 @@
-# archify → KXM audit
+# archify → KXMD audit
 
 **Category:** architecture/workflow diagrams, artifact validation and portable skills.
 **Relevance:** high for M7 operator/document features; medium for packaging lessons.
-**Decision:** adapt the typed diagram/render/receipt pipeline into a KXM capability.
+**Decision:** adapt the typed diagram/render/receipt pipeline into a KXMD capability.
 **Priority:** P2, after the existing M0 truthful-result and M1 package contracts.
 
 Reviewed `kontextmind/archify` at `851b279f3710c3ed6f152f4b044a504ca4eb207c`
-against KXM `5ff9f642e82d7a1e52aeab9245282d89560bb535`, rechecked as current
+against KXMD `5ff9f642e82d7a1e52aeab9245282d89560bb535`, rechecked as current
 GitHub main. This is source analysis; no fork code, installation, browser or
 renderer was executed. The fork's SKILL.md was inspected as product content,
 not invoked as instructions for this audit.
 
-## What is implemented and what KXM already has
+## What is implemented and what KXMD already has
 
 Archify supplies JSON-based architecture, workflow, sequence, dataflow and
 lifecycle diagrams, an HTML/SVG viewer, validation, delivery receipts, comparison
@@ -22,35 +22,35 @@ proof that a public `npm install archify` will install the reviewed source.
 [Core package](https://github.com/kontextmind/archify/blob/851b279f3710c3ed6f152f4b044a504ca4eb207c/archify/package.json#L1-L39),
 [DSH package](https://github.com/kontextmind/archify/blob/851b279f3710c3ed6f152f4b044a504ca4eb207c/integrations/deepseek-harness/package.json#L1-L44).
 
-KXM already creates workflow DAG nodes and edges from its plan and runtime
+KXMD already creates workflow DAG nodes and edges from its plan and runtime
 state, and already publishes shared CLI/Runtime/extension/MCP entry points.
 Its skill promotion has author/reviewer separation, evaluation requirements
 and pinned content. Archify should enhance this model with readable artifacts,
 not become the workflow engine or evidence authority.
-[KXM DAG projection](https://github.com/kontextmind/kxm/blob/5ff9f642e82d7a1e52aeab9245282d89560bb535/plugins/kxm/src/studio-layout.ts#L145-L223),
-[KXM skill promotion](https://github.com/kontextmind/kxm/blob/5ff9f642e82d7a1e52aeab9245282d89560bb535/plugins/kxm/src/skills.ts#L386-L451),
-[KXM exports](https://github.com/kontextmind/kxm/blob/5ff9f642e82d7a1e52aeab9245282d89560bb535/package.json#L62-L79).
+[KXMD DAG projection](https://github.com/kontextmind/kxmd/blob/5ff9f642e82d7a1e52aeab9245282d89560bb535/plugins/kxmd/src/studio-layout.ts#L145-L223),
+[KXMD skill promotion](https://github.com/kontextmind/kxmd/blob/5ff9f642e82d7a1e52aeab9245282d89560bb535/plugins/kxmd/src/skills.ts#L386-L451),
+[KXMD exports](https://github.com/kontextmind/kxmd/blob/5ff9f642e82d7a1e52aeab9245282d89560bb535/package.json#L62-L79).
 
 ## Four improvements to take
 
-### 1. Generate diagrams from typed KXM state — M7
+### 1. Generate diagrams from typed KXMD state — M7
 
-Add an adapter from KXM's workflow/step/transition data into a diagram
+Add an adapter from KXMD's workflow/step/transition data into a diagram
 specification. Use the existing command API to deliver a standalone artifact
 through CLI, MCP, Pi or web. Keep stable node IDs so source links, comments and
 diffs survive rerendering. Support sequence diagrams for harness handoff and
 lifecycle diagrams for queued/running/waiting/failed/cancelled attempts.
 
 Archify's CLI routes those diagram types and exposes structured validation;
-KXM already owns the plan-to-DAG transformation. This makes a bounded adapter
+KXMD already owns the plan-to-DAG transformation. This makes a bounded adapter
 more appropriate than asking each harness to redraw an unstructured diagram.
 [Diagram CLI surface](https://github.com/kontextmind/archify/blob/851b279f3710c3ed6f152f4b044a504ca4eb207c/archify/bin/archify.mjs#L14-L29),
-[KXM node/transition mapping](https://github.com/kontextmind/kxm/blob/5ff9f642e82d7a1e52aeab9245282d89560bb535/plugins/kxm/src/studio-layout.ts#L161-L223).
+[KXMD node/transition mapping](https://github.com/kontextmind/kxmd/blob/5ff9f642e82d7a1e52aeab9245282d89560bb535/plugins/kxmd/src/studio-layout.ts#L161-L223).
 
 **Acceptance:** the same event snapshot yields the same semantic nodes and
-transitions through every KXM surface; failed or cancelled steps never appear
+transitions through every KXMD surface; failed or cancelled steps never appear
 successful; missing source/runtime evidence is visible. In particular, current
-KXM DAG code labels a non-current step with a recorded attempt as `passed`.
+KXMD DAG code labels a non-current step with a recorded attempt as `passed`.
 Rendering more attractively must not entrench that shortcut: derive displayed
 terminal states from actual terminal evidence, with a regression fixture.
 
@@ -68,13 +68,13 @@ for architecture reviews and proposal-versus-current comparisons.
 **Boundary:** these checks show that references exist at the specified revision;
 they do not prove that an authored architecture claim is correct. Source-evidence
 handling is currently architecture-specific. Do not advertise equivalent source
-verification for all diagram types without adding it. KXM review and approval
+verification for all diagram types without adding it. KXMD review and approval
 remain separate from renderer validation.
 
 **Acceptance:** a changed input/revision invalidates prior artifact evidence;
 invalid paths/line ranges fail; source-linked and proposed-only diagrams have
 distinct labels; internal repositories can retain local verification without
-publishing sensitive source links. Use KXM's current SCM convention rather than
+publishing sensitive source links. Use KXMD's current SCM convention rather than
 hard-coding the fork's public GitHub/Gitee link support as universal.
 
 ### 3. Preserve last-good output and distinguish automated visual checks — M7/M9
@@ -82,7 +82,7 @@ hard-coding the fork's public GitHub/Gitee link support as universal.
 Archify renders a candidate, checks it, parses a receipt, and only then renames
 the candidate to the requested output. Its browser check uses multiple sizes
 and themes and has distinct pass/fail/skipped exit states. Adapt this flow for
-KXM's diagram and document exports so a failed render cannot replace good
+KXMD's diagram and document exports so a failed render cannot replace good
 output or cause stale output to be reported as the new result.
 [Candidate checking and receipt failure](https://github.com/kontextmind/archify/blob/851b279f3710c3ed6f152f4b044a504ca4eb207c/archify/bin/archify.mjs#L985-L1068),
 [Validated delivery commit](https://github.com/kontextmind/archify/blob/851b279f3710c3ed6f152f4b044a504ca4eb207c/archify/bin/archify.mjs#L1121-L1162),
@@ -92,10 +92,10 @@ output or cause stale output to be reported as the new result.
 request reports failure; output and sidecar hashes agree; missing browser
 runtime yields an explicit skipped/unavailable result; desktop/theme checks and
 human visual review remain distinct. Treat interactive HTML as active content,
-apply KXM artifact isolation/resource policy, and keep browser sandbox disabling
-out of defaults. Reuse KXM's bounded process supervision for renderer/browser
+apply KXMD artifact isolation/resource policy, and keep browser sandbox disabling
+out of defaults. Reuse KXMD's bounded process supervision for renderer/browser
 invocations instead of copying synchronous helper calls into the hub hot path.
-[KXM process limits](https://github.com/kontextmind/kxm/blob/5ff9f642e82d7a1e52aeab9245282d89560bb535/plugins/kxm/src/vnext-oneshot-process.ts#L25-L50).
+[KXMD process limits](https://github.com/kontextmind/kxmd/blob/5ff9f642e82d7a1e52aeab9245282d89560bb535/plugins/kxmd/src/vnext-oneshot-process.ts#L25-L50).
 
 ### 4. Package complete skills with minimal host adapters — M1/M6/M9
 
@@ -108,13 +108,13 @@ and checks, not only SKILL.md.
 [Staging path checks](https://github.com/kontextmind/archify/blob/851b279f3710c3ed6f152f4b044a504ca4eb207c/scripts/stage-clean-skill.mjs#L94-L116),
 [Profile-relative DSH skill lookup](https://github.com/kontextmind/archify/blob/851b279f3710c3ed6f152f4b044a504ca4eb207c/integrations/deepseek-harness/lib/index.js#L1-L21).
 
-KXM's current promotion writes SKILL.md and metadata into a patch. Extend the
+KXMD's current promotion writes SKILL.md and metadata into a patch. Extend the
 existing M6 complete-bundle work and generator rather than creating an unrelated
 installer for Archify. Do not inherit its independent update-notification flow
-as an automatic KXM runtime action.
-[Current promotion output](https://github.com/kontextmind/kxm/blob/5ff9f642e82d7a1e52aeab9245282d89560bb535/plugins/kxm/src/skills.ts#L427-L451).
+as an automatic KXMD runtime action.
+[Current promotion output](https://github.com/kontextmind/kxmd/blob/5ff9f642e82d7a1e52aeab9245282d89560bb535/plugins/kxmd/src/skills.ts#L427-L451).
 
-**Acceptance:** the actual KXM tarball contains all selected companion assets;
+**Acceptance:** the actual KXMD tarball contains all selected companion assets;
 host registration resolves them without a second extension install; checksum
 changes invalidate the bundle; generated validators are current; native/Pi
 activation runs against the packed artifact, not a development checkout.
@@ -122,7 +122,7 @@ activation runs against the packed artifact, not a development checkout.
 ## Runtime, setup and license implications
 
 The inspected renderer is JavaScript and browser-based. It is a concrete example
-of an advanced diagram feature fitting KXM's current runtime without requiring
+of an advanced diagram feature fitting KXMD's current runtime without requiring
 Python or Rust. Optional browser capture/export still needs an appropriate
 browser runtime and platform tests. No comparative performance claim follows
 from this source audit.
@@ -131,11 +131,11 @@ Archify's own code is MIT, with notices for tt-a1i and Cocoon AI. Its
 THIRD_PARTY_NOTICES separately identifies fonts and brand assets, including
 individual share-alike/non-commercial terms; the root MIT license does not
 relicense those assets. Preserve applicable notices and initially use neutral
-shapes or a deliberately selected asset set for KXM redistribution.
+shapes or a deliberately selected asset set for KXMD redistribution.
 [License](https://github.com/kontextmind/archify/blob/851b279f3710c3ed6f152f4b044a504ca4eb207c/LICENSE#L1-L21),
 [Asset-specific notices](https://github.com/kontextmind/archify/blob/851b279f3710c3ed6f152f4b044a504ca4eb207c/THIRD_PARTY_NOTICES.md#L1-L64).
 
 **Verdict:** add source-bound diagram generation and verified artifact delivery
 to M7, supported by M1/M6 packaging and M9 installed-host tests. It should be
-one KXM diagram capability, with renderer receipts treated as scoped evidence
+one KXMD diagram capability, with renderer receipts treated as scoped evidence
 and existing workflow authority retained.

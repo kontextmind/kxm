@@ -1,5 +1,5 @@
 /**
- * Pi TUI adapter for a KXM panel surface.
+ * Pi TUI adapter for a KXMD panel surface.
  *
  * The pure renderer produces lines; this class turns them into real components
  * so the panel gets Pi's viewport, scrollbar, mouse, and differential
@@ -13,22 +13,22 @@
  */
 
 import { Box, HStack, ScrollView, Text, TruncatedText, VStack, type Component, type TuiMouseEvent, type TuiMouseEventResult, Key, matchesKey } from "@earendil-works/pi-tui";
-import type { KxmTuiSectionView } from "../types/surface.ts";
+import type { KxmdTuiSectionView } from "../types/surface.ts";
 import { fitText } from "./layout.ts";
 import {
-  initialKxmTuiPanelState,
-  reduceKxmTuiInput,
-  reconcileKxmTuiPanelState,
-  type KxmTuiEffect,
-  type KxmTuiPanelState,
+  initialKxmdTuiPanelState,
+  reduceKxmdTuiInput,
+  reconcileKxmdTuiPanelState,
+  type KxmdTuiEffect,
+  type KxmdTuiPanelState,
 } from "./panel.ts";
-import { renderKxmTuiPanel } from "./render.ts";
-import type { KxmTuiRegistry } from "../services/registry.ts";
-import type { KxmTuiTheme } from "./theme.ts";
+import { renderKxmdTuiPanel } from "./render.ts";
+import type { KxmdTuiRegistry } from "../services/registry.ts";
+import type { KxmdTuiTheme } from "./theme.ts";
 
-export interface KxmTuiPanelComponentOptions {
-  readonly registry: KxmTuiRegistry;
-  readonly theme: KxmTuiTheme;
+export interface KxmdTuiPanelComponentOptions {
+  readonly registry: KxmdTuiRegistry;
+  readonly theme: KxmdTuiTheme;
   readonly title: string;
   readonly breadcrumb?: string;
   readonly helpLines?: readonly string[];
@@ -39,7 +39,7 @@ export interface KxmTuiPanelComponentOptions {
   readonly statusText?: () => string | undefined;
 }
 
-export const KXM_TUI_PANEL_HELP: readonly string[] = Object.freeze([
+export const KXMD_TUI_PANEL_HELP: readonly string[] = Object.freeze([
   "↑↓ move · ←→ or Tab panes · PgUp/PgDn section · enter edit or open list",
   "type to filter a list · x clears a value · esc backs out · q quit · h help",
 ]);
@@ -54,28 +54,28 @@ function rowsComponent(): { stack: VStack; scroll: ScrollView; fill: (rows: stri
   return { stack, scroll, fill };
 }
 
-export class KxmTuiPanelComponent implements Component {
+export class KxmdTuiPanelComponent implements Component {
   readonly root = new VStack([], { gap: 0 });
-  private readonly options: KxmTuiPanelComponentOptions;
+  private readonly options: KxmdTuiPanelComponentOptions;
   private readonly body = rowsComponent();
-  private sections: readonly KxmTuiSectionView[];
-  private state: KxmTuiPanelState;
+  private sections: readonly KxmdTuiSectionView[];
+  private state: KxmdTuiPanelState;
   private notice: string | undefined;
   private unsubscribe: () => void;
 
-  constructor(options: KxmTuiPanelComponentOptions) {
+  constructor(options: KxmdTuiPanelComponentOptions) {
     this.options = options;
     this.sections = options.registry.getSections();
-    this.state = initialKxmTuiPanelState(this.sections);
+    this.state = initialKxmdTuiPanelState(this.sections);
     this.unsubscribe = options.registry.subscribe(() => this.refresh());
     this.rebuild();
   }
 
-  getState(): KxmTuiPanelState {
+  getState(): KxmdTuiPanelState {
     return this.state;
   }
 
-  getSections(): readonly KxmTuiSectionView[] {
+  getSections(): readonly KxmdTuiSectionView[] {
     return this.sections;
   }
 
@@ -99,7 +99,7 @@ export class KxmTuiPanelComponent implements Component {
   refresh(): void {
     const next = this.options.registry.getSections();
     this.sections = next;
-    this.state = reconcileKxmTuiPanelState(this.state, next);
+    this.state = reconcileKxmdTuiPanelState(this.state, next);
     this.rebuild();
     this.options.requestRender();
   }
@@ -115,7 +115,7 @@ export class KxmTuiPanelComponent implements Component {
       this.options.requestRender();
       return;
     }
-    const step = reduceKxmTuiInput(this.state, this.sections, data);
+    const step = reduceKxmdTuiInput(this.state, this.sections, data);
     this.state = step.state;
     for (const effect of step.effects) this.run(effect);
     this.rebuild();
@@ -127,7 +127,7 @@ export class KxmTuiPanelComponent implements Component {
     return height > 3 ? height : 10;
   }
 
-  private run(effect: KxmTuiEffect): void {
+  private run(effect: KxmdTuiEffect): void {
     if (effect.type === "quit") {
       this.options.onQuit();
       return;
@@ -167,10 +167,10 @@ export class KxmTuiPanelComponent implements Component {
       },
     ], { gap: 2 }));
     this.body.fill(
-      renderKxmTuiPanel(this.sections, this.state, theme, {
+      renderKxmdTuiPanel(this.sections, this.state, theme, {
         title: this.options.title,
         ...(this.options.breadcrumb ? { breadcrumb: this.options.breadcrumb } : {}),
-        helpLines: this.options.helpLines ?? KXM_TUI_PANEL_HELP,
+        helpLines: this.options.helpLines ?? KXMD_TUI_PANEL_HELP,
         footer: this.footer(),
       }, width),
     );
@@ -203,6 +203,6 @@ export class KxmTuiPanelComponent implements Component {
 }
 
 /** Build a panel component and its initial state for a non-TTY snapshot. */
-export function createKxmTuiPanelComponent(options: KxmTuiPanelComponentOptions): KxmTuiPanelComponent {
-  return new KxmTuiPanelComponent(options);
+export function createKxmdTuiPanelComponent(options: KxmdTuiPanelComponentOptions): KxmdTuiPanelComponent {
+  return new KxmdTuiPanelComponent(options);
 }

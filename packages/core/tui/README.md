@@ -1,9 +1,9 @@
 # @kontextmind/tui
 
-Reusable KXM terminal components: one declarative surface model, one renderer,
+Reusable KXMD terminal components: one declarative surface model, one renderer,
 one input decoder, one contribution registry, and thin host adapters.
 
-`kxm dash` and every configuration surface draw from here so a field looks,
+`kxmd dash` and every configuration surface draw from here so a field looks,
 keys, and fails the same way across the product. Guide:
 [`docs/tui-components.md`](../../../docs/contributing/tui-components.md).
 

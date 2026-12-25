@@ -17,11 +17,11 @@ import {
   resolveCloudHubToken,
   validateHubUrl,
   writeHubBinding,
-} from "../../plugins/kxm/src/hub-binding.ts";
+} from "../../plugins/kxmd/src/hub-binding.ts";
 
 function stateEnv(): { env: NodeJS.ProcessEnv; root: string } {
-  const root = mkdtempSync(join(tmpdir(), "kxm-hub-binding-"));
-  return { env: { KXM_STATE_HOME: root }, root };
+  const root = mkdtempSync(join(tmpdir(), "kxmd-hub-binding-"));
+  return { env: { KXMD_STATE_HOME: root }, root };
 }
 
 test("hub binding validates, persists, and probes health", async () => {
@@ -33,7 +33,7 @@ test("hub binding validates, persists, and probes health", async () => {
     assert.throws(() => validateHubUrl("http://127.0.0.1:7331/?q=1"), HubBindingError);
     assert.throws(() => validateHubUrl("http://127.0.0.1:7331/?"), HubBindingError);
     assert.throws(() => validateHubUrl("http://127.0.0.1:7331/#"), HubBindingError);
-    const record = { schema: "kxm.hub-binding.v1" as const, url: "http://127.0.0.1:7331", boundAt: "2026-09-04T12:00:00.000Z" };
+    const record = { schema: "kxmd.hub-binding.v1" as const, url: "http://127.0.0.1:7331", boundAt: "2026-09-04T12:00:00.000Z" };
     assert.equal(writeHubBinding(record, env), hubBindingFile(env));
     assert.deepEqual(readHubBinding(env), record);
     writeHubBinding({ ...record, url: "http://127.0.0.1:7331/" }, env);
@@ -45,7 +45,7 @@ test("hub binding validates, persists, and probes health", async () => {
     writeFileSync(join(root, "hub-binding.json"), JSON.stringify({ ...record, boundAt: "garbage" }));
     assert.throws(() => readHubBinding(env), HubBindingError);
     const cloud = {
-      schema: "kxm.hub-binding.v1" as const,
+      schema: "kxmd.hub-binding.v1" as const,
       url: "http://127.0.0.1:17331",
       boundAt: "2026-09-04T12:00:00.000Z",
       cloud: true as const,

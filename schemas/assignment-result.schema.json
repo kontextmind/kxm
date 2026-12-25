@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/assignment-result.schema.json",
-  "title": "KXM structured assignment result",
+  "$id": "https://schemas.kxmd.dev/assignment-result.schema.json",
+  "title": "KXMD structured assignment result",
   "type": "object",
   "required": [
     "schema",
@@ -17,7 +17,7 @@
     "timing"
   ],
   "properties": {
-    "schema": { "const": "kxm.assignment-result.v1" },
+    "schema": { "const": "kxmd.assignment-result.v1" },
     "projectId": { "$ref": "common.schema.json#/$defs/opaqueId" },
     "runId": { "$ref": "common.schema.json#/$defs/opaqueId" },
     "stepId": { "$ref": "common.schema.json#/$defs/identifier" },

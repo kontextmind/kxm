@@ -2,7 +2,7 @@
  * Public surface of `@kontextmind/tui`.
  *
  * One declarative surface model, one renderer, one input decoder, one
- * contribution registry, and thin host adapters, so `kxm dash`, the
+ * contribution registry, and thin host adapters, so `kxmd dash`, the
  * configuration surfaces, and any host adapter draw the same controls and fail
  * the same way.
  *
@@ -15,7 +15,7 @@
  *
  * Import discipline: this entry is Pi-bound because the components render with
  * `@earendil-works/pi-tui`. It is never re-exported from
- * `@kontextmind/kxm/core`, whose closure must stay free of Pi and commander.
+ * `@kontextmind/kxmd/core`, whose closure must stay free of Pi and commander.
  */
 
 export * from "../types/surface.ts";

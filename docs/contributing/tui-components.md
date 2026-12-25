@@ -1,15 +1,15 @@
-# KXM terminal components
+# KXMD terminal components
 
-The terminal kit gives every KXM surface the same keys, colors and failure
-behavior. This page is for maintainers and integrators who draw a KXM surface: a
+The terminal kit gives every KXMD surface the same keys, colors and failure
+behavior. This page is for maintainers and integrators who draw a KXMD surface: a
 live screen, a configuration panel, or a host adapter for another harness.
 
 The kit is the workspace package
 [`packages/core/tui`](../../packages/core/tui) (`@kontextmind/tui`), also
-published on the product as `@kontextmind/kxm/tui`. It is one declarative
+published on the product as `@kontextmind/kxmd/tui`. It is one declarative
 surface model, one renderer, one input decoder, one contribution registry, and
-thin host adapters. `kxm config edit --scope project|user` and OMP/Pi
-`/kxm config` ship the first production panel on this kit. `kxm dash` uses its
+thin host adapters. `kxmd config edit --scope project|user` and OMP/Pi
+`/kxmd config` ship the first production panel on this kit. `kxmd dash` uses its
 ANSI theme but keeps its existing hub and SSE loop. See
 [Packages and workspaces](packages.md) for the layout convention the kit follows.
 
@@ -29,19 +29,19 @@ draws them all; the owner still performs every write. The panel never becomes a
 second source of truth for configuration.
 
 ```ts
-interface KxmTuiField {
+interface KxmdTuiField {
   id: string;
   label: string;
   kind: "text" | "enum" | "choice" | "info";
   value?: string;        // absent means unset; `placeholder` is shown
   keyPath?: string;      // the configuration key this writes
-  choices?: KxmTuiChoice[]; // selectable values, with status and per-entry action
+  choices?: KxmdTuiChoice[]; // selectable values, with status and per-entry action
   status?: "ready" | "available" | "blocked";
   statusText?: string;   // doubles as the error line for a refused edit
-  actions?: KxmTuiAction[]; // owner keys, e.g. a confirm step
+  actions?: KxmdTuiAction[]; // owner keys, e.g. a confirm step
   busy?: boolean;
   progress?: { label: string; ratio?: number };
-  steps?: KxmTuiStep[];  // multi-step work, listed not summarised
+  steps?: KxmdTuiStep[];  // multi-step work, listed not summarised
   output?: string[];     // tail of a running command
   updatedAt?: string;    // ISO timestamp, drawn as an age
 }
@@ -54,7 +54,7 @@ needs selecting and an absent one that needs fetching, without the renderer
 knowing the difference.
 
 Bounds are protocol limits, not suggestions
-([`KXM_TUI_LIMITS`](../../packages/core/tui/src/types/surface.ts)). An oversized
+([`KXMD_TUI_LIMITS`](../../packages/core/tui/src/types/surface.ts)). An oversized
 or malformed published surface is refused with structured issues and drawn with
 an error notice, so a broken file is still repairable from the panel.
 
@@ -68,7 +68,7 @@ an error notice, so a broken file is still repairable from the panel.
 | A choice is `blocked` | Enter reports `statusText` and sends nothing (an unauthenticated route stays unauthenticated) |
 | Handler for an unknown action or unknown owner | Refused with a message; never guessed |
 | A write resolves after the registry was disposed or re-opened | Discarded as stale |
-| No TTY, or `NO_COLOR` or `KXM_TUI_NO_COLOR` set | One plain frame, exit `0`, no escape codes at all |
+| No TTY, or `NO_COLOR` or `KXMD_TUI_NO_COLOR` set | One plain frame, exit `0`, no escape codes at all |
 | Contract violation in a published surface | Refused with issues; the panel draws the reason instead of hiding it |
 
 There is deliberately **no local echo**. A field is pending until its owner
@@ -95,15 +95,15 @@ republishes, so anything on screen is a value that exists on disk.
 go back.
 
 The reducer is pure
-([`reduceKxmTuiInput`](../../packages/core/tui/src/tui/panel.ts)) and returns
+([`reduceKxmdTuiInput`](../../packages/core/tui/src/tui/panel.ts)) and returns
 effects; the component layer runs them. That is the same contract that keeps
-`kxm dash` navigation testable, and it is why no key handling needs a terminal.
+`kxmd dash` navigation testable, and it is why no key handling needs a terminal.
 
 ## Shipped configuration editor
 
-The `kxm/config` contribution in
-[`config-editor.ts`](../../plugins/kxm/src/config-editor.ts) owns the supported
-`kxm.config.v1` fields. Both `kxm config edit` and `/kxm config` register that
+The `kxmd/config` contribution in
+[`config-editor.ts`](../../plugins/kxmd/src/config-editor.ts) owns the supported
+`kxmd.config.v1` fields. Both `kxmd config edit` and `/kxmd config` register that
 same contribution; the CLI uses the standalone adapter, while the OMP/Pi
 extension uses the generic Pi custom panel.
 
@@ -132,10 +132,10 @@ are rejected before the config writer runs.
 
 Selectable values come from reference sources, not from a model's memory: the
 harness catalog in
-[`harness.ts`](../../plugins/kxm/src/harness.ts), admitted routes in
-`.kxm/routes.yaml`, the model inventory and price catalog, gate ids in
-`.kxm/gates.yaml`, role ids in `.kxm/roles/`, and workflow ids in
-`.kxm/workflows/`.
+[`harness.ts`](../../plugins/kxmd/src/harness.ts), admitted routes in
+`.kxmd/routes.yaml`, the model inventory and price catalog, gate ids in
+`.kxmd/gates.yaml`, role ids in `.kxmd/roles/`, and workflow ids in
+`.kxmd/workflows/`.
 
 ## What this kit does not do
 
@@ -145,7 +145,7 @@ harness catalog in
   definitions stay Git-reviewed changes with a diff and a PR.
 - It is not a third verification gate. `npm run verify` and CI still decide
   whether work is green.
-- It does not replace `kxm dash`. The dashboard keeps its own hub and SSE loop
+- It does not replace `kxmd dash`. The dashboard keeps its own hub and SSE loop
   and takes only this kit's ANSI theme.
 
 ## Related
@@ -154,4 +154,4 @@ harness catalog in
 - [Configuration](../reference/configuration.md): the settings a config surface edits
 - [Architecture](../concepts/architecture.md): component boundaries
 - [Test matrix](test-matrix.md): where a behavior is proven
-- [KXM contracts](../contracts/README.md): schemas behind the reference files
+- [KXMD contracts](../contracts/README.md): schemas behind the reference files

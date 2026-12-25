@@ -1,8 +1,8 @@
 {
-  "schema": "kxm.loop-dispatch-evidence.v1",
+  "schema": "kxmd.loop-dispatch-evidence.v1",
   "observedAt": "2026-10-11",
   "unit": "loop-dispatch",
-  "projectId": "prj_kxm_project",
+  "projectId": "prj_kxmd_project",
   "workflowRuns": [
     {
       "role": "writer",
@@ -42,7 +42,7 @@
     }
   ],
   "parentReport": {
-    "command": "kxm improve report --json",
+    "command": "kxmd improve report --json",
     "checkout": "parent checkout used to create the loop-dispatch lane",
     "recordsCount": 33,
     "engineSources": 6,
@@ -51,7 +51,7 @@
     "duplicatesDroppedFromUnitLane": 0
   },
   "routingReport": {
-    "command": "kxm routing report --json",
+    "command": "kxmd routing report --json",
     "totalAttempts": 33,
     "unitLaneRecords": 3,
     "duplicatesDroppedFromUnitLane": 0

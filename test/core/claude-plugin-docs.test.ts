@@ -11,22 +11,22 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 type RpcResponse = { id?: number; result?: Record<string, unknown>; error?: { message: string } };
 
-/** Tool names of the `| `kxm_...` |` rows under the plugin README's `## MCP tools` heading. */
+/** Tool names of the `| `kxmd_...` |` rows under the plugin README's `## MCP tools` heading. */
 function readmeToolRows(): string[] {
-  const readme = readFileSync(resolve(repoRoot, "plugins/kxm/README.md"), "utf8");
+  const readme = readFileSync(resolve(repoRoot, "plugins/kxmd/README.md"), "utf8");
   const start = readme.indexOf("\n## MCP tools\n");
-  assert.notEqual(start, -1, "plugins/kxm/README.md has no '## MCP tools' section");
+  assert.notEqual(start, -1, "plugins/kxmd/README.md has no '## MCP tools' section");
   const section = readme.slice(start + 1);
   const end = section.indexOf("\n## ");
   const body = end === -1 ? section : section.slice(0, end);
-  return [...body.matchAll(/^\| `(kxm_[a-z0-9_]+)` \|/gm)].map((match) => match[1]!);
+  return [...body.matchAll(/^\| `(kxmd_[a-z0-9_]+)` \|/gm)].map((match) => match[1]!);
 }
 
 test("plugin README tool table lists every tool the bundled MCP server publishes", async (context) => {
-  // No hub, a project directory without .kxm, throwaway state and config:
+  // No hub, a project directory without .kxmd, throwaway state and config:
   // the server lists its tools without registering anywhere.
   const isolated = isolatedMcpEnv();
-  const child = spawn(process.execPath, [resolve(repoRoot, "plugins/kxm/dist/mcp-server.js")], {
+  const child = spawn(process.execPath, [resolve(repoRoot, "plugins/kxmd/dist/mcp-server.js")], {
     cwd: isolated.cwd,
     env: isolated.env,
     stdio: ["pipe", "pipe", "pipe"],
@@ -66,7 +66,7 @@ test("plugin README tool table lists every tool the bundled MCP server publishes
   await request("initialize", {
     protocolVersion: "2025-06-18",
     capabilities: {},
-    clientInfo: { name: "kxm-plugin-docs-test", version: "1.0.0" },
+    clientInfo: { name: "kxmd-plugin-docs-test", version: "1.0.0" },
   });
   child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
   const listed = await request("tools/list", {});
@@ -74,13 +74,13 @@ test("plugin README tool table lists every tool the bundled MCP server publishes
 
   const rows = readmeToolRows();
   const duplicated = rows.filter((name, index) => rows.indexOf(name) !== index);
-  assert.deepEqual(duplicated, [], "plugins/kxm/README.md lists a tool more than once");
+  assert.deepEqual(duplicated, [], "plugins/kxmd/README.md lists a tool more than once");
   const missing = published.filter((name) => !rows.includes(name));
   const stale = rows.filter((name) => !published.includes(name));
   assert.deepEqual(
     { missing, stale },
     { missing: [], stale: [] },
-    "plugins/kxm/README.md '## MCP tools' must have one `| `kxm_...` |` row per tool that dist/mcp-server.js publishes",
+    "plugins/kxmd/README.md '## MCP tools' must have one `| `kxmd_...` |` row per tool that dist/mcp-server.js publishes",
   );
   assert.ok(published.length > 0, "the MCP server published no tools");
 });

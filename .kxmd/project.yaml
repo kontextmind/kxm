@@ -1,0 +1,15 @@
+schema: kxmd.project.v1
+id: prj_kxmd_project
+name: KXMD
+defaultWorkflow: default
+defaultExecutor: local
+defaultHarness: opencode
+repositories:
+  - id: control
+    role: control
+    required: true
+    pathHint: .
+workspace:
+  dirtySnapshot:
+    untracked: ask
+    dirtySubmodules: fail

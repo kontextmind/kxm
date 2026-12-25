@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { workerResult, agentWorker } from "../../plugins/kxm/src/envelope.ts";
+import { workerResult, agentWorker } from "../../plugins/kxmd/src/envelope.ts";
 import {
   BEHAVIORAL_HASH_VERSION,
   ROUTING_RECORD_SCHEMA,
@@ -18,8 +18,8 @@ import {
   transitionLinkFromPayloads,
   type RoutingRecord,
   type RoutingRecordV2,
-} from "../../plugins/kxm/src/routing.ts";
-import { appendTelemetry, readRoutingRecords, readTelemetry, telemetryPath } from "../../plugins/kxm/src/telemetry.ts";
+} from "../../plugins/kxmd/src/routing.ts";
+import { appendTelemetry, readRoutingRecords, readTelemetry, telemetryPath } from "../../plugins/kxmd/src/telemetry.ts";
 
 const SKILL_SHA = "a".repeat(64);
 
@@ -115,11 +115,11 @@ test("behavioral hash is stable for identical configs and distinct otherwise", (
 
 test("routing records parse fail-closed and stay metadata-only", () => {
   const record = routingRecord();
-  assert.equal(record.schema, "kxm.routing-record.v1");
+  assert.equal(record.schema, "kxmd.routing-record.v1");
   assert.equal(record.effectiveModel, "pi/kimi-k3");
   assert.deepEqual(record.skills, [{ id: "flaky-gate-retry", contentSha256: SKILL_SHA }]);
 
-  assert.throws(() => parseRoutingRecord({ ...routingRecord(), schema: "kxm.routing-record.v0" }), /schema/);
+  assert.throws(() => parseRoutingRecord({ ...routingRecord(), schema: "kxmd.routing-record.v0" }), /schema/);
   assert.throws(() => parseRoutingRecord({ ...routingRecord(), behavioralSha256: "nope" }), /sha256/);
   assert.throws(() => parseRoutingRecord({ ...routingRecord(), retries: -1 }), /retries/);
   assert.throws(() => parseRoutingRecord({ ...routingRecord(), costUsd: -0.5 }), /costUsd/);
@@ -140,7 +140,7 @@ test("routing records parse fail-closed and stay metadata-only", () => {
 });
 
 test("worker envelopes validate additive routing payloads", () => {
-  const worker = agentWorker({ name: "coordinator", project: "kxm" });
+  const worker = agentWorker({ name: "coordinator", project: "kxmd" });
   const record = routingRecord();
   const result = workerResult(worker, { command: "fix", ok: true, summary: "done", routing: record }) as { routing?: RoutingRecord };
   assert.equal(result.routing?.behavioralSha256, record.behavioralSha256);
@@ -182,15 +182,15 @@ test("comparisons compute verified completion, cost, and rework without raw bodi
 });
 
 test("telemetry readers stay backward compatible and expose routing records", () => {
-  const directory = mkdtempSync(join(tmpdir(), "kxm-routing-"));
+  const directory = mkdtempSync(join(tmpdir(), "kxmd-routing-"));
   const path = telemetryPath(directory);
   try {
-    const worker = agentWorker({ name: "coordinator", project: "kxm" });
-    const legacy = { worker: { schema: "kxm.worker.v1", kind: "agent", driver: "code", name: "coordinator" }, command: "legacy", ok: true, summary: "old event without routing" };
+    const worker = agentWorker({ name: "coordinator", project: "kxmd" });
+    const legacy = { worker: { schema: "kxmd.worker.v1", kind: "agent", driver: "code", name: "coordinator" }, command: "legacy", ok: true, summary: "old event without routing" };
     // A legacy event (pre-routing) reads exactly as before.
     const legacyResult = workerResult(worker, legacy);
     appendTelemetry(path, {
-      schema: "kxm.telemetry.v1",
+      schema: "kxmd.telemetry.v1",
       recordedAt: "2026-01-01T00:00:00.000Z",
       host: "local",
       target: "project",
@@ -203,7 +203,7 @@ test("telemetry readers stay backward compatible and expose routing records", ()
     const record = routingRecord();
     const routingResult = workerResult(worker, { command: "fix", ok: true, summary: "done", routing: record });
     appendTelemetry(path, {
-      schema: "kxm.telemetry.v1",
+      schema: "kxmd.telemetry.v1",
       recordedAt: "2026-01-01T00:01:00.000Z",
       host: "local",
       target: "project",
@@ -219,12 +219,12 @@ test("telemetry readers stay backward compatible and expose routing records", ()
   }
 });
 
-test("kxm routing report aggregates telemetry by behavioral configuration", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-routing-cli-"));
+test("kxmd routing report aggregates telemetry by behavioral configuration", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-routing-cli-"));
   try {
     const logs = join(cwd, "logs");
     const path = telemetryPath(logs);
-    const worker = agentWorker({ name: "coordinator", project: "kxm" });
+    const worker = agentWorker({ name: "coordinator", project: "kxmd" });
     const champion = behavioralConfigHash(config());
     const challenger = behavioralConfigHash(config({ requestedModel: "claude/sonnet-4" }));
     for (const [hash, outcome, cost] of [
@@ -233,7 +233,7 @@ test("kxm routing report aggregates telemetry by behavioral configuration", asyn
       [challenger, "failed", 0.4],
     ] as const) {
       appendTelemetry(path, {
-        schema: "kxm.telemetry.v1",
+        schema: "kxmd.telemetry.v1",
         recordedAt: "2026-01-01T00:00:00.000Z",
         host: "local",
         target: "project",
@@ -254,7 +254,7 @@ test("kxm routing report aggregates telemetry by behavioral configuration", asyn
     }
     assert.match(readFileSync(path, "utf8"), /behavioralSha256/);
 
-    const { runCli } = await import("../../plugins/kxm/src/cli.ts");
+    const { runCli } = await import("../../plugins/kxmd/src/cli.ts");
     let stdout = "";
     const io = {
       stdout: (text: string) => {
@@ -272,7 +272,7 @@ test("kxm routing report aggregates telemetry by behavioral configuration", asyn
 
     // Also verify report object is present in JSON output
     const jsonOutput = JSON.parse(stdout) as { report: { schema: string; totalAttempts: number; rows: any[] } };
-    assert.equal(jsonOutput.report.schema, "kxm.routing-report.v1");
+    assert.equal(jsonOutput.report.schema, "kxmd.routing-report.v1");
     assert.equal(jsonOutput.report.totalAttempts, 3);
     assert.ok(jsonOutput.report.rows.length > 0);
 
@@ -300,9 +300,9 @@ const LOOP_HASH = "ab".repeat(32);
 
 function loopRecord(overrides: Record<string, unknown> = {}): RoutingRecordV2 {
   return parseRoutingRecordV2({
-    schema: "kxm.routing-record.v2",
+    schema: "kxmd.routing-record.v2",
     recordedAt: "2026-09-01T00:00:00.000Z",
-    project: "kxm",
+    project: "kxmd",
     runId: "run_loop",
     stepId: "writer",
     assignmentId: "asg_loop",
@@ -485,8 +485,8 @@ test("transition link keeps the latest step.transitioned into the attempt", () =
   assert.equal(loopRecord({}).transitionFrom, undefined);
 });
 
-test("kxm routing report --by-stage prints loop value and includes it in JSON", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-routing-stage-"));
+test("kxmd routing report --by-stage prints loop value and includes it in JSON", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-routing-stage-"));
   try {
     const logs = join(cwd, "logs");
     mkdirSync(logs, { recursive: true });
@@ -512,7 +512,7 @@ test("kxm routing report --by-stage prints loop value and includes it in JSON", 
       }),
     ];
     writeFileSync(path, `${lines.map((record) => JSON.stringify(record)).join("\n")}\n`);
-    const { runCli } = await import("../../plugins/kxm/src/cli.ts");
+    const { runCli } = await import("../../plugins/kxmd/src/cli.ts");
     let stdout = "";
     const exit = await runCli(["--json", "routing", "report", "--by-stage", "--file", path], {}, {
       stdout: (text: string) => {

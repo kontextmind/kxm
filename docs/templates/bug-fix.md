@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "BUG-0001"
 type: "bug"
 title: "Bug: <observable failure>"
-project: "kxm"
+project: "kxmd"
 status: "draft" # draft | in_review | approved | superseded | archived | blocked
 owner: "@owner"
 created: "2026-09-08"
@@ -55,7 +55,7 @@ To prevent phantom fixes, a failing reproduction test MUST be established before
 
 - **Baseline Observed Result:** `FAIL` (exit code 1)
 
-- **Repro Failure Receipt:** `artifact:.kxm/assets/repro-fail.log@sha256:...`
+- **Repro Failure Receipt:** `artifact:.kxmd/assets/repro-fail.log@sha256:...`
 
 ## Failure path sequence
 

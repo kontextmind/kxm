@@ -1,11 +1,11 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "FEAT-TOKEN-REDUCTION"
 type: "feature"
 title: "Shell output token compression via rtk-ai"
-project: "kxm"
+project: "kxmd"
 status: "draft"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-11"
 updated: "2026-09-17"
 authority: "hypothesis"
@@ -14,7 +14,7 @@ summary: "Technical reference for bounded shell-output reduction experiments wit
 tags: ["rtk", "tokens"]
 related:
   - implementation-plan.md
-  - plan-unified-kxm-milestones.md
+  - plan-unified-kxmd-milestones.md
   - history/plan-safety-security-process-integrity.md
   - plan-workflow-modes-selective-loading.md
 depends_on:
@@ -30,7 +30,7 @@ Task Reference: `task_token_reduction_rtk`
 Status: Draft / Proposed  
 Tracking: [`plans/implementation-plan.md`](implementation-plan.md)
 
-**Design reference.** This document retains an output-reduction experiment and its evidence contracts. The [implementation plan](implementation-plan.md) owns decisions, status, owners and phase gates; the [unified plan](plan-unified-kxm-milestones.md) supplies proposed M5 scope/order with M0 truth, M1 optional setup and M9 distribution constraints. No mechanism or saving is accepted here, and this is not an independent backlog.
+**Design reference.** This document retains an output-reduction experiment and its evidence contracts. The [implementation plan](implementation-plan.md) owns decisions, status, owners and phase gates; the [unified plan](plan-unified-kxmd-milestones.md) supplies proposed M5 scope/order with M0 truth, M1 optional setup and M9 distribution constraints. No mechanism or saving is accepted here, and this is not an independent backlog.
 
 **Related plans:** [`implementation-plan.md`](implementation-plan.md) (execution tracker);
 archived [`plan-safety-security-process-integrity.md`](history/plan-safety-security-process-integrity.md)
@@ -48,7 +48,7 @@ Evaluate optional RTK-backed reduction of eligible shell output before model-con
 
 In AI coding agent workflows:
 
-- Terminal command output can consume substantial context; the earlier 60–80% estimate has not been measured for current KXM. Candidate sources include:
+- Terminal command output can consume substantial context; the earlier 60–80% estimate has not been measured for current KXMD. Candidate sources include:
   - Repetitive `git diff` chunks containing dozens of unchanged context lines.
   - Multi-page `npm test` or `pytest` suites repeating identical boilerplate headers and passing test confirmations.
   - Verbose compiler, linter, and package manager output.
@@ -64,7 +64,7 @@ In AI coding agent workflows:
 
 - **Command-specific output filters:** Select documented filters from a pinned RTK version and verify their behavior on representative output. Banner removal, repeated-line reduction and diagnostic extraction are useful candidate behaviors, not universal semantic/AST guarantees.
 - **Raw proxy distinction:** Installed `rtk proxy --help` describes execution without filtering while tracking usage. `rtk proxy -- command` therefore does not establish compression and replaces the earlier incorrect mechanism in this draft.
-- **Savings reports:** `rtk gain` may supply aggregate estimates; KXM still needs run/attempt attribution and must distinguish estimated token/list-cost savings from billed savings.
+- **Savings reports:** `rtk gain` may supply aggregate estimates; KXMD still needs run/attempt attribution and must distinguish estimated token/list-cost savings from billed savings.
 
 ### B. `omp-hooks-plus` (<https://github.com/kontextmind/omp-hooks-plus>)
 
@@ -73,7 +73,7 @@ In AI coding agent workflows:
 
 ---
 
-## 4. Proposed Changes in KXM
+## 4. Proposed Changes in KXMD
 
 ```mermaid
 flowchart LR
@@ -87,7 +87,7 @@ flowchart LR
 
 ### 1. Candidate Integration Boundary
 
-Use a verified shell-tool output boundary in a host adapter or shared context service. `plugins/kxm/src/oneshot-process.ts` supervises native harness processes; it is not a generic hook for their internal shell tools. Its native JSONL/protocol streams must remain intact for M2 decoding. The previous regex-based command-string rewriter is withdrawn: it neither established shell semantics nor selected a filtering RTK command.
+Use a verified shell-tool output boundary in a host adapter or shared context service. `plugins/kxmd/src/oneshot-process.ts` supervises native harness processes; it is not a generic hook for their internal shell tools. Its native JSONL/protocol streams must remain intact for M2 decoding. The previous regex-based command-string rewriter is withdrawn: it neither established shell semantics nor selected a filtering RTK command.
 
 For an admitted experiment, preserve command identity, stdout/stderr distinction, original exit status and bounded evidence references. A reduced view records the filter/version and any truncation or omissions. Optional filter absence or failure cannot hide a command failure or trigger dependency installation. M1/M5 select the concrete component and host boundary; this reference does not add another runtime wrapper.
 
@@ -95,7 +95,7 @@ For an admitted experiment, preserve command identity, stdout/stderr distinction
 
 Verification gates, critics, native machine protocols and byte-sensitive patch/artifact streams bypass reduction automatically under code-owned policy. An optional structured `raw: true` request may additionally preserve output; mandatory fidelity never depends on the model remembering a flag. Workspace instructions to prefix audit shell calls with RTK are separate from this proposed product integration.
 
-### 3. Telemetry and Savings Accounting (`plugins/kxm/src/telemetry.ts`)
+### 3. Telemetry and Savings Accounting (`plugins/kxmd/src/telemetry.ts`)
 
 - Treat aggregate RTK metrics as inputs to a proposed attributed record, not a ready-made task cost ledger:
 
@@ -115,7 +115,7 @@ Verification gates, critics, native machine protocols and byte-sensitive patch/a
 
 ### 4. Setup and Installation Helper
 
-Use M1's explicit optional-component setup: detect version/capabilities and report readiness through KXM. Any installation needs pinned provenance, platform support, upgrade/removal behavior and M9 distribution evidence. Ordinary `kxm init`, package import or task execution must not silently install via brew/cargo or alter host extensions.
+Use M1's explicit optional-component setup: detect version/capabilities and report readiness through KXMD. Any installation needs pinned provenance, platform support, upgrade/removal behavior and M9 distribution evidence. Ordinary `kxmd init`, package import or task execution must not silently install via brew/cargo or alter host extensions.
 
 ---
 

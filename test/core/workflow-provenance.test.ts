@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { request as httpRequest, type ClientRequest } from "node:http";
 import test, { type TestContext } from "node:test";
-import type { HubClient } from "../../plugins/kxm/src/client.ts";
-import { HubHttpError } from "../../plugins/kxm/src/client.ts";
-import type { MeshHubOptions } from "../../plugins/kxm/src/hub.ts";
-import type { MessageRecord, WorkflowMessageContext } from "../../plugins/kxm/src/protocol.ts";
+import type { HubClient } from "../../plugins/kxmd/src/client.ts";
+import { HubHttpError } from "../../plugins/kxmd/src/client.ts";
+import type { MeshHubOptions } from "../../plugins/kxmd/src/hub.ts";
+import type { MessageRecord, WorkflowMessageContext } from "../../plugins/kxmd/src/protocol.ts";
 import {
   checkpointRun,
   parseWorkflowDefinitions,
@@ -15,7 +15,7 @@ import {
   type WorkflowRun,
   type WorkflowStageState,
   type WorkflowVerifiedEvidence,
-} from "../../plugins/kxm/src/workflow.ts";
+} from "../../plugins/kxmd/src/workflow.ts";
 import { createTestMesh, responseJson, waitFor, type TestMesh } from "../helpers.ts";
 
 const START_SECRET = "provenance-start-secret-with-entropy";
@@ -1093,8 +1093,8 @@ test("an in-flight checkpoint cannot resurrect a concurrently expired wait", asy
     mesh.token,
     body,
     {
-      "x-kxm-agent-id": coordinator.agent!.id,
-      "x-kxm-agent-key": agentKey,
+      "x-kxmd-agent-id": coordinator.agent!.id,
+      "x-kxmd-agent-key": agentKey,
     },
   );
   await waitFor(() => mesh.hub.state.workflowRuns.get(run.id)?.status === "failed", 2_500);

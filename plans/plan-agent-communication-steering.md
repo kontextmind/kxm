@@ -1,11 +1,11 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "FEAT-AGENT-STEERING"
 type: "feature"
 title: "Supervisory agent control, real-time steering, and work-splitting"
-project: "kxm"
+project: "kxmd"
 status: "draft"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-11"
 updated: "2026-09-23"
 authority: "hypothesis"
@@ -14,7 +14,7 @@ summary: "Technical reference for Runtime-owned delegation, capability-specific 
 tags: ["steering", "subagents"]
 related:
   - implementation-plan.md
-  - plan-unified-kxm-milestones.md
+  - plan-unified-kxmd-milestones.md
   - history/plan-role-configuration-governance.md
   - research-harness-streaming-capabilities.md
   - research-a2a-cross-host.md
@@ -30,7 +30,7 @@ Task Reference: `task_agent_communication_steering`
 Status: Draft / Proposed  
 Tracking: [`plans/implementation-plan.md`](implementation-plan.md)
 
-**Design reference.** This document retains supervisory interaction and control-contract design. The [implementation plan](implementation-plan.md) owns decisions, status, owners and phase gates; the [unified plan](plan-unified-kxm-milestones.md) supplies proposed M3 scope/order, supported by M1/M2/M6/M7. This is not a second supervisor or active backlog. Historical task references do not admit a capability.
+**Design reference.** This document retains supervisory interaction and control-contract design. The [implementation plan](implementation-plan.md) owns decisions, status, owners and phase gates; the [unified plan](plan-unified-kxmd-milestones.md) supplies proposed M3 scope/order, supported by M1/M2/M6/M7. This is not a second supervisor or active backlog. Historical task references do not admit a capability.
 
 **Related plans:** [`implementation-plan.md`](implementation-plan.md) (execution tracker);
 archived [`plan-role-configuration-governance.md`](history/plan-role-configuration-governance.md)
@@ -42,15 +42,15 @@ archived [`plan-role-configuration-governance.md`](history/plan-role-configurati
 
 ## 1. Objective
 
-Extend KXM's existing Runtime and peer commands with a coherent supervisory interaction inspired by `pix-subagent`: lifecycle and control operations, explicit work-splitting through narrowed tool permissions, capability-specific steering, and dashboard activity views. Proposed `agent` and `agent_control` names describe an interaction pattern, not a requirement for a second tool registry, scheduler or supervisor.
+Extend KXMD's existing Runtime and peer commands with a coherent supervisory interaction inspired by `pix-subagent`: lifecycle and control operations, explicit work-splitting through narrowed tool permissions, capability-specific steering, and dashboard activity views. Proposed `agent` and `agent_control` names describe an interaction pattern, not a requirement for a second tool registry, scheduler or supervisor.
 
 ---
 
 ## 2. Background and Architectural Gap
 
-In KXM today:
+In KXMD today:
 
-- The `kxm peer` subsystem ([`plugins/kxm/src/commands.ts`](../plugins/kxm/src/commands.ts)) handles peer-to-peer collaboration: `kxm peer send`, `kxm peer await`, `kxm peer reply`, `kxm peer fanout`.
+- The `kxmd peer` subsystem ([`plugins/kxmd/src/commands.ts`](../plugins/kxmd/src/commands.ts)) handles peer-to-peer collaboration: `kxmd peer send`, `kxmd peer await`, `kxmd peer reply`, `kxmd peer fanout`.
 - This works well for independent, asynchronous peer agents collaborating across a shared hub.
 - Existing Pi producer sessions are bound to run, agent, instance and scope epoch, with abort propagation. Peer/workflow commands already use attempt/session tokens and authenticated control paths.
 - **Remaining gaps:** actual tool restrictions must be demonstrated per host; M3 must bind native control to exact project/host/workspace/session/attempt identity and distinguish queued input from acknowledged active steering. M7 activity views must project existing Runtime state, not create another lease authority.
@@ -63,7 +63,7 @@ In KXM today:
 
 - **Dual-Tool Control Plane:**
   - `agent`: Spawns self-contained background workers with explicit prompt, model, thinking level, and tool allowlists.
-  - `agent_control`: Illustrates `info`, `result`, `steer` and `stop`; KXM must separately verify native delivery and bounded cancellation rather than promise immediate effects.
+  - `agent_control`: Illustrates `info`, `result`, `steer` and `stop`; KXMD must separately verify native delivery and bounded cancellation rather than promise immediate effects.
 - **Explicit Work-Splitting via `allowed_tools[]`:**
   - The parent narrows child capabilities. `allowed_tools: ["read", "grep", "find"]` illustrates a read-oriented surface; native/OS enforcement and host tool-name mapping must prove the restriction.
   - The allowlist can only intersect and narrow, never expand.
@@ -74,14 +74,14 @@ In KXM today:
 
 ---
 
-## 4. Proposed Changes in KXM
+## 4. Proposed Changes in KXMD
 
 ```mermaid
 sequenceDiagram
     participant Parent as Parent Supervisor (Planner/Writer)
-    participant Engine as Existing KXM Runtime
+    participant Engine as Existing KXMD Runtime
     participant Child as Subagent Worker (Explore/Auditor)
-    participant Dash as KXM Dashboard / TUI
+    participant Dash as KXMD Dashboard / TUI
 
     Parent->>Engine: call agent({ prompt, allowed_tools: ["read","grep"], background: true })
     Engine->>Child: Admit bound session with verified permission profile
@@ -99,7 +99,7 @@ sequenceDiagram
     Engine-->>Parent: Emit completion notification / deliver result
 ```
 
-### 1. Dual-Tool Specification (`plugins/kxm/src/subagent-control.ts`)
+### 1. Dual-Tool Specification (`plugins/kxmd/src/subagent-control.ts`)
 
 Illustrative interfaces and candidate module name only. Reuse existing Runtime command owners and generated registrations; extend their schemas rather than introducing a parallel dispatcher.
 
@@ -135,7 +135,7 @@ Both operations need authoritative actor/project/host/workspace/run/attempt/nati
 
 ### 2. Tool Surface Scoping & Sandbox Enforcement
 
-In `plugins/kxm/src/engine.ts`, when a child agent starts:
+In `plugins/kxmd/src/engine.ts`, when a child agent starts:
 
 - Intersect requested tools with the inherited permission floor, role policy and verified host capabilities; expose only admitted definitions.
 - Default presets:
@@ -144,7 +144,7 @@ In `plugins/kxm/src/engine.ts`, when a child agent starts:
   - `Fixer`: `["read", "edit", "write", "bash"]`.
 - Omit forbidden schemas, but do not equate prompt omission with isolation of native tools, shell commands or descendants. Measure any token saving; no fixed 1,000–3,000 token improvement is established.
 
-### 3. Dashboard Activity Lease Integration (`plugins/kxm/src/tui.ts`)
+### 3. Dashboard Activity Lease Integration (`plugins/kxmd/src/tui.ts`)
 
 - Project existing Runtime activity into the UI; this sketch is a read model, not a new lease registry:
 
@@ -158,7 +158,7 @@ In `plugins/kxm/src/engine.ts`, when a child agent starts:
   }
   ```
 
-- Join the view to authoritative run/attempt/session identities and cursor/revision data. Ownership, lease expiry and fencing remain in the existing Runtime. Render a live tree in `kxm dash` showing in-flight subagents, active tools and elapsed time.
+- Join the view to authoritative run/attempt/session identities and cursor/revision data. Ownership, lease expiry and fencing remain in the existing Runtime. Render a live tree in `kxmd dash` showing in-flight subagents, active tools and elapsed time.
 
 ---
 

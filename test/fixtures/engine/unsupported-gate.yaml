@@ -1,4 +1,4 @@
-schema: kxm.workflow.v1
+schema: kxmd.workflow.v1
 description: First step is a gate so D2 stops at the step-unsupported handoff.
 coordinator: coordinator
 limits:

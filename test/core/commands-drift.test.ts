@@ -9,8 +9,8 @@ import {
   AGENT_COMMANDS_MAP,
   getMcpTools,
   getPiToolDefinitions,
-} from "../../plugins/kxm/src/commands.ts";
-import piMeshExtension from "../../plugins/kxm/src/extension.ts";
+} from "../../plugins/kxmd/src/commands.ts";
+import piMeshExtension from "../../plugins/kxmd/src/extension.ts";
 import { isolatedMcpEnv } from "../helpers/mcp-spawn.ts";
 
 function fakePi() {
@@ -37,35 +37,35 @@ test("AGENT_COMMANDS is the single source of truth for all 29 agent tools and co
   assert.equal(AGENT_COMMANDS_MAP.size, 29);
 
   const expectedNames = [
-    "kxm_list",
-    "kxm_send",
-    "kxm_get",
-    "kxm_fanout",
-    "kxm_await",
-    "kxm_cancel",
-    "kxm_inbox",
-    "kxm_reply",
-    "kxm_workflow_list",
-    "kxm_workflow_get",
-    "kxm_workflow_checkpoint",
-    "kxm_workflow_record",
-    "kxm_workflow_wait",
-    "kxm_improvement_report",
-    "kxm_context",
-    "kxm_recall",
-    "kxm_state",
-    "kxm_episode",
-    "kxm_promote",
-    "kxm_browser_status",
-    "kxm_browser_tabs",
-    "kxm_browser_navigate",
-    "kxm_browser_snapshot",
-    "kxm_browser_interact",
-    "kxm_browser_eval",
-    "kxm_browser_screenshot",
-    "kxm_browser_console",
-    "kxm_browser_network",
-    "kxm_browser_cdp",
+    "kxmd_list",
+    "kxmd_send",
+    "kxmd_get",
+    "kxmd_fanout",
+    "kxmd_await",
+    "kxmd_cancel",
+    "kxmd_inbox",
+    "kxmd_reply",
+    "kxmd_workflow_list",
+    "kxmd_workflow_get",
+    "kxmd_workflow_checkpoint",
+    "kxmd_workflow_record",
+    "kxmd_workflow_wait",
+    "kxmd_improvement_report",
+    "kxmd_context",
+    "kxmd_recall",
+    "kxmd_state",
+    "kxmd_episode",
+    "kxmd_promote",
+    "kxmd_browser_status",
+    "kxmd_browser_tabs",
+    "kxmd_browser_navigate",
+    "kxmd_browser_snapshot",
+    "kxmd_browser_interact",
+    "kxmd_browser_eval",
+    "kxmd_browser_screenshot",
+    "kxmd_browser_console",
+    "kxmd_browser_network",
+    "kxmd_browser_cdp",
   ];
 
   assert.deepEqual(
@@ -153,10 +153,10 @@ test("Every command declares a valid group and verb mapping to CLI subcommands",
 
 test("the MCP server publishes AGENT_COMMANDS plus exactly the hook-only tools", async (context) => {
   // No hook-only tool ships: the failed-tool journal hook stays out until its live Claude Code
-  // witness passes. A hook-only tool must be named kxm_hook_* and listed after AGENT_COMMANDS.
+  // witness passes. A hook-only tool must be named kxmd_hook_* and listed after AGENT_COMMANDS.
   const hookOnlyTools: string[] = [];
   const spawnEnv = isolatedMcpEnv();
-  const child = spawn(process.execPath, [resolve("plugins/kxm/dist/mcp-server.js")], {
+  const child = spawn(process.execPath, [resolve("plugins/kxmd/dist/mcp-server.js")], {
     cwd: spawnEnv.cwd,
     env: spawnEnv.env,
     stdio: ["pipe", "pipe", "pipe"],
@@ -186,6 +186,6 @@ test("the MCP server publishes AGENT_COMMANDS plus exactly the hook-only tools",
   assert.deepEqual(listed, [...agentNames, ...hookOnlyTools]);
   const hookNames = listed!.filter((name) => !agentNames.includes(name));
   assert.deepEqual(hookNames, hookOnlyTools);
-  for (const name of hookNames) assert.match(name, /^kxm_hook_/);
-  assert.equal(agentNames.some((name) => name.startsWith("kxm_hook_")), false);
+  for (const name of hookNames) assert.match(name, /^kxmd_hook_/);
+  assert.equal(agentNames.some((name) => name.startsWith("kxmd_hook_")), false);
 });

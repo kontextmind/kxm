@@ -4,8 +4,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
-import { redactSecrets } from "../../plugins/kxm/src/core.ts";
-import { kxmRuntimePaths } from "../../plugins/kxm/src/runtime.ts";
+import { redactSecrets } from "../../plugins/kxmd/src/core.ts";
+import { kxmdRuntimePaths } from "../../plugins/kxmd/src/runtime.ts";
 import { API } from "typescript/sync";
 import type { Node } from "typescript/ast";
 import * as is from "typescript/ast/is";
@@ -16,7 +16,7 @@ const { GENERATED_ARTIFACTS } = await import(
   pathToFileURL(resolve("scripts/check-generated.mjs")).href,
 ) as { GENERATED_ARTIFACTS: readonly string[] };
 
-const SRC_ROOT = resolve("plugins/kxm/src");
+const SRC_ROOT = resolve("plugins/kxmd/src");
 const MJS_TSCONFIG = resolve("tsconfig.mjs.json");
 const PROBE_ROOT = resolve("test/fixtures/import-boundary");
 const MJS_PROBE = resolve(PROBE_ROOT, "mjs-probe.mjs");
@@ -47,23 +47,23 @@ const PI_PREFIXES = ["commander", "@earendil-works/pi-tui", "@earendil-works/pi-
 const EXPORT_KEYS = ["./core", "./runtime", "./client", "./tui", "./extension", "./mcp", "./package.json"];
 const LIBRARY_BUNDLES = [
   "packages/core/tui/dist/index.js",
-  "plugins/kxm/dist/core.js",
-  "plugins/kxm/dist/runtime.js",
-  "plugins/kxm/dist/client.js",
-  "plugins/kxm/dist/extension.js",
+  "plugins/kxmd/dist/core.js",
+  "plugins/kxmd/dist/runtime.js",
+  "plugins/kxmd/dist/client.js",
+  "plugins/kxmd/dist/extension.js",
 ];
 const PACKED_LIBRARY_PATHS = [
-  "plugins/kxm/dist/core.js",
-  "plugins/kxm/dist/runtime.js",
-  "plugins/kxm/dist/client.js",
-  "plugins/kxm/dist/extension.js",
+  "plugins/kxmd/dist/core.js",
+  "plugins/kxmd/dist/runtime.js",
+  "plugins/kxmd/dist/client.js",
+  "plugins/kxmd/dist/extension.js",
   "packages/core/tui/src/exports/index.ts",
-  "plugins/kxm/src/core.ts",
-  "plugins/kxm/src/runtime.ts",
-  "plugins/kxm/src/restricted-yaml.mjs",
-  "plugins/kxm/src/restricted-yaml.d.mts",
-  "plugins/kxm/src/policy-draft.mjs",
-  "plugins/kxm/src/policy-draft.d.mts",
+  "plugins/kxmd/src/core.ts",
+  "plugins/kxmd/src/runtime.ts",
+  "plugins/kxmd/src/restricted-yaml.mjs",
+  "plugins/kxmd/src/restricted-yaml.d.mts",
+  "plugins/kxmd/src/policy-draft.mjs",
+  "plugins/kxmd/src/policy-draft.d.mts",
   "schemas/model.schema.json",
   "schemas/role.schema.json",
 ];
@@ -257,7 +257,7 @@ function walkClosure(
 }
 
 function libraryEntries(graph: Map<string, ModuleEdge[]>): string[] {
-  const family = [...graph.keys()].filter((file) => basename(file).startsWith("kxm-runtime"));
+  const family = [...graph.keys()].filter((file) => basename(file).startsWith("kxmd-runtime"));
   return [...new Set([...LIBRARY_BARRELS, ...family, ...NAMED_FAMILY_SEEDS])];
 }
 
@@ -368,12 +368,12 @@ test("package seams export compiled dist targets without a bare root or types co
   assert.deepEqual(Object.keys(exportsMap).sort(), [...EXPORT_KEYS].sort());
   assert.equal("." in exportsMap, false);
   const expectedTargets: Record<string, string> = {
-    "./core": "./plugins/kxm/dist/core.js",
-    "./runtime": "./plugins/kxm/dist/runtime.js",
-    "./client": "./plugins/kxm/dist/client.js",
+    "./core": "./plugins/kxmd/dist/core.js",
+    "./runtime": "./plugins/kxmd/dist/runtime.js",
+    "./client": "./plugins/kxmd/dist/client.js",
     "./tui": "./packages/core/tui/dist/index.js",
-    "./extension": "./plugins/kxm/dist/extension.js",
-    "./mcp": "./plugins/kxm/dist/mcp-server.js",
+    "./extension": "./plugins/kxmd/dist/extension.js",
+    "./mcp": "./plugins/kxmd/dist/mcp-server.js",
     "./package.json": "./package.json",
   };
   for (const key of EXPORT_KEYS) {
@@ -381,9 +381,9 @@ test("package seams export compiled dist targets without a bare root or types co
     assert.equal(typeof target, "string", `${key} must be a compiled path, not a condition map`);
     assert.equal(target, expectedTargets[key]);
   }
-  assert.ok(pkg.files?.includes("plugins/kxm/dist"));
-  assert.ok(pkg.files?.includes("plugins/kxm/src"));
-  assert.deepEqual(pkg.pi?.extensions, ["./plugins/kxm/dist/extension.js"]);
+  assert.ok(pkg.files?.includes("plugins/kxmd/dist"));
+  assert.ok(pkg.files?.includes("plugins/kxmd/src"));
+  assert.deepEqual(pkg.pi?.extensions, ["./plugins/kxmd/dist/extension.js"]);
   for (const artifact of LIBRARY_BUNDLES) {
     assert.ok(GENERATED_ARTIFACTS.includes(artifact), `${artifact} missing from GENERATED_ARTIFACTS`);
     assert.equal(existsSync(artifact), true, `${artifact} was not built`);
@@ -399,11 +399,11 @@ test("packed artifact includes the four library bundles and two barrel sources",
 
 test("library bundles are ESM files without a shebang", () => {
   assert.equal(typeof redactSecrets, "function");
-  assert.equal(typeof kxmRuntimePaths, "function");
+  assert.equal(typeof kxmdRuntimePaths, "function");
   for (const artifact of LIBRARY_BUNDLES) {
     const text = readFileSync(artifact, "utf8");
     assert.equal(text.startsWith("#!/usr/bin/env node"), false, `${artifact} must not be an executable shebang bundle`);
   }
-  const mcp = readFileSync("plugins/kxm/dist/mcp-server.js", "utf8");
+  const mcp = readFileSync("plugins/kxmd/dist/mcp-server.js", "utf8");
   assert.equal(mcp.startsWith("#!/usr/bin/env node"), true);
 });

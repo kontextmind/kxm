@@ -1,33 +1,33 @@
-# KXM schemas
+# KXMD schemas
 
 These draft 2020-12 JSON Schemas validate parsed YAML configuration, bounded
-Runtime-local records, and JSON events/results for the planned KXM contract.
+Runtime-local records, and JSON events/results for the planned KXMD contract.
 
 | Schema | Identity |
 |---|---|
-| `project.schema.json` | `kxm.project.v1` |
-| `repository.schema.json` | `kxm.repository.v1` |
-| `agent.schema.json` | `kxm.agent.v1` |
-| `model.schema.json` | `kxm.model.v2` |
-| `role.schema.json` | `kxm.role.v2` |
-| `environment.schema.json` | `kxm.environment.v1` |
-| `workflow.schema.json` | `kxm.workflow.v1` |
-| `template-provenance.schema.json` | `kxm.template-provenance.v1` |
-| `local-repository-bindings.schema.json` | `kxm.local-repository-bindings.v1` |
-| `lanes.schema.json` | `kxm.lanes.v1` |
-| `init-operation.schema.json` | `kxm.init-operation.v1` |
-| `permission-diff.schema.json` | `kxm.permission-diff.v1` |
-| `run-event.schema.json` | `kxm.run-event.v1` |
-| `coordinator.schema.json` | `kxm.coordinator.v1` |
-| `intake-message.schema.json` | `kxm.intake-message.v1` |
-| `sync-event.schema.json` | `kxm.sync-event.v1` |
-| `assignment-result.schema.json` | `kxm.assignment-result.v1` |
-| `delivery-manifest.schema.json` | `kxm.delivery-manifest.v1` |
-| `context-candidate.schema.json` | `kxm.context-candidate.v1` |
-| `candidate.schema.json` | `kxm.candidate.v1` |
-| `doc.schema.json` | `kxm.doc.v1` |
+| `project.schema.json` | `kxmd.project.v1` |
+| `repository.schema.json` | `kxmd.repository.v1` |
+| `agent.schema.json` | `kxmd.agent.v1` |
+| `model.schema.json` | `kxmd.model.v2` |
+| `role.schema.json` | `kxmd.role.v2` |
+| `environment.schema.json` | `kxmd.environment.v1` |
+| `workflow.schema.json` | `kxmd.workflow.v1` |
+| `template-provenance.schema.json` | `kxmd.template-provenance.v1` |
+| `local-repository-bindings.schema.json` | `kxmd.local-repository-bindings.v1` |
+| `lanes.schema.json` | `kxmd.lanes.v1` |
+| `init-operation.schema.json` | `kxmd.init-operation.v1` |
+| `permission-diff.schema.json` | `kxmd.permission-diff.v1` |
+| `run-event.schema.json` | `kxmd.run-event.v1` |
+| `coordinator.schema.json` | `kxmd.coordinator.v1` |
+| `intake-message.schema.json` | `kxmd.intake-message.v1` |
+| `sync-event.schema.json` | `kxmd.sync-event.v1` |
+| `assignment-result.schema.json` | `kxmd.assignment-result.v1` |
+| `delivery-manifest.schema.json` | `kxmd.delivery-manifest.v1` |
+| `context-candidate.schema.json` | `kxmd.context-candidate.v1` |
+| `candidate.schema.json` | `kxmd.candidate.v1` |
+| `doc.schema.json` | `kxmd.doc.v1` |
 
-`doc.schema.json` validates `kxm.doc.v1` Markdown frontmatter. Status is
+`doc.schema.json` validates `kxmd.doc.v1` Markdown frontmatter. Status is
 `draft`, `in_review`, `approved`, `blocked`, `superseded`, or `archived`.
 Decision records may also use `proposed`, `accepted`, `deprecated`, or
 `rejected`.
@@ -41,7 +41,7 @@ are deterministic semantic checks described in
 Unknown fields fail closed. A new field requires a reviewed schema revision;
 do not add generic metadata escape hatches to event or synchronization payloads.
 
-`kxm.run-event.v1` `run.created` records declared inventory as `repositoryIds`
+`kxmd.run-event.v1` `run.created` records declared inventory as `repositoryIds`
 and `executorIds` (empty executor inventory is valid). `repositories` /
 `executors` object arrays remain optional prepared snapshots/resolutions and
 are not emitted by the D2 engine. `memoryRevision` is required;

@@ -162,7 +162,7 @@ were release conditions. The coordinator recorded that contradiction, verified
 the claims against the worktree, kept the warnings as follow-ups, and approved the
 security invariants. The hub passed the stage on attempt 1 with no degradation
 approval. The initiating message then settled normally, and the retrospective was
-exported under `.kxm/assets/retrospectives/` as a proposed, review-gated artifact.
+exported under `.kxmd/assets/retrospectives/` as a proposed, review-gated artifact.
 
 ## Post-acceptance durability audit
 

@@ -11,15 +11,15 @@ test("resolveBoundPolicy loads a committed policy and returns that identity", ()
   const fixture = mkdtempSync(join(resolve("."), ".tmp-roster-bind-"));
   const root = spawnSync("realpath", [fixture], { encoding: "utf8" }).stdout.trim() || fixture;
   try {
-    mkdirSync(join(root, ".kxm", "models"), { recursive: true });
-    mkdirSync(join(root, ".kxm", "roles"), { recursive: true });
+    mkdirSync(join(root, ".kxmd", "models"), { recursive: true });
+    mkdirSync(join(root, ".kxmd", "roles"), { recursive: true });
     mkdirSync(join(root, "plans", "evidence"), { recursive: true });
-    for (const name of readdirSync(join(".kxm", "models"))) {
+    for (const name of readdirSync(join(".kxmd", "models"))) {
       if (!name.endsWith(".yaml") || name === "inventory.yaml") continue;
-      cpSync(join(".kxm", "models", name), join(root, ".kxm", "models", name));
+      cpSync(join(".kxmd", "models", name), join(root, ".kxmd", "models", name));
     }
     for (const name of ["planner.yaml", "reviewer-arch.yaml", "reviewer-cli.yaml", "writer.yaml"]) {
-      cpSync(join(".kxm", "roles", name), join(root, ".kxm", "roles", name));
+      cpSync(join(".kxmd", "roles", name), join(root, ".kxmd", "roles", name));
     }
     for (const name of readdirSync(join("plans", "evidence"))) {
       if (name.startsWith("route-") && name.endsWith(".md")) {
@@ -30,12 +30,12 @@ test("resolveBoundPolicy loads a committed policy and returns that identity", ()
       "const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');",
       `const ROOT = ${JSON.stringify(root)};`,
     ).replace(
-      "from '../plugins/kxm/src/workforce-names.mjs'",
+      "from '../plugins/kxmd/src/workforce-names.mjs'",
       "from './workforce-names.mjs'",
     );
     writeFileSync(join(root, "roster-policy.mjs"), source);
     cpSync("scripts/harness-run.mjs", join(root, "harness-run.mjs"));
-    cpSync("plugins/kxm/src/workforce-names.mjs", join(root, "workforce-names.mjs"));
+    cpSync("plugins/kxmd/src/workforce-names.mjs", join(root, "workforce-names.mjs"));
     const git = (...args: string[]) => {
       const result = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
       assert.equal(result.status, 0, `${args.join(" ")}\n${result.stderr}`);
@@ -67,15 +67,15 @@ function withBoundPolicy(body: (root: string, run: (script: string) => { status:
   const fixture = mkdtempSync(join(resolve("."), ".tmp-roster-bind-"));
   const root = spawnSync("realpath", [fixture], { encoding: "utf8" }).stdout.trim() || fixture;
   try {
-    mkdirSync(join(root, ".kxm", "models"), { recursive: true });
-    mkdirSync(join(root, ".kxm", "roles"), { recursive: true });
+    mkdirSync(join(root, ".kxmd", "models"), { recursive: true });
+    mkdirSync(join(root, ".kxmd", "roles"), { recursive: true });
     mkdirSync(join(root, "plans", "evidence"), { recursive: true });
-    for (const name of readdirSync(join(".kxm", "models"))) {
+    for (const name of readdirSync(join(".kxmd", "models"))) {
       if (!name.endsWith(".yaml") || name === "inventory.yaml") continue;
-      cpSync(join(".kxm", "models", name), join(root, ".kxm", "models", name));
+      cpSync(join(".kxmd", "models", name), join(root, ".kxmd", "models", name));
     }
     for (const name of ["planner.yaml", "reviewer-arch.yaml", "reviewer-cli.yaml", "writer.yaml"]) {
-      cpSync(join(".kxm", "roles", name), join(root, ".kxm", "roles", name));
+      cpSync(join(".kxmd", "roles", name), join(root, ".kxmd", "roles", name));
     }
     for (const name of readdirSync(join("plans", "evidence"))) {
       if (name.startsWith("route-") && name.endsWith(".md")) {
@@ -86,12 +86,12 @@ function withBoundPolicy(body: (root: string, run: (script: string) => { status:
       "const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');",
       `const ROOT = ${JSON.stringify(root)};`,
     ).replace(
-      "from '../plugins/kxm/src/workforce-names.mjs'",
+      "from '../plugins/kxmd/src/workforce-names.mjs'",
       "from './workforce-names.mjs'",
     );
     writeFileSync(join(root, "roster-policy.mjs"), source);
     cpSync("scripts/harness-run.mjs", join(root, "harness-run.mjs"));
-    cpSync("plugins/kxm/src/workforce-names.mjs", join(root, "workforce-names.mjs"));
+    cpSync("plugins/kxmd/src/workforce-names.mjs", join(root, "workforce-names.mjs"));
     const git = (...args: string[]) => {
       const result = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
       assert.equal(result.status, 0, `${args.join(" ")}\n${result.stderr}`);
@@ -112,8 +112,8 @@ function withBoundPolicy(body: (root: string, run: (script: string) => { status:
 
 test("loadTrustedRosterPolicy refuses a working role file that differs from the committed bytes", () => {
   withBoundPolicy((root, run) => {
-    const role = join(root, ".kxm", "roles", "writer.yaml");
-    const listed = spawnSync("git", ["-C", root, "ls-files", "--debug", "--", ".kxm/roles/writer.yaml"], { encoding: "utf8" });
+    const role = join(root, ".kxmd", "roles", "writer.yaml");
+    const listed = spawnSync("git", ["-C", root, "ls-files", "--debug", "--", ".kxmd/roles/writer.yaml"], { encoding: "utf8" });
     const mtime = /mtime: (\d+):(\d+)/.exec(listed.stdout);
     assert.ok(mtime);
     const when = Number(mtime[1]) + Number(mtime[2]) / 1e9;

@@ -1,21 +1,21 @@
 /**
- * KXM terminal kit tests: The panel reducer: navigation, editing, choices, and effects.
+ * KXMD terminal kit tests: The panel reducer: navigation, editing, choices, and effects.
  */
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { KxmTuiSectionView } from "../../src/types/surface.ts";
+import type { KxmdTuiSectionView } from "../../src/types/surface.ts";
 import {
   firstSelectableFieldIndex,
-  initialKxmTuiPanelState,
-  reconcileKxmTuiPanelState,
+  initialKxmdTuiPanelState,
+  reconcileKxmdTuiPanelState,
   visibleChoices,
 } from "../../src/tui/panel.ts";
 import { KEYS, MODEL_CHOICES, drive, effect, invokes, referenceSurface } from "../helpers/surface.ts";
 
 test("panel: navigation skips labels and switches panes and sections", () => {
   const sections = referenceSurface();
-  const start = initialKxmTuiPanelState(sections);
+  const start = initialKxmdTuiPanelState(sections);
   assert.equal(start.pane, "sections");
   assert.equal(start.fieldIndex, 1, "the info row is not focusable");
 
@@ -44,7 +44,7 @@ test("panel: navigation skips labels and switches panes and sections", () => {
 
 test("panel: quit paths and help are explicit", () => {
   const sections = referenceSurface();
-  const start = initialKxmTuiPanelState(sections);
+  const start = initialKxmdTuiPanelState(sections);
   assert.deepEqual(effect(start, sections, "q").effects, [{ type: "quit" }]);
   assert.deepEqual(effect(start, sections, KEYS.escape).effects, [{ type: "quit" }]);
   assert.deepEqual(effect(start, sections, KEYS.ctrlC).effects, [{ type: "quit" }]);
@@ -56,7 +56,7 @@ test("panel: quit paths and help are explicit", () => {
 
 test("panel: editing a value emits an invoke and never echoes locally", () => {
   const sections = referenceSurface();
-  const focused = drive(initialKxmTuiPanelState(sections), [KEYS.right, KEYS.enter], sections);
+  const focused = drive(initialKxmdTuiPanelState(sections), [KEYS.right, KEYS.enter], sections);
   const maxTurns = effect({ ...focused, fieldIndex: 4, mode: "browse" }, sections, KEYS.enter);
   assert.equal(maxTurns.state.mode, "edit");
   const typed = effect(maxTurns.state, sections, "4");
@@ -67,7 +67,7 @@ test("panel: editing a value emits an invoke and never echoes locally", () => {
   assert.equal(committed.state.draft, "");
   assert.equal(committed.state.pending.length, 1, "the row is pending, not rewritten");
   assert.equal(referenceSurface()[0]!.fields[4]!.value, "30", "the published surface is untouched");
-  const reconciled = reconcileKxmTuiPanelState(committed.state, referenceSurface());
+  const reconciled = reconcileKxmdTuiPanelState(committed.state, referenceSurface());
   assert.deepEqual(reconciled.pending, [], "a republish is the answer");
   assert.equal(effect(typed.state, sections, KEYS.escape).state.draft, "", "escape drops the draft");
   assert.deepEqual(effect({ ...maxTurns.state, draft: "  " }, sections, KEYS.enter).effects, [], "a blank commit writes nothing");
@@ -75,7 +75,7 @@ test("panel: editing a value emits an invoke and never echoes locally", () => {
 
 test("panel: caret editing, paste, and delete stay inside the draft", () => {
   const sections = referenceSurface();
-  const editing = effect({ ...initialKxmTuiPanelState(sections), pane: "fields", fieldIndex: 4 }, sections, KEYS.enter);
+  const editing = effect({ ...initialKxmdTuiPanelState(sections), pane: "fields", fieldIndex: 4 }, sections, KEYS.enter);
   assert.equal(editing.state.draft, "30");
   assert.equal(editing.state.caret, 2);
   const home = effect(editing.state, sections, KEYS.home);
@@ -102,7 +102,7 @@ test("panel: caret editing, paste, and delete stay inside the draft", () => {
 
 test("panel: choice lists filter, respect blocked entries, and can clear", () => {
   const sections = referenceSurface();
-  const focused = drive(initialKxmTuiPanelState(sections), [KEYS.right, KEYS.enter], sections);
+  const focused = drive(initialKxmdTuiPanelState(sections), [KEYS.right, KEYS.enter], sections);
   assert.equal(focused.mode, "choices");
   const filtered = effect(focused, sections, "grok");
   assert.equal(filtered.state.filter, "grok");
@@ -127,28 +127,28 @@ test("panel: choice lists filter, respect blocked entries, and can clear", () =>
 
 test("panel: enum rows cycle and an empty list is refused", () => {
   const sections = referenceSurface();
-  const provider = drive(initialKxmTuiPanelState(sections), [KEYS.right], sections);
+  const provider = drive(initialKxmdTuiPanelState(sections), [KEYS.right], sections);
   const stepped = effect({ ...provider, fieldIndex: 3, pane: "fields" }, sections, KEYS.enter);
   assert.deepEqual(invokes(stepped), ["reasoning-effort:set:low"], "the cycle wraps past the current value");
   const empty = effect({ ...provider, fieldIndex: 1, pane: "fields" }, sections, KEYS.enter);
-  const enumOnly: KxmTuiSectionView[] = [{ source: "kxm/x", id: "s", title: "t", order: 1, fields: [{ id: "e", label: "e", kind: "enum" }] }];
+  const enumOnly: KxmdTuiSectionView[] = [{ source: "kxmd/x", id: "s", title: "t", order: 1, fields: [{ id: "e", label: "e", kind: "enum" }] }];
   const narrowed = effect({ ...empty.state, fieldIndex: 0, mode: "browse", pending: [] }, enumOnly, KEYS.enter);
   assert.deepEqual(narrowed.effects, [{ type: "notice", message: "e has no values published" }]);
-  const choiceOnly: KxmTuiSectionView[] = [{ source: "kxm/x", id: "s", title: "t", order: 1, fields: [{ id: "c", label: "c", kind: "choice" }] }];
+  const choiceOnly: KxmdTuiSectionView[] = [{ source: "kxmd/x", id: "s", title: "t", order: 1, fields: [{ id: "c", label: "c", kind: "choice" }] }];
   const noChoice = effect({ ...empty.state, fieldIndex: 0, mode: "browse", pending: [] }, choiceOnly, KEYS.enter);
   assert.deepEqual(noChoice.effects, [{ type: "notice", message: "c has nothing to offer yet" }]);
 });
 
 test("panel: choices are refused when the entry the cursor points at is gone", () => {
   const sections = referenceSurface();
-  const focused = drive(initialKxmTuiPanelState(sections), [KEYS.right, KEYS.enter], sections);
+  const focused = drive(initialKxmdTuiPanelState(sections), [KEYS.right, KEYS.enter], sections);
   const filtered = { ...focused, filter: "nothing-matches" };
   assert.deepEqual(effect(filtered, sections, KEYS.enter).effects, []);
 });
 
 test("panel: owner actions and clears are addressed by key", () => {
-  const sections: KxmTuiSectionView[] = [{
-    source: "kxm/runs",
+  const sections: KxmdTuiSectionView[] = [{
+    source: "kxmd/runs",
     id: "run",
     title: "run",
     order: 10,
@@ -156,33 +156,33 @@ test("panel: owner actions and clears are addressed by key", () => {
       { id: "stage", label: "stage", kind: "text", value: "implement", actions: [{ key: "y", label: "confirm", action: "confirm" }] },
     ],
   }];
-  const start = { ...initialKxmTuiPanelState(sections), pane: "fields" as const };
+  const start = { ...initialKxmdTuiPanelState(sections), pane: "fields" as const };
   assert.deepEqual(effect(start, sections, "y"), {
-    state: { ...start, pending: ["kxm/runs\u0000run\u0000stage"] },
-    effects: [{ type: "invoke", invocation: { source: "kxm/runs", sectionId: "run", fieldId: "stage", action: "confirm" } }],
+    state: { ...start, pending: ["kxmd/runs\u0000run\u0000stage"] },
+    effects: [{ type: "invoke", invocation: { source: "kxmd/runs", sectionId: "run", fieldId: "stage", action: "confirm" } }],
   });
   assert.deepEqual(invokes(effect(start, sections, "x")), ["stage:clear:-"]);
   assert.deepEqual(effect(start, sections, "z").effects, []);
 });
 
 test("panel: a busy row aborts and reconcile clamps to what is published", () => {
-  const busy: KxmTuiSectionView[] = [{
-    source: "kxm/models",
+  const busy: KxmdTuiSectionView[] = [{
+    source: "kxmd/models",
     id: "models",
     title: "models",
     order: 10,
     fields: [{ id: "refresh", label: "refresh", kind: "text", busy: true, awaitingInput: true, statusText: "needs a choice" }],
   }];
-  const start = { ...initialKxmTuiPanelState(busy), pane: "fields" as const };
+  const start = { ...initialKxmdTuiPanelState(busy), pane: "fields" as const };
   assert.deepEqual(invokes(effect(start, busy, KEYS.ctrlC)), ["refresh:abort:-"]);
 
-  const clamped = reconcileKxmTuiPanelState({ ...start, fieldIndex: 9 }, busy);
+  const clamped = reconcileKxmdTuiPanelState({ ...start, fieldIndex: 9 }, busy);
   assert.equal(clamped.fieldIndex, 0);
-  const empty = reconcileKxmTuiPanelState({ ...start, sectionIndex: 4, mode: "edit" }, []);
+  const empty = reconcileKxmdTuiPanelState({ ...start, sectionIndex: 4, mode: "edit" }, []);
   assert.equal(empty.sectionIndex, 0);
   assert.equal(empty.fieldIndex, 0);
   assert.equal(empty.mode, "browse");
-  const keepsDraft = reconcileKxmTuiPanelState({ ...start, mode: "edit", draft: "opus" }, busy);
+  const keepsDraft = reconcileKxmdTuiPanelState({ ...start, mode: "edit", draft: "opus" }, busy);
   assert.equal(keepsDraft.mode, "edit", "a field with a reason keeps the draft");
   assert.equal(firstSelectableFieldIndex([]), 0);
 });

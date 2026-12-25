@@ -1,11 +1,11 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "FEAT-PROVIDERS-AGY-KIMI"
 type: "feature"
 title: "AGY and Kimi integration research; Pi migration superseded"
-project: "kxm"
+project: "kxmd"
 status: "draft"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-11"
 updated: "2026-10-17"
 authority: "hypothesis"
@@ -14,7 +14,7 @@ summary: "Historical Pi-provider migration superseded by native harness ownershi
 tags: ["agy", "kimi", "providers"]
 related:
   - implementation-plan.md
-  - plan-unified-kxm-milestones.md
+  - plan-unified-kxmd-milestones.md
   - plan-usage-cost-quota-tracking.md
   - research-agent-producer-architecture.md
 depends_on: []
@@ -29,13 +29,13 @@ Task Reference: `task_providers_agy_kimi`
 Status: Draft / Historical migration objective superseded
 Tracking: [`plans/implementation-plan.md`](implementation-plan.md).
 The current writer and reviewer rosters are in
-[harness routing](../.kxm/knowledge/decisions/harness-routing.md).
+[harness routing](../.kxmd/knowledge/decisions/harness-routing.md).
 
 **Partially superseded design.** Replacing native Kimi routes with Pi providers is not the
 current architecture — but **Google is the stated exception**: its admitted route is the
 `antigravity` Pi provider, decided 2026-09-15, with `agy` kept as a catalog/helper entry.
 The [implementation plan](implementation-plan.md) owns decisions, status, owners, phase gates
-and the one delivery queue; the [unified plan](plan-unified-kxm-milestones.md) supplies
+and the one delivery queue; the [unified plan](plan-unified-kxmd-milestones.md) supplies
 proposed M2/M3/M8 **scope and contract dependency only**, never order. Native authentication and admission decisions control. This document retains integration research, not an independent migration backlog or permission to admit providers.
 
 **Related plans:** [`implementation-plan.md`](implementation-plan.md) (execution tracker);
@@ -52,18 +52,18 @@ Identify reusable streaming, schema handling, diagnostics and quota contracts wh
 
 ## 2. Background and Architectural Gap
 
-Rechecked in KXM `02aaed31` (`harness.ts`):
+Rechecked in KXMD `02aaed31` (`harness.ts`):
 
 - `harness.ts` defines `agy` as an external binary (`commands: ["agy"]`) executed via `agy --output-format json -p`. The output is parsed post-hoc via JSON/regex heuristics in `parseAgyOneShotUsage`.
 - The catalog resolves `kimi` as an external one-shot CLI and requests `--output-format stream-json -p`; a particular user installation path is not a universal product contract.
-- `AGENTS.md` and `implementation-plan.md` state that only Pi is a supervised long-lived RPC worker (`kxm agent worker` / `pi --mode rpc`), while `agy` is strictly one-shot headless.
+- `AGENTS.md` and `implementation-plan.md` state that only Pi is a supervised long-lived RPC worker (`kxmd agent worker` / `pi --mode rpc`), while `agy` is strictly one-shot headless.
 
 ### Deficiencies of the Current Setup
 
-1. **Startup measurement:** Native process startup may contribute latency; no general 500–2000 ms penalty has been established for current KXM.
+1. **Startup measurement:** Native process startup may contribute latency; no general 500–2000 ms penalty has been established for current KXMD.
 2. **Buffered observation:** The current one-shot supervisor uses asynchronous `spawn`, supports abort and bounded termination, and retains accepted A1 settlement/evidence protections. Incremental native events and exact-session controls remain M2/M3 work; buffered output does not mean cancellation is absent.
 3. **Shared health, native credentials:** Separate native credential stores are intentional. Shared readiness should report detected, authenticated, protocol-verified and admitted states without copying subscription credentials into Pi.
-4. **Schema compatibility:** Deduplication and size accounting are useful candidates. Any Kimi schema-size limit must be verified against the exact provider route and version; 15 KB is not a universal KXM acceptance limit.
+4. **Schema compatibility:** Deduplication and size accounting are useful candidates. Any Kimi schema-size limit must be verified against the exact provider route and version; 15 KB is not a universal KXMD acceptance limit.
 
 ---
 
@@ -81,7 +81,7 @@ These are historical reference patterns, not current model catalogs or adopted p
 ### B. `pi-provider-kimi-code` (npm: `pi-provider-kimi-code`)
 
 - **Direct Provider Registration:** A Pi registration pattern for `kimi-coding`; available model IDs must come from observed native/provider discovery.
-- **Credential Sync Pattern:** The reference's synchronization with Kimi credentials and API-key fallback is not authorization to copy credentials or alter native billing routes in KXM.
+- **Credential Sync Pattern:** The reference's synchronization with Kimi credentials and API-key fallback is not authorization to copy credentials or alter native billing routes in KXMD.
 - **Tool Schema Deduplication:** Deduplicating repeated JSON Schema definitions may reduce payload size; preserve semantics and verify actual route limits.
 - **Kimi Files API Integration:** Offloads large image payloads to the Kimi Files API (`ms://` URIs) instead of sending multi-megabyte base64 strings inline.
 
@@ -92,27 +92,27 @@ These are historical reference patterns, not current model catalogs or adopted p
 ```mermaid
 flowchart LR
     subgraph Native["Native harness ownership"]
-        KXM1[KXM Runtime and adapters] -->|Bounded async process| CLI1[agy CLI]
-        KXM1 -->|Separately verified native protocol| CLI2[kimi-code CLI]
+        KXMD1[KXMD Runtime and adapters] -->|Bounded async process| CLI1[agy CLI]
+        KXMD1 -->|Separately verified native protocol| CLI2[kimi-code CLI]
         CLI1 --> GoogleAPI[Google Antigravity API]
         CLI2 --> MoonshotAPI[Moonshot API]
     end
 
-    subgraph Shared["KXM shared contracts"]
-        KXM1 --> Events[Bounded events and truthful control receipts]
-        KXM1 --> Health[Readiness and account-scoped quota observations]
+    subgraph Shared["KXMD shared contracts"]
+        KXMD1 --> Events[Bounded events and truthful control receipts]
+        KXMD1 --> Health[Readiness and account-scoped quota observations]
     end
 ```
 
 ### 1. Distribution Boundary
 
-Useful components belong behind one `@kontextmind/kxm` installation and thin adapters. Do not require separate Pi extension registration. Optional dependencies need explicit KXM-managed setup, license review and platform evidence under M1/M9.
+Useful components belong behind one `@kontextmind/kxmd` installation and thin adapters. Do not require separate Pi extension registration. Optional dependencies need explicit KXMD-managed setup, license review and platform evidence under M1/M9.
 
-### 2. Harness Contracts (`plugins/kxm/src/harness.ts`)
+### 2. Harness Contracts (`plugins/kxmd/src/harness.ts`)
 
 Preserve native-provider boundaries and fail-closed eligibility. Presence of a provider package does not permit an allowlist expansion. Extend capability observations and event/control adapters only through M2/M3 and current Phase 11 admission, including workspace/session identity and cancellation settlement.
 
-### 3. Inventory (`plugins/kxm/src/model-inventory.ts`)
+### 3. Inventory (`plugins/kxmd/src/model-inventory.ts`)
 
 Retain source/version/account provenance for observed model IDs, context capacity and capabilities. Unknown fields stay unknown; inventory discovery does not admit a route or establish a long-lived worker.
 

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import test from "node:test";
-import { HubClient } from "../../plugins/kxm/src/client.ts";
-import { createMeshHub } from "../../plugins/kxm/src/hub.ts";
+import { HubClient } from "../../plugins/kxmd/src/client.ts";
+import { createMeshHub } from "../../plugins/kxmd/src/hub.ts";
 import { createTestMesh, waitFor } from "../helpers.ts";
 
 test("client lifecycle prevents double start and makes stop idempotent", async (context) => {

@@ -4,14 +4,14 @@ node_modules/
 coverage/
 /dist/
 .pi-mesh/
-.kxm/logs/*
-!.kxm/logs/README.md
-.kxm/state/*
-!.kxm/state/README.md
-.kxm/tasks/
-.kxm/briefs/
-.kxm/run/
-.kxm/assets/generated/
+.kxmd/logs/*
+!.kxmd/logs/README.md
+.kxmd/state/*
+!.kxmd/state/README.md
+.kxmd/tasks/
+.kxmd/briefs/
+.kxmd/run/
+.kxmd/assets/generated/
 *.db
 *.db-shm
 *.db-wal
@@ -22,14 +22,14 @@ nul
 .pi/
 .pi-lens/
 .cache/
-.kxm/assets/critic-reviews/
+.kxmd/assets/critic-reviews/
 .nx/
 
 # Built docs site (mkdocs). Never published.
 site/
 
 # Obscura binaries downloaded by scripts/obscura.mjs
-.kxm/bin/
+.kxmd/bin/
 
 # Playwright output (connectOverCDP; browsers are not installed)
 test-results/
@@ -40,4 +40,4 @@ __pycache__/
 *.pyc
 # Python control-plane caller
 python/.venv/
-python/kxm-control/.tmp-artifacts/
+python/kxmd-control/.tmp-artifacts/

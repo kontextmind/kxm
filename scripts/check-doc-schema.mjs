@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 
-// Validate kxm.doc.v1 YAML frontmatter, including status "blocked".
+// Validate kxmd.doc.v1 YAML frontmatter, including status "blocked".
 // Docs lint runs this after the plan link check.
 //   node --disable-warning=ExperimentalWarning --experimental-strip-types scripts/check-doc-schema.mjs [root]
 
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkDocTree } from "../plugins/kxm/src/doc-schema.ts";
+import { checkDocTree } from "../plugins/kxmd/src/doc-schema.ts";
 
 function main() {
   const root = resolve(process.argv[2] ?? process.cwd());

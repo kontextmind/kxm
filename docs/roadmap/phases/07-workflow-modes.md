@@ -1,1 +1,1 @@
-../../../plans/kxm-roadmap/phases/07-workflow-modes.md
+../../../plans/kxmd-roadmap/phases/07-workflow-modes.md

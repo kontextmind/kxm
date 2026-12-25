@@ -1,1 +1,1 @@
-../../../plans/kxm-roadmap/phases/11-still-open.md
+../../../plans/kxmd-roadmap/phases/11-still-open.md

@@ -4,10 +4,10 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { cmdSuggest } from "../../plugins/kxm/src/cli/tasks.ts";
-import type { Runtime } from "../../plugins/kxm/src/cli/types.ts";
-import { probeHarnesses } from "../../plugins/kxm/src/harness.ts";
-import { suggestWorkflowAndRoles } from "../../plugins/kxm/src/suggest.ts";
+import { cmdSuggest } from "../../plugins/kxmd/src/cli/tasks.ts";
+import type { Runtime } from "../../plugins/kxmd/src/cli/types.ts";
+import { probeHarnesses } from "../../plugins/kxmd/src/harness.ts";
+import { suggestWorkflowAndRoles } from "../../plugins/kxmd/src/suggest.ts";
 
 function inventory(claudeAuth: boolean | null = true) {
   return probeHarnesses({
@@ -60,10 +60,10 @@ test("suggest uses the probed Claude route exclusively for supported read-only w
     assert.equal(suggestion.template, "spec-and-plan");
     assert.deepEqual(suggestion.roles.map((role) => [role.agent, role.harness]), [["planner", "claude"]]);
     if (!suggestion.execution.supported) assert.fail(suggestion.execution.reason);
-    assert.match(suggestion.execution.createCommand, /^kxm run architecture-spike -- /);
-    assert.equal(suggestion.execution.driveCommand, "kxm runs drive <runId> --wait");
-    assert.equal(suggestion.execution.statusCommand, "kxm runs status <runId>");
-    assert.equal(suggestion.execution.receiptCommand, "kxm runs receipt <runId>");
+    assert.match(suggestion.execution.createCommand, /^kxmd run architecture-spike -- /);
+    assert.equal(suggestion.execution.driveCommand, "kxmd runs drive <runId> --wait");
+    assert.equal(suggestion.execution.statusCommand, "kxmd runs status <runId>");
+    assert.equal(suggestion.execution.receiptCommand, "kxmd runs receipt <runId>");
   }
 });
 
@@ -72,8 +72,8 @@ test("suggested creation command passes shell metacharacters and smart quotes as
   const suggestion = suggestWorkflowAndRoles(prompt, { availableHarnesses: inventory().harnesses });
   if (!suggestion.execution.supported) assert.fail(suggestion.execution.reason);
   const script = process.platform === "win32"
-    ? `$OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); function kxm { ConvertTo-Json -Compress -InputObject @($args) }; ${suggestion.execution.createCommand}`
-    : `kxm() { printf '%s' "$4"; }; ${suggestion.execution.createCommand}`;
+    ? `$OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); function kxmd { ConvertTo-Json -Compress -InputObject @($args) }; ${suggestion.execution.createCommand}`
+    : `kxmd() { printf '%s' "$4"; }; ${suggestion.execution.createCommand}`;
   const result = process.platform === "win32"
     ? spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { encoding: "utf8" })
     : spawnSync("/bin/sh", ["-c", script], { encoding: "utf8" });
@@ -107,20 +107,20 @@ test("suggest exposes live writer admission and real verification prerequisites 
   assert.equal(suggestion.template, "implement-and-verify");
   assert.deepEqual(suggestion.roles, [{ agent: "writer", harness: "grok", role: "writer" }]);
   if (!suggestion.execution.supported) assert.fail(suggestion.execution.reason);
-  assert.match(suggestion.execution.createCommand, /^kxm run bug-fix -- /);
-  assert.equal(suggestion.execution.driveCommand, "kxm runs drive <runId> --wait");
+  assert.match(suggestion.execution.createCommand, /^kxmd run bug-fix -- /);
+  assert.equal(suggestion.execution.driveCommand, "kxmd runs drive <runId> --wait");
   const prerequisites = suggestion.execution.prerequisites.join("\n");
-  assert.match(prerequisites, /\.kxm\/agents\/writer\.yaml/);
+  assert.match(prerequisites, /\.kxmd\/agents\/writer\.yaml/);
   assert.match(prerequisites, /harness grok/);
   assert.match(prerequisites, /role on/);
-  assert.match(prerequisites, /\.kxm\/routes\.yaml/);
+  assert.match(prerequisites, /\.kxmd\/routes\.yaml/);
   assert.match(prerequisites, /assignments\.maximum: 1/);
   assert.match(prerequisites, /limits\.maxConcurrentRuns: 1/);
-  assert.match(prerequisites, /\.kxm\/project\.yaml/);
+  assert.match(prerequisites, /\.kxmd\/project\.yaml/);
   assert.match(prerequisites, /writer role roster/);
   assert.match(prerequisites, /status is admitted/);
   assert.match(prerequisites, /permissions contain edit/);
-  assert.match(prerequisites, /\.kxm\/gates\.yaml/);
+  assert.match(prerequisites, /\.kxmd\/gates\.yaml/);
   assert.match(prerequisites, /kind: command.*argv/);
 });
 
@@ -144,11 +144,11 @@ test("suggest refuses an unsupported selected writer and does not bypass missing
 });
 
 test("suggest refuses to drive an existing workflow whose routing has not been checked", async () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-suggest-existing-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-suggest-existing-"));
   try {
-    const file = join(root, ".kxm", "workflows", "architecture-spike.yml");
-    mkdirSync(join(root, ".kxm", "workflows"), { recursive: true });
-    const existing = "schema: kxm.workflow.v1\nsteps:\n  - id: inspect\n    kind: agent\n    agent: codex-reviewer\n    on:\n      passed:\n        target: $terminal\n        terminalStatus: completed\n";
+    const file = join(root, ".kxmd", "workflows", "architecture-spike.yml");
+    mkdirSync(join(root, ".kxmd", "workflows"), { recursive: true });
+    const existing = "schema: kxmd.workflow.v1\nsteps:\n  - id: inspect\n    kind: agent\n    agent: codex-reviewer\n    on:\n      passed:\n        target: $terminal\n        terminalStatus: completed\n";
     writeFileSync(file, existing);
     const captured = captureRuntime(root);
     assert.equal(await cmdSuggest(captured.runtime, ["Investigate an architecture spike using Claude only"], async () => inventory()), 1);
@@ -186,10 +186,10 @@ test("suggest CLI preserves actual probe authentication and separates installati
   assert.equal(code, 0, captured.read().stderr);
   const result = JSON.parse(captured.read().stdout);
   assert.equal(result.ok, true);
-  assert.equal(result.suggestedCommand, "kxm workflow add architecture-spike --template spec-and-plan");
+  assert.equal(result.suggestedCommand, "kxmd workflow add architecture-spike --template spec-and-plan");
   assert.deepEqual(result.roles.map((role: { harness: string }) => role.harness), ["claude"]);
   assert.equal(result.execution.supported, true);
-  assert.equal(result.execution.driveCommand, "kxm runs drive <runId> --wait");
+  assert.equal(result.execution.driveCommand, "kxmd runs drive <runId> --wait");
 });
 
 test("suggest CLI refuses a Claude-only writer without substituting the available audited Grok writer", async () => {
@@ -206,7 +206,7 @@ test("suggest CLI refuses a Claude-only writer without substituting the availabl
 });
 
 test("suggest dry-run skips native probes and leaves the worktree unchanged", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-suggest-dry-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-suggest-dry-"));
   try {
     const captured = captureRuntime(cwd, true);
     let probes = 0;

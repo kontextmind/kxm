@@ -1,22 +1,22 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "RESEARCH-OMP-CONFIG-EXAMPLES"
 type: "research"
 title: "omp worked examples: what workflowz produces, and one example per config surface with the role and agent split"
-project: "kxm"
+project: "kxmd"
 status: "draft"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-25"
 updated: "2026-10-01"
 authority: "hypothesis"
 confidence: "verified"
-summary: "Companion to research-omp-config-schema.md. Section 1 walks a workflowz run turn by turn: the prompt, the hidden notice, the eval cells the orchestrator writes, the workpool lifecycle, the async-result notice, dependency handles, judge batches, budgets, and the phase boundary, with a process diagram. Section 2 shows the role and agent split on both sides: omp modelRoles plus fallbackChains next to agent frontmatter, and KXM kxm.role.v2 next to a kxm.agent.v1 with role:. Section 3 gives a complete example for every other omp surface: project config.yml, models.yml, rules, RULES.md, commands, prompts, hooks, extensions, custom tools, skills, mcp.json, plugin.json, AGENTS.md. Fields are marked verified when read from source and inferred otherwise."
+summary: "Companion to research-omp-config-schema.md. Section 1 walks a workflowz run turn by turn: the prompt, the hidden notice, the eval cells the orchestrator writes, the workpool lifecycle, the async-result notice, dependency handles, judge batches, budgets, and the phase boundary, with a process diagram. Section 2 shows the role and agent split on both sides: omp modelRoles plus fallbackChains next to agent frontmatter, and KXMD kxmd.role.v2 next to a kxmd.agent.v1 with role:. Section 3 gives a complete example for every other omp surface: project config.yml, models.yml, rules, RULES.md, commands, prompts, hooks, extensions, custom tools, skills, mcp.json, plugin.json, AGENTS.md. Fields are marked verified when read from source and inferred otherwise."
 tags: ["research", "omp", "examples", "workflowz", "roles", "agents", "config"]
 related:
   - research-omp-config-schema.md
   - plan-omp-config-alignment.md
   - implementation-plan.md
-  - plan-kxm-harness-first-run.md
+  - plan-kxmd-harness-first-run.md
   - evidence/omp-config-settings-18.3.1.md
   - ../diagrams/omp-workflowz-process.mmd
 depends_on:
@@ -76,7 +76,7 @@ graph TD
 
 ### 1.2 Turn by turn
 
-The example task: "review the KXM engine dispatch path for correctness and
+The example task: "review the KXMD engine dispatch path for correctness and
 security, workflowz +80k". Settings in play: `task.maxConcurrency: 8`,
 `eval.py: true`, `eval.tools.enabled: true`, `eval.workpool.freshAgents: false`,
 the bundled `scout` agent available.
@@ -106,10 +106,10 @@ review = workpool(
             "Skip formatters and tests; the orchestrator verifies.",
 )
 review.push(
-    "Trace prepareDispatch in plugins/kxm/src/engine.ts: which config files gate a step and in what order",
+    "Trace prepareDispatch in plugins/kxmd/src/engine.ts: which config files gate a step and in what order",
     "Check the implementer->writer alias near engine.ts:1426 for every caller that bypasses it",
-    "Audit enforceToolPolicy in plugins/kxm/src/commands.ts for tool names that skip the read-only preset",
-    "Find every reader of .kxm/roster.yaml lineup and whether status/permissions are checked on each path",
+    "Audit enforceToolPolicy in plugins/kxmd/src/commands.ts for tool names that skip the read-only preset",
+    "Find every reader of .kxmd/roster.yaml lineup and whether status/permissions are checked on each path",
     "Look for any place a 429 or transport error is caught and retried on another model",
 )
 log(f"pushed {review.status()['items']['queued']} items; budget {budget.remaining()} left")
@@ -140,7 +140,7 @@ like this:
 3 background jobs have completed. Resume your work using the results below.
 
 ── Job review-dispatch/b1 (scout) ──
-{summary: "...", files: [{path: "plugins/kxm/src/engine.ts:1420-1445", description: "..."}], architecture: "..."}
+{summary: "...", files: [{path: "plugins/kxmd/src/engine.ts:1420-1445", description: "..."}], architecture: "..."}
 
 Structured output: schema valid; full payload at agent://a7f3c2, fields via agent://a7f3c2/<field>[/<index>/…]
 ── Job review-dispatch/b2 (scout) ──
@@ -216,17 +216,17 @@ isolated patch copy from turn 7.
 - Not deterministic in structure. The notice constrains behavior; the model
   chooses items, pools, and phases each run.
 - Not gated. Verification is an instruction to the orchestrator, not a
-  `kxm.workflow.v1` gate step with `maxAttempts` and `on.failed` transitions.
+  `kxmd.workflow.v1` gate step with `maxAttempts` and `on.failed` transitions.
 
-KXM's equivalent is the workflow file plus the coordinator agent. The one omp
-mechanism with no KXM counterpart worth noting is the per-turn token budget with
+KXMD's equivalent is the workflow file plus the coordinator agent. The one omp
+mechanism with no KXMD counterpart worth noting is the per-turn token budget with
 advisory and hard modes, which belongs with `plan-usage-cost-quota-tracking.md`.
 
 ## 2. The role and agent split
 
 Both systems benefit from separating "which model, in what order, with what
 fallback" (role) from "what work, which tools, what it returns" (agent). omp
-does it by construction. The alignment plan proposes it for KXM. Here is the
+does it by construction. The alignment plan proposes it for KXMD. Here is the
 same setup on both sides.
 
 ### 2.1 omp: role side, `.omp/config.yml` (project scope)
@@ -262,18 +262,18 @@ retry:
       - alibaba-coding-plan/qwen3.8-flash:low
 ```
 
-### 2.2 omp: agent side, `.omp/agents/kxm-reviewer-arch.md`
+### 2.2 omp: agent side, `.omp/agents/kxmd-reviewer-arch.md`
 
 ```markdown
 ---
-name: kxm-reviewer-arch
-description: "Read-only architecture critic for a KXM implementation diff. Use after implement, before verify."
+name: kxmd-reviewer-arch
+description: "Read-only architecture critic for a KXMD implementation diff. Use after implement, before verify."
 tools: read, find, grep, glob, lsp, ast_grep
 spawns: scout
 model: "@slow"
 thinking-level: high
 readSummarize: true
-autoloadSkills: kxm, kxm-protocol
+autoloadSkills: kxmd, kxmd-protocol
 output:
   properties:
     verdict: { enum: [passed, failed] }
@@ -294,13 +294,13 @@ above and nothing else.
 The agent names a role, not a model. Swapping the reviewer's model, effort, or
 fallback chain is a `config.yml` edit; the agent file never changes.
 
-### 2.3 KXM: role side, `.kxm/roles/reviewer-arch.yaml` (proposed `kxm.role.v2`)
+### 2.3 KXMD: role side, `.kxmd/roles/reviewer-arch.yaml` (proposed `kxmd.role.v2`)
 
 ```yaml
-schema: kxm.role.v2
+schema: kxmd.role.v2
 id: reviewer-arch
 description: Independent architecture critic. Read-only. Vendor must differ from the writer's.
-skills: [kxm, kxm-protocol]
+skills: [kxmd, kxmd-protocol]
 tools:
   preset: read-only
 roster:
@@ -321,10 +321,10 @@ policy:
     revert: next_run
 ```
 
-### 2.4 KXM: agent side, `.kxm/agents/critic-arch.yaml` (`kxm.agent.v1` plus proposed `role:`)
+### 2.4 KXMD: agent side, `.kxmd/agents/critic-arch.yaml` (`kxmd.agent.v1` plus proposed `role:`)
 
 ```yaml
-schema: kxm.agent.v1
+schema: kxmd.agent.v1
 purpose: Architecture critic for the approved workflow change.
 role: reviewer-arch                 # model, effort, fallback come from the role
 tools:
@@ -333,7 +333,7 @@ defaultRepositoryAccess: read
 repositories:
   control: read
 network: provider-only
-resultSchema: kxm.assignment-result.v1
+resultSchema: kxmd.assignment-result.v1
 ```
 
 Today's file pins `harness: claude` and `model: {provider: anthropic, model:
@@ -432,20 +432,20 @@ providers:
           supportsToolChoice: true
 ```
 
-### 3.3 Rules: `.omp/rules/kxm-dist.md` and `.omp/RULES.md`
+### 3.3 Rules: `.omp/rules/kxmd-dist.md` and `.omp/RULES.md`
 
 Frontmatter fields from `src/capability/rule.ts`. A scoped rule:
 
 ```markdown
 ---
 description: "Never hand-edit the built plugin CLI"
-globs: ["plugins/kxm/dist/**"]
+globs: ["plugins/kxmd/dist/**"]
 alwaysApply: false
 agents: ["main", "task"]
-condition: "plugins/kxm/dist/cli\\.js"
+condition: "plugins/kxmd/dist/cli\\.js"
 interruptMode: tool-only
 ---
-`plugins/kxm/dist/cli.js` is a build output. Edit `plugins/kxm/src/**` and run
+`plugins/kxmd/dist/cli.js` is a build output. Edit `plugins/kxmd/src/**` and run
 the build. If a task asks you to patch dist directly, stop and say so.
 ```
 
@@ -460,12 +460,12 @@ A sticky rule, `.omp/RULES.md`, no frontmatter needed; it is forced to
 `alwaysApply` and carried on every request:
 
 ```markdown
-You are working in the KXM repo. Follow AGENTS.md. Grok is the writer route;
+You are working in the KXMD repo. Follow AGENTS.md. Grok is the writer route;
 Claude reviews. Never bill a native vendor through another harness. Never put
 credentials in YAML, prompts, or Git.
 ```
 
-### 3.4 Slash command: `.omp/commands/kxm-review.md`
+### 3.4 Slash command: `.omp/commands/kxmd-review.md`
 
 The loader keeps `description` and `argumentHint` (or `argument-hint`) from
 frontmatter (`src/capability/slash-command.ts`); the rest of the file is the
@@ -473,7 +473,7 @@ template sent as the user turn.
 
 ```markdown
 ---
-description: "Run the KXM critic pass on the current diff"
+description: "Run the KXMD critic pass on the current diff"
 argument-hint: "[base-ref]"
 ---
 Review the diff against $ARGUMENTS (default origin/main) as the reviewer-arch
@@ -484,7 +484,7 @@ path:line. Do not edit.
 `$ARGUMENTS` substitution is inferred from Claude command conventions omp
 mirrors; the exact placeholder was not traced in source.
 
-### 3.5 Prompt template: `.omp/prompts/handoff-kxm.md`
+### 3.5 Prompt template: `.omp/prompts/handoff-kxmd.md`
 
 `PromptTemplate` has `name`, `description`, `content`, `source`
 (`src/config/prompt-templates.ts`). Templates render through the shared
@@ -492,7 +492,7 @@ mirrors; the exact placeholder was not traced in source.
 
 ```markdown
 ---
-description: "Handoff packet for the next KXM session"
+description: "Handoff packet for the next KXMD session"
 ---
 Write a handoff for the next session. Include: branch and dirty files, the plan
 file being executed, the last passed gate, open questions. Keep it under 40
@@ -506,22 +506,22 @@ function that receives the `HookAPI` and subscribes to events
 (`examples/hooks/README.md`, `src/extensibility/hooks/loader.ts`):
 
 ```typescript
-// .omp/hooks/kxm-guard.ts
+// .omp/hooks/kxmd-guard.ts
 import type { HookAPI } from "@oh-my-pi/pi-coding-agent/hooks";
 
 export default function (pi: HookAPI) {
   pi.on("tool_call", async (event, ctx) => {
-    if (event.toolName === "bash" && /kxm\s+(hub|run)\b/.test(String(event.input.command ?? ""))) {
-      const ok = await ctx.ui.confirm("KXM", "This starts KXM runtime state. Continue?");
-      if (!ok) return { block: true, reason: "Blocked: KXM state must be isolated in this session" };
+    if (event.toolName === "bash" && /kxmd\s+(hub|run)\b/.test(String(event.input.command ?? ""))) {
+      const ok = await ctx.ui.confirm("KXMD", "This starts KXMD runtime state. Continue?");
+      if (!ok) return { block: true, reason: "Blocked: KXMD state must be isolated in this session" };
     }
-    if (event.toolName === "write" && String(event.input.path ?? "").includes("plugins/kxm/dist/")) {
+    if (event.toolName === "write" && String(event.input.path ?? "").includes("plugins/kxmd/dist/")) {
       return { block: true, reason: "dist is a build output" };
     }
   });
 
-  pi.registerCommand("kxm-status", {
-    description: "Show kxm hub state",
+  pi.registerCommand("kxmd-status", {
+    description: "Show kxmd hub state",
     handler: async (_args, ctx) => {
       ctx.ui.notify("hub: off, idle, dirty", "info");
     },
@@ -544,18 +544,18 @@ A JSON or markdown file supplies `name` and `description`; a script's name is
 its basename.
 
 ```markdown
-<!-- .omp/tools/kxm-gate.md -->
+<!-- .omp/tools/kxmd-gate.md -->
 ---
-name: kxm_gate
-description: "Run one KXM gate from .kxm/gates.yaml and return pass or fail"
+name: kxmd_gate
+description: "Run one KXMD gate from .kxmd/gates.yaml and return pass or fail"
 ---
-Runs `kxm gate run --id <gate> --json` and returns the envelope.
+Runs `kxmd gate run --id <gate> --json` and returns the envelope.
 ```
 
 The invocation contract for script tools (argument passing, stdout shape) was
 not traced. `examples/custom-tools/README.md` in the package documents it.
 
-### 3.8 Skills: `.omp/skills/kxm-protocol/SKILL.md`
+### 3.8 Skills: `.omp/skills/kxmd-protocol/SKILL.md`
 
 Frontmatter from `src/capability/skill.ts`. omp also reads `.claude/skills`
 and Codex skills when `skills.enable*` is on, so this repo's plugin skills are
@@ -563,19 +563,19 @@ already visible; a native one looks like:
 
 ```markdown
 ---
-name: kxm-protocol
-description: "Peer protocol rules for KXM messages: envelopes, verification, credential hygiene"
-globs: ["plugins/kxm/src/peer*.ts", ".kxm/**"]
+name: kxmd-protocol
+description: "Peer protocol rules for KXMD messages: envelopes, verification, credential hygiene"
+globs: ["plugins/kxmd/src/peer*.ts", ".kxmd/**"]
 alwaysApply: false
 hide: false
 disable-model-invocation: false
 ---
 Verify every peer response before acting. Never include credentials in a peer
-message. Use `kxm peer --json` for structured output.
+message. Use `kxmd peer --json` for structured output.
 ```
 
 `hide` and `disable-model-invocation` keep the skill reachable as
-`skill://kxm-protocol` and `/skill:kxm-protocol` but out of the system prompt
+`skill://kxmd-protocol` and `/skill:kxmd-protocol` but out of the system prompt
 listing.
 
 ### 3.9 MCP: `.omp/mcp.json`
@@ -589,11 +589,11 @@ Top-level keys `mcpServers`, `disabledServers`, `enabledServers` from
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
   "mcpServers": {
-    "kxm": {
+    "kxmd": {
       "type": "stdio",
       "command": "node",
-      "args": ["plugins/kxm/dist/cli.js", "mcp"],
-      "env": { "KXM_STATE_HOME": "${PLUGIN_DATA}/kxm" },
+      "args": ["plugins/kxmd/dist/cli.js", "mcp"],
+      "env": { "KXMD_STATE_HOME": "${PLUGIN_DATA}/kxmd" },
       "cwd": ".",
       "enabled": true,
       "timeout": 30000
@@ -621,32 +621,32 @@ Agent Plugins 1.0.0 (`src/discovery/agent-plugin-format.ts`). Manifest fields:
 names `PLUGIN_ROOT` and `PLUGIN_DATA`.
 
 ```text
-kxm-omp-plugin/
+kxmd-omp-plugin/
   plugin.json
   mcp.json
-  agents/kxm-reviewer-arch.md
-  skills/kxm-protocol/SKILL.md
-  commands/kxm-review.md
-  rules/kxm-dist.md
-  prompts/handoff-kxm.md
-  hooks/kxm-guard.ts
+  agents/kxmd-reviewer-arch.md
+  skills/kxmd-protocol/SKILL.md
+  commands/kxmd-review.md
+  rules/kxmd-dist.md
+  prompts/handoff-kxmd.md
+  hooks/kxmd-guard.ts
 ```
 
 ```json
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "kxm",
+  "name": "kxmd",
   "version": "0.7.118",
-  "description": "KXM peer, workflow, and context tools for omp",
+  "description": "KXMD peer, workflow, and context tools for omp",
   "author": { "name": "KontextMind", "url": "https://github.com/kontextmind" },
-  "repository": "https://github.com/kontextmind/kxm",
+  "repository": "https://github.com/kontextmind/kxmd",
   "license": "MIT",
-  "keywords": ["kxm", "agents", "workflow"],
+  "keywords": ["kxmd", "agents", "workflow"],
   "extensions": {}
 }
 ```
 
-This is the shape `kxm plugin install --omp` targets. The current installer
+This is the shape `kxmd plugin install --omp` targets. The current installer
 output was not diffed against it here.
 
 ### 3.11 Context file: `AGENTS.md`

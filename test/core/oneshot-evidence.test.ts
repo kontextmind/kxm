@@ -8,15 +8,15 @@ import {
   beginOneShotEvidence,
   ONESHOT_EVIDENCE_SCHEMA,
   parseOneShotEvidenceRecord,
-} from "../../plugins/kxm/src/oneshot-evidence.ts";
-import { createKxmOneShotProducer } from "../../plugins/kxm/src/oneshot-producer.ts";
+} from "../../plugins/kxmd/src/oneshot-evidence.ts";
+import { createKxmdOneShotProducer } from "../../plugins/kxmd/src/oneshot-producer.ts";
 
 const intent = { runId: "run_fixture", stepId: "review", attemptId: "att_fixture", assignmentId: "asg_fixture", harness: "claude", provider: "anthropic", model: "fable", cwd: "/fixture", command: "claude", args: ["-p"] };
 const request = { ...intent, stepAttempt: 1, agentId: "critic", capability: "fixture-only", allowedOutcomes: ["passed", "failed"], signal: new AbortController().signal };
 const authenticated = () => ({ id: "claude", label: "Claude", default: false, mode: "either" as const, detected: true, authenticated: true, canUpdate: { self: false, extensions: false, models: false }, issues: [] });
 
 test("private process evidence is redacted, identity-bound, digest-referenced, and retained", async () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-evidence-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-evidence-"));
   try {
     const secret = "fixture-private-token-123456";
     const evidence = await beginOneShotEvidence(root, { ...intent, input: `api_key=${secret}` }, [secret]);
@@ -38,7 +38,7 @@ test("private process evidence is redacted, identity-bound, digest-referenced, a
 });
 
 test("private evidence bounds command lines, redacts argv secrets, and never stores env", async () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-evidence-bound-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-evidence-bound-"));
   try {
     const secret = "sk-live-fixture-secret-987654";
     const hugeArgv = "x".repeat(70 * 1024);
@@ -87,30 +87,30 @@ test("private evidence bounds command lines, redacts argv secrets, and never sto
 });
 
 test("oneshot evidence readers fail closed on retired v1 and unknown schema ids", () => {
-  assert.equal(ONESHOT_EVIDENCE_SCHEMA, "kxm.oneshot-evidence.v2");
+  assert.equal(ONESHOT_EVIDENCE_SCHEMA, "kxmd.oneshot-evidence.v2");
   assert.throws(
-    () => parseOneShotEvidenceRecord(JSON.stringify({ schema: "kxm.oneshot-evidence.v1", id: "evd_retired" })),
+    () => parseOneShotEvidenceRecord(JSON.stringify({ schema: "kxmd.oneshot-evidence.v1", id: "evd_retired" })),
     /oneshot_evidence_schema_retired/,
   );
   assert.throws(
-    () => parseOneShotEvidenceRecord(JSON.stringify({ schema: "kxm.oneshot-evidence.v3", id: "evd_future" })),
+    () => parseOneShotEvidenceRecord(JSON.stringify({ schema: "kxmd.oneshot-evidence.v3", id: "evd_future" })),
     /oneshot_evidence_schema_unknown/,
   );
   assert.throws(
-    () => parseOneShotEvidenceRecord(JSON.stringify({ schema: "not-a-kxm-schema", id: "evd_unknown" })),
+    () => parseOneShotEvidenceRecord(JSON.stringify({ schema: "not-a-kxmd-schema", id: "evd_unknown" })),
     /oneshot_evidence_schema_unknown/,
   );
   assert.throws(() => parseOneShotEvidenceRecord("{"), /oneshot_evidence_record_invalid/);
   assert.throws(() => parseOneShotEvidenceRecord("[]"), /oneshot_evidence_record_invalid/);
   assert.throws(() => parseOneShotEvidenceRecord(JSON.stringify({ id: "evd_missing" })), /oneshot_evidence_record_invalid/);
   const accepted = parseOneShotEvidenceRecord(JSON.stringify({ schema: ONESHOT_EVIDENCE_SCHEMA, id: "evd_ok" }));
-  assert.equal(accepted.schema, "kxm.oneshot-evidence.v2");
+  assert.equal(accepted.schema, "kxmd.oneshot-evidence.v2");
 });
 
 test("an unsafe evidence root refuses before provider spawn", { skip: process.platform === "win32" }, async () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-evidence-deny-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-evidence-deny-"));
   let spawns = 0;
-  const producer = createKxmOneShotProducer({ evidenceRoot: root, probeHarness: authenticated, spawnProcess: async () => { spawns++; return { stdout: "", stderr: "", code: 0 }; } });
+  const producer = createKxmdOneShotProducer({ evidenceRoot: root, probeHarness: authenticated, spawnProcess: async () => { spawns++; return { stdout: "", stderr: "", code: 0 }; } });
   try {
     chmodSync(root, 0o755);
     await assert.rejects(producer.produce(request), /evidence_root_not_private/);
@@ -119,11 +119,11 @@ test("an unsafe evidence root refuses before provider spawn", { skip: process.pl
 });
 
 test("evidence symlinks and post-execution persistence failures do not become successful settlement", { skip: process.platform === "win32" }, async () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-evidence-failure-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-evidence-failure-"));
   try {
     symlinkSync(root, join(root, "link"));
     await assert.rejects(beginOneShotEvidence(join(root, "link"), intent, []), /evidence_root_not_private/);
-    const producer = createKxmOneShotProducer({ evidenceRoot: root, probeHarness: authenticated, spawnProcess: async () => {
+    const producer = createKxmdOneShotProducer({ evidenceRoot: root, probeHarness: authenticated, spawnProcess: async () => {
       const dir = readdirSync(root).find((name) => name.startsWith("evd_"))!;
       chmodSync(join(root, dir), 0o755);
       return { stdout: JSON.stringify({ result: '{"outcome":"passed"}', usage: { input_tokens: 5 } }), stderr: "", code: 0, started: true, observedChildExit: true };

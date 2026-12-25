@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "REP-0001"
 type: "test_report"
 title: "Test execution witness report"
-project: "kxm"
+project: "kxmd"
 status: "approved" # draft | approved | archived | blocked
 owner: "@verifier"
 created: "2026-09-08"
@@ -17,7 +17,7 @@ details:
   result: "passed" # passed | failed | warning
   exit_code: 0
   commit_hash: "<git-sha>"
-  branch: "kxm/run-<id>-<description>"
+  branch: "kxmd/run-<id>-<description>"
 ---
 
 # Test execution witness report
@@ -26,7 +26,7 @@ details:
 
 - **Tested Commit:** `<git-sha>`
 
-- **Active Branch:** `kxm/run-<id>-<description>`
+- **Active Branch:** `kxmd/run-<id>-<description>`
 
 - **Test Plan:** `TEST-0001` (`<path to the test plan>`)
 
@@ -51,8 +51,8 @@ Replace the example values below with the run's actual counts.
 
 | Case ID | Suite File | Result | Duration | Artifact Reference |
 |---|---|---|---|---|
-| TC-01 | `test/core/external-effects.test.ts` | PASS | 1.8ms | `artifact:.kxm/assets/witness.log@sha256:...` |
-| TC-02 | `test/core/context-packet.test.ts` | PASS | 0.9ms | `artifact:.kxm/assets/witness.log@sha256:...` |
+| TC-01 | `test/core/external-effects.test.ts` | PASS | 1.8ms | `artifact:.kxmd/assets/witness.log@sha256:...` |
+| TC-02 | `test/core/context-packet.test.ts` | PASS | 0.9ms | `artifact:.kxmd/assets/witness.log@sha256:...` |
 
 ## Test coverage metrics
 

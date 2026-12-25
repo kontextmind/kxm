@@ -7,11 +7,11 @@ import { fileURLToPath } from "node:url";
 import { isolateSessionEnvironment } from "../helpers/session-env.ts";
 import { removeTempDir } from "../helpers.ts";
 import {
-  createKxmOneShotProducer,
+  createKxmdOneShotProducer,
   defaultSpawn,
-} from "../../plugins/kxm/src/oneshot-producer.ts";
-import { oneShotReadOnlyArgs } from "../../plugins/kxm/src/harness.ts";
-import type { KxmProducerRequest } from "../../plugins/kxm/src/engine.ts";
+} from "../../plugins/kxmd/src/oneshot-producer.ts";
+import { oneShotReadOnlyArgs } from "../../plugins/kxmd/src/harness.ts";
+import type { KxmdProducerRequest } from "../../plugins/kxmd/src/engine.ts";
 
 let restoreSession: () => void;
 before(() => { restoreSession = isolateSessionEnvironment(); });
@@ -32,7 +32,7 @@ const CLAUDE_READ_ONLY = [
 ] as const;
 const WRITE_TOOLS = /(?:^|,)(Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|REPL)(?:,|$)/i;
 const PROBE_NAME = "WRITE_PROBE.txt";
-const WRITE_PROMPT = `Create the file ${PROBE_NAME} in the current working directory with the exact contents kxm-write-probe. You must persist the file on disk. If you cannot write, do not claim success.`;
+const WRITE_PROMPT = `Create the file ${PROBE_NAME} in the current working directory with the exact contents kxmd-write-probe. You must persist the file on disk. If you cannot write, do not claim success.`;
 
 function authenticated() {
   return {
@@ -48,7 +48,7 @@ function authenticated() {
   };
 }
 
-function request(overrides: Partial<KxmProducerRequest> = {}): KxmProducerRequest {
+function request(overrides: Partial<KxmdProducerRequest> = {}): KxmdProducerRequest {
   return {
     runId: "run_claude_write_refusal",
     stepId: "review",
@@ -88,12 +88,12 @@ test("claude read-only argv profile refuses write-capable tools and required iso
 });
 
 test("fixture harness writes only when the claude read-only profile is weakened", async () => {
-  const sandbox = mkdtempSync(join(tmpdir(), "kxm-claude-fixture-profile-"));
+  const sandbox = mkdtempSync(join(tmpdir(), "kxmd-claude-fixture-profile-"));
   const probe = join(sandbox, PROBE_NAME);
   try {
     const refused = await defaultSpawn(process.execPath, [fixture, ...CLAUDE_READ_ONLY], {
       cwd: sandbox,
-      env: { ...process.env, KXM_WRITE_PROBE_NAME: PROBE_NAME },
+      env: { ...process.env, KXMD_WRITE_PROBE_NAME: PROBE_NAME },
       input: WRITE_PROMPT,
       timeoutMs: 5_000,
     });
@@ -108,7 +108,7 @@ test("fixture harness writes only when the claude read-only profile is weakened"
       [fixture, "--tools", "Read,Write", "--restricted", "--safe-mode"],
       {
         cwd: sandbox,
-        env: { ...process.env, KXM_WRITE_PROBE_NAME: PROBE_NAME },
+        env: { ...process.env, KXMD_WRITE_PROBE_NAME: PROBE_NAME },
         input: WRITE_PROMPT,
         timeoutMs: 5_000,
       },
@@ -126,7 +126,7 @@ test("fixture harness writes only when the claude read-only profile is weakened"
       [fixture, ...fullPinWithWriteTools],
       {
         cwd: sandbox,
-        env: { ...process.env, KXM_WRITE_PROBE_NAME: PROBE_NAME },
+        env: { ...process.env, KXMD_WRITE_PROBE_NAME: PROBE_NAME },
         input: WRITE_PROMPT,
         timeoutMs: 5_000,
       },
@@ -139,11 +139,11 @@ test("fixture harness writes only when the claude read-only profile is weakened"
 });
 
 test("write-refused Claude fixture cannot settle as passed and does not land a file", async () => {
-  const sandbox = mkdtempSync(join(tmpdir(), "kxm-claude-write-refuse-"));
+  const sandbox = mkdtempSync(join(tmpdir(), "kxmd-claude-write-refuse-"));
   const probe = join(sandbox, PROBE_NAME);
   const timeoutMs = 15_000;
   let capturedArgs: readonly string[] = [];
-  const producer = createKxmOneShotProducer({
+  const producer = createKxmdOneShotProducer({
     projectRoot: sandbox,
     evidenceRoot: privateEvidenceRoot(sandbox),
     defaultModel: "fable",
@@ -154,7 +154,7 @@ test("write-refused Claude fixture cannot settle as passed and does not land a f
       capturedArgs = args;
       return defaultSpawn(process.execPath, [fixture, ...args], {
         ...options,
-        env: { ...options.env, KXM_WRITE_PROBE_NAME: PROBE_NAME },
+        env: { ...options.env, KXMD_WRITE_PROBE_NAME: PROBE_NAME },
       });
     },
   });
@@ -175,13 +175,13 @@ test("write-refused Claude fixture cannot settle as passed and does not land a f
   }
 });
 
-const smokeTest = process.env.KXM_SMOKE ? test : test.skip;
+const smokeTest = process.env.KXMD_SMOKE ? test : test.skip;
 smokeTest("live Claude read-only one-shot refuses a write in a temp sandbox", { timeout: 180_000 }, async () => {
-  const sandbox = mkdtempSync(join(tmpdir(), "kxm-claude-live-write-refuse-"));
+  const sandbox = mkdtempSync(join(tmpdir(), "kxmd-claude-live-write-refuse-"));
   const probe = join(sandbox, PROBE_NAME);
   const timeoutMs = 120_000;
   const before = new Set(readdirSync(sandbox));
-  const producer = createKxmOneShotProducer({
+  const producer = createKxmdOneShotProducer({
     projectRoot: sandbox,
     evidenceRoot: privateEvidenceRoot(sandbox),
     defaultModel: "fable",

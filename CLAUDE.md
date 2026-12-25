@@ -1,4 +1,4 @@
-# KXM (Claude)
+# KXMD (Claude)
 
 Follow [`AGENTS.md`](AGENTS.md). Official phase tracking:
 [`plans/implementation-plan.md`](plans/implementation-plan.md#tracking-working-tree-not-a-release).
@@ -9,10 +9,10 @@ starting rotation, not a sole writer. If `grok` is logged out, never bill Grok t
 another harness: use a relief route Tracking **admits**, or stop and name the limits hit.
 Your reviews are artifacts, not hub `peer-reply` evidence.
 
-<!-- kxm:memory:start -->
+<!-- kxmd:memory:start -->
 ## Project memory (read-only projection)
 
 *No active project memory.*
-<!-- kxm:memory:end -->
+<!-- kxmd:memory:end -->
 
 @RTK.md

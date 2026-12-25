@@ -3,46 +3,46 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
-import { loadKxmProject, kxmCanonicalJson, type JsonValue } from "../../plugins/kxm/src/project-config.ts";
+import { loadKxmdProject, kxmdCanonicalJson, type JsonValue } from "../../plugins/kxmd/src/project-config.ts";
 import { removeTempDir } from "../helpers.ts";
 import { engineProject } from "../helpers/project.ts";
-import { closeKxmRuntimeContext, openKxmRuntimeContext } from "../../plugins/kxm/src/runtime-service.ts";
-import { isTransactionContention, TRANSACTION_BUSY_BACKOFF_MS, withDatabaseTransaction } from "../../plugins/kxm/src/database.ts";
-import { DatabaseSync as KxmDatabaseSync } from "../../plugins/kxm/src/sqlite.ts";
-import type { KxmRuntimeContext } from "../../plugins/kxm/src/runtime-service.ts";
+import { closeKxmdRuntimeContext, openKxmdRuntimeContext } from "../../plugins/kxmd/src/runtime-service.ts";
+import { isTransactionContention, TRANSACTION_BUSY_BACKOFF_MS, withDatabaseTransaction } from "../../plugins/kxmd/src/database.ts";
+import { DatabaseSync as KxmDatabaseSync } from "../../plugins/kxmd/src/sqlite.ts";
+import type { KxmdRuntimeContext } from "../../plugins/kxmd/src/runtime-service.ts";
 import {
   MAX_INTAKE_CONTENT_BYTES,
-  acceptKxmIntakeMessage,
-  admitKxmIntakeRun,
-  bindKxmCoordinator,
-  isKxmProjectPaused,
-  kxmCeilingHash,
+  acceptKxmdIntakeMessage,
+  admitKxmdIntakeRun,
+  bindKxmdCoordinator,
+  isKxmdProjectPaused,
+  kxmdCeilingHash,
   listKxmDispatchableIntake,
-  resolveKxmCoordinator,
-  setKxmProjectPause,
-  type KxmCoordinatorAuthority,
-  type KxmIntakeMessage,
-} from "../../plugins/kxm/src/intake.ts";
+  resolveKxmdCoordinator,
+  setKxmdProjectPause,
+  type KxmdCoordinatorAuthority,
+  type KxmdIntakeMessage,
+} from "../../plugins/kxmd/src/intake.ts";
 
 const HOME = "rtm_01JINTAKE000000000000000";
 const OPERATOR = { kind: "human" as const, id: "root" };
 const READ_ONLY = { repositoryAccess: "none" as const, effects: ["message-read"] };
 
-function intakeContext(prefix: string): { root: string; stateRoot: string; context: KxmRuntimeContext } {
+function intakeContext(prefix: string): { root: string; stateRoot: string; context: KxmdRuntimeContext } {
   const { root, stateRoot } = engineProject(prefix);
-  return { root, stateRoot, context: openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME }) };
+  return { root, stateRoot, context: openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME }) };
 }
 
-function closeIntakeContext(...contexts: KxmRuntimeContext[]): void {
-  for (const context of contexts) closeKxmRuntimeContext(context);
+function closeIntakeContext(...contexts: KxmdRuntimeContext[]): void {
+  for (const context of contexts) closeKxmdRuntimeContext(context);
 }
 
-function bound(context: KxmRuntimeContext) {
-  return bindKxmCoordinator(context, { role: "coordinator", authority: READ_ONLY, actor: OPERATOR });
+function bound(context: KxmdRuntimeContext) {
+  return bindKxmdCoordinator(context, { role: "coordinator", authority: READ_ONLY, actor: OPERATOR });
 }
 
 test("coordinator binding is create-once and idempotent for the same ceiling", () => {
-  const { root, stateRoot, context } = intakeContext("kxm-intake-coordinator-");
+  const { root, stateRoot, context } = intakeContext("kxmd-intake-coordinator-");
   try {
     const first = bound(context);
     assert.equal(first.created, true);
@@ -53,7 +53,7 @@ test("coordinator binding is create-once and idempotent for the same ceiling", (
     const again = bound(context);
     assert.equal(again.created, false, "the same ceiling must not mint a second identity");
     assert.deepEqual(again.coordinator, first.coordinator);
-    assert.equal(resolveKxmCoordinator(context, first.coordinator.coordinatorId).coordinatorId, first.coordinator.coordinatorId);
+    assert.equal(resolveKxmdCoordinator(context, first.coordinator.coordinatorId).coordinatorId, first.coordinator.coordinatorId);
   } finally {
     closeIntakeContext(context);
     removeTempDir(root, stateRoot);
@@ -61,17 +61,17 @@ test("coordinator binding is create-once and idempotent for the same ceiling", (
 });
 
 test("a different ceiling is a rebind: refused without policy, never allowed to widen", () => {
-  const { root, stateRoot, context } = intakeContext("kxm-intake-rebind-");
+  const { root, stateRoot, context } = intakeContext("kxmd-intake-rebind-");
   try {
     const first = bound(context);
     assert.throws(
-      () => bindKxmCoordinator(context, { role: "coordinator", authority: { repositoryAccess: "read", effects: [] }, actor: OPERATOR }),
+      () => bindKxmdCoordinator(context, { role: "coordinator", authority: { repositoryAccess: "read", effects: [] }, actor: OPERATOR }),
       /coordinator_rebind_requires_policy/,
     );
 
     // Wider repository access is refused even with an explicit approval.
     assert.throws(
-      () => bindKxmCoordinator(context, {
+      () => bindKxmdCoordinator(context, {
         role: "coordinator",
         authority: { repositoryAccess: "write", effects: ["message-read"] },
         actor: OPERATOR,
@@ -82,7 +82,7 @@ test("a different ceiling is a rebind: refused without policy, never allowed to 
 
     // Extra effects are refused even when access stays the same.
     assert.throws(
-      () => bindKxmCoordinator(context, {
+      () => bindKxmdCoordinator(context, {
         role: "coordinator",
         authority: { repositoryAccess: "none", effects: ["message-read", "dispatch"] },
         actor: OPERATOR,
@@ -92,7 +92,7 @@ test("a different ceiling is a rebind: refused without policy, never allowed to 
     );
 
     // Narrowing with policy succeeds and records its subject.
-    const narrowed = bindKxmCoordinator(context, {
+    const narrowed = bindKxmdCoordinator(context, {
       role: "coordinator",
       authority: { repositoryAccess: "none", effects: [] },
       actor: OPERATOR,
@@ -102,11 +102,11 @@ test("a different ceiling is a rebind: refused without policy, never allowed to 
     assert.equal(narrowed.coordinator.rebindOf, first.coordinator.coordinatorId);
     assert.equal(narrowed.coordinator.rebindReason, "least privilege after review");
     assert.notEqual(narrowed.coordinator.ceilingHash, first.coordinator.ceilingHash);
-    assert.equal(narrowed.coordinator.ceilingHash, kxmCeilingHash({ repositoryAccess: "none", effects: [] }));
+    assert.equal(narrowed.coordinator.ceilingHash, kxmdCeilingHash({ repositoryAccess: "none", effects: [] }));
 
     // Rebinding with no prior identity fails closed rather than inventing history.
     assert.throws(
-      () => bindKxmCoordinator(context, {
+      () => bindKxmdCoordinator(context, {
         role: "fresh",
         authority: READ_ONLY,
         actor: OPERATOR,
@@ -124,33 +124,33 @@ test("duplicate ingress yields one message and one admission record; altered pay
   // "One admission record" is deliberate: admitting writes the dispatch state and
   // the run id it belongs to. This contract does not create a task — the task
   // surface is the M2 consumer that has to come along.
-  const { root, stateRoot, context } = intakeContext("kxm-intake-dedupe-");
+  const { root, stateRoot, context } = intakeContext("kxmd-intake-dedupe-");
   try {
     const { coordinator } = bound(context);
     const base = { coordinatorId: coordinator.coordinatorId, idempotencyKey: "task-42", content: "ship it", source: { kind: "hub" as const, id: "hub-1" } };
 
-    const first = acceptKxmIntakeMessage(context, base);
+    const first = acceptKxmdIntakeMessage(context, base);
     assert.equal(first.duplicate, false);
     assert.equal(first.message.dispatch.state, "ready");
     assert.match(first.message.contentHash, /^sha256:[a-f0-9]{64}$/);
 
-    const second = acceptKxmIntakeMessage(context, base);
+    const second = acceptKxmdIntakeMessage(context, base);
     assert.equal(second.duplicate, true);
     assert.equal(second.message.messageId, first.message.messageId, "the same key and content must not create another message");
 
     assert.throws(
-      () => acceptKxmIntakeMessage(context, { ...base, content: "ship it, but differently" }),
+      () => acceptKxmdIntakeMessage(context, { ...base, content: "ship it, but differently" }),
       /intake_payload_conflict/,
     );
 
-    const admitted = admitKxmIntakeRun(context, first.message.messageId, { runId: "run_01JINTAKE000000000000000000" });
+    const admitted = admitKxmdIntakeRun(context, first.message.messageId, { runId: "run_01JINTAKE000000000000000000" });
     assert.equal(admitted.dispatch.state, "admitted");
     assert.equal(admitted.dispatch.runId, "run_01JINTAKE000000000000000000");
 
-    const again = admitKxmIntakeRun(context, first.message.messageId, { runId: "run_01JINTAKE000000000000000000" });
+    const again = admitKxmdIntakeRun(context, first.message.messageId, { runId: "run_01JINTAKE000000000000000000" });
     assert.deepEqual(again, admitted, "admission is idempotent for the same run");
     assert.throws(
-      () => admitKxmIntakeRun(context, first.message.messageId, { runId: "run_01JINTAKE111111111111111111" }),
+      () => admitKxmdIntakeRun(context, first.message.messageId, { runId: "run_01JINTAKE111111111111111111" }),
       /intake_second_admission/,
       "a duplicate must never produce a second admission record",
     );
@@ -162,19 +162,19 @@ test("duplicate ingress yields one message and one admission record; altered pay
 });
 
 test("pause holds dispatch intent durably and resume releases it in arrival order", () => {
-  const { root, stateRoot, context } = intakeContext("kxm-intake-pause-");
+  const { root, stateRoot, context } = intakeContext("kxmd-intake-pause-");
   try {
     const { coordinator } = bound(context);
-    assert.equal(isKxmProjectPaused(context), false);
+    assert.equal(isKxmdProjectPaused(context), false);
 
-    const beforePause = acceptKxmIntakeMessage(context, {
+    const beforePause = acceptKxmdIntakeMessage(context, {
       coordinatorId: coordinator.coordinatorId,
       idempotencyKey: "first",
       content: "one",
       source: { kind: "operator", id: "root" },
       now: "2026-09-18T00:00:01.000Z",
     });
-    const third = acceptKxmIntakeMessage(context, {
+    const third = acceptKxmdIntakeMessage(context, {
       coordinatorId: coordinator.coordinatorId,
       idempotencyKey: "third",
       content: "three",
@@ -183,24 +183,24 @@ test("pause holds dispatch intent durably and resume releases it in arrival orde
     });
     // Written out of order on purpose: the Runtime owns ordering, so a caller
     // cannot jump the queue with a backdated `now`.
-    const middle = acceptKxmIntakeMessage(context, {
+    const middle = acceptKxmdIntakeMessage(context, {
       coordinatorId: coordinator.coordinatorId,
       idempotencyKey: "second",
       content: "two",
       source: { kind: "operator", id: "root" },
       now: "2026-09-18T00:00:02.000Z",
     });
-    const paused = setKxmProjectPause(context, { paused: true, actor: OPERATOR, reason: "release freeze" });
+    const paused = setKxmdProjectPause(context, { paused: true, actor: OPERATOR, reason: "release freeze" });
     assert.deepEqual(paused.released, [], "pausing releases nothing");
     assert.equal(paused.control.paused, true);
-    assert.equal(isKxmProjectPaused(context), true);
+    assert.equal(isKxmdProjectPaused(context), true);
 
     // Fresh dispatch is blocked, and a message arriving while paused is held, not lost.
     assert.throws(
-      () => admitKxmIntakeRun(context, beforePause.message.messageId, { runId: "run_01JINTAKE000000000000000000" }),
+      () => admitKxmdIntakeRun(context, beforePause.message.messageId, { runId: "run_01JINTAKE000000000000000000" }),
       /intake_paused/,
     );
-    const heldWhilePaused = acceptKxmIntakeMessage(context, {
+    const heldWhilePaused = acceptKxmdIntakeMessage(context, {
       coordinatorId: coordinator.coordinatorId,
       idempotencyKey: "fourth",
       content: "four",
@@ -211,9 +211,9 @@ test("pause holds dispatch intent durably and resume releases it in arrival orde
     assert.equal(heldWhilePaused.message.dispatch.reason, "project_paused");
     assert.deepEqual(listKxmDispatchableIntake(context), [], "nothing is dispatchable while paused");
 
-    const resumed = setKxmProjectPause(context, { paused: false, actor: OPERATOR });
+    const resumed = setKxmdProjectPause(context, { paused: false, actor: OPERATOR });
     assert.equal(resumed.control.paused, false);
-    const releasedKeys = resumed.released.map((message: KxmIntakeMessage) => message.idempotencyKey);
+    const releasedKeys = resumed.released.map((message: KxmdIntakeMessage) => message.idempotencyKey);
     assert.deepEqual(releasedKeys, ["fourth"], "only intent that arrived during the pause transitions on resume");
     assert.deepEqual(
       listKxmDispatchableIntake(context).map((message) => message.idempotencyKey),
@@ -234,13 +234,13 @@ test("resume drains past a thousand pages and leaves none behind", () => {
   // and the first fix for that capped the loop at 1,000 pages. So this test forces
   // a one-row page and 1,002 held rows: the drain needs more than 1,000 pages to
   // finish, which is what makes it fail if any page cap comes back.
-  const { root, stateRoot, context } = intakeContext("kxm-intake-drain-");
+  const { root, stateRoot, context } = intakeContext("kxmd-intake-drain-");
   try {
     const { coordinator } = bound(context);
-    setKxmProjectPause(context, { paused: true, actor: OPERATOR, reason: "flood" });
+    setKxmdProjectPause(context, { paused: true, actor: OPERATOR, reason: "flood" });
     const total = 1_002;
     for (let index = 0; index < total; index += 1) {
-      acceptKxmIntakeMessage(context, {
+      acceptKxmdIntakeMessage(context, {
         coordinatorId: coordinator.coordinatorId,
         idempotencyKey: `job-${String(index)}`,
         content: `payload ${index}`,
@@ -255,7 +255,7 @@ test("resume drains past a thousand pages and leaves none behind", () => {
       return realPages(projectId, states, 1);
     };
     try {
-      const resumed = setKxmProjectPause(context, { paused: false, actor: OPERATOR });
+      const resumed = setKxmdProjectPause(context, { paused: false, actor: OPERATOR });
       assert.equal(resumed.released.length, total, `every held row must release, saw ${String(resumed.released.length)}`);
       assert.ok(pages > 1_000, `the drain must cross the page count a 1,000-page cap would stop at, saw ${String(pages)}`);
       assert.equal(realPages(context.projectId, ["held_paused"], 5).length, 0, "nothing stays stranded after resume");
@@ -275,11 +275,11 @@ test("a drain that cannot progress rolls the whole resume back", () => {
   // Half-resuming is worse than failing: the control row would say "running"
   // while rows stayed held. So a page that releases nothing throws inside the
   // caller's transaction, and the rollback must undo the control write too.
-  const { root, stateRoot, context } = intakeContext("kxm-intake-drain-stall-");
+  const { root, stateRoot, context } = intakeContext("kxmd-intake-drain-stall-");
   try {
     const { coordinator } = bound(context);
-    setKxmProjectPause(context, { paused: true, actor: OPERATOR, reason: "hold" });
-    acceptKxmIntakeMessage(context, {
+    setKxmdProjectPause(context, { paused: true, actor: OPERATOR, reason: "hold" });
+    acceptKxmdIntakeMessage(context, {
       coordinatorId: coordinator.coordinatorId,
       idempotencyKey: "job-stalled",
       content: "stays held",
@@ -290,18 +290,18 @@ test("a drain that cannot progress rolls the whole resume back", () => {
       expected === "held_paused" ? false : realUpdate(messageId, expected, next);
     try {
       assert.throws(
-        () => setKxmProjectPause(context, { paused: false, actor: OPERATOR }),
+        () => setKxmdProjectPause(context, { paused: false, actor: OPERATOR }),
         /intake_drain_stalled/,
       );
     } finally {
       delete (context.eventStore as unknown as { updateIntakeDispatch?: unknown }).updateIntakeDispatch;
     }
-    assert.equal(isKxmProjectPaused(context), true, "the failed resume must not leave the project looking unpaused");
+    assert.equal(isKxmdProjectPaused(context), true, "the failed resume must not leave the project looking unpaused");
     assert.equal(context.eventStore.intakeInStates(context.projectId, ["held_paused"], 5).length, 1);
     // A real resume after the induced stall still drains.
-    const resumed = setKxmProjectPause(context, { paused: false, actor: OPERATOR });
+    const resumed = setKxmdProjectPause(context, { paused: false, actor: OPERATOR });
     assert.equal(resumed.released.length, 1);
-    assert.equal(isKxmProjectPaused(context), false);
+    assert.equal(isKxmdProjectPaused(context), false);
   } finally {
     closeIntakeContext(context);
     removeTempDir(root, stateRoot);
@@ -313,18 +313,18 @@ test("a held row whose state column contradicts its record fails resume closed",
   // columns disagree is the case that could look like endless progress. The store
   // validates every row it selects, so the throw lands before the page is returned
   // and the resume rolls its own control write back.
-  const { root, stateRoot, context } = intakeContext("kxm-intake-divergent-");
+  const { root, stateRoot, context } = intakeContext("kxmd-intake-divergent-");
   try {
     const { coordinator } = bound(context);
     // Accepted while unpaused, so the record legitimately says `ready`; the forged
     // half is the index column, which is what puts the row in the drain's selection.
-    const stored = acceptKxmIntakeMessage(context, {
+    const stored = acceptKxmdIntakeMessage(context, {
       coordinatorId: coordinator.coordinatorId,
       idempotencyKey: "job-divergent",
       content: "state column lies",
       source: { kind: "schedule", id: "cron" },
     });
-    setKxmProjectPause(context, { paused: true, actor: OPERATOR, reason: "hold" });
+    setKxmdProjectPause(context, { paused: true, actor: OPERATOR, reason: "hold" });
     const tamper = new DatabaseSync(context.eventStore.path);
     try {
       tamper.prepare("UPDATE intake_messages SET dispatch_state = 'held_paused' WHERE message_id = ?")
@@ -334,11 +334,11 @@ test("a held row whose state column contradicts its record fails resume closed",
     }
 
     assert.throws(
-      () => setKxmProjectPause(context, { paused: false, actor: OPERATOR }),
+      () => setKxmdProjectPause(context, { paused: false, actor: OPERATOR }),
       /intake_record_divergent/,
       "a contradictory row must stop the drain, not spin it",
     );
-    assert.equal(isKxmProjectPaused(context), true, "a failed resume must roll its own control write back");
+    assert.equal(isKxmdProjectPaused(context), true, "a failed resume must roll its own control write back");
     const reader = new DatabaseSync(context.eventStore.path);
     try {
       const raw = reader.prepare("SELECT dispatch_state AS s FROM intake_messages WHERE message_id = ?")
@@ -354,15 +354,15 @@ test("a held row whose state column contradicts its record fails resume closed",
 });
 
 test("a tool ceiling may only narrow: preset changes, lifted denials and dropped policy are refusals", () => {
-  const { root, stateRoot, context } = intakeContext("kxm-intake-tools-");
+  const { root, stateRoot, context } = intakeContext("kxmd-intake-tools-");
   try {
     const base = {
       repositoryAccess: "read" as const,
       effects: ["dispatch"],
       tools: { preset: "read-only", allow: ["read", "search"], deny: ["write", "shell"] },
     };
-    bindKxmCoordinator(context, { role: "gated", authority: base, actor: OPERATOR });
-    const rebind = (authority: KxmCoordinatorAuthority) => bindKxmCoordinator(context, {
+    bindKxmdCoordinator(context, { role: "gated", authority: base, actor: OPERATOR });
+    const rebind = (authority: KxmdCoordinatorAuthority) => bindKxmdCoordinator(context, {
       role: "gated",
       authority,
       actor: OPERATOR,
@@ -393,15 +393,15 @@ test("a tool ceiling may only narrow: preset changes, lifted denials and dropped
 });
 
 test("equivalent ceilings hash alike and carry the real configuration revision", () => {
-  const { root, stateRoot, context } = intakeContext("kxm-intake-canonical-");
+  const { root, stateRoot, context } = intakeContext("kxmd-intake-canonical-");
   try {
-    const bundle = loadKxmProject(root);
-    const first = bindKxmCoordinator(context, {
+    const bundle = loadKxmdProject(root);
+    const first = bindKxmdCoordinator(context, {
       role: "ordered",
       authority: { repositoryAccess: "none", effects: ["write-file", "dispatch"], tools: { preset: "read-only", allow: ["b", "a"], deny: ["z"] } },
       actor: OPERATOR,
     });
-    const again = bindKxmCoordinator(context, {
+    const again = bindKxmdCoordinator(context, {
       role: "ordered",
       authority: { repositoryAccess: "none", effects: ["dispatch", "write-file"], tools: { preset: "read-only", allow: ["a", "b"], deny: ["z"] } },
       actor: OPERATOR,
@@ -415,14 +415,14 @@ test("equivalent ceilings hash alike and carry the real configuration revision",
     // input, so equivalence has to be proved one layer down, on the fingerprint.
     const reordered = { repositoryAccess: "none", effects: ["dispatch", "write-file"] } as const;
     const shuffled = { repositoryAccess: "none", effects: ["write-file", "dispatch"] } as const;
-    assert.equal(kxmCeilingHash(reordered), kxmCeilingHash(shuffled),
+    assert.equal(kxmdCeilingHash(reordered), kxmdCeilingHash(shuffled),
       "fingerprinting must not depend on the order a caller happened to write");
-    assert.equal(kxmCeilingHash({ repositoryAccess: "none", effects: ["dispatch", "dispatch", "write-file"] }), kxmCeilingHash(reordered),
+    assert.equal(kxmdCeilingHash({ repositoryAccess: "none", effects: ["dispatch", "dispatch", "write-file"] }), kxmdCeilingHash(reordered),
       "a repeated member must not change the ceiling");
-    assert.notEqual(kxmCeilingHash({ repositoryAccess: "none", effects: ["dispatch"] }), kxmCeilingHash(reordered),
+    assert.notEqual(kxmdCeilingHash({ repositoryAccess: "none", effects: ["dispatch"] }), kxmdCeilingHash(reordered),
       "a real narrowing must still change it");
     assert.throws(
-      () => bindKxmCoordinator(context, { role: "ordered", authority: { ...shuffled, effects: ["dispatch", "dispatch", "write-file"] }, actor: OPERATOR }),
+      () => bindKxmdCoordinator(context, { role: "ordered", authority: { ...shuffled, effects: ["dispatch", "dispatch", "write-file"] }, actor: OPERATOR }),
       /coordinator_authority_invalid/,
       "the binder itself refuses repeated members rather than silently de-duping",
     );
@@ -438,7 +438,7 @@ test("equivalent ceilings hash alike and carry the real configuration revision",
 });
 
 test("a duplicate may not be re-labelled, and a persisted record that disagrees fails closed", () => {
-  const { root, stateRoot, context } = intakeContext("kxm-intake-integrity-");
+  const { root, stateRoot, context } = intakeContext("kxmd-intake-integrity-");
   try {
     const { coordinator } = bound(context);
     const base = {
@@ -447,9 +447,9 @@ test("a duplicate may not be re-labelled, and a persisted record that disagrees 
       content: "top secret",
       source: { kind: "adapter" as const, id: "pi" },
     };
-    acceptKxmIntakeMessage(context, { ...base, classification: "project" });
+    acceptKxmdIntakeMessage(context, { ...base, classification: "project" });
     assert.throws(
-      () => acceptKxmIntakeMessage(context, { ...base, classification: "secret" }),
+      () => acceptKxmdIntakeMessage(context, { ...base, classification: "secret" }),
       /intake_classification_conflict/,
       "a retry may not relabel a stored plaintext row as secret, or launder a withheld row",
     );
@@ -457,7 +457,7 @@ test("a duplicate may not be re-labelled, and a persisted record that disagrees 
     // Corrupt the persisted payload while leaving its index columns intact.
     const row = context.eventStore.intakeBySlot(context.projectId, coordinator.coordinatorId, "label-swap");
     assert.ok(row);
-    const tampered = (JSON.parse(row!.record) as KxmIntakeMessage & { idempotencyKey?: string });
+    const tampered = (JSON.parse(row!.record) as KxmdIntakeMessage & { idempotencyKey?: string });
     tampered.idempotencyKey = "rewritten-offline";
     const database = new DatabaseSync(context.eventStore.path);
     try {
@@ -470,7 +470,7 @@ test("a duplicate may not be re-labelled, and a persisted record that disagrees 
     // Known limit, stated as an assertion rather than prose: a rewrite that touches
     // only non-indexed payload (the content body) is NOT detected, because the
     // record carries no digest column. Ticketed in Tracking as the v6 follow-up.
-    const bodyOnly = (JSON.parse(row!.record) as KxmIntakeMessage & { content?: string });
+    const bodyOnly = (JSON.parse(row!.record) as KxmdIntakeMessage & { content?: string });
     bodyOnly.content = "silently replaced";
     const clean = new DatabaseSync(context.eventStore.path);
     try {
@@ -485,7 +485,7 @@ test("a duplicate may not be re-labelled, and a persisted record that disagrees 
   }
 });
 
-/** The first config-issue code of a KxmConfigError, or `undefined` for anything else. */
+/** The first config-issue code of a KxmdConfigError, or `undefined` for anything else. */
 function errorCodeOf(error: unknown): string | undefined {
   const issue = (error as { issues?: Array<{ code?: string }> } | undefined)?.issues?.[0];
   return typeof issue?.code === "string" ? issue.code : undefined;
@@ -514,12 +514,12 @@ test("a busy database fails the transaction, throttles monotonically, and recove
   // later transaction failed with a misleading "nested transactions are not
   // allowed". The throttle that replaced the accidental fast-fail is a bounded,
   // per-connection, monotonic refusal — this test pins all three words.
-  const { root, stateRoot, context } = intakeContext("kxm-intake-txn-busy-");
+  const { root, stateRoot, context } = intakeContext("kxmd-intake-txn-busy-");
   const other = new DatabaseSync(context.eventStore.path);
-  const attemptPause = () => context.eventStore.transaction(() => setKxmProjectPause(context, { paused: true, actor: OPERATOR }));
+  const attemptPause = () => context.eventStore.transaction(() => setKxmdProjectPause(context, { paused: true, actor: OPERATOR }));
   try {
     other.exec("BEGIN IMMEDIATE");
-    other.prepare("INSERT INTO project_controls (project_id, paused, reason, updated_at, actor, schema, record) VALUES (?, 1, 'lock', '2026-09-18T00:00:00.000Z', 'human:other', 'kxm.project-control.v1', '{}')")
+    other.prepare("INSERT INTO project_controls (project_id, paused, reason, updated_at, actor, schema, record) VALUES (?, 1, 'lock', '2026-09-18T00:00:00.000Z', 'human:other', 'kxmd.project-control.v1', '{}')")
       .run(context.projectId);
 
     // First attempt pays the real busy timeout and is reported as contention.
@@ -558,9 +558,9 @@ test("a busy database fails the transaction, throttles monotonically, and recove
   // left set by the failed BEGIN, and the expiry clears the throttle.
   await new Promise((resolve) => setTimeout(resolve, TRANSACTION_BUSY_BACKOFF_MS + 150));
   try {
-    const paused = setKxmProjectPause(context, { paused: true, actor: OPERATOR, reason: "after busy" });
+    const paused = setKxmdProjectPause(context, { paused: true, actor: OPERATOR, reason: "after busy" });
     assert.equal(paused.control.paused, true);
-    assert.equal(isKxmProjectPaused(context), true);
+    assert.equal(isKxmdProjectPaused(context), true);
     // And a success clears the throttle, so a later contention pays the timeout
     // once instead of inheriting an old deadline.
     assert.equal(captureError(() => context.eventStore.transaction(() => 1)).error, undefined);
@@ -576,7 +576,7 @@ test("the throttle is bounded by monotonic time, not by the wall clock", () => {
   // the throttle early. The clock is driven here instead: both directions are
   // checked without sleeping, and the sleep-free assertion is the point — a test
   // that waits out its own deadline proves nothing about how it is measured.
-  const { root, stateRoot } = engineProject("kxm-intake-txn-clock-");
+  const { root, stateRoot } = engineProject("kxmd-intake-txn-clock-");
   const file = join(stateRoot, "clock-probe.db");
   const holder = new KxmDatabaseSync(file);
   const probe = new KxmDatabaseSync(file);
@@ -655,7 +655,7 @@ test("a throttle armed by one clock cannot contaminate another, nor be cleared b
   // whichever clock the next call supplied. A valid monotonic clock that merely sat
   // an hour ahead therefore throttled an unrelated production-shaped caller for an
   // hour, and `() => NaN` let calls through with no deadline at all.
-  const { root, stateRoot } = engineProject("kxm-intake-txn-domains-");
+  const { root, stateRoot } = engineProject("kxmd-intake-txn-domains-");
   const file = join(stateRoot, "domains-probe.db");
   const holder = new KxmDatabaseSync(file);
   const probe = new KxmDatabaseSync(file);
@@ -831,7 +831,7 @@ test("the throttle is scoped to the modes that can lose the write race", () => {
   // clock and arm a deadline; what DEFERRED skips is the check, not the arming.
   // by another caller's contention. A plain file connection with no busy timeout
   // makes the blocked BEGIN fail at once, so this is deterministic.
-  const { root, stateRoot } = engineProject("kxm-intake-txn-mode-");
+  const { root, stateRoot } = engineProject("kxmd-intake-txn-mode-");
   const file = join(stateRoot, "mode-probe.db");
   const holder = new KxmDatabaseSync(file);
   const probe = new KxmDatabaseSync(file);
@@ -1025,9 +1025,9 @@ test("a lost create race against an equivalent coordinator stays idempotent", ()
   // It used to be written against a pre-canonicalisation fingerprint; that compatibility
   // is gone with the single-operator decision, so the winner here is an ordinary current
   // row and the assertion is purely about the race.
-  const { root, stateRoot, context } = intakeContext("kxm-intake-create-race-");
-  const sharedAuthority: KxmCoordinatorAuthority = { repositoryAccess: "none", effects: ["alpha", "zeta"] };
-  const sharedHash = kxmCeilingHash(sharedAuthority);
+  const { root, stateRoot, context } = intakeContext("kxmd-intake-create-race-");
+  const sharedAuthority: KxmdCoordinatorAuthority = { repositoryAccess: "none", effects: ["alpha", "zeta"] };
+  const sharedHash = kxmdCeilingHash(sharedAuthority);
   const winnerId = "crd_winnerrace0000000000000000000";
   try {
     const winnerRow = {
@@ -1038,8 +1038,8 @@ test("a lost create race against an equivalent coordinator stays idempotent", ()
       ceilingHash: sharedHash,
       configRevision: sharedHash,
       boundAt: "2026-09-17T00:00:00.000Z",
-      record: kxmCanonicalJson({
-        schema: "kxm.coordinator.v1",
+      record: kxmdCanonicalJson({
+        schema: "kxmd.coordinator.v1",
         coordinatorId: winnerId,
         projectId: context.projectId,
         role: "racer",
@@ -1063,7 +1063,7 @@ test("a lost create race against an equivalent coordinator stays idempotent", ()
       return realInsert(row);
     };
     try {
-      const bound = bindKxmCoordinator(context, { role: "racer", authority: sharedAuthority, actor: OPERATOR });
+      const bound = bindKxmdCoordinator(context, { role: "racer", authority: sharedAuthority, actor: OPERATOR });
       assert.equal(bound.created, false, "the loser did not create anything");
       assert.equal(bound.coordinator.coordinatorId, winnerId);
     } finally {
@@ -1079,13 +1079,13 @@ test("a lost create race against an equivalent coordinator stays idempotent", ()
 test("a lost rebind write against an equivalent winner stays idempotent", () => {
   // Second read-back, same contract: the rebind that lost its guarded update returns the
   // row that won the slot, and reports that it created nothing.
-  const { root, stateRoot, context } = intakeContext("kxm-intake-rebind-race-");
-  const startAuthority: KxmCoordinatorAuthority = { repositoryAccess: "none", effects: ["alpha", "zeta", "beta"] };
-  const narrowedAuthority: KxmCoordinatorAuthority = { repositoryAccess: "none", effects: ["alpha", "zeta"] };
-  const narrowedHash = kxmCeilingHash(narrowedAuthority);
+  const { root, stateRoot, context } = intakeContext("kxmd-intake-rebind-race-");
+  const startAuthority: KxmdCoordinatorAuthority = { repositoryAccess: "none", effects: ["alpha", "zeta", "beta"] };
+  const narrowedAuthority: KxmdCoordinatorAuthority = { repositoryAccess: "none", effects: ["alpha", "zeta"] };
+  const narrowedHash = kxmdCeilingHash(narrowedAuthority);
   const winnerId = "crd_rebindwinner00000000000000000";
   try {
-    const first = bindKxmCoordinator(context, { role: "rebound", authority: startAuthority, actor: OPERATOR });
+    const first = bindKxmdCoordinator(context, { role: "rebound", authority: startAuthority, actor: OPERATOR });
     assert.equal(first.created, true);
     const store = context.eventStore;
     const realReplace = store.replaceCoordinatorInSlot.bind(store);
@@ -1102,8 +1102,8 @@ test("a lost rebind write against an equivalent winner stays idempotent", () => 
           ceilingHash: narrowedHash,
           configRevision: narrowedHash,
           boundAt: "2026-09-17T00:00:00.000Z",
-          record: kxmCanonicalJson({
-            schema: "kxm.coordinator.v1",
+          record: kxmdCanonicalJson({
+            schema: "kxmd.coordinator.v1",
             coordinatorId: winnerId,
             projectId: context.projectId,
             role: "rebound",
@@ -1117,7 +1117,7 @@ test("a lost rebind write against an equivalent winner stays idempotent", () => 
         });
         return realReplace(expectedId, row);
       };
-      const rebound = bindKxmCoordinator(context, {
+      const rebound = bindKxmdCoordinator(context, {
         role: "rebound",
         authority: narrowedAuthority,
         actor: OPERATOR,
@@ -1136,10 +1136,10 @@ test("a lost rebind write against an equivalent winner stays idempotent", () => 
 });
 
 test("intake never persists a secret-classified payload and bounds oversized content", () => {
-  const { root, stateRoot, context } = intakeContext("kxm-intake-secrets-");
+  const { root, stateRoot, context } = intakeContext("kxmd-intake-secrets-");
   try {
     const { coordinator } = bound(context);
-    const secret = acceptKxmIntakeMessage(context, {
+    const secret = acceptKxmdIntakeMessage(context, {
       coordinatorId: coordinator.coordinatorId,
       idempotencyKey: "api-key-rotation",
       content: "hunter2-do-not-store-me",
@@ -1154,7 +1154,7 @@ test("intake never persists a secret-classified payload and bounds oversized con
     assert.equal(stored!.record.includes("hunter2-do-not-store-me"), false, "the persisted record must not contain the secret");
 
     assert.throws(
-      () => acceptKxmIntakeMessage(context, {
+      () => acceptKxmdIntakeMessage(context, {
         coordinatorId: coordinator.coordinatorId,
         idempotencyKey: "too-big",
         content: "x".repeat(MAX_INTAKE_CONTENT_BYTES + 1),
@@ -1169,12 +1169,12 @@ test("intake never persists a secret-classified payload and bounds oversized con
 });
 
 test("intake fails closed on unknown identity, bad keys, and empty content", () => {
-  const { root, stateRoot, context } = intakeContext("kxm-intake-failclosed-");
+  const { root, stateRoot, context } = intakeContext("kxmd-intake-failclosed-");
   try {
     const { coordinator } = bound(context);
-    assert.throws(() => resolveKxmCoordinator(context, "crd_000000000000000000000000000nope"), /coordinator_unknown/);
+    assert.throws(() => resolveKxmdCoordinator(context, "crd_000000000000000000000000000nope"), /coordinator_unknown/);
     assert.throws(
-      () => acceptKxmIntakeMessage(context, {
+      () => acceptKxmdIntakeMessage(context, {
         coordinatorId: "crd_000000000000000000000000000nope",
         idempotencyKey: "k",
         content: "x",
@@ -1183,27 +1183,27 @@ test("intake fails closed on unknown identity, bad keys, and empty content", () 
       /coordinator_unknown/,
     );
     assert.throws(
-      () => acceptKxmIntakeMessage(context, { coordinatorId: coordinator.coordinatorId, idempotencyKey: "", content: "x", source: { kind: "hub", id: "hub-1" } }),
+      () => acceptKxmdIntakeMessage(context, { coordinatorId: coordinator.coordinatorId, idempotencyKey: "", content: "x", source: { kind: "hub", id: "hub-1" } }),
       /intake_field_invalid/,
     );
     assert.throws(
-      () => acceptKxmIntakeMessage(context, { coordinatorId: coordinator.coordinatorId, idempotencyKey: "k", content: "", source: { kind: "hub", id: "hub-1" } }),
+      () => acceptKxmdIntakeMessage(context, { coordinatorId: coordinator.coordinatorId, idempotencyKey: "k", content: "", source: { kind: "hub", id: "hub-1" } }),
       /intake_content_missing/,
     );
     assert.throws(
-      () => acceptKxmIntakeMessage(context, { coordinatorId: coordinator.coordinatorId, idempotencyKey: "k", content: "x", source: { kind: "carrier-pigeon" as never, id: "hub-1" } }),
+      () => acceptKxmdIntakeMessage(context, { coordinatorId: coordinator.coordinatorId, idempotencyKey: "k", content: "x", source: { kind: "carrier-pigeon" as never, id: "hub-1" } }),
       /intake_source_invalid/,
     );
     assert.throws(
-      () => bindKxmCoordinator(context, { role: "Coordinator One!", authority: READ_ONLY, actor: OPERATOR }),
+      () => bindKxmdCoordinator(context, { role: "Coordinator One!", authority: READ_ONLY, actor: OPERATOR }),
       /coordinator_identifier_invalid/,
     );
     assert.throws(
-      () => bindKxmCoordinator(context, { role: "ok", authority: { repositoryAccess: "everything", effects: [] } as never, actor: OPERATOR }),
+      () => bindKxmdCoordinator(context, { role: "ok", authority: { repositoryAccess: "everything", effects: [] } as never, actor: OPERATOR }),
       /coordinator_authority_invalid/,
     );
     assert.throws(
-      () => admitKxmIntakeRun(context, "msg_0000000000000000000000000000nope", { runId: "run_01JINTAKE000000000000000000" }),
+      () => admitKxmdIntakeRun(context, "msg_0000000000000000000000000000nope", { runId: "run_01JINTAKE000000000000000000" }),
       /intake_message_unknown/,
     );
   } finally {
@@ -1213,17 +1213,17 @@ test("intake fails closed on unknown identity, bad keys, and empty content", () 
 });
 
 test("identity, dedupe and dispatch state survive a restart", () => {
-  const { root, stateRoot } = engineProject("kxm-intake-restart-");
+  const { root, stateRoot } = engineProject("kxmd-intake-restart-");
   const heldKeysBefore: string[] = [];
   let coordinatorId = "";
   let messageId = "";
   try {
-    const opening = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const opening = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
       const { coordinator } = bound(opening);
       coordinatorId = coordinator.coordinatorId;
-      setKxmProjectPause(opening, { paused: true, actor: OPERATOR, reason: "window" });
-      const held = acceptKxmIntakeMessage(opening, {
+      setKxmdProjectPause(opening, { paused: true, actor: OPERATOR, reason: "window" });
+      const held = acceptKxmdIntakeMessage(opening, {
         coordinatorId,
         idempotencyKey: "across-restart",
         content: "durable intent",
@@ -1237,11 +1237,11 @@ test("identity, dedupe and dispatch state survive a restart", () => {
 
     assert.deepEqual(heldKeysBefore, ["held_paused"]);
 
-    const reopened = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const reopened = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
-      assert.equal(resolveKxmCoordinator(reopened, coordinatorId).coordinatorId, coordinatorId, "coordinator identity is stable across restart");
-      assert.equal(isKxmProjectPaused(reopened), true, "the pause survives restart");
-      const duplicate = acceptKxmIntakeMessage(reopened, {
+      assert.equal(resolveKxmdCoordinator(reopened, coordinatorId).coordinatorId, coordinatorId, "coordinator identity is stable across restart");
+      assert.equal(isKxmdProjectPaused(reopened), true, "the pause survives restart");
+      const duplicate = acceptKxmdIntakeMessage(reopened, {
         coordinatorId,
         idempotencyKey: "across-restart",
         content: "durable intent",
@@ -1250,12 +1250,12 @@ test("identity, dedupe and dispatch state survive a restart", () => {
       assert.equal(duplicate.duplicate, true);
       assert.equal(duplicate.message.messageId, messageId);
       assert.throws(
-        () => admitKxmIntakeRun(reopened, messageId, { runId: "run_01JINTAKE000000000000000000" }),
+        () => admitKxmdIntakeRun(reopened, messageId, { runId: "run_01JINTAKE000000000000000000" }),
         /intake_paused/,
       );
-      const resumed = setKxmProjectPause(reopened, { paused: false, actor: OPERATOR });
+      const resumed = setKxmdProjectPause(reopened, { paused: false, actor: OPERATOR });
       assert.deepEqual(resumed.released.map((message) => message.messageId), [messageId]);
-      const admitted = admitKxmIntakeRun(reopened, messageId, { runId: "run_01JINTAKE000000000000000000" });
+      const admitted = admitKxmdIntakeRun(reopened, messageId, { runId: "run_01JINTAKE000000000000000000" });
       assert.equal(admitted.dispatch.state, "admitted");
     } finally {
       closeIntakeContext(reopened);

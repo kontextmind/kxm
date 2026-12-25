@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "KB-BROWSER-003"
 type: "kb"
 title: "How are credentials retrieved without exposing them to the model?"
-project: "kxm"
+project: "kxmd"
 status: "accepted"
 owner: "@operator"
 created: "2026-09-14"
@@ -47,7 +47,7 @@ field is `basic_auth`:
 export STEEL_AUTH_BASIC="$(op read 'op://kontextmind/Steel (svc-steel)/basic_auth')"
 ```
 
-`kxm` 0.7.135 or newer is required. Sessions return `websocketUrl`
+`kxmd` 0.7.135 or newer is required. Sessions return `websocketUrl`
 `wss://steel.kontextmind.com/`.
 
 ## Mechanisms
@@ -58,10 +58,10 @@ export STEEL_AUTH_BASIC="$(op read 'op://kontextmind/Steel (svc-steel)/basic_aut
 
 2. **References, not values.** A prompt receives a credential reference such
    as `op://kontextmind/Steel (svc-steel)/basic_auth`, never the secret itself.
-3. **Log sanitization.** The KXM browser client redacts `apiKey=` query values,
+3. **Log sanitization.** The KXMD browser client redacts `apiKey=` query values,
    `Authorization` header values, `Basic` credentials, `steel_…` keys, and any
    field named like a key, secret, token, auth or password before it logs or
    returns output.
 4. **Human handoff for high-privilege sign-in.** For production accounts or
    MFA, the agent does not touch the credential at all. It follows the
-   `kxm-browser-takeover` skill and lets you sign in directly.
+   `kxmd-browser-takeover` skill and lets you sign in directly.
