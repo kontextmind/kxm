@@ -12616,6 +12616,24 @@ import { existsSync as existsSync3 } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+function isSqliteExperimentalWarning(warning, typeOrOptions) {
+  const message = typeof warning === "string" ? warning : warning.message;
+  if (!message.startsWith("SQLite is an experimental feature")) return false;
+  if (typeOrOptions === "ExperimentalWarning") return true;
+  if (warning instanceof Error && warning.name === "ExperimentalWarning" && typeOrOptions === void 0) {
+    return true;
+  }
+  return Boolean(
+    typeOrOptions && typeof typeOrOptions === "object" && "type" in typeOrOptions && typeOrOptions.type === "ExperimentalWarning"
+  );
+}
+function suppressSqliteExperimentalWarning() {
+  const emitWarning = process.emitWarning.bind(process);
+  process.emitWarning = ((warning, ...args) => {
+    if (isSqliteExperimentalWarning(warning, args[0])) return;
+    emitWarning(warning, ...args);
+  });
+}
 function loadNative() {
   try {
     const mod = requireFromHere("node:sqlite");
@@ -12640,6 +12658,7 @@ var requireFromHere, native, DatabaseSync;
 var init_sqlite = __esm({
   "plugins/kxmd/src/sqlite.ts"() {
     "use strict";
+    suppressSqliteExperimentalWarning();
     requireFromHere = createRequire(import.meta.url);
     native = loadNative();
     DatabaseSync = class {

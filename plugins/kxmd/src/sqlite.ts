@@ -13,6 +13,37 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+/** Node 22 still marks `node:sqlite` experimental and prints ExperimentalWarning
+ * on first load. Node 24 does not. MCP clients and the Claude plugin spawn
+ * `dist/mcp-server.js` with plain `node`, so that warning would land on the
+ * stdio server's stderr. Drop only the SQLite warning; leave every other
+ * process warning intact. `--disable-warning` cannot be set from a shebang,
+ * and parent-process flags do not propagate to these children. */
+function isSqliteExperimentalWarning(warning: string | Error, typeOrOptions: unknown): boolean {
+  const message = typeof warning === "string" ? warning : warning.message;
+  if (!message.startsWith("SQLite is an experimental feature")) return false;
+  if (typeOrOptions === "ExperimentalWarning") return true;
+  if (warning instanceof Error && warning.name === "ExperimentalWarning" && typeOrOptions === undefined) {
+    return true;
+  }
+  return Boolean(
+    typeOrOptions
+    && typeof typeOrOptions === "object"
+    && "type" in typeOrOptions
+    && (typeOrOptions as { type?: unknown }).type === "ExperimentalWarning",
+  );
+}
+
+function suppressSqliteExperimentalWarning(): void {
+  const emitWarning = process.emitWarning.bind(process);
+  process.emitWarning = ((warning: string | Error, ...args: unknown[]) => {
+    if (isSqliteExperimentalWarning(warning, args[0])) return;
+    (emitWarning as (next: string | Error, ...rest: unknown[]) => void)(warning, ...args);
+  }) as typeof process.emitWarning;
+}
+
+suppressSqliteExperimentalWarning();
+
 export interface DatabaseSyncOptions {
   readOnly?: boolean;
   [key: string]: unknown;

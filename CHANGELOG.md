@@ -861,6 +861,13 @@ All notable user-facing changes are documented here. The project follows [Semant
 
 ### Fixed
 
+- **The bundled MCP server no longer prints Node 22's SQLite ExperimentalWarning on stderr.**
+  After the V2 state cutover, `dist/mcp-server.js` loads `node:sqlite` at startup.
+  Node 22 still marks that module experimental, and MCP clients spawn the bundle
+  with plain `node`, so the warning broke the empty-stderr contract on the
+  Release Node 22.19.0 gate. `sqlite.ts` now drops only that warning. Node 24
+  never emitted it, which is why pull-request CI stayed green.
+
 - **Wave 12 CLI and browser-bridge tests now pass on Windows, and `kxmd browser` / `kxmd state` have skill owners.**
   Native Messaging manifest paths for Linux and macOS use POSIX separators even when resolved on Windows.
   Windows installs write the host manifest under `~/.kxmd/run/native-messaging/`, register HKCU NativeMessagingHosts keys, and launch a `.cmd` shim.
