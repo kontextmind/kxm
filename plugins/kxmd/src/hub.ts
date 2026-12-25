@@ -627,6 +627,21 @@ export function createMeshHub(options: MeshHubOptions = {}): MeshHub {
     }
   }
 
+  function requireAnyProjectToken(request: IncomingMessage): void {
+    const configured = [
+      ...(authToken ? [authToken] : []),
+      ...Object.values(projectTokens).filter(Boolean),
+    ];
+    if (configured.length === 0) return;
+    const provided = bearerToken(request);
+    if (!configured.some((expected) => safeTokenEqual(provided, expected))) {
+      throw new ProtocolError(401, "invalid project authentication token", "invalid_auth", {
+        operation: "other",
+        nextAction: "check_project_token",
+      });
+    }
+  }
+
   /** Context callers authenticate either as a registered agent (project-
    * scoped to their own project) or with the administrative token (single
    * explicit project scope per request). Returns the validated project, a
@@ -2926,7 +2941,12 @@ export function createMeshHub(options: MeshHubOptions = {}): MeshHub {
         const agentHeader = request.headers["x-kxmd-agent-id"];
         const hasAgent = typeof agentHeader === "string" && agentHeader.trim().length > 0;
         const receiver = hasAgent ? requireAgent(request) : undefined;
-        if (receiver) requireProjectAuth(request, receiver.project);
+        if (receiver) {
+          requireProjectAuth(request, receiver.project);
+        } else {
+          // Reject unauthenticated callers with 401 before looking up message IDs (no existence oracle).
+          requireAnyProjectToken(request);
+        }
         await readJson(request);
         expireMessages();
         expireWorkflowWaits();
@@ -2965,7 +2985,12 @@ export function createMeshHub(options: MeshHubOptions = {}): MeshHub {
         const agentHeader = request.headers["x-kxmd-agent-id"];
         const hasAgent = typeof agentHeader === "string" && agentHeader.trim().length > 0;
         const receiver = hasAgent ? requireAgent(request) : undefined;
-        if (receiver) requireProjectAuth(request, receiver.project);
+        if (receiver) {
+          requireProjectAuth(request, receiver.project);
+        } else {
+          // Reject unauthenticated callers with 401 before looking up message IDs (no existence oracle).
+          requireAnyProjectToken(request);
+        }
         const body = await readJson(request);
         expireMessages();
         const message = messages.get(decodeURIComponent(replyMatch[1]!));

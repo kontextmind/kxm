@@ -1440,3 +1440,44 @@ test("a hub-queued request for a coordinator slot enters intake once under its m
     removeTempDir(root, stateRoot);
   }
 });
+
+test("unauthenticated ack and reply on unknown message ids fail 401 before 404", async () => {
+  const { root, stateRoot, context } = intakeContext("kxmd-intake-auth-");
+  const authToken = "hub-auth-oracle-guard-token";
+  const hub = createMeshHub({ port: 0, authToken, rateLimit: false });
+  try {
+    const info = await hub.start();
+    for (const suffix of ["ack", "reply"]) {
+      const unauth = await fetch(`${info.url}/v1/messages/missing-id/${suffix}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(suffix === "reply" ? { content: "nope" } : {}),
+      });
+      assert.equal(unauth.status, 401, `unauthenticated /${suffix} must return 401, not 404`);
+
+      const wrongToken = await fetch(`${info.url}/v1/messages/missing-id/${suffix}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer wrong-token",
+        },
+        body: JSON.stringify(suffix === "reply" ? { content: "nope" } : {}),
+      });
+      assert.equal(wrongToken.status, 401, `wrong-token /${suffix} must return 401, not 404`);
+
+      const authed = await fetch(`${info.url}/v1/messages/missing-id/${suffix}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify(suffix === "reply" ? { content: "nope" } : {}),
+      });
+      assert.equal(authed.status, 404, `authenticated /${suffix} on unknown id must still return 404`);
+    }
+  } finally {
+    await hub.close();
+    closeIntakeContext(context);
+    removeTempDir(root, stateRoot);
+  }
+});

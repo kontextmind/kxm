@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { connect as netConnect, type Socket } from "node:net";
 import { dirname, join, resolve } from "node:path";
@@ -70,9 +70,12 @@ export function getOrCreateBrowserBridgeToken(env: NodeJS.ProcessEnv = process.e
       ? resolve(env.XDG_CONFIG_HOME.trim())
       : join(resolveBaseHome({ env }), ".config");
     const legacyTokenPath = join(legacyBase, "kxmd", "browser-bridge.token");
-    if (legacyTokenPath !== tokenPath && existsSync(legacyTokenPath)) {
-      const legacyToken = readFileSync(legacyTokenPath, "utf8").trim();
-      if (legacyToken) return legacyToken;
+    if (legacyTokenPath !== tokenPath) {
+      const legacyStat = lstatSync(legacyTokenPath, { throwIfNoEntry: false });
+      if (legacyStat && !legacyStat.isSymbolicLink() && legacyStat.isFile()) {
+        const legacyToken = readFileSync(legacyTokenPath, "utf8").trim();
+        if (legacyToken) return legacyToken;
+      }
     }
   }
   mkdirSync(dirname(tokenPath), { recursive: true, mode: 0o700 });
