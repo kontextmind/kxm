@@ -4,7 +4,7 @@ Status: done. Horizon: soon.
 
 Source: `plans/plan-lane-cli.md`.
 
-Updated: 2026-12-24.
+Updated: 2026-12-25.
 
 The kxmd verbs that let the planner dispatch a writer into a worktree lane and land its branch without just recipes: lane, land, assign, docs, and bounded one-shot steps.
 

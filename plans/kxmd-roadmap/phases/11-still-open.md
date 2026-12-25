@@ -4,7 +4,7 @@ Status: done. Horizon: soon.
 
 Source: `plans/implementation-plan.md`.
 
-Updated: 2026-12-24.
+Updated: 2026-12-25.
 
 Track A: focused hardening tasks remaining after retiring duplicate proposals, internal Nx splitting, and superseded queues.
 

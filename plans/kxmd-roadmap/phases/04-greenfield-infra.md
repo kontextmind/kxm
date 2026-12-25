@@ -4,7 +4,7 @@ Status: done. Horizon: soon.
 
 Source: `plans/plan-greenfield-infra.md`.
 
-Updated: 2026-12-24.
+Updated: 2026-12-25.
 
 Complete: PostgreSQL 17, Temporal, and HTTP/SSE are selected and installed; Redis Streams, NATS, raw WebSockets, and the A2A Python SDK are explicitly excluded unless multi-node scale triggers fire.
 

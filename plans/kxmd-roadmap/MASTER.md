@@ -1,6 +1,6 @@
 # Master plan
 
-Updated: 2026-12-24.
+Updated: 2026-12-25.
 
 Record the local-first KXMD shape that this checkout can show, and track the active engine, control-plane, onboarding, and trigger-gated phases after the 2026-12-24 task re-evaluation.
 
@@ -134,11 +134,11 @@ None.
 
 ## Cross-host
 
-Status: later. Horizon: later.
+Status: done. Horizon: soon.
 
 Source: `plans/plan-cross-host-phase.md`.
 
-Track D (trigger-gated): P0-P3 and P5-P6 are delivered. P4 stays behind its trigger (a cross-box request whose target is a role) and absorbs the intake contract follow-ups on OpenCode one-shot dispatch.
+Complete: P0-P6 delivered. Cross-box peer witness, presence, queued offline delivery, fenced hub leases, coordinator role intake via OpenCode one-shot, sync-event outbox and Runtime presence, and the Phase 8 gate witness.
 
 ### Tasks
 
@@ -146,17 +146,17 @@ Track D (trigger-gated): P0-P3 and P5-P6 are delivered. P4 stays behind its trig
 - `xhost-p1` P1 presence across boxes. Evidence: `test/core/cross-host-witness.test.ts`.
 - `xhost-p2` P2 queued delivery to a known offline peer. Evidence: `test/core/hub-api.test.ts`.
 - `xhost-p3` P3 fenced hub leases. Evidence: `test/core/hub-api.test.ts`.
-- `xhost-p4` P4 coordinator role intake via OpenCode one-shot (trigger-gated, absorbs intake follow-ups).
+- `xhost-p4` P4 coordinator role intake via OpenCode one-shot (trigger-gated, absorbs intake follow-ups). Evidence: `test/core/intake.test.ts`.
 - `xhost-p5` P5 sync-event outbox and Runtime presence. Evidence: `test/core/runtime.test.ts`.
 - `xhost-p6` P6 Phase 8 gate witness in the driver. Evidence: `test/core/driver.test.ts`.
 
 ### Blockers
 
-- P4 stays behind its trigger: a cross-box request whose target is a role.
+None.
 
 ### Questions
 
-- P0, P1, P2, P3, P5, and P6 are delivered. P4 waits on a witnessed cross-box request targeting a role slot rather than a running peer process.
+- P0-P6 delivered, including P4 coordinator role intake via OpenCode one-shot (PR #464, test/core/intake.test.ts).
 
 ## Workflow modes
 
@@ -300,9 +300,57 @@ None.
 
 None.
 
+## Wave 11 clean-slate V2 architecture
+
+Status: done. Horizon: soon.
+
+Source: `plans/implementation-plan.md`.
+
+Ship the 7 clean-slate V2 architecture pillars: unified PostgreSQL schema, privilege split, immutable Firecracker + /32 TAP + SSH CA, zero-reload edge wake, Temporal sagas, single-binary TypeScript CLI/SDK bundle, and isolated tenant services.
+
+### Tasks
+
+- `v2-unified-state` Unified PostgreSQL kxmd_v2 schema, RLS, and Temporal saga workflows. Evidence: `python/kxmd-control/tests/test_unified_state.py`.
+- `v2-sdk-bundle` Native TypeScript remote client, hosted CLI commands, and single-binary bundler. Evidence: `test/core/remote-client.test.ts`.
+
+### Blockers
+
+None.
+
+### Questions
+
+None.
+
+## Wave 12 unified CLI and browser state architecture
+
+Status: done. Horizon: soon.
+
+Source: `plans/plan-v2-cli-and-browser-state.md`.
+
+Converge OS-divergent state roots into ~/.kxmd/, assign immutable workspace UIDs, consolidate JSON bindings into WAL state.sqlite, broker secrets by reference only, and harden Native Messaging and MV3 rehydration.
+
+### Tasks
+
+- `st-paths` Unified ~/.kxmd/ home layout and non-destructive legacy migration. Evidence: `test/core/v2-state-foundation.test.ts`.
+- `st-uid` Immutable ws_<24-hex> workspace UID and per-UID runtime directory layout. Evidence: `test/core/v2-state-foundation.test.ts`.
+- `st-sqlite` Consolidated WAL-mode ~/.kxmd/state.sqlite store and JSON importer. Evidence: `test/core/v2-state-foundation.test.ts`.
+- `st-auth` Reference-only KxmdAuthBroker (keychain://, op://, env://) rejecting raw secrets. Evidence: `test/core/v2-state-foundation.test.ts`.
+- `st-bridge` Native Messaging host and 0600 Unix socket multi-profile browser bridge. Evidence: `test/core/browser-bridge-v2.test.ts`.
+- `st-mv3` MV3 extension profile persistence and chrome.debugger.getTargets() rehydration. Evidence: `test/core/browser-bridge-v2.test.ts`.
+- `st-consumer-cutover` TS consumer cutover to ~/.kxmd/ via isKxmdV2HomeActive with legacy override precedence. Evidence: `test/core/v2-state-cutover.test.ts`.
+- `st-python-cli-cutover` Python top-level kxmd CLI forwarding state/browser/remote and V2 home resolution. Evidence: `python/kxmd-cli/tests/test_cli.py`.
+- `st-doctor-v2` Read-only V2 state and browser bridge health sections in kxmd doctor. Evidence: `test/core/v2-state-cutover.test.ts`.
+
+### Blockers
+
+None.
+
+### Questions
+
+None.
+
 ## History
 
-- 2026-09-27: P4 opt-in fallback walk records routing.route_switched and continues the attempt.
 - 2026-09-28: P3 tool policy landed (#378, v0.7.169). Cross-host P0 bind unblocked (#348, #375, #376). MG1 is off-repo. CI pause text retired.
 - 2026-09-28: Land follow-up: verify names the failing check, and UNKNOWN merge state is polled until it resolves.
 - 2026-09-28: kxmd supervise stores lane, pull request, CI, and backoff state and resumes it after a restart.
@@ -313,3 +361,5 @@ None.
 - 2026-12-23: OpenCode selected to replace both OMP and Pi harnesses alongside native Claude and Codex CLIs. Standalone Studio cloud hosting is superseded by consolidating Studio views into the primary web portal.
 - 2026-12-24: Waves 0-4 complete: lockstep 0.7.231 unified CLI, OpenCode 2.6.7, isolated bot microVMs with scoped environments, per-workspace Studio, FTS5 knowledge store with review inbox, cron schedule dispatch, and PR sync checks.
 - 2026-12-24: Engine re-evaluation closed 18 delivered or superseded tasks across omp, py, gf, studio, first-run, and open; replanned 14 remaining tasks into Tracks A-D.
+- 2026-12-24: Wave 11 V2 clean-slate architecture shipped; Wave 12 unified ~/.kxmd/ home, workspace UID, WAL state.sqlite, and reference-only auth broker landed.
+- 2026-12-25: Cross-host P0-P6 delivered; xhost-p4 closed by PR #464 with test/core/intake.test.ts. All 14 phases and 79 tasks are done.

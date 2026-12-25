@@ -4,7 +4,7 @@ Status: done. Horizon: soon.
 
 Source: `plans/plan-per-tenant-hosting.md`.
 
-Updated: 2026-12-24.
+Updated: 2026-12-25.
 
 S0 through S5 complete: per-tenant hosting boundary, portal read/drive surfaces, strict OpenCode one-shot outcomes, and interactive login/logout/refresh are delivered.
 

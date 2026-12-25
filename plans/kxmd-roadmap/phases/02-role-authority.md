@@ -4,7 +4,7 @@ Status: done. Horizon: soon.
 
 Source: `plans/plan-omp-config-alignment.md`.
 
-Updated: 2026-12-24.
+Updated: 2026-12-25.
 
 Complete: P1-P6 delivered on v2 role/model policy and OpenCode routes; P7 quota-aware walk consolidated into quota-observe under Track A.
 

@@ -4,7 +4,7 @@ Status: done. Horizon: soon.
 
 Source: `plans/plan-studio-cloud-host.md`.
 
-Updated: 2026-12-24.
+Updated: 2026-12-25.
 
 Closed/superseded: standalone Studio cloud hosting (studio-s0 through studio-s6) is retired in favor of per-workspace /_studio/ (:4242) and primary web portal consolidation.
 
