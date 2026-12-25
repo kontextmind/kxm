@@ -14,6 +14,7 @@ through Pi. Do not invent install, login, or status verbs.
 | Command | Purpose | Options / arguments |
 |---|---|---|
 | `kxmd harness list` | Installed harnesses, auth, and native updaters | `--json` |
+| `kxmd doctor` | Read-only check of harnesses, project policy, hub scope, and onboarding state | `--offline`, `--json` |
 | `kxmd auth token --status` | Report the local session token | `--json` |
 | `kxmd auth token --clear` | Delete the local session token file | `--json` |
 

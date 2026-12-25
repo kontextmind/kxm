@@ -31,13 +31,10 @@ test("Stage 1: oneShotReadOnlyArgs exposes pinned sandboxed flags for agy and ki
   assert.ok(oneShotReadOnlyArgs("codex")?.includes("read-only"));
   assert.ok(oneShotReadOnlyArgs("grok")?.includes("read-only"));
 
-  // Pi is audited for one-shot since S5: total containment — no tools, no ambient
-  // extension/hook/skill/template/context discovery, ephemeral session. It remains the
-  // long-lived RPC worker too; both shapes exist, and this profile is what a live drive
-  // uses on a tenant box.
-  assert.deepEqual(oneShotReadOnlyArgs("pi"), [
-    "--no-tools", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files", "--no-session",
-  ]);
+  // OpenCode is the audited default one-shot harness (non-interactive without `--auto`,
+  // isolated `--standalone --archived`). Legacy `pi` has no audited read-only one-shot profile.
+  assert.deepEqual(oneShotReadOnlyArgs("opencode"), ["--standalone", "--archived"]);
+  assert.equal(oneShotReadOnlyArgs("pi"), undefined);
   assert.equal(oneShotReadOnlyArgs("unknown_harness"), undefined);
 });
 

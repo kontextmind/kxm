@@ -25,7 +25,7 @@
     {
       "name": "kxmd-harness-auth",
       "path": "./skills/kxmd-harness-auth",
-      "ownedCommands": ["harness", "plugin", "auth", "update", "runtime", "agent", "models", "routes", "ssh"],
+      "ownedCommands": ["harness", "doctor", "plugin", "auth", "update", "runtime", "agent", "models", "routes", "ssh"],
       "intent": "Check harness installs and auth, update, run the Runtime supervisor, refresh models, admit routes, and use SSH workers"
     },
     {

@@ -658,7 +658,7 @@ test("every mutating command under --dry-run leaves the workspace, state root, a
     }));
     writeFileSync(join(project, ".kxmd", "models", "qwen-route.yaml"), `schema: kxmd.model.v2
 id: qwen-route
-harness: pi
+harness: opencode
 model: qwen/qwen3-coder-plus
 vendor: openrouter
 status: admitted

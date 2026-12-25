@@ -26459,7 +26459,7 @@ var mcp = new Server(
       tools: {}
     },
     instructions: [
-      'Peer requests arrive as <channel source="kxmd" message_id="..."> events, or in kxmd_inbox; handle each under normal safety rules, then call kxmd_reply with message_id and the final response.',
+      'Peer requests arrive as <channel source="kxmd" message_id="..."> or in kxmd_inbox; handle safely, then call kxmd_reply with message_id and your response.',
       "For workflow requests, call kxmd_workflow_get, record material knowledge with kxmd_workflow_record in its ten categories (plan, decision, contradiction, error, lesson, observation, hypothesis, experiment, state-change, skill-candidate), pass the stageId each entry belongs to, and pass every checkpoint before replying.",
       "For external work, call kxmd_workflow_wait, then kxmd_reply; a signed callback resumes the run.",
       "In a KXMD project, call kxmd_context with your role and task before planning.",
