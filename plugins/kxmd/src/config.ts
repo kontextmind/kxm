@@ -3,6 +3,7 @@ import { tmpdir, homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parse, stringify } from "yaml";
 import { redactSecrets } from "./redact.ts";
+import { isKxmdV2HomeActive, resolveBaseHome, resolveKxmdHome } from "./state-paths.ts";
 
 export const KXMD_CONFIG_SCHEMA = "kxmd.config.v1" as const;
 
@@ -207,17 +208,17 @@ export const DEFAULT_KXMD_CONFIG: Omit<KxmdResolvedConfig, "loadedFrom"> = {
   },
 };
 
-/** Default unified KXMD user config directory. `KXMD_USER_CONFIG_DIR` always wins. */
+/** Default unified KXMD user config directory. `KXMD_USER_CONFIG_DIR` and `XDG_CONFIG_HOME` always win. */
 export function defaultKxmdUserConfigDir(
   env: NodeJS.ProcessEnv = process.env,
   _options: { forWrite?: boolean } = {},
 ): string {
   const explicit = env.KXMD_USER_CONFIG_DIR?.trim();
   if (explicit) return resolve(explicit);
-  const xdg = env.XDG_CONFIG_HOME?.trim()
-    ? resolve(env.XDG_CONFIG_HOME.trim())
-    : join(homedir(), ".config");
-  return join(xdg, "kxmd");
+  const xdg = env.XDG_CONFIG_HOME?.trim();
+  if (xdg) return join(resolve(xdg), "kxmd");
+  if (isKxmdV2HomeActive({ env })) return resolveKxmdHome({ env });
+  return join(resolveBaseHome({ env }), ".config", "kxmd");
 }
 
 export function userConfigDirectory(overrideDir?: string, options?: { forWrite?: boolean }): string {

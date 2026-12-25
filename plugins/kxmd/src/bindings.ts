@@ -16,6 +16,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { DatabaseSync } from "./sqlite.ts";
+import { isKxmdV2HomeActive, resolveKxmdHome } from "./state-paths.ts";
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import {
   KxmdConfigError,
@@ -92,21 +93,27 @@ export function sameHostPath(left: string, right: string, platform = process.pla
 export function kxmdUserStateRoot(options: KxmdLocalBindingPathOptions = {}): string {
   const env = options.env ?? process.env;
   const platform = options.platform ?? process.platform;
-  const home = options.homeDir ?? homedir();
+  const home = options.homeDir ?? (env.HOME?.trim() && isAbsolute(env.HOME.trim()) ? resolve(env.HOME.trim()) : homedir());
   const explicit = options.stateRoot ?? env.KXMD_STATE_HOME?.trim();
   if (explicit) {
     if (!isAbsolute(explicit)) bindingError("path", "local_state_root_not_absolute", "KXMD_STATE_HOME must be an absolute host-local path");
     return resolve(explicit);
   }
+  const v2Opts = { env, ...(options.homeDir ? { homeDir: options.homeDir } : {}) };
   if (platform === "win32") {
     const localAppData = env.LOCALAPPDATA?.trim();
-    const base = localAppData && isAbsolute(localAppData) ? localAppData : join(home, "AppData", "Local");
-    return resolve(base, "KXMD");
+    if (localAppData && isAbsolute(localAppData)) return resolve(localAppData, "KXMD");
+    if (isKxmdV2HomeActive(v2Opts)) return resolveKxmdHome(v2Opts);
+    return resolve(home, "AppData", "Local", "KXMD");
   }
-  if (platform === "darwin") return resolve(home, "Library", "Application Support", "KXMD");
+  if (platform === "darwin") {
+    if (isKxmdV2HomeActive(v2Opts)) return resolveKxmdHome(v2Opts);
+    return resolve(home, "Library", "Application Support", "KXMD");
+  }
   const xdgState = env.XDG_STATE_HOME?.trim();
-  const base = xdgState && isAbsolute(xdgState) ? xdgState : join(home, ".local", "state");
-  return resolve(base, "kxmd");
+  if (xdgState && isAbsolute(xdgState)) return resolve(xdgState, "kxmd");
+  if (isKxmdV2HomeActive(v2Opts)) return resolveKxmdHome(v2Opts);
+  return resolve(home, ".local", "state", "kxmd");
 }
 
 function projectBindingKey(projectRoot: string, platform = process.platform): string {

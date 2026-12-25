@@ -505,8 +505,8 @@
         {
           "id": "xhost-p4",
           "title": "P4 coordinator role intake via OpenCode one-shot (trigger-gated, absorbs intake follow-ups)",
-          "status": "open",
-          "evidence": "",
+          "status": "done",
+          "evidence": "test/core/intake.test.ts",
           "doneCriterion": "When a cross-box request targets a role slot, versioned coordinator history, durable arrival_seq, byte-bounded read checks, and outbound hub-to-intake pull dispatch once via the audited OpenCode one-shot route and reply from the verified receipt.",
           "evidenceNeeded": "test/core/intake.test.ts and test/core/oneshot-producer.test.ts cases once the cross-box role trigger fires.",
           "template": "feature",
@@ -963,6 +963,33 @@
           "title": "MV3 extension profile persistence and chrome.debugger.getTargets() rehydration",
           "status": "done",
           "evidence": "test/core/browser-bridge-v2.test.ts",
+          "planSection": "plans/plan-v2-cli-and-browser-state.md#wave-12-slices",
+          "template": "feature",
+          "detail": "ready"
+        },
+        {
+          "id": "st-consumer-cutover",
+          "title": "TS consumer cutover to ~/.kxmd/ via isKxmdV2HomeActive with legacy override precedence",
+          "status": "done",
+          "evidence": "test/core/v2-state-cutover.test.ts",
+          "planSection": "plans/plan-v2-cli-and-browser-state.md#wave-12-slices",
+          "template": "feature",
+          "detail": "ready"
+        },
+        {
+          "id": "st-python-cli-cutover",
+          "title": "Python top-level kxmd CLI forwarding state/browser/remote and V2 home resolution",
+          "status": "done",
+          "evidence": "python/kxmd-cli/tests/test_cli.py",
+          "planSection": "plans/plan-v2-cli-and-browser-state.md#wave-12-slices",
+          "template": "feature",
+          "detail": "ready"
+        },
+        {
+          "id": "st-doctor-v2",
+          "title": "Read-only V2 state and browser bridge health sections in kxmd doctor",
+          "status": "done",
+          "evidence": "test/core/v2-state-cutover.test.ts",
           "planSection": "plans/plan-v2-cli-and-browser-state.md#wave-12-slices",
           "template": "feature",
           "detail": "ready"

@@ -41,9 +41,11 @@ import {
   resolveBrowserBridgePort,
   resolveBrowserBridgeTokenPath,
   resolveBrowserExtensionDir,
+  resolveDefaultBrowserBridgeSocketPath,
 } from "./browser-bridge.ts";
 import {
   discoverLegacyRoots,
+  isKxmdV2HomeActive,
   LEGACY_MIGRATION_META_KEY,
   migrateLegacyStateToKxmdHome,
   resolveBaseHome,
@@ -1413,7 +1415,86 @@ function createProgram(ctx: CliContext, result: { code: number }, argv: readonly
       .description("Read-only check of harnesses, project policy, hub scope, and onboarding state")
       .option("--offline", "Skip live harness auth probes")
   ).action(async function doctorAction(this: Command, options: { offline?: boolean }) {
-    result.code = await cmdDoctor(runtimeFrom(ctx, this), options);
+    const runtime = runtimeFrom(ctx, this);
+    const v2Active = isKxmdV2HomeActive({ env: runtime.env });
+    const layout = resolveKxmdLayout({ env: runtime.env });
+    const stateDbExists = existsSync(layout.stateDbFile);
+    let migratedReceiptPresent = false;
+    if (stateDbExists) {
+      const db = openReadOnlyDatabase(layout.stateDbFile);
+      try {
+        const hasTable = db.prepare(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'kv_meta'",
+        ).get();
+        if (hasTable) {
+          const row = db.prepare("SELECT value FROM kv_meta WHERE key = ?").get(LEGACY_MIGRATION_META_KEY);
+          migratedReceiptPresent = typeof row?.value === "string" && row.value.length > 0;
+        }
+      } catch {
+        migratedReceiptPresent = false;
+      } finally {
+        db.close();
+      }
+    }
+    const projectRoot = discoverKxmdProjectRoot(runtime.cwd) ?? runtime.cwd;
+    let workspaceUid: string | null = null;
+    try {
+      workspaceUid = readWorkspaceUid(projectRoot)?.workspaceUid ?? null;
+    } catch {
+      workspaceUid = null;
+    }
+    const legacyRootsDiscovered = discoverLegacyRoots({ env: runtime.env }).filter((root) => existsSync(root));
+    const socketPath = resolveDefaultBrowserBridgeSocketPath(runtime.env) ?? layout.bridgeSocketPath;
+    const socketExists = existsSync(socketPath);
+    let nativeHostManifestsPresent = 0;
+    try {
+      const manifestPaths = resolveNativeMessagingManifestPaths(process.platform, resolveBaseHome({ env: runtime.env }));
+      nativeHostManifestsPresent = manifestPaths.filter((entry) => existsSync(entry.path)).length;
+    } catch {
+      nativeHostManifestsPresent = 0;
+    }
+    const v2State = {
+      active: v2Active,
+      home: layout.home,
+      stateDbExists,
+      migratedReceiptPresent,
+      workspaceUid,
+      legacyRootsDiscovered,
+    };
+    const browserBridge = {
+      socketPath,
+      socketExists,
+      nativeHostManifestsPresent,
+    };
+
+    if (!runtime.json) {
+      result.code = await cmdDoctor(runtime, options);
+      runtime.io.stdout(
+        `v2 state: active=${v2State.active} home=${v2State.home} stateDb=${v2State.stateDbExists} migrated=${v2State.migratedReceiptPresent} workspaceUid=${v2State.workspaceUid ?? "none"}\n`
+        + `browser bridge: socket=${browserBridge.socketPath} (${browserBridge.socketExists ? "present" : "absent"}) nativeManifests=${browserBridge.nativeHostManifestsPresent}\n`,
+      );
+      return;
+    }
+
+    let captured = "";
+    const captureIo: CliIo = {
+      ...runtime.io,
+      stdout: (text) => {
+        captured += text;
+      },
+    };
+    result.code = await cmdDoctor({ ...runtime, io: captureIo }, options);
+    const trimmed = captured.trim();
+    if (trimmed) {
+      try {
+        const parsed = JSON.parse(trimmed) as Record<string, unknown>;
+        runtime.io.stdout(`${JSON.stringify({ ...parsed, v2State, browserBridge })}\n`);
+        return;
+      } catch {
+        // Fall through to emitting raw captured output.
+      }
+    }
+    runtime.io.stdout(captured);
   });
 
   addGlobalOptions(

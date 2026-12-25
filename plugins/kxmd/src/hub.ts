@@ -2784,7 +2784,38 @@ export function createMeshHub(options: MeshHubOptions = {}): MeshHub {
         return;
       }
 
+      if (method === "GET" && url.pathname === "/v1/messages/inbox") {
+        const ROLE_TARGET_RE = /^role:([a-z][a-z0-9]*(?:[-_][a-z0-9]+)*)$/;
+        const rawRole = (url.searchParams.get("role") ?? "").trim();
+        const rawTarget = (url.searchParams.get("target") ?? "").trim();
+        const targetRole = rawTarget || (rawRole ? (rawRole.startsWith("role:") ? rawRole : `role:${rawRole}`) : "");
+        if (!ROLE_TARGET_RE.test(targetRole)) {
+          throw new ProtocolError(400, "invalid role inbox target", "invalid_role_target");
+        }
+        const agentHeader = request.headers["x-kxmd-agent-id"];
+        let project: string;
+        if (typeof agentHeader === "string" && agentHeader.trim()) {
+          const agent = requireAgent(request);
+          requireProjectAuth(request, agent.project);
+          project = agent.project;
+        } else {
+          project = requireString(url.searchParams.get("project"), "project", { max: 128 });
+          requireProjectAuth(request, project);
+        }
+        expireMessages();
+        const pending = [...messages.values()]
+          .filter((msg) =>
+            msg.project === project
+            && msg.to === targetRole
+            && (msg.status === "queued" || msg.status === "delivered"),
+          )
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+        json(response, 200, { messages: pending });
+        return;
+      }
+
       if (method === "POST" && url.pathname === "/v1/messages") {
+        const ROLE_TARGET_RE = /^role:([a-z][a-z0-9]*(?:[-_][a-z0-9]+)*)$/;
         const sender = requireAgent(request);
         requireProjectAuth(request, sender.project);
         const body = await readJson(request);
@@ -2844,7 +2875,17 @@ export function createMeshHub(options: MeshHubOptions = {}): MeshHub {
             return;
           }
         }
-        const target = findTarget(sender.project, targetInput, allowOffline);
+        const isRoleTarget = ROLE_TARGET_RE.test(targetInput);
+        if (isRoleTarget && !allowOffline) {
+          throw new ProtocolError(
+            400,
+            "role targets require allowOffline: true for durable intake queueing",
+            "role_target_requires_offline",
+          );
+        }
+        const target = isRoleTarget
+          ? { id: targetInput, name: targetInput, online: false }
+          : findTarget(sender.project, targetInput, allowOffline);
         if (target.id === sender.id) {
           throw new ProtocolError(400, "cannot send a request to yourself", "self_target");
         }
@@ -2881,16 +2922,26 @@ export function createMeshHub(options: MeshHubOptions = {}): MeshHub {
 
       const ackMatch = url.pathname.match(/^\/v1\/messages\/([^/]+)\/ack$/);
       if (method === "POST" && ackMatch) {
-        const receiver = requireAgent(request);
-        requireProjectAuth(request, receiver.project);
+        const ROLE_TARGET_RE = /^role:([a-z][a-z0-9]*(?:[-_][a-z0-9]+)*)$/;
+        const agentHeader = request.headers["x-kxmd-agent-id"];
+        const hasAgent = typeof agentHeader === "string" && agentHeader.trim().length > 0;
+        const receiver = hasAgent ? requireAgent(request) : undefined;
+        if (receiver) requireProjectAuth(request, receiver.project);
         await readJson(request);
         expireMessages();
         expireWorkflowWaits();
         purgeTerminalMessages();
         const message = messages.get(decodeURIComponent(ackMatch[1]!));
         if (!message) throw new ProtocolError(404, "message not found", "message_not_found");
-        if (message.to !== receiver.id) {
-          throw new ProtocolError(403, "only the recipient can acknowledge this message", "message_forbidden");
+        if (receiver) {
+          if (message.to !== receiver.id) {
+            throw new ProtocolError(403, "only the recipient can acknowledge this message", "message_forbidden");
+          }
+        } else {
+          if (!ROLE_TARGET_RE.test(message.to)) {
+            throw new ProtocolError(403, "only the recipient can acknowledge this message", "message_forbidden");
+          }
+          requireProjectAuth(request, message.project);
         }
         if (message.status !== "queued" && message.status !== "delivered") {
           throw new ProtocolError(409, `cannot acknowledge a ${message.status} message`, "invalid_message_state");
@@ -2901,7 +2952,7 @@ export function createMeshHub(options: MeshHubOptions = {}): MeshHub {
           store.saveMessage(message);
           publishOps(message.project, "messages");
         }
-        if (typeof message.seq === "number") {
+        if (receiver && typeof message.seq === "number") {
           store.advanceCursor(receiver.id, message.seq);
         }
         json(response, 200, { message });
@@ -2910,14 +2961,24 @@ export function createMeshHub(options: MeshHubOptions = {}): MeshHub {
 
       const replyMatch = url.pathname.match(/^\/v1\/messages\/([^/]+)\/reply$/);
       if (method === "POST" && replyMatch) {
-        const receiver = requireAgent(request);
-        requireProjectAuth(request, receiver.project);
+        const ROLE_TARGET_RE = /^role:([a-z][a-z0-9]*(?:[-_][a-z0-9]+)*)$/;
+        const agentHeader = request.headers["x-kxmd-agent-id"];
+        const hasAgent = typeof agentHeader === "string" && agentHeader.trim().length > 0;
+        const receiver = hasAgent ? requireAgent(request) : undefined;
+        if (receiver) requireProjectAuth(request, receiver.project);
         const body = await readJson(request);
         expireMessages();
         const message = messages.get(decodeURIComponent(replyMatch[1]!));
         if (!message) throw new ProtocolError(404, "message not found", "message_not_found");
-        if (message.to !== receiver.id) {
-          throw new ProtocolError(403, "only the recipient can reply to this message", "message_forbidden");
+        if (receiver) {
+          if (message.to !== receiver.id) {
+            throw new ProtocolError(403, "only the recipient can reply to this message", "message_forbidden");
+          }
+        } else {
+          if (!ROLE_TARGET_RE.test(message.to)) {
+            throw new ProtocolError(403, "only the recipient can reply to this message", "message_forbidden");
+          }
+          requireProjectAuth(request, message.project);
         }
         if (message.status === "replied") {
           throw new ProtocolError(409, "message already has a reply", "duplicate_reply");
@@ -2934,6 +2995,8 @@ export function createMeshHub(options: MeshHubOptions = {}): MeshHub {
         store.saveMessage(message);
         publishOps(message.project, "messages");
         const workflowRun = [...workflowRuns.values()].find((run) => run.messageId === message.id);
+        const responderId = receiver ? receiver.id : message.to;
+        const responderName = receiver ? receiver.name : message.toName;
         if (workflowRun?.status === "running") {
           const settledStage = workflowRun.stages.find((candidate) => candidate.id === workflowRun.currentStage);
           workflowRun.status = "failed";
@@ -2944,7 +3007,7 @@ export function createMeshHub(options: MeshHubOptions = {}): MeshHub {
           const entry: WorkflowJournalEntry = {
             id: newId("journal"),
             runId: workflowRun.id,
-            agentId: receiver.id,
+            agentId: responderId,
             category: "error",
             area: "workflow",
             severity: "error",
@@ -2960,7 +3023,7 @@ export function createMeshHub(options: MeshHubOptions = {}): MeshHub {
         }
         publish(message.from, { type: "reply", message });
         counters.messagesReplied += 1;
-        logger({ event: "message_replied", messageId: message.id, ...messageLog(message, receiver.id, receiver.name, message.from, message.fromName) });
+        logger({ event: "message_replied", messageId: message.id, ...messageLog(message, responderId, responderName, message.from, message.fromName) });
         json(response, 200, { message });
         return;
       }

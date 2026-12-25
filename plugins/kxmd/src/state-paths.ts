@@ -88,6 +88,20 @@ export function resolveKxmdHome(options: KxmdHomeOptions = {}): string {
   return join(resolveBaseHome(options), ".kxmd");
 }
 
+/**
+ * Return `true` when the unified V2 `~/.kxmd/` home is active: either
+ * `KXMD_HOME` is explicitly set (non-empty) or `<home>/state.sqlite` exists.
+ */
+export function isKxmdV2HomeActive(options: KxmdHomeOptions = {}): boolean {
+  const env = options.env ?? process.env;
+  if (env.KXMD_HOME?.trim()) return true;
+  try {
+    return existsSync(join(resolveKxmdHome(options), "state.sqlite"));
+  } catch {
+    return false;
+  }
+}
+
 /** True when `path` is a Windows named-pipe listen address (`\\.\pipe\...`). */
 export function isWindowsNamedPipePath(path: string): boolean {
   return /^\\\\[.?]\\pipe\\/i.test(path);

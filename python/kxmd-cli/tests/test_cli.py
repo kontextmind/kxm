@@ -163,6 +163,77 @@ class UnifiedKxmdCliTests(unittest.TestCase):
             self.assertIn("--screen", captured["cmd"])
             self.assertIn("workflows", captured["cmd"])
 
+    def test_v2_module_verbs_forwarded_to_embedded_module(self) -> None:
+        for verb in ("state", "browser", "browser-bridge", "remote"):
+            self.assertIn(verb, cli.KXMD_MODULE_VERBS)
+
+        captured_cmds: list[list[str]] = []
+        real_run = __import__("subprocess").run
+
+        def dispatch_run(cmd, **kwargs):
+            if kwargs.get("capture_output"):
+                return real_run(cmd, **kwargs)
+            captured_cmds.append(list(cmd))
+            return mock.Mock(returncode=0)
+
+        with mock.patch.object(cli.subprocess, "run", side_effect=dispatch_run):
+            self.assertEqual(self._run(["state", "status", "--json"])[0], 0)
+            self.assertEqual(self._run(["browser", "install-native-host", "--extension-id", "a" * 32])[0], 0)
+            self.assertEqual(self._run(["browser-bridge", "token"])[0], 0)
+            self.assertEqual(self._run(["remote", "whoami", "--json"])[0], 0)
+
+        self.assertEqual(len(captured_cmds), 4)
+        self.assertIn("state", captured_cmds[0])
+        self.assertIn("browser", captured_cmds[1])
+        self.assertIn("browser-bridge", captured_cmds[2])
+        self.assertIn("remote", captured_cmds[3])
+
+    def test_v2_home_config_precedence_legacy_fallback_and_doctor(self) -> None:
+        fake_home = self.root / "fake-home"
+        legacy_dir = fake_home / ".config" / "kxmd"
+        legacy_dir.mkdir(parents=True)
+        (legacy_dir / "config").write_text("key=kxmd_legacy_tok\napi=https://kxmd.dev\n", encoding="utf-8")
+
+        base_env = {"HOME": str(fake_home)}
+        # Without KXMD_HOME or ~/.kxmd markers, falls back to legacy ~/.config/kxmd.
+        self.assertEqual(cli.config_dir(base_env), legacy_dir.resolve())
+        self.assertEqual(cli.read_config_map(base_env)["key"], "kxmd_legacy_tok")
+
+        # With explicit KXMD_HOME, resolves to KXMD_HOME with read-only fallback to legacy config.
+        v2_home = self.root / "v2-home"
+        v2_env = {"HOME": str(fake_home), "KXMD_HOME": str(v2_home)}
+        self.assertEqual(cli.config_dir(v2_env), v2_home.resolve())
+        self.assertEqual(cli.read_config_map(v2_env)["key"], "kxmd_legacy_tok")
+        self.assertFalse((v2_home / "config").exists())
+
+        # Once ~/.kxmd/state.sqlite exists, ~/.kxmd activates even without KXMD_HOME.
+        dot_kxmd = fake_home / ".kxmd"
+        dot_kxmd.mkdir(parents=True)
+        (dot_kxmd / "state.sqlite").write_bytes(b"")
+        self.assertEqual(cli.config_dir(base_env), dot_kxmd.resolve())
+        self.assertEqual(cli.read_config_map(base_env)["key"], "kxmd_legacy_tok")
+
+        # Explicit KXMD_CONFIG_DIR still beats KXMD_HOME.
+        override_dir = self.root / "override"
+        override_env = {**v2_env, "KXMD_CONFIG_DIR": str(override_dir)}
+        self.assertEqual(cli.config_dir(override_env), override_dir.resolve())
+
+        # doctor --offline --json includes additive v2_home block.
+        os.environ.pop("KXMD_CONFIG_DIR", None)
+        os.environ["HOME"] = str(fake_home)
+        os.environ["KXMD_HOME"] = str(v2_home)
+        v2_home.mkdir(parents=True, exist_ok=True)
+        (v2_home / "state.sqlite").write_bytes(b"")
+        code, out = self._run(["doctor", "--offline", "--json"])
+        self.assertEqual(code, 0)
+        report = json.loads(out)
+        self.assertEqual(report["v2_home"], {
+            "home": str(v2_home.resolve()),
+            "active": True,
+            "state_sqlite_present": True,
+        })
+        self.assertEqual(report["config_dir"]["path"], str(v2_home.resolve()))
+
     def test_portal_public_kxmd_matches_package_cli(self) -> None:
         pkg_cli = Path(__file__).resolve().parents[1] / "src" / "kxmd_cli" / "cli.py"
         portal_cli = Path(__file__).resolve().parents[4] / "kxmd-portal" / "public" / "kxmd"

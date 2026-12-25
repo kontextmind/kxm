@@ -2,6 +2,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
+import { openReadOnlyDatabase } from "./sqlite.ts";
+import { isKxmdV2HomeActive, resolveBaseHome, resolveKxmdHome, resolveKxmdLayout } from "./state-paths.ts";
 
 export const HUB_BINDING_SCHEMA = "kxmd.hub-binding.v1" as const;
 export const HUB_HEALTH_PROBE_MS = 300;
@@ -59,15 +61,61 @@ function resolveUserStateRoot(env: NodeJS.ProcessEnv): string {
     if (!isAbsolute(explicit)) throw new HubBindingError("local_state_root_not_absolute");
     return resolve(explicit);
   }
+  const baseHome = resolveBaseHome({ env });
   if (process.platform === "win32") {
     const localAppData = env.LOCALAPPDATA?.trim();
-    const base = localAppData && isAbsolute(localAppData) ? localAppData : join(homedir(), "AppData", "Local");
-    return resolve(base, "KXMD");
+    if (localAppData && isAbsolute(localAppData)) return resolve(localAppData, "KXMD");
+    if (isKxmdV2HomeActive({ env })) return resolveKxmdHome({ env });
+    return resolve(baseHome, "AppData", "Local", "KXMD");
   }
-  if (process.platform === "darwin") return resolve(homedir(), "Library", "Application Support", "KXMD");
+  if (process.platform === "darwin") {
+    if (isKxmdV2HomeActive({ env })) return resolveKxmdHome({ env });
+    return resolve(baseHome, "Library", "Application Support", "KXMD");
+  }
   const xdgState = env.XDG_STATE_HOME?.trim();
-  const base = xdgState && isAbsolute(xdgState) ? xdgState : join(homedir(), ".local", "state");
-  return resolve(base, "kxmd");
+  if (xdgState && isAbsolute(xdgState)) return resolve(xdgState, "kxmd");
+  if (isKxmdV2HomeActive({ env })) return resolveKxmdHome({ env });
+  return resolve(baseHome, ".local", "state", "kxmd");
+}
+
+function readHubBindingFromStateDb(env: NodeJS.ProcessEnv): HubBindingRecord | undefined {
+  if (!isKxmdV2HomeActive({ env })) return undefined;
+  let stateDbFile: string;
+  try {
+    stateDbFile = resolveKxmdLayout({ env }).stateDbFile;
+  } catch {
+    return undefined;
+  }
+  if (!existsSync(stateDbFile)) return undefined;
+  const db = openReadOnlyDatabase(stateDbFile);
+  try {
+    const hasTable = db.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'hub_bindings'",
+    ).get();
+    if (!hasTable) return undefined;
+    const row = db.prepare(
+      "SELECT scope, url, cloud, token_ref, bound_at FROM hub_bindings WHERE scope IN ('cloud', 'default') ORDER BY CASE WHEN scope = 'cloud' THEN 0 ELSE 1 END LIMIT 1",
+    ).get();
+    if (!row || typeof row.url !== "string" || typeof row.bound_at !== "string") return undefined;
+    const url = validateHubUrl(row.url);
+    const tokenRef = typeof row.token_ref === "string" ? row.token_ref : undefined;
+    const tokenEnv = tokenRef?.startsWith("env://") ? tokenRef.slice("env://".length) : undefined;
+    const isCloud = Number(row.cloud) === 1;
+    if (isCloud) {
+      return {
+        schema: HUB_BINDING_SCHEMA,
+        url,
+        boundAt: row.bound_at,
+        cloud: true,
+        ...(tokenEnv && TOKEN_ENV_NAME.test(tokenEnv) ? { tokenEnv } : {}),
+      };
+    }
+    return { schema: HUB_BINDING_SCHEMA, url, boundAt: row.bound_at };
+  } catch {
+    return undefined;
+  } finally {
+    db.close();
+  }
 }
 
 export function hubBindingFile(env: NodeJS.ProcessEnv = process.env): string {
@@ -413,7 +461,14 @@ export function loadHubBinding(env: NodeJS.ProcessEnv = process.env): HubBinding
       ),
     };
   }
-  return { ...(main.record ? { record: main.record } : {}), ...(main.warning ? { warning: main.warning } : {}) };
+  if (main.record) {
+    return { record: main.record, ...(main.warning ? { warning: main.warning } : {}) };
+  }
+  const dbRecord = !env.KXMD_STATE_HOME?.trim() ? readHubBindingFromStateDb(env) : undefined;
+  if (dbRecord) {
+    return { record: dbRecord, ...(main.warning ? { warning: main.warning } : {}) };
+  }
+  return { ...(main.warning ? { warning: main.warning } : {}) };
 }
 
 export function readHubBinding(env: NodeJS.ProcessEnv = process.env): HubBindingRecord | undefined {

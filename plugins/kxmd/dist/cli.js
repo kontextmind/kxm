@@ -12611,10 +12611,331 @@ var require_dist = __commonJS({
   }
 });
 
+// plugins/kxmd/src/sqlite.ts
+import { existsSync as existsSync3 } from "node:fs";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+function loadNative() {
+  try {
+    const mod = requireFromHere("node:sqlite");
+    if (mod.DatabaseSync) return { Ctor: mod.DatabaseSync, bun: false };
+  } catch {
+  }
+  try {
+    const mod = requireFromHere("bun:sqlite");
+    const Ctor = mod?.DatabaseSync ?? mod?.Database;
+    if (Ctor) return { Ctor, bun: true };
+  } catch {
+  }
+  throw new Error("kxmd: no supported sqlite module found (need node:sqlite or bun:sqlite)");
+}
+function openReadOnlyDatabase(path4) {
+  if (existsSync3(`${path4}-wal`)) return new DatabaseSync(path4, { readOnly: true });
+  const uri = pathToFileURL(resolve(path4));
+  uri.searchParams.set("immutable", "1");
+  return new DatabaseSync(uri.href, { readOnly: true });
+}
+var requireFromHere, native, DatabaseSync;
+var init_sqlite = __esm({
+  "plugins/kxmd/src/sqlite.ts"() {
+    "use strict";
+    requireFromHere = createRequire(import.meta.url);
+    native = loadNative();
+    DatabaseSync = class {
+      inner;
+      constructor(path4, options) {
+        let normalized = options;
+        if (native.bun && options) {
+          const { readOnly, ...rest } = options;
+          normalized = readOnly === void 0 ? rest : { ...rest, readonly: readOnly };
+        }
+        this.inner = normalized === void 0 ? new native.Ctor(path4) : new native.Ctor(path4, normalized);
+      }
+      prepare(sql) {
+        return this.inner.prepare(sql);
+      }
+      exec(sql) {
+        return this.inner.exec(sql);
+      }
+      close() {
+        this.inner.close();
+      }
+    };
+  }
+});
+
+// plugins/kxmd/src/state-paths.ts
+import { createHash as createHash4 } from "node:crypto";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync as existsSync4,
+  lstatSync,
+  mkdirSync as mkdirSync2,
+  readdirSync,
+  statSync
+} from "node:fs";
+import { homedir } from "node:os";
+import { dirname as dirname2, isAbsolute, join as join3, relative, resolve as resolve2 } from "node:path";
+function resolveBaseHome(options = {}) {
+  const envHome = options.env?.HOME?.trim();
+  if (options.homeDir) return resolve2(options.homeDir);
+  if (envHome && isAbsolute(envHome)) return resolve2(envHome);
+  return resolve2(homedir());
+}
+function resolveKxmdHome(options = {}) {
+  const env = options.env ?? process.env;
+  const explicit = env.KXMD_HOME?.trim();
+  if (explicit) {
+    if (!isAbsolute(explicit)) {
+      throw new Error(`KXMD_HOME must be an absolute path (got: ${explicit})`);
+    }
+    return resolve2(explicit);
+  }
+  return join3(resolveBaseHome(options), ".kxmd");
+}
+function isKxmdV2HomeActive(options = {}) {
+  const env = options.env ?? process.env;
+  if (env.KXMD_HOME?.trim()) return true;
+  try {
+    return existsSync4(join3(resolveKxmdHome(options), "state.sqlite"));
+  } catch {
+    return false;
+  }
+}
+function resolveBridgeListenPath(home, platform = process.platform) {
+  if (platform === "win32") {
+    const id = createHash4("sha256").update(home.replaceAll("\\", "/").toLowerCase()).digest("hex").slice(0, 16);
+    return `\\\\.\\pipe\\kxmd-bridge-${id}`;
+  }
+  return join3(home, "run", "bridge.sock");
+}
+function resolveKxmdLayout(options = {}) {
+  const home = resolveKxmdHome(options);
+  const runDir = join3(home, "run");
+  return {
+    schema: KXMD_HOME_SCHEMA,
+    home,
+    configFile: join3(home, "config.json"),
+    stateDbFile: join3(home, "state.sqlite"),
+    workspacesDir: join3(home, "workspaces"),
+    runDir,
+    logsDir: join3(home, "logs"),
+    bridgeSocketPath: resolveBridgeListenPath(home),
+    nativeMessagingDir: join3(runDir, "native-messaging")
+  };
+}
+function safeChmod(path4, mode) {
+  if (process.platform === "win32") return;
+  try {
+    chmodSync(path4, mode);
+  } catch {
+  }
+}
+function ensureKxmdLayoutDirs(layout) {
+  for (const dir of [
+    layout.home,
+    layout.workspacesDir,
+    layout.runDir,
+    layout.logsDir,
+    layout.nativeMessagingDir
+  ]) {
+    mkdirSync2(dir, { recursive: true, mode: 448 });
+    safeChmod(dir, 448);
+  }
+}
+function discoverLegacyRoots(options = {}) {
+  const env = options.env ?? process.env;
+  const baseHome = resolveBaseHome(options);
+  const platform = options.platform ?? process.platform;
+  const targetHome = resolveKxmdHome(options);
+  const candidates = [];
+  const explicitConfig = (env.KXMD_CONFIG_DIR ?? env.KXMD_USER_CONFIG_DIR ?? "").trim();
+  if (explicitConfig && isAbsolute(explicitConfig)) {
+    candidates.push(resolve2(explicitConfig));
+  }
+  const xdgConfig = env.XDG_CONFIG_HOME?.trim();
+  candidates.push(
+    xdgConfig && isAbsolute(xdgConfig) ? join3(resolve2(xdgConfig), "kxmd") : join3(baseHome, ".config", "kxmd")
+  );
+  const explicitState = env.KXMD_STATE_HOME?.trim();
+  if (explicitState && isAbsolute(explicitState)) {
+    candidates.push(resolve2(explicitState));
+  }
+  if (platform === "darwin") {
+    candidates.push(join3(baseHome, "Library", "Application Support", "KXMD"));
+  } else if (platform === "win32") {
+    const localAppData = env.LOCALAPPDATA?.trim();
+    const base = localAppData && isAbsolute(localAppData) ? resolve2(localAppData) : join3(baseHome, "AppData", "Local");
+    candidates.push(join3(base, "KXMD"));
+  } else {
+    const xdgState = env.XDG_STATE_HOME?.trim();
+    candidates.push(
+      xdgState && isAbsolute(xdgState) ? join3(resolve2(xdgState), "kxmd") : join3(baseHome, ".local", "state", "kxmd")
+    );
+  }
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const candidate of candidates) {
+    const normalized = resolve2(candidate);
+    if (normalized === targetHome || seen.has(normalized)) continue;
+    seen.add(normalized);
+    out.push(normalized);
+  }
+  return out;
+}
+function legacyLabel(rootPath, index) {
+  const normalized = rootPath.replaceAll("\\", "/").replace(/\/+$/, "").toLowerCase();
+  if (normalized.endsWith("/.config/kxmd")) return "config-kxmd";
+  if (normalized.endsWith("/library/application support/kxmd")) return "macos-app-support";
+  if (normalized.endsWith("/appdata/local/kxmd")) return "windows-local-appdata";
+  if (normalized.endsWith("/.local/state/kxmd")) return "linux-xdg-state";
+  return `legacy-${index}`;
+}
+function walkRegularFiles(rootDir) {
+  const files = [];
+  const skipped = [];
+  const visit2 = (currentDir) => {
+    for (const entry of readdirSync(currentDir).sort()) {
+      const fullPath = join3(currentDir, entry);
+      const lst = lstatSync(fullPath);
+      if (lst.isSymbolicLink()) {
+        skipped.push(fullPath);
+        continue;
+      }
+      if (lst.isDirectory()) {
+        visit2(fullPath);
+        continue;
+      }
+      if (!lst.isFile()) {
+        skipped.push(fullPath);
+        continue;
+      }
+      if (SKIP_FILE_PREFIXES.some((prefix) => entry.startsWith(prefix))) {
+        skipped.push(fullPath);
+        continue;
+      }
+      files.push(fullPath);
+    }
+  };
+  visit2(rootDir);
+  return { files, skipped };
+}
+function isSensitiveFilename(filePath) {
+  const lower = filePath.replaceAll("\\", "/").split("/").pop()?.toLowerCase() ?? "";
+  return SECRET_FILE_NAMES.has(lower) || lower.endsWith(".token");
+}
+function recordMigrationReceipt(stateDbFile, receipt) {
+  const db = new DatabaseSync(stateDbFile);
+  try {
+    db.exec(`
+      PRAGMA journal_mode = WAL;
+      PRAGMA busy_timeout = 5000;
+      CREATE TABLE IF NOT EXISTS kv_meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `);
+    db.prepare(`
+      INSERT INTO kv_meta (key, value, updated_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+    `).run(LEGACY_MIGRATION_META_KEY, JSON.stringify(receipt), receipt.recordedAt);
+  } finally {
+    db.close();
+  }
+}
+function readExistingReceipt(stateDbFile) {
+  if (!existsSync4(stateDbFile)) return void 0;
+  const db = new DatabaseSync(stateDbFile, { readOnly: true });
+  try {
+    const row = db.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'kv_meta'"
+    ).get();
+    if (!row) return void 0;
+    const saved = db.prepare("SELECT value FROM kv_meta WHERE key = ?").get(LEGACY_MIGRATION_META_KEY);
+    if (!saved || typeof saved.value !== "string") return void 0;
+    return JSON.parse(saved.value);
+  } catch {
+    return void 0;
+  } finally {
+    db.close();
+  }
+}
+function migrateLegacyStateToKxmdHome(options = {}) {
+  const layout = resolveKxmdLayout(options);
+  ensureKxmdLayoutDirs(layout);
+  const nowIso2 = (options.now?.() ?? /* @__PURE__ */ new Date()).toISOString();
+  const rawRoots = options.legacyRoots !== void 0 ? options.legacyRoots.map((p) => resolve2(p)).filter((p) => p !== layout.home) : discoverLegacyRoots(options);
+  const existingRoots = [];
+  const migratedFiles = [];
+  const skippedFiles = [];
+  for (let i = 0; i < rawRoots.length; i += 1) {
+    const root = rawRoots[i];
+    if (!existsSync4(root)) continue;
+    const rootStat = lstatSync(root);
+    if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
+      skippedFiles.push(root);
+      continue;
+    }
+    existingRoots.push(root);
+    const label = legacyLabel(root, i);
+    const walked = walkRegularFiles(root);
+    skippedFiles.push(...walked.skipped);
+    for (const sourceFile of walked.files) {
+      const relPath = relative(root, sourceFile);
+      const destinationPath = join3(layout.home, "legacy-imports", label, relPath);
+      if (existsSync4(destinationPath)) {
+        skippedFiles.push(sourceFile);
+        continue;
+      }
+      mkdirSync2(dirname2(destinationPath), { recursive: true, mode: 448 });
+      copyFileSync(sourceFile, destinationPath);
+      if (isSensitiveFilename(sourceFile)) {
+        safeChmod(destinationPath, 384);
+      }
+      migratedFiles.push({
+        sourceRoot: root,
+        relativePath: relPath.replaceAll("\\", "/"),
+        destinationPath,
+        bytes: statSync(destinationPath).size
+      });
+    }
+  }
+  const prior = readExistingReceipt(layout.stateDbFile);
+  const alreadyRecorded = Boolean(prior && migratedFiles.length === 0);
+  const receipt = {
+    schema: KXMD_HOME_SCHEMA,
+    home: layout.home,
+    sourceRoots: existingRoots,
+    migratedFiles,
+    skippedFiles,
+    alreadyRecorded,
+    recordedAt: alreadyRecorded && prior ? prior.recordedAt : nowIso2
+  };
+  if (!alreadyRecorded) {
+    recordMigrationReceipt(layout.stateDbFile, receipt);
+  }
+  return receipt;
+}
+var KXMD_HOME_SCHEMA, LEGACY_MIGRATION_META_KEY, SKIP_FILE_PREFIXES, SECRET_FILE_NAMES;
+var init_state_paths = __esm({
+  "plugins/kxmd/src/state-paths.ts"() {
+    "use strict";
+    init_sqlite();
+    KXMD_HOME_SCHEMA = "kxmd.home-layout.v2";
+    LEGACY_MIGRATION_META_KEY = "legacy_migration_receipt.v2";
+    SKIP_FILE_PREFIXES = ["state.sqlite"];
+    SECRET_FILE_NAMES = /* @__PURE__ */ new Set(["config", "config.json", "session.token", "credentials.json"]);
+  }
+});
+
 // plugins/kxmd/src/config.ts
-import { existsSync as existsSync3, mkdirSync as mkdirSync2, readFileSync as readFileSync2, writeFileSync as writeFileSync2 } from "node:fs";
-import { tmpdir, homedir } from "node:os";
-import { dirname as dirname2, join as join3, resolve } from "node:path";
+import { existsSync as existsSync5, mkdirSync as mkdirSync3, readFileSync as readFileSync2, writeFileSync as writeFileSync2 } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname as dirname3, join as join4, resolve as resolve3 } from "node:path";
 function isHubKeyEnvName(value) {
   return HUB_ENV_NAME.test(value);
 }
@@ -12623,16 +12944,18 @@ function isHubOpReference(value) {
 }
 function defaultKxmdUserConfigDir(env = process.env, _options = {}) {
   const explicit = env.KXMD_USER_CONFIG_DIR?.trim();
-  if (explicit) return resolve(explicit);
-  const xdg = env.XDG_CONFIG_HOME?.trim() ? resolve(env.XDG_CONFIG_HOME.trim()) : join3(homedir(), ".config");
-  return join3(xdg, "kxmd");
+  if (explicit) return resolve3(explicit);
+  const xdg = env.XDG_CONFIG_HOME?.trim();
+  if (xdg) return join4(resolve3(xdg), "kxmd");
+  if (isKxmdV2HomeActive({ env })) return resolveKxmdHome({ env });
+  return join4(resolveBaseHome({ env }), ".config", "kxmd");
 }
 function userConfigDirectory(overrideDir, options) {
-  if (overrideDir) return resolve(overrideDir);
+  if (overrideDir) return resolve3(overrideDir);
   return defaultKxmdUserConfigDir(process.env, options);
 }
 function repoConfigDirectory(repoRoot) {
-  return resolve(repoRoot, ".kxmd");
+  return resolve3(repoRoot, ".kxmd");
 }
 function deepMerge(target, source) {
   const result = { ...target };
@@ -12774,11 +13097,11 @@ function normalizeHubConfig(raw) {
   return hub;
 }
 function findConfigRoot(start) {
-  let dir = resolve(start);
+  let dir = resolve3(start);
   for (; ; ) {
-    if (existsSync3(join3(dir, ".kxmd", "project.yaml")) || existsSync3(join3(dir, ".kxmd", "config.yaml"))) return dir;
-    const parent = dirname2(dir);
-    if (parent === dir) return resolve(start);
+    if (existsSync5(join4(dir, ".kxmd", "project.yaml")) || existsSync5(join4(dir, ".kxmd", "config.yaml"))) return dir;
+    const parent = dirname3(dir);
+    if (parent === dir) return resolve3(start);
     dir = parent;
   }
 }
@@ -12786,7 +13109,7 @@ function userConfigDirForEnv(env) {
   const explicit = env.KXMD_USER_CONFIG_DIR?.trim();
   if (explicit) return explicit;
   if (env === process.env) return void 0;
-  return join3(tmpdir(), "kxmd-no-user-config");
+  return join4(tmpdir(), "kxmd-no-user-config");
 }
 function loadHubSettings(start, env = process.env) {
   const userConfigDir = userConfigDirForEnv(env);
@@ -12818,13 +13141,13 @@ function normalizeImprovementConfig(raw) {
 }
 function loadKxmdConfig(repoRoot = process.cwd(), options = {}) {
   const userDir = userConfigDirectory(options.userConfigDir);
-  const userConfigFile = join3(userDir, "config.yaml");
+  const userConfigFile = join4(userDir, "config.yaml");
   const repoDir = repoConfigDirectory(repoRoot);
-  const repoConfigFile = join3(repoDir, "config.yaml");
+  const repoConfigFile = join4(repoDir, "config.yaml");
   const includeProject = options.layers !== "user";
   let userRaw = {};
   let userLoadedPath;
-  if (existsSync3(userConfigFile)) {
+  if (existsSync5(userConfigFile)) {
     try {
       const text = readFileSync2(userConfigFile, "utf8");
       userRaw = (0, import_yaml.parse)(text) ?? {};
@@ -12835,7 +13158,7 @@ function loadKxmdConfig(repoRoot = process.cwd(), options = {}) {
   }
   let repoRaw = {};
   let repoLoadedPath;
-  if (includeProject && existsSync3(repoConfigFile)) {
+  if (includeProject && existsSync5(repoConfigFile)) {
     try {
       const text = readFileSync2(repoConfigFile, "utf8");
       repoRaw = (0, import_yaml.parse)(text) ?? {};
@@ -12873,7 +13196,7 @@ function getKxmdConfigValue(config, keyPath) {
   return current;
 }
 function kxmdConfigFileForScope(repoRoot, scope, userConfigDir, options) {
-  return scope === "user" ? join3(userConfigDirectory(userConfigDir, options), "config.yaml") : join3(repoConfigDirectory(repoRoot), "config.yaml");
+  return scope === "user" ? join4(userConfigDirectory(userConfigDir, options), "config.yaml") : join4(repoConfigDirectory(repoRoot), "config.yaml");
 }
 function configKeyParts(keyPath) {
   const parts = keyPath.split(".");
@@ -12884,7 +13207,7 @@ function configKeyParts(keyPath) {
 }
 function readConfigFile(targetFile2) {
   let existing = {};
-  if (existsSync3(targetFile2)) {
+  if (existsSync5(targetFile2)) {
     try {
       existing = (0, import_yaml.parse)(readFileSync2(targetFile2, "utf8")) ?? {};
     } catch {
@@ -12894,7 +13217,7 @@ function readConfigFile(targetFile2) {
   return existing;
 }
 function writeConfigFile(targetFile2, value) {
-  mkdirSync2(dirname2(targetFile2), { recursive: true });
+  mkdirSync3(dirname3(targetFile2), { recursive: true });
   writeFileSync2(targetFile2, (0, import_yaml.stringify)(value).trim() + "\n", "utf8");
 }
 function setKxmdConfigValue(repoRoot, keyPath, value, options = {}) {
@@ -12923,7 +13246,7 @@ function writeHubEndpoint(start, endpoint) {
   }
   if (endpoint.key) parseKeyRef(endpoint.key, `hub.${endpoint.mode}.key`);
   const root = findConfigRoot(start);
-  const file = join3(root, ".kxmd", "config.yaml");
+  const file = join4(root, ".kxmd", "config.yaml");
   const existing = readConfigFile(file);
   const hub = recordOf(existing.hub);
   const current = recordOf(hub[endpoint.mode]);
@@ -12944,7 +13267,7 @@ function writeHubEndpoint(start, endpoint) {
 }
 function deleteKxmdConfigValue(repoRoot, keyPath, options = {}) {
   const targetFile2 = kxmdConfigFileForScope(repoRoot, options.scope ?? "project", options.userConfigDir, { forWrite: true });
-  if (!existsSync3(targetFile2)) return false;
+  if (!existsSync5(targetFile2)) return false;
   const existing = readConfigFile(targetFile2);
   const parts = configKeyParts(keyPath);
   const parents = [existing];
@@ -12981,6 +13304,7 @@ var init_config = __esm({
   "plugins/kxmd/src/config.ts"() {
     "use strict";
     import_yaml = __toESM(require_dist(), 1);
+    init_state_paths();
     KXMD_CONFIG_SCHEMA = "kxmd.config.v1";
     KxmdHubConfigError = class extends Error {
       code = "hub_config_invalid";
@@ -13048,30 +13372,74 @@ var init_config = __esm({
 
 // plugins/kxmd/src/hub-binding.ts
 import { spawnSync as spawnSync2 } from "node:child_process";
-import { existsSync as existsSync4, mkdirSync as mkdirSync3, readFileSync as readFileSync3, renameSync, rmSync, writeFileSync as writeFileSync3 } from "node:fs";
-import { homedir as homedir2 } from "node:os";
-import { dirname as dirname3, isAbsolute, join as join4, resolve as resolve2 } from "node:path";
+import { existsSync as existsSync6, mkdirSync as mkdirSync4, readFileSync as readFileSync3, renameSync, rmSync, writeFileSync as writeFileSync3 } from "node:fs";
+import { dirname as dirname4, isAbsolute as isAbsolute2, join as join5, resolve as resolve4 } from "node:path";
 function resolveUserStateRoot(env) {
   const explicit = env.KXMD_STATE_HOME?.trim();
   if (explicit) {
-    if (!isAbsolute(explicit)) throw new HubBindingError("local_state_root_not_absolute");
-    return resolve2(explicit);
+    if (!isAbsolute2(explicit)) throw new HubBindingError("local_state_root_not_absolute");
+    return resolve4(explicit);
   }
+  const baseHome = resolveBaseHome({ env });
   if (process.platform === "win32") {
     const localAppData = env.LOCALAPPDATA?.trim();
-    const base2 = localAppData && isAbsolute(localAppData) ? localAppData : join4(homedir2(), "AppData", "Local");
-    return resolve2(base2, "KXMD");
+    if (localAppData && isAbsolute2(localAppData)) return resolve4(localAppData, "KXMD");
+    if (isKxmdV2HomeActive({ env })) return resolveKxmdHome({ env });
+    return resolve4(baseHome, "AppData", "Local", "KXMD");
   }
-  if (process.platform === "darwin") return resolve2(homedir2(), "Library", "Application Support", "KXMD");
+  if (process.platform === "darwin") {
+    if (isKxmdV2HomeActive({ env })) return resolveKxmdHome({ env });
+    return resolve4(baseHome, "Library", "Application Support", "KXMD");
+  }
   const xdgState = env.XDG_STATE_HOME?.trim();
-  const base = xdgState && isAbsolute(xdgState) ? xdgState : join4(homedir2(), ".local", "state");
-  return resolve2(base, "kxmd");
+  if (xdgState && isAbsolute2(xdgState)) return resolve4(xdgState, "kxmd");
+  if (isKxmdV2HomeActive({ env })) return resolveKxmdHome({ env });
+  return resolve4(baseHome, ".local", "state", "kxmd");
+}
+function readHubBindingFromStateDb(env) {
+  if (!isKxmdV2HomeActive({ env })) return void 0;
+  let stateDbFile;
+  try {
+    stateDbFile = resolveKxmdLayout({ env }).stateDbFile;
+  } catch {
+    return void 0;
+  }
+  if (!existsSync6(stateDbFile)) return void 0;
+  const db = openReadOnlyDatabase(stateDbFile);
+  try {
+    const hasTable = db.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'hub_bindings'"
+    ).get();
+    if (!hasTable) return void 0;
+    const row = db.prepare(
+      "SELECT scope, url, cloud, token_ref, bound_at FROM hub_bindings WHERE scope IN ('cloud', 'default') ORDER BY CASE WHEN scope = 'cloud' THEN 0 ELSE 1 END LIMIT 1"
+    ).get();
+    if (!row || typeof row.url !== "string" || typeof row.bound_at !== "string") return void 0;
+    const url = validateHubUrl(row.url);
+    const tokenRef = typeof row.token_ref === "string" ? row.token_ref : void 0;
+    const tokenEnv = tokenRef?.startsWith("env://") ? tokenRef.slice("env://".length) : void 0;
+    const isCloud = Number(row.cloud) === 1;
+    if (isCloud) {
+      return {
+        schema: HUB_BINDING_SCHEMA,
+        url,
+        boundAt: row.bound_at,
+        cloud: true,
+        ...tokenEnv && TOKEN_ENV_NAME.test(tokenEnv) ? { tokenEnv } : {}
+      };
+    }
+    return { schema: HUB_BINDING_SCHEMA, url, boundAt: row.bound_at };
+  } catch {
+    return void 0;
+  } finally {
+    db.close();
+  }
 }
 function hubBindingFile(env = process.env) {
-  return join4(resolveUserStateRoot(env), "hub-binding.json");
+  return join5(resolveUserStateRoot(env), "hub-binding.json");
 }
 function hubBindingCloudFile(env = process.env) {
-  return join4(resolveUserStateRoot(env), "hub-binding.cloud.json");
+  return join5(resolveUserStateRoot(env), "hub-binding.cloud.json");
 }
 function validateHubUrl(raw) {
   let parsed;
@@ -13205,8 +13573,8 @@ function bindingFallbackWarning(file, reason) {
   return `hub binding at ${file} ${reason}; falling back to the local hub. Restart the Runtime supervisor, the hub, and workers after upgrading and before a cloud bind.`;
 }
 function writeBindingJson(file, value) {
-  mkdirSync3(dirname3(file), { recursive: true, mode: 448 });
-  const temporary = join4(dirname3(file), `.${file.endsWith("cloud.json") ? "hub-binding-cloud" : "hub-binding"}-${process.pid}.tmp`);
+  mkdirSync4(dirname4(file), { recursive: true, mode: 448 });
+  const temporary = join5(dirname4(file), `.${file.endsWith("cloud.json") ? "hub-binding-cloud" : "hub-binding"}-${process.pid}.tmp`);
   try {
     writeFileSync3(temporary, `${JSON.stringify(value, null, 2)}
 `, { encoding: "utf8", mode: 384 });
@@ -13216,7 +13584,7 @@ function writeBindingJson(file, value) {
   }
 }
 function parseBindingObject(file) {
-  if (!existsSync4(file)) return new HubBindingError(`missing hub binding at ${file}`);
+  if (!existsSync6(file)) return new HubBindingError(`missing hub binding at ${file}`);
   let parsed;
   try {
     parsed = JSON.parse(readFileSync3(file, "utf8"));
@@ -13259,7 +13627,7 @@ function cloudRecordFromRow(file, row, url, boundAt) {
 }
 function readLegacyV1HubBinding(env = process.env) {
   const file = hubBindingFile(env);
-  if (!existsSync4(file)) return void 0;
+  if (!existsSync6(file)) return void 0;
   const parsed = parseBindingObject(file);
   if (parsed instanceof HubBindingError) throw parsed;
   const keys = Object.keys(parsed);
@@ -13275,7 +13643,7 @@ function readLegacyV1HubBinding(env = process.env) {
   return { schema: HUB_BINDING_SCHEMA, url, boundAt: parsed.boundAt };
 }
 function interpretBindingFile(file) {
-  if (!existsSync4(file)) return {};
+  if (!existsSync6(file)) return {};
   const parsed = parseBindingObject(file);
   if (parsed instanceof HubBindingError) throw parsed;
   const keys = Object.keys(parsed);
@@ -13305,7 +13673,7 @@ function loadHubBinding(env = process.env) {
   const cloudFile = hubBindingCloudFile(env);
   const cloud = interpretBindingFile(cloudFile);
   if (cloud.warning && !cloud.record) {
-    const local = existsSync4(hubBindingFile(env)) ? interpretBindingFile(hubBindingFile(env)) : {};
+    const local = existsSync6(hubBindingFile(env)) ? interpretBindingFile(hubBindingFile(env)) : {};
     if (local.record && !local.record.cloud) return { record: local.record, warning: cloud.warning };
     return { warning: cloud.warning };
   }
@@ -13322,7 +13690,14 @@ function loadHubBinding(env = process.env) {
       )
     };
   }
-  return { ...main.record ? { record: main.record } : {}, ...main.warning ? { warning: main.warning } : {} };
+  if (main.record) {
+    return { record: main.record, ...main.warning ? { warning: main.warning } : {} };
+  }
+  const dbRecord = !env.KXMD_STATE_HOME?.trim() ? readHubBindingFromStateDb(env) : void 0;
+  if (dbRecord) {
+    return { record: dbRecord, ...main.warning ? { warning: main.warning } : {} };
+  }
+  return { ...main.warning ? { warning: main.warning } : {} };
 }
 function readHubBinding(env = process.env) {
   return loadHubBinding(env).record;
@@ -13332,7 +13707,7 @@ function writeHubBinding(record, env = process.env) {
     const file2 = hubBindingCloudFile(env);
     writeBindingJson(file2, record);
     const main = hubBindingFile(env);
-    if (existsSync4(main)) {
+    if (existsSync6(main)) {
       try {
         const legacy = readLegacyV1HubBinding(env);
         if (!legacy || legacy.url === record.url) rmSync(main, { force: true });
@@ -13466,6 +13841,8 @@ var HUB_BINDING_SCHEMA, HUB_HEALTH_PROBE_MS, CloudTokenError, TOKEN_ENV_NAME, TO
 var init_hub_binding = __esm({
   "plugins/kxmd/src/hub-binding.ts"() {
     "use strict";
+    init_sqlite();
+    init_state_paths();
     HUB_BINDING_SCHEMA = "kxmd.hub-binding.v1";
     HUB_HEALTH_PROBE_MS = 300;
     CloudTokenError = class extends Error {
@@ -13492,8 +13869,8 @@ var init_hub_binding = __esm({
 
 // plugins/kxmd/src/hub-identity.ts
 import { spawnSync as spawnSync3 } from "node:child_process";
-import { existsSync as existsSync5, readFileSync as readFileSync4 } from "node:fs";
-import { basename, dirname as dirname4, join as join5, resolve as resolve3 } from "node:path";
+import { existsSync as existsSync7, readFileSync as readFileSync4 } from "node:fs";
+import { basename, dirname as dirname5, join as join6, resolve as resolve5 } from "node:path";
 function normalizeUrl(raw) {
   try {
     return validateHubUrl(raw);
@@ -13502,10 +13879,10 @@ function normalizeUrl(raw) {
   }
 }
 function projectYamlId(start) {
-  let dir = resolve3(start);
+  let dir = resolve5(start);
   for (; ; ) {
-    const file = join5(dir, ".kxmd", "project.yaml");
-    if (existsSync5(file)) {
+    const file = join6(dir, ".kxmd", "project.yaml");
+    if (existsSync7(file)) {
       try {
         const doc = (0, import_yaml2.parse)(readFileSync4(file, "utf8"));
         if (doc && typeof doc === "object" && !Array.isArray(doc) && typeof doc.id === "string" && doc.id.trim()) {
@@ -13515,14 +13892,14 @@ function projectYamlId(start) {
       }
       return void 0;
     }
-    const parent = dirname4(dir);
+    const parent = dirname5(dir);
     if (parent === dir) return void 0;
     dir = parent;
   }
 }
 function packageName(cwd) {
   try {
-    const pkg = JSON.parse(readFileSync4(join5(cwd, "package.json"), "utf8"));
+    const pkg = JSON.parse(readFileSync4(join6(cwd, "package.json"), "utf8"));
     if (typeof pkg.name === "string" && pkg.name.trim().length > 0) return pkg.name.trim();
   } catch {
   }
@@ -13704,31 +14081,36 @@ var init_hub_identity = __esm({
 });
 
 // plugins/kxmd/src/hub-env.ts
-import { existsSync as existsSync6, mkdirSync as mkdirSync4, readFileSync as readFileSync5, renameSync as renameSync2, rmSync as rmSync2, writeFileSync as writeFileSync4 } from "node:fs";
-import { homedir as homedir3 } from "node:os";
-import { dirname as dirname5, isAbsolute as isAbsolute2, join as join6, resolve as resolve4 } from "node:path";
+import { existsSync as existsSync8, mkdirSync as mkdirSync5, readFileSync as readFileSync5, renameSync as renameSync2, rmSync as rmSync2, writeFileSync as writeFileSync4 } from "node:fs";
+import { dirname as dirname6, isAbsolute as isAbsolute3, join as join7, resolve as resolve6 } from "node:path";
 function resolveUserStateRoot2(env) {
   const explicit = env.KXMD_STATE_HOME?.trim();
   if (explicit) {
-    if (!isAbsolute2(explicit)) throw new HubEnvError("local_state_root_not_absolute");
-    return resolve4(explicit);
+    if (!isAbsolute3(explicit)) throw new HubEnvError("local_state_root_not_absolute");
+    return resolve6(explicit);
   }
+  const baseHome = resolveBaseHome({ env });
   if (process.platform === "win32") {
     const localAppData = env.LOCALAPPDATA?.trim();
-    const base2 = localAppData && isAbsolute2(localAppData) ? localAppData : join6(homedir3(), "AppData", "Local");
-    return resolve4(base2, "KXMD");
+    if (localAppData && isAbsolute3(localAppData)) return resolve6(localAppData, "KXMD");
+    if (isKxmdV2HomeActive({ env })) return resolveKxmdHome({ env });
+    return resolve6(baseHome, "AppData", "Local", "KXMD");
   }
-  if (process.platform === "darwin") return resolve4(homedir3(), "Library", "Application Support", "KXMD");
+  if (process.platform === "darwin") {
+    if (isKxmdV2HomeActive({ env })) return resolveKxmdHome({ env });
+    return resolve6(baseHome, "Library", "Application Support", "KXMD");
+  }
   const xdgState = env.XDG_STATE_HOME?.trim();
-  const base = xdgState && isAbsolute2(xdgState) ? xdgState : join6(homedir3(), ".local", "state");
-  return resolve4(base, "kxmd");
+  if (xdgState && isAbsolute3(xdgState)) return resolve6(xdgState, "kxmd");
+  if (isKxmdV2HomeActive({ env })) return resolveKxmdHome({ env });
+  return resolve6(baseHome, ".local", "state", "kxmd");
 }
 function hubEnvFile(env = process.env) {
-  return join6(resolveUserStateRoot2(env), "hub-env.json");
+  return join7(resolveUserStateRoot2(env), "hub-env.json");
 }
 function readHubEnvRecord(env = process.env) {
   const file = hubEnvFile(env);
-  if (!existsSync6(file)) return void 0;
+  if (!existsSync8(file)) return void 0;
   let parsed;
   try {
     parsed = JSON.parse(readFileSync5(file, "utf8"));
@@ -13857,6 +14239,7 @@ var init_hub_env = __esm({
     init_config();
     init_hub_identity();
     init_hub_binding();
+    init_state_paths();
     HUB_ENV_SCHEMA = "kxmd.hub-env.v1";
     HubEnvError = class extends Error {
       constructor(message) {
@@ -13883,35 +14266,55 @@ var init_hub_env = __esm({
 });
 
 // plugins/kxmd/src/browser-bridge.ts
-import { createHash as createHash4, randomBytes, randomUUID as randomUUID2, timingSafeEqual } from "node:crypto";
-import { chmodSync, existsSync as existsSync7, mkdirSync as mkdirSync5, readFileSync as readFileSync6, unlinkSync, writeFileSync as writeFileSync5 } from "node:fs";
+import { createHash as createHash5, randomBytes, randomUUID as randomUUID2, timingSafeEqual } from "node:crypto";
+import { chmodSync as chmodSync2, existsSync as existsSync9, mkdirSync as mkdirSync6, readFileSync as readFileSync6, unlinkSync, writeFileSync as writeFileSync5 } from "node:fs";
 import { createServer } from "node:http";
 import { connect as netConnect } from "node:net";
-import { dirname as dirname6, join as join7, resolve as resolve5 } from "node:path";
+import { dirname as dirname7, join as join8, resolve as resolve7 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 function resolveBrowserBridgeTokenPath(env = process.env) {
   const override = env.KXMD_BROWSER_BRIDGE_TOKEN_PATH?.trim();
-  if (override) return resolve5(override);
+  if (override) return resolve7(override);
   const configDir = defaultKxmdUserConfigDir(env);
-  return join7(configDir, "browser-bridge.token");
+  return join8(configDir, "browser-bridge.token");
 }
 function getOrCreateBrowserBridgeToken(env = process.env) {
   const envToken = env.KXMD_BROWSER_BRIDGE_TOKEN?.trim();
   if (envToken) return envToken;
   const tokenPath = resolveBrowserBridgeTokenPath(env);
-  if (existsSync7(tokenPath)) {
+  if (existsSync9(tokenPath)) {
     const existing = readFileSync6(tokenPath, "utf8").trim();
     if (existing) return existing;
   }
-  mkdirSync5(dirname6(tokenPath), { recursive: true, mode: 448 });
+  if (!env.KXMD_BROWSER_BRIDGE_TOKEN_PATH?.trim() && isKxmdV2HomeActive({ env })) {
+    const legacyBase = env.XDG_CONFIG_HOME?.trim() ? resolve7(env.XDG_CONFIG_HOME.trim()) : join8(resolveBaseHome({ env }), ".config");
+    const legacyTokenPath = join8(legacyBase, "kxmd", "browser-bridge.token");
+    if (legacyTokenPath !== tokenPath && existsSync9(legacyTokenPath)) {
+      const legacyToken = readFileSync6(legacyTokenPath, "utf8").trim();
+      if (legacyToken) return legacyToken;
+    }
+  }
+  mkdirSync6(dirname7(tokenPath), { recursive: true, mode: 448 });
   const token = randomBytes(32).toString("hex");
   writeFileSync5(tokenPath, `${token}
 `, { encoding: "utf8", mode: 384 });
   try {
-    chmodSync(tokenPath, 384);
+    chmodSync2(tokenPath, 384);
   } catch {
   }
   return token;
+}
+function resolveDefaultBrowserBridgeSocketPath(env = process.env) {
+  const explicitSocket = env.KXMD_BROWSER_BRIDGE_SOCKET_PATH?.trim();
+  if (explicitSocket) return resolveIpcListenPath(explicitSocket);
+  if (env.KXMD_BROWSER_BRIDGE_PORT?.trim()) return void 0;
+  if (!isKxmdV2HomeActive({ env })) return void 0;
+  try {
+    const candidate = resolveKxmdLayout({ env }).bridgeSocketPath;
+    return existsSync9(candidate) ? candidate : void 0;
+  } catch {
+    return void 0;
+  }
 }
 function resolveBrowserBridgePort(env = process.env) {
   const raw = env.KXMD_BROWSER_BRIDGE_PORT?.trim();
@@ -13923,14 +14326,14 @@ function resolveBrowserBridgePort(env = process.env) {
   return parsed;
 }
 function resolveBrowserExtensionDir() {
-  const here = dirname6(fileURLToPath2(import.meta.url));
+  const here = dirname7(fileURLToPath2(import.meta.url));
   const candidates = [
-    resolve5(here, "..", "browser-extension"),
-    resolve5(here, "browser-extension"),
-    resolve5(here, "..", "..", "plugins", "kxmd", "browser-extension")
+    resolve7(here, "..", "browser-extension"),
+    resolve7(here, "browser-extension"),
+    resolve7(here, "..", "..", "plugins", "kxmd", "browser-extension")
   ];
   for (const candidate of candidates) {
-    if (existsSync7(join7(candidate, "manifest.json"))) return candidate;
+    if (existsSync9(join8(candidate, "manifest.json"))) return candidate;
   }
   return candidates[0];
 }
@@ -13979,7 +14382,7 @@ function isWindowsNamedPipePath(path4) {
 }
 function resolveIpcListenPath(raw) {
   const trimmed = raw.trim();
-  return isWindowsNamedPipePath(trimmed) ? trimmed : resolve5(trimmed);
+  return isWindowsNamedPipePath(trimmed) ? trimmed : resolve7(trimmed);
 }
 function probeUnixSocketAlive(socketPath, timeoutMs = 400) {
   return new Promise((resolveProbe) => {
@@ -14030,7 +14433,7 @@ async function createRelayServer(options) {
   const token = options.token;
   const extensionDir = options.extensionDir ?? resolveBrowserExtensionDir();
   const tokenPath = options.tokenPath ?? resolveBrowserBridgeTokenPath();
-  const extensionIdPath = options.extensionIdPath ?? join7(dirname6(tokenPath), "browser-bridge.extension-id");
+  const extensionIdPath = options.extensionIdPath ?? join8(dirname7(tokenPath), "browser-bridge.extension-id");
   const extensionConns = /* @__PURE__ */ new Map();
   let activeProfileId;
   const followers = /* @__PURE__ */ new Set();
@@ -14102,16 +14505,16 @@ async function createRelayServer(options) {
     return match ? match[1] : void 0;
   }
   function readPinnedExtensionId() {
-    if (!existsSync7(extensionIdPath)) return void 0;
+    if (!existsSync9(extensionIdPath)) return void 0;
     const id = readFileSync6(extensionIdPath, "utf8").trim();
     return /^[a-z]{32}$/.test(id) ? id : void 0;
   }
   function pinExtensionId(extensionId) {
-    mkdirSync5(dirname6(extensionIdPath), { recursive: true, mode: 448 });
+    mkdirSync6(dirname7(extensionIdPath), { recursive: true, mode: 448 });
     writeFileSync5(extensionIdPath, `${extensionId}
 `, { encoding: "utf8", mode: 384 });
     try {
-      chmodSync(extensionIdPath, 384);
+      chmodSync2(extensionIdPath, 384);
     } catch {
     }
   }
@@ -14202,7 +14605,7 @@ async function createRelayServer(options) {
       rejectUpgrade(socket, 400, "Missing Sec-WebSocket-Key");
       return;
     }
-    const accept = createHash4("sha1").update(`${wsKey}${WS_MAGIC_GUID}`).digest("base64");
+    const accept = createHash5("sha1").update(`${wsKey}${WS_MAGIC_GUID}`).digest("base64");
     socket.write(
       `HTTP/1.1 101 Switching Protocols\r
 Upgrade: websocket\r
@@ -14314,8 +14717,8 @@ Sec-WebSocket-Accept: ${accept}\r
   });
   const namedPipe = Boolean(socketPath && isWindowsNamedPipePath(socketPath));
   if (socketPath && !namedPipe) {
-    mkdirSync5(dirname6(socketPath), { recursive: true, mode: 448 });
-    if (existsSync7(socketPath)) {
+    mkdirSync6(dirname7(socketPath), { recursive: true, mode: 448 });
+    if (existsSync9(socketPath)) {
       const probe = await probeUnixSocketAlive(socketPath);
       if (probe.status === "alive") {
         const err = new Error(`Browser bridge Unix socket already in use: ${socketPath}`);
@@ -14357,7 +14760,7 @@ Sec-WebSocket-Accept: ${accept}\r
   });
   if (socketPath && !namedPipe) {
     try {
-      chmodSync(socketPath, 384);
+      chmodSync2(socketPath, 384);
     } catch {
     }
   }
@@ -14427,7 +14830,7 @@ function connectUnixWs(socketPath, pathAndQuery, timeoutMs = 5e3) {
   return new Promise((resolveConn, rejectConn) => {
     const sock = netConnect({ path: socketPath });
     const wsKey = randomBytes(16).toString("base64");
-    const expectedAccept = createHash4("sha1").update(`${wsKey}${WS_MAGIC_GUID}`).digest("base64");
+    const expectedAccept = createHash5("sha1").update(`${wsKey}${WS_MAGIC_GUID}`).digest("base64");
     let settled = false;
     let buf = Buffer.alloc(0);
     const timer = setTimeout(() => {
@@ -14482,7 +14885,7 @@ function connectUnixWs(socketPath, pathAndQuery, timeoutMs = 5e3) {
 }
 async function createBrowserBridgeClient(env = process.env, options) {
   const host = DEFAULT_BROWSER_BRIDGE_HOST;
-  const socketPath = options?.socketPath?.trim() ? resolveIpcListenPath(options.socketPath.trim()) : env.KXMD_BROWSER_BRIDGE_SOCKET_PATH?.trim() ? resolveIpcListenPath(env.KXMD_BROWSER_BRIDGE_SOCKET_PATH.trim()) : void 0;
+  const socketPath = options?.socketPath?.trim() ? resolveIpcListenPath(options.socketPath.trim()) : resolveDefaultBrowserBridgeSocketPath(env);
   const port = socketPath ? 0 : resolveBrowserBridgePort(env);
   const token = getOrCreateBrowserBridgeToken(env);
   const extensionDir = resolveBrowserExtensionDir();
@@ -14741,8 +15144,8 @@ async function executeBrowserTool(toolName, args, env = process.env) {
       const buf = Buffer.from(res.data, "base64");
       let savedPath;
       if (typeof args.savePath === "string" && args.savePath.trim()) {
-        savedPath = resolve5(args.savePath.trim());
-        mkdirSync5(dirname6(savedPath), { recursive: true });
+        savedPath = resolve7(args.savePath.trim());
+        mkdirSync6(dirname7(savedPath), { recursive: true });
         writeFileSync5(savedPath, buf);
       }
       return {
@@ -14771,6 +15174,7 @@ var init_browser_bridge = __esm({
   "plugins/kxmd/src/browser-bridge.ts"() {
     "use strict";
     init_config();
+    init_state_paths();
     DEFAULT_BROWSER_BRIDGE_HOST = "127.0.0.1";
     DEFAULT_BROWSER_BRIDGE_PORT = 17339;
     WS_MAGIC_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
@@ -14900,10 +15304,10 @@ var init_browser_bridge = __esm({
 });
 
 // plugins/kxmd/src/commands.ts
-import { createHash as createHash5, randomUUID as randomUUID3, timingSafeEqual as timingSafeEqual2 } from "node:crypto";
-import { chmodSync as chmodSync2, existsSync as existsSync8, mkdirSync as mkdirSync6, readFileSync as readFileSync7, unlinkSync as unlinkSync2, writeFileSync as writeFileSync6 } from "node:fs";
-import { homedir as homedir4 } from "node:os";
-import { dirname as dirname7, join as join8, resolve as resolve6 } from "node:path";
+import { createHash as createHash6, randomUUID as randomUUID3, timingSafeEqual as timingSafeEqual2 } from "node:crypto";
+import { chmodSync as chmodSync3, existsSync as existsSync10, mkdirSync as mkdirSync7, readFileSync as readFileSync7, unlinkSync as unlinkSync2, writeFileSync as writeFileSync6 } from "node:fs";
+import { homedir as homedir3 } from "node:os";
+import { dirname as dirname8, join as join9, resolve as resolve8 } from "node:path";
 function forwardedHops(handling) {
   if (!handling?.length) return void 0;
   return {
@@ -15023,28 +15427,28 @@ function parseSessionToken(token) {
   return void 0;
 }
 function resolveUserConfigDirectory(overrideDir, forWrite = false) {
-  if (overrideDir) return resolve6(overrideDir);
+  if (overrideDir) return resolve8(overrideDir);
   return defaultKxmdUserConfigDir(process.env, { forWrite });
 }
 function sessionTokenPath(userConfigDir) {
-  return join8(resolveUserConfigDirectory(userConfigDir), "session.token");
+  return join9(resolveUserConfigDirectory(userConfigDir), "session.token");
 }
 function persistSessionTokenToDisk(token, options) {
-  const filePath = join8(resolveUserConfigDirectory(options?.userConfigDir, true), "session.token");
-  const dir = dirname7(filePath);
-  mkdirSync6(dir, { recursive: true, mode: 448 });
+  const filePath = join9(resolveUserConfigDirectory(options?.userConfigDir, true), "session.token");
+  const dir = dirname8(filePath);
+  mkdirSync7(dir, { recursive: true, mode: 448 });
   const mode = options?.mode ?? 384;
   writeFileSync6(filePath, `${token.trim()}
 `, { encoding: "utf8", mode });
   try {
-    chmodSync2(filePath, mode);
+    chmodSync3(filePath, mode);
   } catch {
   }
   return filePath;
 }
 function readSessionTokenFromDisk(options) {
   const filePath = sessionTokenPath(options?.userConfigDir);
-  if (!existsSync8(filePath)) return void 0;
+  if (!existsSync10(filePath)) return void 0;
   try {
     const token = readFileSync7(filePath, "utf8").trim();
     if (!token) return void 0;
@@ -15058,13 +15462,13 @@ function readSessionTokenFromDisk(options) {
 function clearSessionTokenFromDisk(options) {
   const candidates = options?.userConfigDir ? [sessionTokenPath(options.userConfigDir)] : (() => {
     const explicit = process.env.KXMD_USER_CONFIG_DIR?.trim();
-    if (explicit) return [join8(resolve6(explicit), "session.token")];
-    const xdg = process.env.XDG_CONFIG_HOME?.trim() ? resolve6(process.env.XDG_CONFIG_HOME.trim()) : join8(homedir4(), ".config");
-    return [join8(xdg, "kxmd", "session.token")];
+    if (explicit) return [join9(resolve8(explicit), "session.token")];
+    const xdg = process.env.XDG_CONFIG_HOME?.trim() ? resolve8(process.env.XDG_CONFIG_HOME.trim()) : join9(homedir3(), ".config");
+    return [join9(xdg, "kxmd", "session.token")];
   })();
   let removed = false;
   for (const filePath of candidates) {
-    if (!existsSync8(filePath)) continue;
+    if (!existsSync10(filePath)) continue;
     try {
       unlinkSync2(filePath);
       removed = true;
@@ -15169,7 +15573,7 @@ function enforceToolPolicy(commandName, env = process.env, options) {
     return { allowed: true };
   }
   const tokenFile = sessionTokenPath(env.KXMD_USER_CONFIG_DIR);
-  if (existsSync8(tokenFile)) {
+  if (existsSync10(tokenFile)) {
     let tokenRaw;
     try {
       tokenRaw = readFileSync7(tokenFile, "utf8").trim();
@@ -23637,7 +24041,7 @@ var init_restricted_yaml = __esm({
 });
 
 // plugins/kxmd/src/policy-draft.mjs
-import { createHash as createHash6 } from "node:crypto";
+import { createHash as createHash7 } from "node:crypto";
 function compareCodeUnits2(left, right) {
   return left < right ? -1 : left > right ? 1 : 0;
 }
@@ -23668,7 +24072,7 @@ function cloneJson(value) {
 }
 function sha256Bytes(input) {
   const bytes = typeof input === "string" ? Buffer.from(input, "utf8") : Buffer.from(input);
-  return createHash6("sha256").update(bytes).digest("hex");
+  return createHash7("sha256").update(bytes).digest("hex");
 }
 function canonicalVendor(value, aliases) {
   if (typeof value !== "string") return "";
@@ -24238,8 +24642,8 @@ var init_policy_draft = __esm({
 });
 
 // plugins/kxmd/src/workforce-names.mjs
-import { existsSync as existsSync9, readdirSync, readFileSync as readFileSync8 } from "node:fs";
-import { join as join9 } from "node:path";
+import { existsSync as existsSync11, readdirSync as readdirSync2, readFileSync as readFileSync8 } from "node:fs";
+import { join as join10 } from "node:path";
 function noteDeprecatedId(kind, from, to) {
   const key = `${kind}\0${from}\0${to}`;
   if (warned.has(key)) return;
@@ -24290,15 +24694,15 @@ function lookupById(records, requested, kind) {
 }
 function findYamlBasename(directory, requested, kind) {
   if (typeof requested !== "string" || !requested) return void 0;
-  if (existsSync9(join9(directory, `${requested}.yaml`))) return requested;
-  if (!existsSync9(directory)) return void 0;
+  if (existsSync11(join10(directory, `${requested}.yaml`))) return requested;
+  if (!existsSync11(directory)) return void 0;
   const found = [];
-  for (const name of readdirSync(directory)) {
+  for (const name of readdirSync2(directory)) {
     if (!name.endsWith(".yaml") || name === "inventory.yaml") continue;
     const id = name.slice(0, -5);
     let doc;
     try {
-      doc = import_yaml4.default.parse(readFileSync8(join9(directory, name), "utf8"));
+      doc = import_yaml4.default.parse(readFileSync8(join10(directory, name), "utf8"));
     } catch {
       continue;
     }
@@ -24309,15 +24713,15 @@ function findYamlBasename(directory, requested, kind) {
   return hit?.record.id;
 }
 function readYamlDir(directory, skipInventory) {
-  if (!existsSync9(directory)) return [];
+  if (!existsSync11(directory)) return [];
   const docs = [];
-  for (const name of readdirSync(directory)) {
+  for (const name of readdirSync2(directory)) {
     if (!name.endsWith(".yaml")) continue;
     const id = name.slice(0, -5);
     if (skipInventory && id === "inventory") continue;
     let doc;
     try {
-      doc = import_yaml4.default.parse(readFileSync8(join9(directory, name), "utf8"));
+      doc = import_yaml4.default.parse(readFileSync8(join10(directory, name), "utf8"));
     } catch (error) {
       docs.push({ id, file: `${directory}/${name}`, error: error instanceof Error ? error.message : "invalid YAML" });
       continue;
@@ -24342,16 +24746,16 @@ function selectorsFor(doc) {
 function lintWorkforce(root) {
   const errors = [];
   const warnings = [];
-  const models = readYamlDir(join9(root, ".kxmd", "models"), true).filter((entry) => !entry.error);
-  for (const entry of readYamlDir(join9(root, ".kxmd", "models"), true)) {
+  const models = readYamlDir(join10(root, ".kxmd", "models"), true).filter((entry) => !entry.error);
+  for (const entry of readYamlDir(join10(root, ".kxmd", "models"), true)) {
     if (entry.error) push(errors, "error", "invalid_yaml", `.kxmd/models/${entry.id}.yaml`, entry.error);
   }
-  const roles = readYamlDir(join9(root, ".kxmd", "roles"), false).filter((entry) => !entry.error);
-  const agents = readYamlDir(join9(root, ".kxmd", "agents"), false).filter((entry) => !entry.error);
-  const workflows = readYamlDir(join9(root, ".kxmd", "workflows"), false).filter((entry) => !entry.error);
+  const roles = readYamlDir(join10(root, ".kxmd", "roles"), false).filter((entry) => !entry.error);
+  const agents = readYamlDir(join10(root, ".kxmd", "agents"), false).filter((entry) => !entry.error);
+  const workflows = readYamlDir(join10(root, ".kxmd", "workflows"), false).filter((entry) => !entry.error);
   let admitted = [];
-  const routesFile = join9(root, ".kxmd", "routes.yaml");
-  if (existsSync9(routesFile)) {
+  const routesFile = join10(root, ".kxmd", "routes.yaml");
+  if (existsSync11(routesFile)) {
     try {
       const policy = import_yaml4.default.parse(readFileSync8(routesFile, "utf8"));
       admitted = Array.isArray(policy?.admitted) ? policy.admitted.filter((item) => typeof item === "string") : [];
@@ -24517,7 +24921,7 @@ var init_workforce_names = __esm({
 });
 
 // plugins/kxmd/src/template.ts
-import { createHash as createHash7 } from "node:crypto";
+import { createHash as createHash8 } from "node:crypto";
 function compareCodeUnits3(left, right) {
   return left < right ? -1 : left > right ? 1 : 0;
 }
@@ -24529,7 +24933,7 @@ function canonicalJson(value) {
   return `{${Object.keys(value).sort(compareCodeUnits3).map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
 }
 function kxmdContentSha256(input) {
-  return `sha256:${createHash7("sha256").update(input).digest("hex")}`;
+  return `sha256:${createHash8("sha256").update(input).digest("hex")}`;
 }
 function authorityProjection(value) {
   const projected = structuredClone(value);
@@ -24959,7 +25363,7 @@ var init_oneshot_process = __esm({
 
 // plugins/kxmd/src/harness.ts
 import { spawnSync as spawnSync4 } from "node:child_process";
-import { existsSync as existsSync10 } from "node:fs";
+import { existsSync as existsSync12 } from "node:fs";
 import { win32 as win32Path } from "node:path";
 function reportedModelId(value) {
   return typeof value === "string" && /^[a-z0-9][a-z0-9._:/-]{0,199}$/i.test(value) ? value : void 0;
@@ -25279,7 +25683,7 @@ function findWinNpmInnerExe(cliId, options = {}) {
   if ((options.platform ?? process.platform) !== "win32") return void 0;
   const segments = WIN_NPM_INNER_EXE[cliId];
   if (!segments) return void 0;
-  const exists = options.existsSync ?? existsSync10;
+  const exists = options.existsSync ?? existsSync12;
   const pathEnv = options.pathEnv ?? process.env.PATH ?? "";
   for (const dir of pathEnv.split(";").filter(Boolean)) {
     if (!exists(win32Path.join(dir, `${cliId}.cmd`))) continue;
@@ -26071,12 +26475,12 @@ var init_harness = __esm({
 
 // plugins/kxmd/src/project-config.ts
 import { spawnSync as spawnSync5 } from "node:child_process";
-import { createHash as createHash8 } from "node:crypto";
-import { existsSync as existsSync11, lstatSync, readFileSync as readFileSync9, readdirSync as readdirSync2, realpathSync } from "node:fs";
-import { basename as basename2, dirname as dirname8, extname, isAbsolute as isAbsolute3, join as join10, relative, resolve as resolve7, sep } from "node:path";
-import { pathToFileURL } from "node:url";
+import { createHash as createHash9 } from "node:crypto";
+import { existsSync as existsSync13, lstatSync as lstatSync2, readFileSync as readFileSync9, readdirSync as readdirSync3, realpathSync } from "node:fs";
+import { basename as basename2, dirname as dirname9, extname, isAbsolute as isAbsolute4, join as join11, relative as relative2, resolve as resolve9, sep } from "node:path";
+import { pathToFileURL as pathToFileURL2 } from "node:url";
 function defaultKxmdSchemaDir() {
-  return join10(findKxmdRepoRoot(import.meta.url), "schemas");
+  return join11(findKxmdRepoRoot(import.meta.url), "schemas");
 }
 function toolPresetProfile(preset) {
   if (!Object.hasOwn(TOOL_PRESET_PROFILES, preset)) return void 0;
@@ -26190,7 +26594,7 @@ function schemaIssue(file, error) {
   return issue3("schema", `schema_${error.keyword}`, file, `${location} ${error.message ?? "is invalid"}${suffix}`);
 }
 function canonicalHostPath(path4) {
-  const resolved = resolve7(path4);
+  const resolved = resolve9(path4);
   try {
     return realpathSync.native(resolved);
   } catch {
@@ -26203,21 +26607,21 @@ function sameHostPath(left, right) {
   return process.platform === "win32" ? resolvedLeft.toLocaleLowerCase("en-US") === resolvedRight.toLocaleLowerCase("en-US") : resolvedLeft === resolvedRight;
 }
 function containedHostPath(root, candidate) {
-  const path4 = relative(root, candidate);
-  return path4 === "" || !isAbsolute3(path4) && path4 !== ".." && !path4.startsWith(`..${sep}`);
+  const path4 = relative2(root, candidate);
+  return path4 === "" || !isAbsolute4(path4) && path4 !== ".." && !path4.startsWith(`..${sep}`);
 }
 function portableBindingIssue(root, pathHint, repositoryId) {
   let current = root;
   for (const segment of pathHint === "." ? [] : pathHint.split("/")) {
-    current = join10(current, segment);
-    if (!existsSync11(current)) break;
-    const stat = lstatSync(current);
+    current = join11(current, segment);
+    if (!existsSync13(current)) break;
+    const stat = lstatSync2(current);
     if (stat.isSymbolicLink()) {
       return issue3("path", "repository_binding_path_link", ".kxmd/project.yaml", `portable pathHint for ${repositoryId} traverses a symbolic link or junction`);
     }
   }
-  const binding = resolve7(root, ...pathHint.split("/"));
-  if (existsSync11(binding)) {
+  const binding = resolve9(root, ...pathHint.split("/"));
+  if (existsSync13(binding)) {
     const realRoot = canonicalHostPath(root);
     const realBinding = canonicalHostPath(binding);
     if (!containedHostPath(realRoot, realBinding)) {
@@ -26242,30 +26646,30 @@ function resourceIdentifier(id) {
   return kxmdResourceIdentifier(id);
 }
 function displayPath(root, file) {
-  const candidate = relative(root, file).replaceAll("\\", "/");
+  const candidate = relative2(root, file).replaceAll("\\", "/");
   return candidate && !candidate.startsWith("../") ? candidate : file.replaceAll("\\", "/");
 }
 function readResource(registry, root, file, logicalPath, kind, id, containmentRoot = root) {
   const label = displayPath(root, file);
   let stat;
   try {
-    stat = lstatSync(file);
+    stat = lstatSync2(file);
   } catch {
     fail2("discovery", "resource_missing", label, "resource does not exist");
   }
   if (stat.isSymbolicLink()) fail2("path", "resource_symlink", label, "configuration resources must not be symbolic links");
-  const boundary = resolve7(containmentRoot);
-  let parent = dirname8(file);
+  const boundary = resolve9(containmentRoot);
+  let parent = dirname9(file);
   while (parent !== boundary) {
-    if (parent === dirname8(parent)) fail2("path", "resource_outside_project", label, "resource escapes the project root");
+    if (parent === dirname9(parent)) fail2("path", "resource_outside_project", label, "resource escapes the project root");
     let parentStat;
     try {
-      parentStat = lstatSync(parent);
+      parentStat = lstatSync2(parent);
     } catch {
       fail2("discovery", "resource_parent_missing", label, "resource parent does not exist");
     }
     if (parentStat.isSymbolicLink()) fail2("path", "resource_parent_symlink", label, "configuration resource parents must not be symbolic links");
-    parent = dirname8(parent);
+    parent = dirname9(parent);
   }
   if (!stat.isFile()) fail2("path", "resource_not_file", label, "configuration resource must be a regular file");
   return { kind, ...id === void 0 ? {} : { id }, file, logicalPath, value: resourceValue(registry, readFileSync9(file), label, kind) };
@@ -26277,22 +26681,22 @@ function resourceValue(registry, input, label, kind) {
   return value;
 }
 function readTemplateProvenance(registry, root) {
-  const file = join10(root, ".kxmd", "template-provenance.yaml");
-  if (!existsSync11(file)) return void 0;
+  const file = join11(root, ".kxmd", "template-provenance.yaml");
+  if (!existsSync13(file)) return void 0;
   const label = ".kxmd/template-provenance.yaml";
-  const stat = lstatSync(file);
+  const stat = lstatSync2(file);
   if (stat.isSymbolicLink() || !stat.isFile()) {
     fail2("path", "resource_not_file", label, "template provenance must be a regular file, not a link or directory");
   }
-  const configRoot = join10(root, ".kxmd");
-  let parent = dirname8(file);
+  const configRoot = join11(root, ".kxmd");
+  let parent = dirname9(file);
   while (parent !== root) {
-    const parentStat = lstatSync(parent);
+    const parentStat = lstatSync2(parent);
     if (parentStat.isSymbolicLink() || !parentStat.isDirectory()) {
       fail2("path", "resource_parent_symlink", label, "template provenance parents must be regular directories");
     }
     if (parent === configRoot) break;
-    parent = dirname8(parent);
+    parent = dirname9(parent);
   }
   const value = parseRestrictedYaml2(readFileSync9(file), label);
   const issues = registry.validateTemplateProvenance(value, label);
@@ -26325,37 +26729,37 @@ function readTemplateProvenance(registry, root) {
 }
 function listNamedResources(registry, root, directory, logicalDirectory, kind, replacedId, collected) {
   const resources = /* @__PURE__ */ new Map();
-  if (!existsSync11(directory)) return resources;
-  const stat = lstatSync(directory);
+  if (!existsSync13(directory)) return resources;
+  const stat = lstatSync2(directory);
   if (stat.isSymbolicLink() || !stat.isDirectory()) {
     fail2("path", "resource_directory_invalid", displayPath(root, directory), "resource directory must be a regular directory");
   }
   const issues = [];
-  const entries = readdirSync2(directory, { withFileTypes: true }).sort((left, right) => compareCodeUnits4(left.name, right.name));
+  const entries = readdirSync3(directory, { withFileTypes: true }).sort((left, right) => compareCodeUnits4(left.name, right.name));
   for (const entry of entries) {
     if (entry.isDirectory()) {
-      issues.push(issue3("path", "nested_resource_directory", displayPath(root, join10(directory, entry.name)), "nested resource directories are not allowed"));
+      issues.push(issue3("path", "nested_resource_directory", displayPath(root, join11(directory, entry.name)), "nested resource directories are not allowed"));
       continue;
     }
     if (!entry.name.toLowerCase().endsWith(".yaml") && !entry.name.toLowerCase().endsWith(".yml")) continue;
     if (!entry.isFile() || extname(entry.name) !== ".yaml") {
-      issues.push(issue3("path", "resource_filename_invalid", displayPath(root, join10(directory, entry.name)), "resource must be a regular file with the exact .yaml extension"));
+      issues.push(issue3("path", "resource_filename_invalid", displayPath(root, join11(directory, entry.name)), "resource must be a regular file with the exact .yaml extension"));
       continue;
     }
     const id = basename2(entry.name, ".yaml");
     if (kind === "model" && id === "inventory") continue;
     if (id === replacedId) continue;
     if (!resourceIdentifier(id)) {
-      issues.push(issue3("path", "resource_id_invalid", displayPath(root, join10(directory, entry.name)), `filename-derived identity ${id} is invalid or platform-reserved`));
+      issues.push(issue3("path", "resource_id_invalid", displayPath(root, join11(directory, entry.name)), `filename-derived identity ${id} is invalid or platform-reserved`));
       continue;
     }
     const collision = [...resources.keys()].find((candidate) => candidate.toLocaleLowerCase("en-US") === id.toLocaleLowerCase("en-US"));
     if (collision) {
-      issues.push(issue3("path", "resource_id_collision", displayPath(root, join10(directory, entry.name)), `${id} case-folds to existing ${collision}`));
+      issues.push(issue3("path", "resource_id_collision", displayPath(root, join11(directory, entry.name)), `${id} case-folds to existing ${collision}`));
       continue;
     }
     try {
-      const resource = readResource(registry, root, join10(directory, entry.name), `${logicalDirectory}/${id}.yaml`, kind, id);
+      const resource = readResource(registry, root, join11(directory, entry.name), `${logicalDirectory}/${id}.yaml`, kind, id);
       resources.set(id, resource);
     } catch (error) {
       if (error instanceof KxmdConfigError) issues.push(...error.issues);
@@ -26925,10 +27329,10 @@ function validateBundle(project, repositories, agents, models, workflows, enviro
   const defaultWorkflow = stringValue(project.value.defaultWorkflow) ?? "default";
   if (!lookupKxmdResource(workflows.values(), defaultWorkflow, "workflow")) issues.push(issue3("reference", "default_workflow_unknown", project.logicalPath, `default workflow ${defaultWorkflow} does not exist`));
   for (const workflow of workflows.values()) validateWorkflow(workflow, agents, models, repositoryIds, gates, issues);
-  if (projectRoot && existsSync11(join10(projectRoot, ".kxmd", "roster.yaml"))) {
+  if (projectRoot && existsSync13(join11(projectRoot, ".kxmd", "roster.yaml"))) {
     issues.push(issue3("semantic", "retired_roster_file", ".kxmd/roster.yaml", "create the role and model files and delete roster.yaml"));
   }
-  if (projectRoot && existsSync11(join10(projectRoot, ".kxmd", "roles"))) {
+  if (projectRoot && existsSync13(join11(projectRoot, ".kxmd", "roles"))) {
     issues.push(...developerRolePolicyIssues(projectRoot));
   }
   if (projectRoot) {
@@ -26943,12 +27347,12 @@ function rosterModelIssues(projectRoot, roles) {
     for (const entry of valuesOf(role.value, "roster")) {
       const route = stringValue(objectValue(entry)?.route);
       if (!route) continue;
-      const resolved = findYamlBasename(join10(projectRoot, ".kxmd", "models"), route, "route") ?? route;
+      const resolved = findYamlBasename(join11(projectRoot, ".kxmd", "models"), route, "route") ?? route;
       const logical = `.kxmd/models/${resolved}.yaml`;
-      const file = join10(projectRoot, ".kxmd", "models", `${resolved}.yaml`);
+      const file = join11(projectRoot, ".kxmd", "models", `${resolved}.yaml`);
       let harness;
       try {
-        if (existsSync11(file)) harness = stringValue(parseRestrictedYaml2(readFileSync9(file, "utf8"), logical).harness);
+        if (existsSync13(file)) harness = stringValue(parseRestrictedYaml2(readFileSync9(file, "utf8"), logical).harness);
       } catch {
         harness = void 0;
       }
@@ -26966,15 +27370,15 @@ function originHashIssues(projectRoot, models) {
     const source = origin ? stringValue(origin.source) : void 0;
     const digest2 = origin ? stringValue(origin.sha256) : void 0;
     if (!source || !digest2) continue;
-    const file = resolve7(projectRoot, source);
-    const escaped = relative(projectRoot, file);
-    if (isAbsolute3(source) || escaped.startsWith("..") || isAbsolute3(escaped)) {
+    const file = resolve9(projectRoot, source);
+    const escaped = relative2(projectRoot, file);
+    if (isAbsolute4(source) || escaped.startsWith("..") || isAbsolute4(escaped)) {
       issues.push(issue3("semantic", "origin_evidence_missing", model.logicalPath, `missing evidence bytes for ${source}`));
       continue;
     }
     let actual;
     try {
-      actual = createHash8("sha256").update(readFileSync9(file, "utf8"), "utf8").digest("hex");
+      actual = createHash9("sha256").update(readFileSync9(file, "utf8"), "utf8").digest("hex");
     } catch (error) {
       const code = error.code;
       if (code === "ENOENT" || code === "EACCES" || code === "EPERM" || code === "EISDIR") {
@@ -26990,10 +27394,10 @@ function originHashIssues(projectRoot, models) {
   return issues;
 }
 function developerCeilings() {
-  const script = join10(findKxmdRepoRoot(import.meta.url), "scripts", "harness-run.mjs");
+  const script = join11(findKxmdRepoRoot(import.meta.url), "scripts", "harness-run.mjs");
   let loaded2;
   try {
-    loaded2 = spawnSync5(process.execPath, ["--input-type=module", "-e", `const m = await import(${JSON.stringify(pathToFileURL(script).href)}); process.stdout.write(JSON.stringify({ROUTES:m.ROUTES,NATIVE_PI_BRAKE_PROVIDERS:m.NATIVE_PI_BRAKE_PROVIDERS,PI_ALLOWED_PROVIDERS:m.PI_ALLOWED_PROVIDERS,PI_NATIVE_VENDOR_PROVIDERS:m.PI_NATIVE_VENDOR_PROVIDERS}))`], {
+    loaded2 = spawnSync5(process.execPath, ["--input-type=module", "-e", `const m = await import(${JSON.stringify(pathToFileURL2(script).href)}); process.stdout.write(JSON.stringify({ROUTES:m.ROUTES,NATIVE_PI_BRAKE_PROVIDERS:m.NATIVE_PI_BRAKE_PROVIDERS,PI_ALLOWED_PROVIDERS:m.PI_ALLOWED_PROVIDERS,PI_NATIVE_VENDOR_PROVIDERS:m.PI_NATIVE_VENDOR_PROVIDERS}))`], {
       encoding: "utf8",
       timeout: 15e3
     });
@@ -27016,22 +27420,22 @@ function developerCeilings() {
   }
 }
 function developerRolePolicyIssues(projectRoot) {
-  if (resolve7(projectRoot) !== findKxmdRepoRoot(import.meta.url)) return [];
+  if (resolve9(projectRoot) !== findKxmdRepoRoot(import.meta.url)) return [];
   const lintIssues = lintWorkforce(projectRoot).errors.map((entry) => issue3("semantic", entry.code, entry.file, entry.message));
-  const rolesDir = join10(projectRoot, ".kxmd", "roles");
-  const modelsDir = join10(projectRoot, ".kxmd", "models");
+  const rolesDir = join11(projectRoot, ".kxmd", "roles");
+  const modelsDir = join11(projectRoot, ".kxmd", "models");
   const roles = {};
   const models = {};
   const evidence = {};
   const parseIssues = [];
   const readMap = (dir, into, skipInventory) => {
-    if (!existsSync11(dir)) return;
-    for (const name of readdirSync2(dir)) {
+    if (!existsSync13(dir)) return;
+    for (const name of readdirSync3(dir)) {
       if (!name.endsWith(".yaml")) continue;
       const id = basename2(name, ".yaml");
       if (skipInventory && id === "inventory") continue;
       try {
-        const value = parseRestrictedYaml2(readFileSync9(join10(dir, name), "utf8"), `${dir}/${name}`);
+        const value = parseRestrictedYaml2(readFileSync9(join11(dir, name), "utf8"), `${dir}/${name}`);
         into[id] = value;
       } catch (error) {
         if (error instanceof KxmdConfigError) {
@@ -27048,8 +27452,8 @@ function developerRolePolicyIssues(projectRoot) {
     const origin = objectValue(model.origin);
     const source = origin ? stringValue(origin.source) : void 0;
     if (!source || evidence[source] !== void 0) continue;
-    const evidenceFile = isAbsolute3(source) ? source : join10(projectRoot, source);
-    if (existsSync11(evidenceFile)) evidence[source] = readFileSync9(evidenceFile, "utf8");
+    const evidenceFile = isAbsolute4(source) ? source : join11(projectRoot, source);
+    if (existsSync13(evidenceFile)) evidence[source] = readFileSync9(evidenceFile, "utf8");
   }
   const ceilings = developerCeilings();
   if (!ceilings.ok) {
@@ -27075,7 +27479,7 @@ function canonicalize(value) {
   return kxmdCanonicalJson(value);
 }
 function bundleRevision(resources) {
-  const hash = createHash8("sha256");
+  const hash = createHash9("sha256");
   for (const resource of [...resources].sort((left, right) => compareCodeUnits4(left.logicalPath, right.logicalPath))) {
     hash.update(resource.logicalPath, "utf8");
     hash.update("\0", "utf8");
@@ -27088,8 +27492,8 @@ function gitEnvironment() {
   return Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.toUpperCase().startsWith("GIT_")));
 }
 function discoverGitRoot(start = process.cwd()) {
-  let current = resolve7(start);
-  if (existsSync11(current) && !lstatSync(current).isDirectory()) current = dirname8(current);
+  let current = resolve9(start);
+  if (existsSync13(current) && !lstatSync2(current).isDirectory()) current = dirname9(current);
   const result = spawnSync5("git", ["-C", current, "rev-parse", "--show-toplevel"], {
     encoding: "utf8",
     env: gitEnvironment(),
@@ -27097,12 +27501,12 @@ function discoverGitRoot(start = process.cwd()) {
     windowsHide: true
   });
   if (result.status !== 0 || result.error || !result.stdout.trim()) return void 0;
-  const root = resolve7(result.stdout.trim());
-  return existsSync11(root) && lstatSync(root).isDirectory() ? root : void 0;
+  const root = resolve9(result.stdout.trim());
+  return existsSync13(root) && lstatSync2(root).isDirectory() ? root : void 0;
 }
 function discoverKxmdProjectRoot(start = process.cwd()) {
   const gitRoot = discoverGitRoot(start);
-  return gitRoot && existsSync11(join10(gitRoot, ".kxmd", "project.yaml")) ? gitRoot : void 0;
+  return gitRoot && existsSync13(join11(gitRoot, ".kxmd", "project.yaml")) ? gitRoot : void 0;
 }
 function assertNoRegisteredGates(options) {
   if ("registeredGates" in options) {
@@ -27116,8 +27520,8 @@ function kxmdWorkflowWriteIssues(projectRoot, workflowId, document, options = {}
   return candidateIssues(projectRoot, options, { kind: "workflow", id: workflowId, document });
 }
 function loadInventoryModelEfforts(projectRoot) {
-  const inventoryPath = join10(projectRoot, ".kxmd", "models", "inventory.yaml");
-  if (!existsSync11(inventoryPath)) return {};
+  const inventoryPath = join11(projectRoot, ".kxmd", "models", "inventory.yaml");
+  if (!existsSync13(inventoryPath)) return {};
   try {
     const parsed = parseRestrictedYaml2(readFileSync9(inventoryPath), ".kxmd/models/inventory.yaml");
     const models = Array.isArray(parsed.models) ? parsed.models : [];
@@ -27153,7 +27557,7 @@ function loadProjectBundle(projectRoot, options, candidate) {
   const workflowCandidate = candidate?.kind === "workflow" ? candidate : void 0;
   const writerRole = candidate?.kind === "role" && candidate.id.toLocaleLowerCase("en-US") === "writer" ? candidate.document : void 0;
   assertNoRegisteredGates(options);
-  const root = resolve7(projectRoot);
+  const root = resolve9(projectRoot);
   const legacyPresent = legacyConfigFilesAt(root);
   if (legacyPresent.length > 0) {
     throw new KxmdConfigError(legacyPresent.map((file) => issue3(
@@ -27164,7 +27568,7 @@ function loadProjectBundle(projectRoot, options, candidate) {
     )));
   }
   const registry = new KxmdSchemaRegistry(options.schemasDir);
-  const project = readResource(registry, root, join10(root, ".kxmd", "project.yaml"), ".kxmd/project.yaml", "project");
+  const project = readResource(registry, root, join11(root, ".kxmd", "project.yaml"), ".kxmd/project.yaml", "project");
   const earlyIssues = [];
   validatePortablePaths(project, earlyIssues);
   const templateProvenance = readTemplateProvenance(registry, root);
@@ -27183,30 +27587,30 @@ function loadProjectBundle(projectRoot, options, candidate) {
     }
   }
   if (earlyIssues.length > 0) throw new KxmdConfigError(earlyIssues);
-  const agents = listNamedResources(registry, root, join10(root, ".kxmd", "agents"), ".kxmd/agents", "agent");
+  const agents = listNamedResources(registry, root, join11(root, ".kxmd", "agents"), ".kxmd/agents", "agent");
   const modelIssues = [];
-  const models = listNamedResources(registry, root, join10(root, ".kxmd", "models"), ".kxmd/models", "model", void 0, modelIssues);
-  const roles = listNamedResources(registry, root, join10(root, ".kxmd", "roles"), ".kxmd/roles", "role", writerRole === void 0 ? void 0 : "writer");
+  const models = listNamedResources(registry, root, join11(root, ".kxmd", "models"), ".kxmd/models", "model", void 0, modelIssues);
+  const roles = listNamedResources(registry, root, join11(root, ".kxmd", "roles"), ".kxmd/roles", "role", writerRole === void 0 ? void 0 : "writer");
   if (writerRole !== void 0) {
     const logicalPath = ".kxmd/roles/writer.yaml";
-    roles.set("writer", { kind: "role", id: "writer", file: join10(root, logicalPath), logicalPath, value: resourceValue(registry, writerRole, logicalPath, "role") });
+    roles.set("writer", { kind: "role", id: "writer", file: join11(root, logicalPath), logicalPath, value: resourceValue(registry, writerRole, logicalPath, "role") });
   }
-  const workflows = listNamedResources(registry, root, join10(root, ".kxmd", "workflows"), ".kxmd/workflows", "workflow", workflowCandidate?.id);
+  const workflows = listNamedResources(registry, root, join11(root, ".kxmd", "workflows"), ".kxmd/workflows", "workflow", workflowCandidate?.id);
   if (workflowCandidate) {
     const { id, document } = workflowCandidate;
     const logicalPath = `.kxmd/workflows/${id}.yaml`;
     if (!resourceIdentifier(id)) fail2("path", "resource_id_invalid", logicalPath, `filename-derived identity ${id} is invalid or platform-reserved`);
     const collision = [...workflows.keys()].find((candidate2) => candidate2.toLocaleLowerCase("en-US") === id.toLocaleLowerCase("en-US"));
     if (collision) fail2("path", "resource_id_collision", logicalPath, `${id} case-folds to existing ${collision}`);
-    workflows.set(id, { kind: "workflow", id, file: join10(root, logicalPath), logicalPath, value: resourceValue(registry, document, logicalPath, "workflow") });
+    workflows.set(id, { kind: "workflow", id, file: join11(root, logicalPath), logicalPath, value: resourceValue(registry, document, logicalPath, "workflow") });
   }
-  const gatePath = join10(root, ".kxmd", "gates.yaml");
-  const gateRegistry = existsSync11(gatePath) ? readResource(registry, root, gatePath, ".kxmd/gates.yaml", "gate-registry") : void 0;
+  const gatePath = join11(root, ".kxmd", "gates.yaml");
+  const gateRegistry = existsSync13(gatePath) ? readResource(registry, root, gatePath, ".kxmd/gates.yaml", "gate-registry") : void 0;
   const environments = [];
   const repositories = /* @__PURE__ */ new Map();
   const loadIssues = [];
-  const projectEnvironment = join10(root, ".kxmd", "project", "env.yaml");
-  if (existsSync11(projectEnvironment)) {
+  const projectEnvironment = join11(root, ".kxmd", "project", "env.yaml");
+  if (existsSync13(projectEnvironment)) {
     try {
       environments.push(readResource(registry, root, projectEnvironment, ".kxmd/project/env.yaml", "environment"));
     } catch (error) {
@@ -27224,7 +27628,7 @@ function loadProjectBundle(projectRoot, options, candidate) {
     if (!repositoryId) continue;
     const hasLocalBinding = Object.hasOwn(options.repositoryBindings ?? {}, repositoryId);
     const localBinding = options.repositoryBindings?.[repositoryId];
-    if (hasLocalBinding && (!localBinding || !isAbsolute3(localBinding))) {
+    if (hasLocalBinding && (!localBinding || !isAbsolute4(localBinding))) {
       loadIssues.push(issue3("path", "repository_binding_not_absolute", ".kxmd/project.yaml", `host-local binding for ${repositoryId} must be absolute`));
       continue;
     }
@@ -27243,16 +27647,16 @@ function loadProjectBundle(projectRoot, options, candidate) {
         continue;
       }
     }
-    const binding = hasLocalBinding && localBinding ? resolve7(localBinding) : role === "control" ? root : pathHint && portablePath(pathHint) ? resolve7(root, ...pathHint.split("/")) : void 0;
+    const binding = hasLocalBinding && localBinding ? resolve9(localBinding) : role === "control" ? root : pathHint && portablePath(pathHint) ? resolve9(root, ...pathHint.split("/")) : void 0;
     if (!binding) {
       if (required2) loadIssues.push(issue3("discovery", "repository_binding_missing", ".kxmd/project.yaml", `required repository ${repositoryId} has no portable pathHint or host-local binding`));
       continue;
     }
-    if (!existsSync11(binding)) {
+    if (!existsSync13(binding)) {
       if (required2 || hasLocalBinding) loadIssues.push(issue3("discovery", "repository_binding_unavailable", ".kxmd/project.yaml", `${hasLocalBinding ? "explicit" : "required"} repository binding ${repositoryId} is unavailable`));
       continue;
     }
-    const bindingStat = lstatSync(binding);
+    const bindingStat = lstatSync2(binding);
     if (bindingStat.isSymbolicLink() || !bindingStat.isDirectory()) {
       loadIssues.push(issue3("path", "repository_binding_invalid", ".kxmd/project.yaml", `repository binding ${repositoryId} must be a regular directory`));
       continue;
@@ -27280,9 +27684,9 @@ function loadProjectBundle(projectRoot, options, candidate) {
       continue;
     }
     seenBindings.set(foldedBinding, repositoryId);
-    const repositoryFile = join10(binding, ".kxmd", "repo", "repo.yaml");
+    const repositoryFile = join11(binding, ".kxmd", "repo", "repo.yaml");
     let definitionValidated = false;
-    if (existsSync11(repositoryFile)) {
+    if (existsSync13(repositoryFile)) {
       try {
         const resource = readResource(registry, root, repositoryFile, `.kxmd/repositories/${repositoryId}/repo.yaml`, "repository", repositoryId, binding);
         if (resource.value.repositoryId !== repositoryId) {
@@ -27298,8 +27702,8 @@ function loadProjectBundle(projectRoot, options, candidate) {
     } else if (required2 || hasLocalBinding) {
       loadIssues.push(issue3("discovery", "repository_definition_missing", `.kxmd/repositories/${repositoryId}/repo.yaml`, `${hasLocalBinding ? "explicit" : "required"} repository ${repositoryId} has no repo.yaml`));
     }
-    const environmentFile = join10(binding, ".kxmd", "repo", "env.yaml");
-    if (existsSync11(environmentFile)) {
+    const environmentFile = join11(binding, ".kxmd", "repo", "env.yaml");
+    if (existsSync13(environmentFile)) {
       if (!definitionValidated) {
         loadIssues.push(issue3("reference", "repository_environment_without_definition", `.kxmd/repositories/${repositoryId}/env.yaml`, `repository ${repositoryId} environment requires a validated matching repo.yaml`));
       } else {
@@ -27338,26 +27742,26 @@ function legacyInputsAt(root) {
     ".kxmd/config/workflows",
     ".kxmd/state/kxmd.db"
   ];
-  return candidates.filter((candidate) => existsSync11(join10(root, ...candidate.split("/"))));
+  return candidates.filter((candidate) => existsSync13(join11(root, ...candidate.split("/"))));
 }
 function legacyConfigFilesAt(root) {
   const files = [];
   for (const component of [".kxmd", ".kxmd/config"]) {
-    const absolute = join10(root, ...component.split("/"));
-    if (existsSync11(absolute) && lstatSync(absolute).isSymbolicLink()) return [component];
+    const absolute = join11(root, ...component.split("/"));
+    if (existsSync13(absolute) && lstatSync2(absolute).isSymbolicLink()) return [component];
   }
   for (const candidate of LEGACY_CONFIG_FILES) {
-    if (existsSync11(join10(root, ...candidate.split("/")))) files.push(candidate);
+    if (existsSync13(join11(root, ...candidate.split("/")))) files.push(candidate);
   }
-  const workflowsDir = join10(root, ".kxmd", "config", "workflows");
-  if (existsSync11(workflowsDir)) {
-    const stat = lstatSync(workflowsDir);
+  const workflowsDir = join11(root, ".kxmd", "config", "workflows");
+  if (existsSync13(workflowsDir)) {
+    const stat = lstatSync2(workflowsDir);
     if (stat.isSymbolicLink()) {
       files.push(".kxmd/config/workflows");
       return files;
     }
     if (stat.isDirectory()) {
-      for (const entry of readdirSync2(workflowsDir, { withFileTypes: true }).filter((candidate) => (candidate.isFile() || candidate.isSymbolicLink()) && candidate.name.endsWith(".json")).sort((left, right) => compareCodeUnits4(left.name, right.name))) {
+      for (const entry of readdirSync3(workflowsDir, { withFileTypes: true }).filter((candidate) => (candidate.isFile() || candidate.isSymbolicLink()) && candidate.name.endsWith(".json")).sort((left, right) => compareCodeUnits4(left.name, right.name))) {
         files.push(`.kxmd/config/workflows/${entry.name}`);
       }
     }
@@ -27365,14 +27769,14 @@ function legacyConfigFilesAt(root) {
   return files;
 }
 function discoverLegacyRoot(start) {
-  let initial = resolve7(start);
-  if (existsSync11(initial) && !lstatSync(initial).isDirectory()) initial = dirname8(initial);
+  let initial = resolve9(start);
+  if (existsSync13(initial) && !lstatSync2(initial).isDirectory()) initial = dirname9(initial);
   const candidate = discoverGitRoot(initial) ?? initial;
   const inputs = legacyInputsAt(candidate);
   return inputs.length > 0 ? { root: candidate, inputs } : void 0;
 }
 function planKxmdInitialization(start = process.cwd(), options = {}) {
-  const inspectedFrom = resolve7(start);
+  const inspectedFrom = resolve9(start);
   const projectRoot = discoverKxmdProjectRoot(inspectedFrom);
   if (projectRoot) {
     try {
@@ -27409,7 +27813,7 @@ function planKxmdInitialization(start = process.cwd(), options = {}) {
   }
   const gitRoot = discoverGitRoot(inspectedFrom);
   const candidateRoot = gitRoot ?? inspectedFrom;
-  if (existsSync11(join10(candidateRoot, ".kxmd"))) {
+  if (existsSync13(join11(candidateRoot, ".kxmd"))) {
     return {
       mode: "repair",
       inspectedFrom,
@@ -27484,12 +27888,12 @@ var init_project_config = __esm({
       intakeMessageValidator;
       syncEventValidator;
       constructor(schemasDir = DEFAULT_SCHEMA_DIR) {
-        this.schemasDir = resolve7(schemasDir);
+        this.schemasDir = resolve9(schemasDir);
         this.ajv = new import__.Ajv2020({ allErrors: true, strict: true, strictRequired: false });
-        const common = readJsonObject(join10(this.schemasDir, "common.schema.json"));
+        const common = readJsonObject(join11(this.schemasDir, "common.schema.json"));
         this.ajv.addSchema(common);
         for (const definition of Object.values(RESOURCE_SCHEMA)) {
-          this.ajv.addSchema(readJsonObject(join10(this.schemasDir, definition.file)));
+          this.ajv.addSchema(readJsonObject(join11(this.schemasDir, definition.file)));
         }
         const localBindingsFile = "local-repository-bindings.schema.json";
         const templateProvenanceFile = "template-provenance.schema.json";
@@ -27500,15 +27904,15 @@ var init_project_config = __esm({
         const coordinatorFile = "coordinator.schema.json";
         const intakeMessageFile = "intake-message.schema.json";
         const syncEventFile = "sync-event.schema.json";
-        this.ajv.addSchema(readJsonObject(join10(this.schemasDir, localBindingsFile)));
-        this.ajv.addSchema(readJsonObject(join10(this.schemasDir, templateProvenanceFile)));
-        this.ajv.addSchema(readJsonObject(join10(this.schemasDir, initOperationFile)));
-        this.ajv.addSchema(readJsonObject(join10(this.schemasDir, permissionDiffFile)));
-        this.ajv.addSchema(readJsonObject(join10(this.schemasDir, runEventFile)));
-        this.ajv.addSchema(readJsonObject(join10(this.schemasDir, driveReceiptFile)));
-        this.ajv.addSchema(readJsonObject(join10(this.schemasDir, coordinatorFile)));
-        this.ajv.addSchema(readJsonObject(join10(this.schemasDir, intakeMessageFile)));
-        this.ajv.addSchema(readJsonObject(join10(this.schemasDir, syncEventFile)));
+        this.ajv.addSchema(readJsonObject(join11(this.schemasDir, localBindingsFile)));
+        this.ajv.addSchema(readJsonObject(join11(this.schemasDir, templateProvenanceFile)));
+        this.ajv.addSchema(readJsonObject(join11(this.schemasDir, initOperationFile)));
+        this.ajv.addSchema(readJsonObject(join11(this.schemasDir, permissionDiffFile)));
+        this.ajv.addSchema(readJsonObject(join11(this.schemasDir, runEventFile)));
+        this.ajv.addSchema(readJsonObject(join11(this.schemasDir, driveReceiptFile)));
+        this.ajv.addSchema(readJsonObject(join11(this.schemasDir, coordinatorFile)));
+        this.ajv.addSchema(readJsonObject(join11(this.schemasDir, intakeMessageFile)));
+        this.ajv.addSchema(readJsonObject(join11(this.schemasDir, syncEventFile)));
         for (const [kind, definition] of Object.entries(RESOURCE_SCHEMA)) {
           const validator = this.ajv.getSchema(`https://schemas.kxmd.dev/${definition.file}`);
           if (!validator) throw new Error(`schema did not compile: ${definition.file}`);
@@ -27584,19 +27988,19 @@ var init_project_config = __esm({
 });
 
 // plugins/kxmd/src/remote-client.ts
-import { readFileSync as readFileSync10, statSync } from "node:fs";
-import { homedir as homedir5 } from "node:os";
-import { join as join11, resolve as resolve8 } from "node:path";
+import { readFileSync as readFileSync10, statSync as statSync2 } from "node:fs";
+import { homedir as homedir4 } from "node:os";
+import { join as join12, resolve as resolve10 } from "node:path";
 function defaultRemoteConfigDir(env = process.env) {
   const explicit = (env.KXMD_CONFIG_DIR ?? env.KXMD_USER_CONFIG_DIR ?? "").trim();
-  if (explicit) return resolve8(expandHome(explicit));
+  if (explicit) return resolve10(expandHome(explicit));
   const xdg = (env.XDG_CONFIG_HOME ?? "").trim();
-  const base = xdg ? resolve8(expandHome(xdg)) : join11(homedir5(), ".config");
-  return join11(base, "kxmd");
+  const base = xdg ? resolve10(expandHome(xdg)) : join12(homedir4(), ".config");
+  return join12(base, "kxmd");
 }
 function expandHome(inputPath) {
-  if (inputPath === "~") return homedir5();
-  if (inputPath.startsWith("~/")) return join11(homedir5(), inputPath.slice(2));
+  if (inputPath === "~") return homedir4();
+  if (inputPath.startsWith("~/")) return join12(homedir4(), inputPath.slice(2));
   return inputPath;
 }
 function stripControlChars(value) {
@@ -27640,14 +28044,14 @@ function parseConfigMap(raw) {
 }
 function readRemoteConfig(env = process.env) {
   const configDir = defaultRemoteConfigDir(env);
-  const configPath = join11(configDir, "config");
+  const configPath = join12(configDir, "config");
   const warnings = [];
   let exists = false;
   let mode;
   let modeOk = true;
   let values = {};
   try {
-    const st2 = statSync(configPath);
+    const st2 = statSync2(configPath);
     exists = st2.isFile();
     if (exists) {
       if (process.platform !== "win32") {
@@ -28485,70 +28889,16 @@ var init_remote_commands = __esm({
   }
 });
 
-// plugins/kxmd/src/sqlite.ts
-import { existsSync as existsSync12 } from "node:fs";
-import { createRequire } from "node:module";
-import { resolve as resolve9 } from "node:path";
-import { pathToFileURL as pathToFileURL2 } from "node:url";
-function loadNative() {
-  try {
-    const mod = requireFromHere("node:sqlite");
-    if (mod.DatabaseSync) return { Ctor: mod.DatabaseSync, bun: false };
-  } catch {
-  }
-  try {
-    const mod = requireFromHere("bun:sqlite");
-    const Ctor = mod?.DatabaseSync ?? mod?.Database;
-    if (Ctor) return { Ctor, bun: true };
-  } catch {
-  }
-  throw new Error("kxmd: no supported sqlite module found (need node:sqlite or bun:sqlite)");
-}
-function openReadOnlyDatabase(path4) {
-  if (existsSync12(`${path4}-wal`)) return new DatabaseSync(path4, { readOnly: true });
-  const uri = pathToFileURL2(resolve9(path4));
-  uri.searchParams.set("immutable", "1");
-  return new DatabaseSync(uri.href, { readOnly: true });
-}
-var requireFromHere, native, DatabaseSync;
-var init_sqlite = __esm({
-  "plugins/kxmd/src/sqlite.ts"() {
-    "use strict";
-    requireFromHere = createRequire(import.meta.url);
-    native = loadNative();
-    DatabaseSync = class {
-      inner;
-      constructor(path4, options) {
-        let normalized = options;
-        if (native.bun && options) {
-          const { readOnly, ...rest } = options;
-          normalized = readOnly === void 0 ? rest : { ...rest, readonly: readOnly };
-        }
-        this.inner = normalized === void 0 ? new native.Ctor(path4) : new native.Ctor(path4, normalized);
-      }
-      prepare(sql) {
-        return this.inner.prepare(sql);
-      }
-      exec(sql) {
-        return this.inner.exec(sql);
-      }
-      close() {
-        this.inner.close();
-      }
-    };
-  }
-});
-
 // plugins/kxmd/src/bindings.ts
 import { spawnSync as spawnSync6 } from "node:child_process";
-import { createHash as createHash9, randomUUID as randomUUID4 } from "node:crypto";
+import { createHash as createHash10, randomUUID as randomUUID4 } from "node:crypto";
 import {
-  chmodSync as chmodSync3,
+  chmodSync as chmodSync4,
   closeSync,
-  existsSync as existsSync13,
+  existsSync as existsSync14,
   fsyncSync,
-  lstatSync as lstatSync2,
-  mkdirSync as mkdirSync7,
+  lstatSync as lstatSync3,
+  mkdirSync as mkdirSync8,
   openSync,
   readFileSync as readFileSync11,
   realpathSync as realpathSync2,
@@ -28556,8 +28906,8 @@ import {
   rmSync as rmSync3,
   writeFileSync as writeFileSync7
 } from "node:fs";
-import { homedir as homedir6 } from "node:os";
-import { dirname as dirname9, isAbsolute as isAbsolute4, join as join12, parse as parse2, relative as relative2, resolve as resolve10, sep as sep2 } from "node:path";
+import { homedir as homedir5 } from "node:os";
+import { dirname as dirname10, isAbsolute as isAbsolute5, join as join13, parse as parse2, relative as relative3, resolve as resolve11, sep as sep2 } from "node:path";
 function bindingIssue(phase, code, message) {
   return { phase, code, file: BINDING_LABEL, message };
 }
@@ -28565,7 +28915,7 @@ function bindingError(phase, code, message) {
   throw new KxmdConfigError([bindingIssue(phase, code, message)]);
 }
 function canonicalHostPath2(path4) {
-  const absolute = resolve10(path4);
+  const absolute = resolve11(path4);
   try {
     return realpathSync2.native(absolute);
   } catch {
@@ -28580,42 +28930,48 @@ function sameHostPath2(left, right, platform = process.platform) {
 function kxmdUserStateRoot(options = {}) {
   const env = options.env ?? process.env;
   const platform = options.platform ?? process.platform;
-  const home = options.homeDir ?? homedir6();
+  const home = options.homeDir ?? (env.HOME?.trim() && isAbsolute5(env.HOME.trim()) ? resolve11(env.HOME.trim()) : homedir5());
   const explicit = options.stateRoot ?? env.KXMD_STATE_HOME?.trim();
   if (explicit) {
-    if (!isAbsolute4(explicit)) bindingError("path", "local_state_root_not_absolute", "KXMD_STATE_HOME must be an absolute host-local path");
-    return resolve10(explicit);
+    if (!isAbsolute5(explicit)) bindingError("path", "local_state_root_not_absolute", "KXMD_STATE_HOME must be an absolute host-local path");
+    return resolve11(explicit);
   }
+  const v2Opts = { env, ...options.homeDir ? { homeDir: options.homeDir } : {} };
   if (platform === "win32") {
     const localAppData = env.LOCALAPPDATA?.trim();
-    const base2 = localAppData && isAbsolute4(localAppData) ? localAppData : join12(home, "AppData", "Local");
-    return resolve10(base2, "KXMD");
+    if (localAppData && isAbsolute5(localAppData)) return resolve11(localAppData, "KXMD");
+    if (isKxmdV2HomeActive(v2Opts)) return resolveKxmdHome(v2Opts);
+    return resolve11(home, "AppData", "Local", "KXMD");
   }
-  if (platform === "darwin") return resolve10(home, "Library", "Application Support", "KXMD");
+  if (platform === "darwin") {
+    if (isKxmdV2HomeActive(v2Opts)) return resolveKxmdHome(v2Opts);
+    return resolve11(home, "Library", "Application Support", "KXMD");
+  }
   const xdgState = env.XDG_STATE_HOME?.trim();
-  const base = xdgState && isAbsolute4(xdgState) ? xdgState : join12(home, ".local", "state");
-  return resolve10(base, "kxmd");
+  if (xdgState && isAbsolute5(xdgState)) return resolve11(xdgState, "kxmd");
+  if (isKxmdV2HomeActive(v2Opts)) return resolveKxmdHome(v2Opts);
+  return resolve11(home, ".local", "state", "kxmd");
 }
 function projectBindingKey(projectRoot, platform = process.platform) {
   const canonical2 = canonicalHostPath2(projectRoot);
   const keyInput = platform === "win32" ? canonical2.toLocaleLowerCase("en-US") : canonical2;
-  return createHash9("sha256").update(keyInput, "utf8").digest("hex");
+  return createHash10("sha256").update(keyInput, "utf8").digest("hex");
 }
 function kxmdLocalBindingFile(projectRoot, options = {}) {
   const stateRoot = kxmdUserStateRoot(options);
-  return join12(stateRoot, "projects", projectBindingKey(projectRoot, options.platform), "repository-bindings.json");
+  return join13(stateRoot, "projects", projectBindingKey(projectRoot, options.platform), "repository-bindings.json");
 }
 function checkedDirectory(path4, description) {
-  if (!existsSync13(path4)) return false;
-  const stat = lstatSync2(path4);
+  if (!existsSync14(path4)) return false;
+  const stat = lstatSync3(path4);
   if (stat.isSymbolicLink() || !stat.isDirectory()) {
     bindingError("path", "local_binding_directory_invalid", `${description} must be a regular directory, not a link or file`);
   }
   return true;
 }
 function existingBindingDirectory(file, stateRoot) {
-  const projects = join12(stateRoot, "projects");
-  const project = dirname9(file);
+  const projects = join13(stateRoot, "projects");
+  const project = dirname10(file);
   if (!checkedDirectory(stateRoot, "local state root")) return false;
   if (!checkedDirectory(projects, "local projects directory")) return false;
   return checkedDirectory(project, "local project binding directory");
@@ -28638,11 +28994,11 @@ function asRecord2(value, file, projectRoot, schemasDir) {
   };
 }
 function readKxmdLocalBindings(projectRoot, options = {}) {
-  const root = resolve10(projectRoot);
+  const root = resolve11(projectRoot);
   const stateRoot = kxmdUserStateRoot(options);
   const file = kxmdLocalBindingFile(root, options);
-  if (!existingBindingDirectory(file, stateRoot) || !existsSync13(file)) return void 0;
-  const stat = lstatSync2(file);
+  if (!existingBindingDirectory(file, stateRoot) || !existsSync14(file)) return void 0;
+  const stat = lstatSync3(file);
   if (stat.isSymbolicLink() || !stat.isFile()) {
     bindingError("path", "local_binding_file_invalid", "binding record must be a regular file, not a link or directory");
   }
@@ -28654,7 +29010,7 @@ function readKxmdLocalBindings(projectRoot, options = {}) {
 }
 function normalizedRecord(projectRoot, projectId, repositories, schemasDir) {
   const normalizedRepositories = Object.fromEntries(Object.entries(repositories).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0).map(([repositoryId, path4]) => {
-    if (!isAbsolute4(path4)) bindingError("path", "repository_binding_not_absolute", `host-local binding for ${repositoryId} must be absolute`);
+    if (!isAbsolute5(path4)) bindingError("path", "repository_binding_not_absolute", `host-local binding for ${repositoryId} must be absolute`);
     return [repositoryId, canonicalHostPath2(path4)];
   }));
   const value = {
@@ -28689,49 +29045,49 @@ function syncDirectory(path4) {
   }
 }
 function createDirectoryIfMissing(path4) {
-  if (existsSync13(path4)) return;
+  if (existsSync14(path4)) return;
   try {
-    mkdirSync7(path4, { mode: 448 });
-    syncDirectory(dirname9(path4));
+    mkdirSync8(path4, { mode: 448 });
+    syncDirectory(dirname10(path4));
   } catch (error) {
     if (error.code !== "EEXIST") throw error;
   }
 }
 function ensureDurableDirectory(path4, description) {
   const missing = [];
-  let current = resolve10(path4);
-  while (!existsSync13(current)) {
+  let current = resolve11(path4);
+  while (!existsSync14(current)) {
     missing.push(current);
-    const parent = dirname9(current);
+    const parent = dirname10(current);
     if (parent === current) bindingError("path", "local_binding_directory_invalid", `${description} has no existing filesystem ancestor`);
     current = parent;
   }
   checkedDirectory(current, `${description} ancestor`);
   for (const directory of missing.reverse()) {
-    mkdirSync7(directory, { mode: 448 });
+    mkdirSync8(directory, { mode: 448 });
     checkedDirectory(directory, description);
-    syncDirectory(dirname9(directory));
+    syncDirectory(dirname10(directory));
   }
 }
 function ensureBindingDirectory(file, stateRoot) {
   ensureDurableDirectory(stateRoot, "local state root");
   checkedDirectory(stateRoot, "local state root");
   syncDirectory(stateRoot);
-  const projects = join12(stateRoot, "projects");
+  const projects = join13(stateRoot, "projects");
   createDirectoryIfMissing(projects);
   checkedDirectory(projects, "local projects directory");
-  const project = dirname9(file);
+  const project = dirname10(file);
   createDirectoryIfMissing(project);
   checkedDirectory(project, "local project binding directory");
 }
 function assertNoLinkedDirectoryComponents(path4, description) {
-  const absolute = resolve10(path4);
+  const absolute = resolve11(path4);
   const filesystemRoot = parse2(absolute).root;
   let current = filesystemRoot;
-  const remainder = relative2(filesystemRoot, absolute);
+  const remainder = relative3(filesystemRoot, absolute);
   for (const segment of remainder.split(sep2).filter(Boolean)) {
-    current = join12(current, segment);
-    const stat = lstatSync2(current);
+    current = join13(current, segment);
+    const stat = lstatSync3(current);
     if (stat.isSymbolicLink() || !stat.isDirectory()) {
       bindingError("path", "project_operation_lock_parent_invalid", `${description} contains a linked or non-directory component`);
     }
@@ -28751,36 +29107,36 @@ function projectOperationLockFile(projectRoot) {
   if (result.status !== 0 || result.error || !result.stdout.trim()) {
     bindingError("discovery", "project_operation_lock_unavailable", "cannot resolve the authoritative Git metadata path for project locking");
   }
-  const gitDirectory = resolve10(result.stdout.trim());
+  const gitDirectory = resolve11(result.stdout.trim());
   assertNoLinkedDirectoryComponents(gitDirectory, "authoritative Git metadata path");
-  const gitStat = lstatSync2(gitDirectory);
+  const gitStat = lstatSync3(gitDirectory);
   if (gitStat.isSymbolicLink() || !gitStat.isDirectory()) {
     bindingError("path", "project_operation_lock_parent_invalid", "authoritative Git metadata must resolve to a regular directory");
   }
-  const lockDirectory = join12(gitDirectory, "kxmd");
-  if (existsSync13(lockDirectory)) {
-    const stat = lstatSync2(lockDirectory);
+  const lockDirectory = join13(gitDirectory, "kxmd");
+  if (existsSync14(lockDirectory)) {
+    const stat = lstatSync3(lockDirectory);
     if (stat.isSymbolicLink() || !stat.isDirectory()) {
       bindingError("path", "project_operation_lock_parent_invalid", "Git-local KXMD lock directory must be regular, not a link or file");
     }
   } else {
-    mkdirSync7(lockDirectory, { mode: 448 });
+    mkdirSync8(lockDirectory, { mode: 448 });
     syncDirectory(gitDirectory);
   }
-  return join12(lockDirectory, "project-operation-lock.sqlite");
+  return join13(lockDirectory, "project-operation-lock.sqlite");
 }
 function withKxmdLocalBindingLock(projectRoot, options, callback) {
-  const root = resolve10(projectRoot);
+  const root = resolve11(projectRoot);
   const file = projectOperationLockFile(root);
-  if (existsSync13(file)) {
-    const stat = lstatSync2(file);
+  if (existsSync14(file)) {
+    const stat = lstatSync3(file);
     if (stat.isSymbolicLink() || !stat.isFile()) {
       bindingError("path", "local_binding_lock_invalid", "project-operation lock must be a regular file, not a link or directory");
     }
   }
   const database = new DatabaseSync(file);
   try {
-    chmodSync3(file, 384);
+    chmodSync4(file, 384);
   } catch {
   }
   try {
@@ -28805,7 +29161,7 @@ function withKxmdLocalBindingLock(projectRoot, options, callback) {
   }
 }
 function planKxmdLocalBindings(projectRoot, projectId, repositories, options = {}) {
-  const root = resolve10(projectRoot);
+  const root = resolve11(projectRoot);
   const file = kxmdLocalBindingFile(root, options);
   const record = normalizedRecord(root, projectId, repositories, options.schemasDir);
   const existing = readKxmdLocalBindings(root, options);
@@ -28815,7 +29171,7 @@ function planKxmdLocalBindings(projectRoot, projectId, repositories, options = {
   return { file, written: !existing || !recordsEqual(existing, record), record };
 }
 function writeKxmdLocalBindings(projectRoot, projectId, repositories, options = {}, lock) {
-  const root = resolve10(projectRoot);
+  const root = resolve11(projectRoot);
   if (!lock) {
     return withKxmdLocalBindingLock(root, options, (acquired) => writeKxmdLocalBindings(root, projectId, repositories, options, acquired));
   }
@@ -28826,7 +29182,7 @@ function writeKxmdLocalBindings(projectRoot, projectId, repositories, options = 
   const { file, record } = planned;
   if (!planned.written) return planned;
   ensureBindingDirectory(file, kxmdUserStateRoot(options));
-  const temporary = join12(dirname9(file), `.repository-bindings-${process.pid}-${randomUUID4()}.tmp`);
+  const temporary = join13(dirname10(file), `.repository-bindings-${process.pid}-${randomUUID4()}.tmp`);
   let descriptor;
   try {
     descriptor = openSync(temporary, "wx", 384);
@@ -28836,7 +29192,7 @@ function writeKxmdLocalBindings(projectRoot, projectId, repositories, options = 
     closeSync(descriptor);
     descriptor = void 0;
     renameSync3(temporary, file);
-    syncDirectory(dirname9(file));
+    syncDirectory(dirname10(file));
   } finally {
     if (descriptor !== void 0) closeSync(descriptor);
     rmSync3(temporary, { force: true });
@@ -28852,6 +29208,7 @@ var init_bindings = __esm({
   "plugins/kxmd/src/bindings.ts"() {
     "use strict";
     init_sqlite();
+    init_state_paths();
     init_project_config();
     MAX_BINDING_RECORD_BYTES = 256 * 1024;
     BINDING_LABEL = "Runtime-local repository bindings";
@@ -28860,31 +29217,31 @@ var init_bindings = __esm({
 });
 
 // plugins/kxmd/src/runtime-paths.ts
-import { createHash as createHash10 } from "node:crypto";
+import { createHash as createHash11 } from "node:crypto";
 import { realpathSync as realpathSync3 } from "node:fs";
-import { join as join13, resolve as resolve11 } from "node:path";
+import { join as join14, resolve as resolve12 } from "node:path";
 function kxmdRuntimePaths(options = {}) {
-  const stateRoot = options.stateRoot ? resolve11(options.stateRoot) : kxmdUserStateRoot({ ...options.env ? { env: options.env } : {}, ...options.homeDir ? { homeDir: options.homeDir } : {} });
-  const runtimeDir = join13(stateRoot, "runtime");
+  const stateRoot = options.stateRoot ? resolve12(options.stateRoot) : kxmdUserStateRoot({ ...options.env ? { env: options.env } : {}, ...options.homeDir ? { homeDir: options.homeDir } : {} });
+  const runtimeDir = join14(stateRoot, "runtime");
   return {
     stateRoot,
     runtimeDir,
-    registryDb: join13(runtimeDir, "registry.db"),
-    projectsDir: join13(runtimeDir, "projects")
+    registryDb: join14(runtimeDir, "registry.db"),
+    projectsDir: join14(runtimeDir, "projects")
   };
 }
 function projectRuntimeKey(projectRoot) {
   let canonical2;
   try {
-    canonical2 = realpathSync3.native(resolve11(projectRoot));
+    canonical2 = realpathSync3.native(resolve12(projectRoot));
   } catch {
-    canonical2 = resolve11(projectRoot);
+    canonical2 = resolve12(projectRoot);
   }
   const folded = process.platform === "win32" ? canonical2.toLocaleLowerCase("en-US") : canonical2;
-  return createHash10("sha256").update(folded, "utf8").digest("hex").slice(0, 24);
+  return createHash11("sha256").update(folded, "utf8").digest("hex").slice(0, 24);
 }
 function kxmdProjectRunEventsPath(projectRoot, env) {
-  return join13(kxmdRuntimePaths({ env }).projectsDir, projectRuntimeKey(projectRoot), "run-events.db");
+  return join14(kxmdRuntimePaths({ env }).projectsDir, projectRuntimeKey(projectRoot), "run-events.db");
 }
 var init_runtime_paths = __esm({
   "plugins/kxmd/src/runtime-paths.ts"() {
@@ -28894,7 +29251,7 @@ var init_runtime_paths = __esm({
 });
 
 // plugins/kxmd/src/sync-transform.ts
-import { createHash as createHash11 } from "node:crypto";
+import { createHash as createHash12 } from "node:crypto";
 function isRecord(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
@@ -29068,7 +29425,7 @@ var init_sync_transform = __esm({
       diffs: false,
       environmentValues: false
     });
-    KXMD_DEFAULT_SYNC_POLICY_REVISION = `sha256:${createHash11("sha256").update(kxmdCanonicalJson(KXMD_DEFAULT_SYNC_POLICY), "utf8").digest("hex")}`;
+    KXMD_DEFAULT_SYNC_POLICY_REVISION = `sha256:${createHash12("sha256").update(kxmdCanonicalJson(KXMD_DEFAULT_SYNC_POLICY), "utf8").digest("hex")}`;
     MIN_REGISTERED_SECRET_CHARS = 4;
     REDACTED = "[redacted]";
     PATH_REDACTED = "[path]";
@@ -29207,27 +29564,27 @@ var init_sync_transform = __esm({
 });
 
 // plugins/kxmd/src/database.ts
-import { createHash as createHash12, randomBytes as randomBytes2 } from "node:crypto";
+import { createHash as createHash13, randomBytes as randomBytes2 } from "node:crypto";
 import {
-  chmodSync as chmodSync4,
-  copyFileSync,
-  existsSync as existsSync14,
-  lstatSync as lstatSync3,
-  mkdirSync as mkdirSync8,
-  readdirSync as readdirSync3,
+  chmodSync as chmodSync5,
+  copyFileSync as copyFileSync2,
+  existsSync as existsSync15,
+  lstatSync as lstatSync4,
+  mkdirSync as mkdirSync9,
+  readdirSync as readdirSync4,
   readFileSync as readFileSync12,
   unlinkSync as unlinkSync3,
   writeFileSync as writeFileSync8
 } from "node:fs";
-import { basename as basename3, dirname as dirname10, isAbsolute as isAbsolute5, join as join14, relative as relative3, resolve as resolve12, sep as sep3 } from "node:path";
+import { basename as basename3, dirname as dirname11, isAbsolute as isAbsolute6, join as join15, relative as relative4, resolve as resolve13, sep as sep3 } from "node:path";
 function databaseError(code, file, message) {
   const issue5 = { phase: "semantic", code, file, message };
   return new KxmdConfigError([issue5]);
 }
 function checkedParent(path4, description) {
-  const parent = dirname10(path4);
-  if (!existsSync14(parent)) mkdirSync8(parent, { recursive: true, mode: 448 });
-  const stat = lstatSync3(parent, { throwIfNoEntry: false });
+  const parent = dirname11(path4);
+  if (!existsSync15(parent)) mkdirSync9(parent, { recursive: true, mode: 448 });
+  const stat = lstatSync4(parent, { throwIfNoEntry: false });
   if (!stat || stat.isSymbolicLink() || !stat.isDirectory()) {
     throw databaseError("runtime_path_invalid", description, `${description} parent must be a regular directory, not a link`);
   }
@@ -29284,14 +29641,14 @@ function ensureWalJournalMode(database, file, description, timeoutMs = 5e3) {
 }
 function assertDatabaseFile(file, description) {
   checkedParent(file, description);
-  const stat = lstatSync3(file, { throwIfNoEntry: false });
+  const stat = lstatSync4(file, { throwIfNoEntry: false });
   if (stat) {
     if (stat.isSymbolicLink() || !stat.isFile()) {
       throw databaseError("runtime_path_invalid", description, `${description} must be a regular file, not a link or directory`);
     }
   }
   for (const sidecar of [`${file}-wal`, `${file}-shm`]) {
-    const info = lstatSync3(sidecar, { throwIfNoEntry: false });
+    const info = lstatSync4(sidecar, { throwIfNoEntry: false });
     if (info?.isSymbolicLink()) {
       throw databaseError("runtime_path_invalid", description, `${description} sidecar must not be a link`);
     }
@@ -29441,17 +29798,17 @@ function checkIntegrity(database) {
 }
 function fileSha256(filePath) {
   const bytes = readFileSync12(filePath);
-  return `sha256:${createHash12("sha256").update(bytes).digest("hex")}`;
+  return `sha256:${createHash13("sha256").update(bytes).digest("hex")}`;
 }
 function backupDatabaseFile(sourcePath2, targetPath, storeId) {
-  const resolvedSource = resolve12(sourcePath2);
-  const resolvedTarget = resolve12(targetPath);
-  const sourceStat = lstatSync3(resolvedSource, { throwIfNoEntry: false });
+  const resolvedSource = resolve13(sourcePath2);
+  const resolvedTarget = resolve13(targetPath);
+  const sourceStat = lstatSync4(resolvedSource, { throwIfNoEntry: false });
   if (!sourceStat || !sourceStat.isFile() || sourceStat.isSymbolicLink()) {
     throw databaseError("runtime_path_invalid", resolvedSource, `source database ${resolvedSource} must be a regular file, not a link or directory`);
   }
   checkedParent(resolvedTarget, "backup target");
-  if (existsSync14(resolvedTarget)) {
+  if (existsSync15(resolvedTarget)) {
     unlinkSync3(resolvedTarget);
   }
   const sourceDb = new DatabaseSync(resolvedSource);
@@ -29479,11 +29836,11 @@ function backupDatabaseFile(sourcePath2, targetPath, storeId) {
     targetDb.close();
   }
   try {
-    chmodSync4(resolvedTarget, 384);
+    chmodSync5(resolvedTarget, 384);
   } catch {
   }
   const sha256 = fileSha256(resolvedTarget);
-  const bytes = lstatSync3(resolvedTarget).size;
+  const bytes = lstatSync4(resolvedTarget).size;
   return {
     storeId,
     sourcePath: resolvedSource,
@@ -29495,9 +29852,9 @@ function backupDatabaseFile(sourcePath2, targetPath, storeId) {
   };
 }
 function restoreDatabaseFile(backupPath, targetPath, storeId, expectedSchemaVersion, maxSupportedVersion) {
-  const resolvedBackup = resolve12(backupPath);
-  const resolvedTarget = resolve12(targetPath);
-  const backupStat = lstatSync3(resolvedBackup, { throwIfNoEntry: false });
+  const resolvedBackup = resolve13(backupPath);
+  const resolvedTarget = resolve13(targetPath);
+  const backupStat = lstatSync4(resolvedBackup, { throwIfNoEntry: false });
   if (!backupStat || !backupStat.isFile() || backupStat.isSymbolicLink()) {
     throw databaseError("runtime_path_invalid", resolvedBackup, `backup database ${resolvedBackup} must be a regular file, not a link or directory`);
   }
@@ -29529,16 +29886,16 @@ function restoreDatabaseFile(backupPath, targetPath, storeId, expectedSchemaVers
   }
   checkedParent(resolvedTarget, "restore target");
   for (const file of [resolvedTarget, `${resolvedTarget}-wal`, `${resolvedTarget}-shm`]) {
-    if (existsSync14(file)) {
+    if (existsSync15(file)) {
       try {
         unlinkSync3(file);
       } catch {
       }
     }
   }
-  copyFileSync(resolvedBackup, resolvedTarget);
+  copyFileSync2(resolvedBackup, resolvedTarget);
   try {
-    chmodSync4(resolvedTarget, 384);
+    chmodSync5(resolvedTarget, 384);
   } catch {
   }
   const targetDb = new DatabaseSync(resolvedTarget);
@@ -29568,14 +29925,14 @@ function pushStore(stores, storeId, sourcePath2) {
   stores.push({ storeId, sourcePath: sourcePath2, maxSupportedVersion: kxmdBackupCeiling(storeId) });
 }
 function pushEventStore(stores, files, paths, key) {
-  const dbPath = join14(paths.projectsDir, key, "run-events.db");
-  if (!existsSync14(dbPath)) return;
+  const dbPath = join15(paths.projectsDir, key, "run-events.db");
+  if (!existsSync15(dbPath)) return;
   const safe = key.replace(/[^a-zA-Z0-9_.-]/g, "_");
   let storeId = `events:${safe}`;
   if (stores.some((store) => store.storeId === storeId)) storeId = `events:runtime:${safe}`;
   pushStore(stores, storeId, dbPath);
   const sidecar = `${dbPath}.run-prompts.json`;
-  if (existsSync14(sidecar)) {
+  if (existsSync15(sidecar)) {
     const id = `${storeId}:run-prompts`;
     if (!files.some((file) => file.id === id || file.sourcePath === sidecar)) {
       files.push({ id, sourcePath: sidecar });
@@ -29593,14 +29950,14 @@ function discoverUserRuntime(runtimeProjectKey, options, stores, files) {
     pushEventStore(stores, files, paths, runtimeProjectKey);
     return paths.stateRoot;
   }
-  if (existsSync14(paths.registryDb)) {
+  if (existsSync15(paths.registryDb)) {
     const storeId = stores.some((store) => store.storeId === "registry") ? "runtime-registry" : "registry";
     pushStore(stores, storeId, paths.registryDb);
   }
-  if (!existsSync14(paths.projectsDir)) return paths.stateRoot;
+  if (!existsSync15(paths.projectsDir)) return paths.stateRoot;
   let entries;
   try {
-    entries = readdirSync3(paths.projectsDir, { withFileTypes: true });
+    entries = readdirSync4(paths.projectsDir, { withFileTypes: true });
   } catch {
     return paths.stateRoot;
   }
@@ -29610,22 +29967,22 @@ function discoverUserRuntime(runtimeProjectKey, options, stores, files) {
   return paths.stateRoot;
 }
 function discoverBackupSources(projectRoot, options = {}) {
-  const root = resolve12(projectRoot);
+  const root = resolve13(projectRoot);
   const stores = [];
   const files = [];
-  const hubPath = options.hubDataPath ? resolve12(options.hubDataPath) : join14(root, ".kxmd", "state", "kxmd.db");
-  if (existsSync14(hubPath)) pushStore(stores, "hub-store", hubPath);
-  const registryPath = join14(root, ".kxmd", "runtime", "registry.db");
-  if (existsSync14(registryPath)) pushStore(stores, "registry", registryPath);
-  const bindingsPath = join14(root, ".kxmd", "runtime", "bindings.db");
-  if (existsSync14(bindingsPath)) pushStore(stores, "binding-store", bindingsPath);
-  const eventsDir = join14(root, ".kxmd", "runtime", "events");
-  if (existsSync14(eventsDir)) {
-    const entries = readdirSync3(eventsDir, { withFileTypes: true });
+  const hubPath = options.hubDataPath ? resolve13(options.hubDataPath) : join15(root, ".kxmd", "state", "kxmd.db");
+  if (existsSync15(hubPath)) pushStore(stores, "hub-store", hubPath);
+  const registryPath = join15(root, ".kxmd", "runtime", "registry.db");
+  if (existsSync15(registryPath)) pushStore(stores, "registry", registryPath);
+  const bindingsPath = join15(root, ".kxmd", "runtime", "bindings.db");
+  if (existsSync15(bindingsPath)) pushStore(stores, "binding-store", bindingsPath);
+  const eventsDir = join15(root, ".kxmd", "runtime", "events");
+  if (existsSync15(eventsDir)) {
+    const entries = readdirSync4(eventsDir, { withFileTypes: true });
     for (const entry of entries) {
       if (entry.isFile() && entry.name.endsWith(".db")) {
         const key = entry.name.replace(/\.db$/, "").replace(/[^a-zA-Z0-9_.-]/g, "_");
-        pushStore(stores, `events:${key}`, join14(eventsDir, entry.name));
+        pushStore(stores, `events:${key}`, join15(eventsDir, entry.name));
       }
     }
   }
@@ -29634,16 +29991,16 @@ function discoverBackupSources(projectRoot, options = {}) {
   return { stores, files, runtimeProjectKey, ...stateRoot !== void 0 ? { stateRoot } : {} };
 }
 function backupPlainFile(sourcePath2, targetPath, id) {
-  const resolvedSource = resolve12(sourcePath2);
-  const sourceStat = lstatSync3(resolvedSource, { throwIfNoEntry: false });
+  const resolvedSource = resolve13(sourcePath2);
+  const sourceStat = lstatSync4(resolvedSource, { throwIfNoEntry: false });
   if (!sourceStat || !sourceStat.isFile() || sourceStat.isSymbolicLink()) {
     throw databaseError("runtime_path_invalid", resolvedSource, `backup file ${resolvedSource} must be a regular file, not a link or directory`);
   }
   checkedParent(targetPath, "backup target");
-  if (existsSync14(targetPath)) unlinkSync3(targetPath);
-  copyFileSync(resolvedSource, targetPath);
+  if (existsSync15(targetPath)) unlinkSync3(targetPath);
+  copyFileSync2(resolvedSource, targetPath);
   try {
-    chmodSync4(targetPath, 384);
+    chmodSync5(targetPath, 384);
   } catch {
   }
   return {
@@ -29664,10 +30021,10 @@ function backupFilename(sourcePath2, id, used) {
 }
 function restorePlainFile(backupFilePath, targetPath) {
   checkedParent(targetPath, "restore target");
-  if (existsSync14(targetPath)) unlinkSync3(targetPath);
-  copyFileSync(backupFilePath, targetPath);
+  if (existsSync15(targetPath)) unlinkSync3(targetPath);
+  copyFileSync2(backupFilePath, targetPath);
   try {
-    chmodSync4(targetPath, 384);
+    chmodSync5(targetPath, 384);
   } catch {
   }
 }
@@ -29679,14 +30036,14 @@ function backupDiscoverOptions(options) {
   };
 }
 function planBackup(options = {}) {
-  const projectRoot = options.projectRoot ? resolve12(options.projectRoot) : process.cwd();
+  const projectRoot = options.projectRoot ? resolve13(options.projectRoot) : process.cwd();
   const discovered = discoverBackupSources(projectRoot, backupDiscoverOptions(options));
   if (discovered.stores.length === 0) {
     throw databaseError("backup_no_stores", projectRoot, "no existing SQLite stores found to backup");
   }
   const createdAt = (/* @__PURE__ */ new Date()).toISOString();
   const timestamp = createdAt.replace(/[:.]/g, "-");
-  const outDir = options.outDir ? resolve12(options.outDir) : join14(projectRoot, ".kxmd", "backups", `backup-${timestamp}`);
+  const outDir = options.outDir ? resolve13(options.outDir) : join15(projectRoot, ".kxmd", "backups", `backup-${timestamp}`);
   const usedFilenames = /* @__PURE__ */ new Set();
   const stores = discovered.stores.map((store) => ({
     storeId: store.storeId,
@@ -29712,15 +30069,15 @@ function planBackup(options = {}) {
 function createBackup(options = {}) {
   const { projectRoot, outDir, createdAt, scope, stateRoot, runtimeProjectKey, stores, files } = planBackup(options);
   const backupId = `bk_${randomBytes2(8).toString("hex")}`;
-  if (!existsSync14(outDir)) {
-    mkdirSync8(outDir, { recursive: true, mode: 448 });
+  if (!existsSync15(outDir)) {
+    mkdirSync9(outDir, { recursive: true, mode: 448 });
   }
   const backedUpStores = [];
   const backedUpFiles = [];
   const omitted = [];
   for (const store of stores) {
     try {
-      const rec = backupDatabaseFile(store.sourcePath, join14(outDir, store.backupFile), store.storeId);
+      const rec = backupDatabaseFile(store.sourcePath, join15(outDir, store.backupFile), store.storeId);
       const loc = classifyBackupRoot(store.sourcePath, projectRoot, stateRoot);
       backedUpStores.push({ ...rec, rootKind: loc.rootKind, ...loc.relativePath ? { relativePath: loc.relativePath } : {} });
     } catch {
@@ -29729,7 +30086,7 @@ function createBackup(options = {}) {
   }
   for (const file of files) {
     try {
-      const rec = backupPlainFile(file.sourcePath, join14(outDir, file.backupFile), file.id);
+      const rec = backupPlainFile(file.sourcePath, join15(outDir, file.backupFile), file.id);
       const loc = classifyBackupRoot(file.sourcePath, projectRoot, stateRoot);
       backedUpFiles.push({ ...rec, rootKind: loc.rootKind, ...loc.relativePath ? { relativePath: loc.relativePath } : {} });
     } catch {
@@ -29764,17 +30121,17 @@ function createBackup(options = {}) {
     ...omitted.length > 0 ? { omitted } : {}
   };
   const manifestJson = JSON.stringify(manifest, null, 2) + "\n";
-  const manifestSha256 = `sha256:${createHash12("sha256").update(manifestJson, "utf8").digest("hex")}`;
+  const manifestSha256 = `sha256:${createHash13("sha256").update(manifestJson, "utf8").digest("hex")}`;
   manifest.manifestSha256 = manifestSha256;
   const finalJson = JSON.stringify(manifest, null, 2) + "\n";
-  const manifestPath = join14(outDir, "manifest.json");
+  const manifestPath = join15(outDir, "manifest.json");
   writeFileSync8(manifestPath, finalJson, "utf8");
   return { manifest, outDir };
 }
 function posixRelativeUnder(root, path4) {
   if (!root) return void 0;
-  const rel = relative3(root, path4);
-  if (rel === "" || rel === ".." || rel.startsWith(`..${sep3}`) || isAbsolute5(rel)) return void 0;
+  const rel = relative4(root, path4);
+  if (rel === "" || rel === ".." || rel.startsWith(`..${sep3}`) || isAbsolute6(rel)) return void 0;
   return rel.replaceAll("\\", "/");
 }
 function safeNativeRel(posixRel) {
@@ -29814,30 +30171,30 @@ function restoreTarget(manifest, sourcePath2, id, options, currentStateRoot, rec
     const ownEventsPosix = manifest.runtimeProjectKey !== void 0 ? `runtime/projects/${manifest.runtimeProjectKey}/run-events.db` : void 0;
     const own2 = ownEventsPosix !== void 0 && (stateRelPosix === ownEventsPosix || stateRelPosix === `${ownEventsPosix}.run-prompts.json`);
     if (own2 && options.projectRoot !== void 0) {
-      const eventsPath = kxmdProjectRunEventsPath(resolve12(options.projectRoot), options.env ?? process.env);
+      const eventsPath = kxmdProjectRunEventsPath(resolve13(options.projectRoot), options.env ?? process.env);
       return { targetPath: stateRelPosix === ownEventsPosix ? eventsPath : `${eventsPath}.run-prompts.json`, machineWide: false };
     }
-    return { targetPath: join14(currentStateRoot(), nativeRel), machineWide: !own2 };
+    return { targetPath: join15(currentStateRoot(), nativeRel), machineWide: !own2 };
   }
   if (projectRelPosix !== void 0) {
     const nativeRel = safeNativeRel(projectRelPosix);
-    return { targetPath: options.projectRoot ? join14(resolve12(options.projectRoot), nativeRel) : sourcePath2, machineWide: false };
+    return { targetPath: options.projectRoot ? join15(resolve13(options.projectRoot), nativeRel) : sourcePath2, machineWide: false };
   }
   return { targetPath: sourcePath2, machineWide: id !== "hub-store" };
 }
 function planRestore(manifestPathOrDir, options = {}) {
-  let manifestPath = resolve12(manifestPathOrDir);
-  const stat = lstatSync3(manifestPath, { throwIfNoEntry: false });
+  let manifestPath = resolve13(manifestPathOrDir);
+  const stat = lstatSync4(manifestPath, { throwIfNoEntry: false });
   if (!stat) {
     throw databaseError("runtime_path_invalid", manifestPath, `manifest path ${manifestPath} does not exist`);
   }
   if (stat.isDirectory()) {
-    manifestPath = join14(manifestPath, "manifest.json");
+    manifestPath = join15(manifestPath, "manifest.json");
   }
-  if (!existsSync14(manifestPath)) {
+  if (!existsSync15(manifestPath)) {
     throw databaseError("runtime_path_invalid", manifestPath, `backup manifest ${manifestPath} not found`);
   }
-  const manifestDir = dirname10(manifestPath);
+  const manifestDir = dirname11(manifestPath);
   const rawText = readFileSync12(manifestPath, "utf8");
   let manifest;
   try {
@@ -29856,8 +30213,8 @@ function planRestore(manifestPathOrDir, options = {}) {
   const machineWide = [];
   const stores = [];
   for (const store of manifest.stores) {
-    const backupFilePath = join14(manifestDir, store.backupFile);
-    if (!existsSync14(backupFilePath)) {
+    const backupFilePath = join15(manifestDir, store.backupFile);
+    if (!existsSync15(backupFilePath)) {
       throw databaseError("restore_file_missing", backupFilePath, `backup file ${store.backupFile} missing from ${manifestDir}`);
     }
     const actualSha256 = fileSha256(backupFilePath);
@@ -29882,8 +30239,8 @@ function planRestore(manifestPathOrDir, options = {}) {
   }
   const files = [];
   for (const file of manifest.files ?? []) {
-    const backupFilePath = join14(manifestDir, file.backupFile);
-    if (!existsSync14(backupFilePath)) {
+    const backupFilePath = join15(manifestDir, file.backupFile);
+    if (!existsSync15(backupFilePath)) {
       throw databaseError("restore_file_missing", backupFilePath, `backup file ${file.backupFile} missing from ${manifestDir}`);
     }
     const actualSha256 = fileSha256(backupFilePath);
@@ -29948,16 +30305,16 @@ var init_database = __esm({
       "hub-store": 5,
       registry: 2,
       "binding-store": 1,
-      events: 7
+      events: 8
     };
   }
 });
 
 // plugins/kxmd/src/runtime-store.ts
 import { spawnSync as spawnSync7 } from "node:child_process";
-import { createHash as createHash13, randomUUID as randomUUID5 } from "node:crypto";
-import { existsSync as existsSync15, lstatSync as lstatSync4, mkdirSync as mkdirSync9, readFileSync as readFileSync13, realpathSync as realpathSync4, statSync as statSync2, writeFileSync as writeFileSync9 } from "node:fs";
-import { dirname as dirname11, isAbsolute as isAbsolute6, resolve as resolve13 } from "node:path";
+import { createHash as createHash14, randomUUID as randomUUID5 } from "node:crypto";
+import { existsSync as existsSync16, lstatSync as lstatSync5, mkdirSync as mkdirSync10, readFileSync as readFileSync13, realpathSync as realpathSync4, statSync as statSync3, writeFileSync as writeFileSync9 } from "node:fs";
+import { dirname as dirname12, isAbsolute as isAbsolute7, resolve as resolve14 } from "node:path";
 function runtimeIssue(phase, code, file, message) {
   return { phase, code, file, message };
 }
@@ -29966,7 +30323,7 @@ function runtimeError(code, file, message) {
 }
 function projectRuntimeOwnsRun(projectRoot, runId, env) {
   const path4 = kxmdProjectRunEventsPath(projectRoot, env);
-  if (!existsSync15(path4)) return false;
+  if (!existsSync16(path4)) return false;
   const database = openReadOnlyDatabase(path4);
   try {
     database.exec("PRAGMA busy_timeout = 5000");
@@ -29987,7 +30344,7 @@ function registrationFromRow(row) {
   };
 }
 function controlRootDirectoryExists(projectRoot) {
-  const stat = statSync2(projectRoot, { throwIfNoEntry: false });
+  const stat = statSync3(projectRoot, { throwIfNoEntry: false });
   return Boolean(stat?.isDirectory());
 }
 function gitEnv() {
@@ -30003,29 +30360,29 @@ function gitCommonDirectory(projectRoot) {
   if (result.status !== 0) return void 0;
   const text = (result.stdout ?? "").trim();
   if (!text) return void 0;
-  const absolute = isAbsolute6(text) ? text : resolve13(projectRoot, text);
+  const absolute = isAbsolute7(text) ? text : resolve14(projectRoot, text);
   let canonical2;
   try {
     canonical2 = realpathSync4.native(absolute);
   } catch {
-    canonical2 = resolve13(absolute);
+    canonical2 = resolve14(absolute);
   }
   return process.platform === "win32" ? canonical2.toLocaleLowerCase("en-US") : canonical2;
 }
 function isPrimaryWorktree(projectRoot, commonDir) {
   if (commonDir === void 0) return false;
-  const dotGit = resolve13(projectRoot, ".git");
+  const dotGit = resolve14(projectRoot, ".git");
   let canonical2;
   try {
     canonical2 = realpathSync4.native(dotGit);
   } catch {
-    canonical2 = resolve13(dotGit);
+    canonical2 = resolve14(dotGit);
   }
   if (process.platform === "win32") canonical2 = canonical2.toLocaleLowerCase("en-US");
   return canonical2 === commonDir;
 }
 function migrateRegistryLanes(file) {
-  const stat = lstatSync4(file, { throwIfNoEntry: false });
+  const stat = lstatSync5(file, { throwIfNoEntry: false });
   if (!stat) return;
   assertDatabaseFile(file, "runtime registry");
   const database = new DatabaseSync(file);
@@ -30104,7 +30461,8 @@ function coordinatorFromRow(row) {
     ceilingHash: row.ceiling_hash,
     configRevision: row.config_revision,
     boundAt: row.bound_at,
-    record: row.record
+    record: row.record,
+    active: row.active === 1
   };
 }
 function intakeFromRow(row) {
@@ -30124,7 +30482,8 @@ function intakeFromRow(row) {
     contentHash: row.content_hash,
     receivedAt: row.received_at,
     dispatchState: row.dispatch_state,
-    record: row.record
+    record: row.record,
+    arrivalSeq: row.arrival_seq
   };
 }
 function controlFromRow(row) {
@@ -30190,7 +30549,7 @@ function gateRowContentHash(table, row) {
   const copy = { ...row };
   delete copy.contentHash;
   void table;
-  return `sha256:${createHash13("sha256").update(kxmdCanonicalJson(copy), "utf8").digest("hex")}`;
+  return `sha256:${createHash14("sha256").update(kxmdCanonicalJson(copy), "utf8").digest("hex")}`;
 }
 function assertClosedGateObservation(kind, row, id = "observation") {
   if (row.completeness === "incomplete") return;
@@ -30448,7 +30807,7 @@ CREATE INDEX projects_by_project_id ON projects (project_id);
       path;
       database;
       constructor(path4) {
-        this.path = resolve13(path4);
+        this.path = resolve14(path4);
         migrateRegistryLanes(this.path);
         this.database = openDatabase(this.path, "runtime registry", {
           schema: REGISTRY_SCHEMA,
@@ -30548,7 +30907,7 @@ CREATE INDEX projects_by_project_id ON projects (project_id);
        * `project_home_conflict`.
        */
       registerProject(registration) {
-        const projectRoot = resolve13(registration.projectRoot);
+        const projectRoot = resolve14(registration.projectRoot);
         const projectKey = projectRuntimeKey(projectRoot);
         const candidateCommon = gitCommonDirectory(projectRoot);
         const commonByRoot = /* @__PURE__ */ new Map();
@@ -30720,7 +31079,7 @@ CREATE INDEX projects_by_project_id ON projects (project_id);
       }
       /** How many other rows share this home root's project. Zero when this root is a lane or missing. */
       homeLaneCount(projectRoot) {
-        const row = this.projectRow(`SELECT ${PROJECT_COLUMNS} FROM projects WHERE project_key = ?`, projectRuntimeKey(resolve13(projectRoot)));
+        const row = this.projectRow(`SELECT ${PROJECT_COLUMNS} FROM projects WHERE project_key = ?`, projectRuntimeKey(resolve14(projectRoot)));
         if (!row || row.lane_of !== null) return 0;
         const count = this.database.prepare(
           "SELECT COUNT(*) AS total FROM projects WHERE project_id = ? AND project_key != ?"
@@ -30729,7 +31088,7 @@ CREATE INDEX projects_by_project_id ON projects (project_id);
       }
       /** Caller holds the write transaction. Does not commit. */
       deleteRegisteredRoot(projectRoot) {
-        const projectKey = projectRuntimeKey(resolve13(projectRoot));
+        const projectKey = projectRuntimeKey(resolve14(projectRoot));
         const row = this.projectRow(`SELECT ${PROJECT_COLUMNS} FROM projects WHERE project_key = ?`, projectKey);
         if (!row) return false;
         this.database.prepare("DELETE FROM projects WHERE project_key = ?").run(projectKey);
@@ -30779,7 +31138,7 @@ CREATE INDEX projects_by_project_id ON projects (project_id);
         };
       }
     };
-    KXMD_EVENT_STORE_SCHEMA_VERSION = 7;
+    KXMD_EVENT_STORE_SCHEMA_VERSION = 8;
     DRIVE_RECEIPT_MAX_BYTES = 8 * 1024;
     EVENT_STORE_TABLES = {
       runs: ["run_id", "project_id", "home_runtime_id", "workflow_id", "prompt_sha256", "status", "config_revision", "memory_revision", "executor_policy_revision", "tool_policy_revision", "created_at", "updated_at"],
@@ -30870,7 +31229,8 @@ CREATE INDEX projects_by_project_id ON projects (project_id);
         "config_revision",
         "bound_at",
         "schema",
-        "record"
+        "record",
+        "active"
       ],
       intake_messages: [
         "message_id",
@@ -30881,7 +31241,8 @@ CREATE INDEX projects_by_project_id ON projects (project_id);
         "received_at",
         "dispatch_state",
         "schema",
-        "record"
+        "record",
+        "arrival_seq"
       ],
       project_controls: ["project_id", "paused", "reason", "updated_at", "actor", "schema", "record"],
       outbox: [
@@ -31057,9 +31418,10 @@ CREATE TABLE coordinators (
   config_revision TEXT NOT NULL,
   bound_at TEXT NOT NULL,
   schema TEXT NOT NULL,
-  record TEXT NOT NULL
+  record TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
 ) STRICT;
-CREATE UNIQUE INDEX coordinators_slot ON coordinators(project_id, role, channel);
+CREATE UNIQUE INDEX coordinators_slot ON coordinators(project_id, role, channel) WHERE active = 1;
 CREATE TABLE intake_messages (
   message_id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL,
@@ -31069,10 +31431,12 @@ CREATE TABLE intake_messages (
   received_at TEXT NOT NULL,
   dispatch_state TEXT NOT NULL CHECK (dispatch_state IN ('ready','held_paused','admitted','refused')),
   schema TEXT NOT NULL,
-  record TEXT NOT NULL
+  record TEXT NOT NULL,
+  arrival_seq INTEGER NOT NULL
 ) STRICT;
 CREATE UNIQUE INDEX intake_idempotency ON intake_messages(project_id, coordinator_id, idempotency_key);
-CREATE INDEX intake_dispatch ON intake_messages(project_id, dispatch_state, received_at, message_id);
+CREATE UNIQUE INDEX intake_arrival_seq ON intake_messages(project_id, arrival_seq);
+CREATE INDEX intake_dispatch ON intake_messages(project_id, dispatch_state, arrival_seq, message_id);
 CREATE TABLE project_controls (
   project_id TEXT PRIMARY KEY,
   paused INTEGER NOT NULL CHECK (paused IN (0, 1)),
@@ -31104,7 +31468,7 @@ CREATE INDEX outbox_refused ON outbox(seq) WHERE refused_code IS NOT NULL;
       syncRedactor = new KxmdSyncRedactor();
       database;
       constructor(path4) {
-        this.path = resolve13(path4);
+        this.path = resolve14(path4);
         this.database = openDatabase(this.path, "run event store", {
           schema: EVENT_STORE_SCHEMA,
           version: KXMD_EVENT_STORE_SCHEMA_VERSION,
@@ -31129,7 +31493,7 @@ CREATE INDEX outbox_refused ON outbox(seq) WHERE refused_code IS NOT NULL;
       }
       readRunPrompts() {
         const sidecar = this.runPromptSidecarPath();
-        if (!existsSync15(sidecar)) return {};
+        if (!existsSync16(sidecar)) return {};
         try {
           const parsed = JSON.parse(readFileSync13(sidecar, "utf8"));
           if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
@@ -31416,12 +31780,12 @@ CREATE INDEX outbox_refused ON outbox(seq) WHERE refused_code IS NOT NULL;
           }
         });
       }
-      /** Insert a coordinator unless the (project, role, channel) slot is taken. */
+      /** Insert a coordinator unless the active (project, role, channel) slot is taken. */
       insertCoordinatorIfAbsent(row) {
         const result = this.database.prepare(`
       INSERT OR IGNORE INTO coordinators
-        (coordinator_id, project_id, role, channel, ceiling_hash, config_revision, bound_at, schema, record)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (coordinator_id, project_id, role, channel, ceiling_hash, config_revision, bound_at, schema, record, active)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
     `).run(
           row.coordinatorId,
           row.projectId,
@@ -31441,41 +31805,55 @@ CREATE INDEX outbox_refused ON outbox(seq) WHERE refused_code IS NOT NULL;
       }
       coordinatorInSlot(projectId, role, channel) {
         const row = this.database.prepare(`
-      SELECT * FROM coordinators WHERE project_id = ? AND role = ? AND channel = ?
+      SELECT * FROM coordinators WHERE project_id = ? AND role = ? AND channel = ? AND active = 1
     `).get(projectId, role, channel);
         return row ? coordinatorFromRow(row) : void 0;
       }
       /**
-       * Replace the coordinator holding a (project, role, channel) slot, guarded by
-       * the identity that is currently there. A rebind therefore cannot clobber a
-       * record that changed underneath it, and cannot leave two live identities for
-       * one slot.
+       * Replace the active coordinator holding a (project, role, channel) slot,
+       * preserving the prior row as `active = 0` so historical `rebindOf` references
+       * remain resolvable by `coordinatorById`.
        */
       replaceCoordinatorInSlot(expectedCoordinatorId, row) {
-        const result = this.database.prepare(`
-      UPDATE coordinators
-      SET coordinator_id = ?, ceiling_hash = ?, config_revision = ?, bound_at = ?, schema = ?, record = ?
-      WHERE project_id = ? AND role = ? AND channel = ? AND coordinator_id = ?
-    `).run(
-          row.coordinatorId,
-          row.ceilingHash,
-          row.configRevision,
-          row.boundAt,
-          "kxmd.coordinator.v1",
-          row.record,
-          row.projectId,
-          row.role,
-          row.channel,
-          expectedCoordinatorId
-        );
-        return Number(result.changes) === 1;
+        return this.transaction(() => {
+          const deactivated = this.database.prepare(`
+        UPDATE coordinators
+        SET active = 0
+        WHERE project_id = ? AND role = ? AND channel = ? AND coordinator_id = ? AND active = 1
+      `).run(
+            row.projectId,
+            row.role,
+            row.channel,
+            expectedCoordinatorId
+          );
+          if (Number(deactivated.changes) !== 1) return false;
+          this.database.prepare(`
+        INSERT INTO coordinators
+          (coordinator_id, project_id, role, channel, ceiling_hash, config_revision, bound_at, schema, record, active)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+      `).run(
+            row.coordinatorId,
+            row.projectId,
+            row.role,
+            row.channel,
+            row.ceilingHash,
+            row.configRevision,
+            row.boundAt,
+            "kxmd.coordinator.v1",
+            row.record
+          );
+          return true;
+        });
       }
       /** Insert an intake message unless its idempotency slot is taken. */
       insertIntakeMessageIfAbsent(row) {
         const result = this.database.prepare(`
       INSERT OR IGNORE INTO intake_messages
-        (message_id, project_id, coordinator_id, idempotency_key, content_hash, received_at, dispatch_state, schema, record)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (message_id, project_id, coordinator_id, idempotency_key, content_hash, received_at, dispatch_state, schema, record, arrival_seq)
+      VALUES (
+        ?, ?, ?, ?, ?, ?, ?, ?, ?,
+        COALESCE((SELECT MAX(arrival_seq) FROM intake_messages WHERE project_id = ?), 0) + 1
+      )
     `).run(
           row.messageId,
           row.projectId,
@@ -31485,7 +31863,8 @@ CREATE INDEX outbox_refused ON outbox(seq) WHERE refused_code IS NOT NULL;
           row.receivedAt,
           row.dispatchState,
           "kxmd.intake-message.v1",
-          row.record
+          row.record,
+          row.projectId
         );
         return Number(result.changes) === 1;
       }
@@ -31500,12 +31879,8 @@ CREATE INDEX outbox_refused ON outbox(seq) WHERE refused_code IS NOT NULL;
         return row ? intakeFromRow(row) : void 0;
       }
       /**
-       * Intake rows in the given dispatch states, in arrival order (replay-safe).
-       *
-       * `rowid` gives same-store arrival order, which is what queue priority needs
-       * here. It is **not** a durable sequence: this repository backs stores up with
-       * `VACUUM INTO`, and a vacuum may renumber implicit rowids. An explicit
-       * immutable arrival sequence is tracked in the plan's schema-v6 follow-ups.
+       * Intake rows in the given dispatch states, ordered by durable per-project
+       * `arrival_seq` so dispatch order survives `VACUUM INTO` backup and restore.
        */
       intakeInStates(projectId, states, limit = 100) {
         if (states.length === 0) return [];
@@ -31513,7 +31888,7 @@ CREATE INDEX outbox_refused ON outbox(seq) WHERE refused_code IS NOT NULL;
         const rows = this.database.prepare(`
       SELECT * FROM intake_messages
       WHERE project_id = ? AND dispatch_state IN (${placeholders})
-      ORDER BY rowid ASC
+      ORDER BY arrival_seq ASC, message_id ASC
       LIMIT ?
     `).all(projectId, ...states, limit);
         return rows.map(intakeFromRow);
@@ -32393,9 +32768,9 @@ var init_engine_compile = __esm({
 });
 
 // plugins/kxmd/src/engine-plan.ts
-import { createHash as createHash14 } from "node:crypto";
+import { createHash as createHash15 } from "node:crypto";
 function kxmdSha256(input) {
-  return `sha256:${createHash14("sha256").update(input, "utf8").digest("hex")}`;
+  return `sha256:${createHash15("sha256").update(input, "utf8").digest("hex")}`;
 }
 function parseGateDefinition(raw, gateId, runId) {
   const value = asObject(raw, runId, `gates.definitions.${gateId}`);
@@ -32550,9 +32925,9 @@ var init_runtime_service = __esm({
 });
 
 // plugins/kxmd/src/oneshot-evidence.ts
-import { createHash as createHash15, randomUUID as randomUUID6 } from "node:crypto";
+import { createHash as createHash16, randomUUID as randomUUID6 } from "node:crypto";
 import { lstat, mkdir, open, rename } from "node:fs/promises";
-import { join as join16 } from "node:path";
+import { join as join17 } from "node:path";
 function parseOneShotEvidenceRecord(bytes) {
   let parsed;
   try {
@@ -32570,7 +32945,7 @@ function parseOneShotEvidenceRecord(bytes) {
   return parsed;
 }
 function oneShotEvidenceRoot() {
-  return join16(kxmdUserStateRoot(), "runtime", "oneshot-evidence");
+  return join17(kxmdUserStateRoot(), "runtime", "oneshot-evidence");
 }
 async function beginOneShotEvidence(root, intent, sensitive) {
   await mkdir(root, { recursive: true, mode: 448 });
@@ -32579,7 +32954,7 @@ async function beginOneShotEvidence(root, intent, sensitive) {
     throw new Error("oneshot_evidence_root_not_private");
   }
   const id = `evd_${randomUUID6().replaceAll("-", "")}`;
-  const dir = join16(root, id);
+  const dir = join17(root, id);
   await mkdir(dir, { mode: 448 });
   const secrets = [...new Set(sensitive.filter((value) => value.length >= 8))].sort((a, b2) => b2.length - a.length);
   const redact = (value) => {
@@ -32599,7 +32974,7 @@ async function beginOneShotEvidence(root, intent, sensitive) {
     const bytes = JSON.stringify(value);
     if (Buffer.byteLength(bytes) > RECORD_LIMIT) throw new Error("oneshot_evidence_record_limit");
     parseOneShotEvidenceRecord(bytes);
-    const target = join16(dir, name);
+    const target = join17(dir, name);
     const partial = `${target}.partial`;
     const file = await open(partial, "wx", 384);
     try {
@@ -32673,7 +33048,7 @@ var init_oneshot_evidence = __esm({
     TEXT_LIMIT = 4 * 1024 * 1024;
     ARGV_LIMIT = 64 * 1024;
     RECORD_LIMIT = 16 * 1024 * 1024;
-    digest = (value) => `sha256:${createHash15("sha256").update(value).digest("hex")}`;
+    digest = (value) => `sha256:${createHash16("sha256").update(value).digest("hex")}`;
   }
 });
 
@@ -32723,9 +33098,9 @@ var init_price_calc = __esm({
 });
 
 // plugins/kxmd/src/prices.ts
-import { createHash as createHash16 } from "node:crypto";
-import { existsSync as existsSync16, readFileSync as readFileSync14, statSync as statSync3, writeFileSync as writeFileSync10 } from "node:fs";
-import { join as join17 } from "node:path";
+import { createHash as createHash17 } from "node:crypto";
+import { existsSync as existsSync17, readFileSync as readFileSync14, statSync as statSync4, writeFileSync as writeFileSync10 } from "node:fs";
+import { join as join18 } from "node:path";
 function hashPriceCatalog(catalog) {
   const canonical2 = {
     schema: catalog.schema,
@@ -32745,7 +33120,7 @@ function hashPriceCatalog(catalog) {
       }))
     })).sort((a, b2) => a.id.localeCompare(b2.id))
   };
-  return createHash16("sha256").update(JSON.stringify(canonical2), "utf8").digest("hex");
+  return createHash17("sha256").update(JSON.stringify(canonical2), "utf8").digest("hex");
 }
 function parsePriceCatalog(text) {
   const parsed = (0, import_yaml6.parse)(text);
@@ -32836,8 +33211,8 @@ function parsePriceCatalog(text) {
   return catalog;
 }
 function loadPriceCatalog(rootOrPath) {
-  const candidatePath = existsSync16(join17(rootOrPath, ".kxmd", "prices.yaml")) ? join17(rootOrPath, ".kxmd", "prices.yaml") : existsSync16(join17(rootOrPath, "prices.yaml")) ? join17(rootOrPath, "prices.yaml") : existsSync16(rootOrPath) && statSync3(rootOrPath).isFile() ? rootOrPath : void 0;
-  if (!candidatePath || !existsSync16(candidatePath)) {
+  const candidatePath = existsSync17(join18(rootOrPath, ".kxmd", "prices.yaml")) ? join18(rootOrPath, ".kxmd", "prices.yaml") : existsSync17(join18(rootOrPath, "prices.yaml")) ? join18(rootOrPath, "prices.yaml") : existsSync17(rootOrPath) && statSync4(rootOrPath).isFile() ? rootOrPath : void 0;
+  if (!candidatePath || !existsSync17(candidatePath)) {
     return void 0;
   }
   const content = readFileSync14(candidatePath, "utf8");
@@ -32856,7 +33231,7 @@ function loadPriceCatalogForEstimate(options) {
   return { catalog, unavailable: false, stale: false };
 }
 function acknowledgePriceCatalog(projectRoot, now = /* @__PURE__ */ new Date()) {
-  const path4 = join17(projectRoot, ".kxmd", "prices.yaml");
+  const path4 = join18(projectRoot, ".kxmd", "prices.yaml");
   const loaded2 = loadPriceCatalog(projectRoot);
   if (!loaded2) throw new Error("price catalog missing");
   const date = now.toISOString().slice(0, 10);
@@ -32891,26 +33266,26 @@ var init_prices = __esm({
 });
 
 // plugins/kxmd/src/role.ts
-import { existsSync as existsSync17, mkdirSync as mkdirSync10, readdirSync as readdirSync4, readFileSync as readFileSync15, rmSync as rmSync4, writeFileSync as writeFileSync11 } from "node:fs";
-import { join as join18 } from "node:path";
+import { existsSync as existsSync18, mkdirSync as mkdirSync11, readdirSync as readdirSync5, readFileSync as readFileSync15, rmSync as rmSync4, writeFileSync as writeFileSync11 } from "node:fs";
+import { join as join19 } from "node:path";
 function rolePurposeForId(id) {
   return ROLE_PURPOSES.includes(id) ? id : "experiment";
 }
 function rolesDirectory(scope, repoRoot = process.cwd(), userConfigDir) {
   if (scope === "global") {
-    return join18(userConfigDirectory(userConfigDir), "roles");
+    return join19(userConfigDirectory(userConfigDir), "roles");
   }
-  return join18(repoConfigDirectory(repoRoot), "roles");
+  return join19(repoConfigDirectory(repoRoot), "roles");
 }
 function ensureRolesDirectory(scope, repoRoot = process.cwd(), userConfigDir) {
   const dir = rolesDirectory(scope, repoRoot, userConfigDir);
-  if (!existsSync17(dir)) {
-    mkdirSync10(dir, { recursive: true });
+  if (!existsSync18(dir)) {
+    mkdirSync11(dir, { recursive: true });
   }
   return dir;
 }
 function parseRoleFile(filePath) {
-  if (!existsSync17(filePath)) return void 0;
+  if (!existsSync18(filePath)) return void 0;
   try {
     const raw = readFileSync15(filePath, "utf8");
     const parsed = (0, import_yaml7.parse)(raw);
@@ -32946,10 +33321,10 @@ function listRoles(options = {}) {
   const globalDir = rolesDirectory("global", repoRoot, options.userConfigDir);
   const localDir = rolesDirectory("local", repoRoot, options.userConfigDir);
   const localRoles = /* @__PURE__ */ new Map();
-  if (scopeFilter !== "global" && existsSync17(localDir)) {
-    for (const entry of readdirSync4(localDir)) {
+  if (scopeFilter !== "global" && existsSync18(localDir)) {
+    for (const entry of readdirSync5(localDir)) {
       if (entry.endsWith(".yaml") || entry.endsWith(".yml")) {
-        const filePath = join18(localDir, entry);
+        const filePath = join19(localDir, entry);
         const parsed = parseRoleFile(filePath);
         if (parsed) {
           localRoles.set(parsed.id, { role: parsed, filePath });
@@ -32958,10 +33333,10 @@ function listRoles(options = {}) {
     }
   }
   const globalRoles = /* @__PURE__ */ new Map();
-  if (scopeFilter !== "local" && existsSync17(globalDir)) {
-    for (const entry of readdirSync4(globalDir)) {
+  if (scopeFilter !== "local" && existsSync18(globalDir)) {
+    for (const entry of readdirSync5(globalDir)) {
       if (entry.endsWith(".yaml") || entry.endsWith(".yml")) {
-        const filePath = join18(globalDir, entry);
+        const filePath = join19(globalDir, entry);
         const parsed = parseRoleFile(filePath);
         if (parsed) {
           globalRoles.set(parsed.id, { role: parsed, filePath });
@@ -33011,13 +33386,13 @@ function getRole(roleId, options = {}) {
   const repoRoot = options.repoRoot ?? process.cwd();
   if (scope !== "global") {
     const localDir = rolesDirectory("local", repoRoot, options.userConfigDir);
-    const localFile = join18(localDir, `${roleId}.yaml`);
+    const localFile = join19(localDir, `${roleId}.yaml`);
     const parsed = parseRoleFile(localFile);
     if (parsed) return { role: parsed, scope: "local", filePath: localFile };
   }
   if (scope !== "local") {
     const globalDir = rolesDirectory("global", repoRoot, options.userConfigDir);
-    const globalFile = join18(globalDir, `${roleId}.yaml`);
+    const globalFile = join19(globalDir, `${roleId}.yaml`);
     const parsed = parseRoleFile(globalFile);
     if (parsed) return { role: parsed, scope: "global", filePath: globalFile };
   }
@@ -33027,8 +33402,8 @@ function addRole(role, options = {}) {
   const scope = options.scope ?? "local";
   const repoRoot = options.repoRoot ?? process.cwd();
   const dir = options.dryRun ? rolesDirectory(scope, repoRoot, options.userConfigDir) : ensureRolesDirectory(scope, repoRoot, options.userConfigDir);
-  const filePath = join18(dir, `${role.id}.yaml`);
-  if (existsSync17(filePath) && !options.overwrite) {
+  const filePath = join19(dir, `${role.id}.yaml`);
+  if (existsSync18(filePath) && !options.overwrite) {
     throw new Error(`role_already_exists: role '${role.id}' already exists at ${filePath}`);
   }
   if (!options.dryRun) writeFileSync11(filePath, (0, import_yaml7.stringify)(role), "utf8");
@@ -33038,8 +33413,8 @@ function removeRole(roleId, options = {}) {
   const scope = options.scope ?? "local";
   const repoRoot = options.repoRoot ?? process.cwd();
   const dir = rolesDirectory(scope, repoRoot, options.userConfigDir);
-  const filePath = join18(dir, `${roleId}.yaml`);
-  if (!existsSync17(filePath)) {
+  const filePath = join19(dir, `${roleId}.yaml`);
+  if (!existsSync18(filePath)) {
     throw new Error(`role_not_found: role '${roleId}' not found in ${scope} directory (${filePath})`);
   }
   if (options.dryRun) return { id: roleId, removed: false, filePath, scope };
@@ -33061,7 +33436,7 @@ function modifyRole(roleId, updates, options = {}) {
   const scope = options.scope ?? target.scope;
   const repoRoot = options.repoRoot ?? process.cwd();
   const dir = options.dryRun ? rolesDirectory(scope, repoRoot, options.userConfigDir) : ensureRolesDirectory(scope, repoRoot, options.userConfigDir);
-  const filePath = join18(dir, `${roleId}.yaml`);
+  const filePath = join19(dir, `${roleId}.yaml`);
   if (!options.dryRun) writeFileSync11(filePath, (0, import_yaml7.stringify)(updated), "utf8");
   return { id: roleId, role: updated, filePath, scope };
 }
@@ -33161,12 +33536,12 @@ var init_role = __esm({
 });
 
 // plugins/kxmd/src/routes.ts
-import { existsSync as existsSync18, readFileSync as readFileSync16, mkdirSync as mkdirSync11, writeFileSync as writeFileSync12, readdirSync as readdirSync5 } from "node:fs";
-import { join as join19 } from "node:path";
+import { existsSync as existsSync19, readFileSync as readFileSync16, mkdirSync as mkdirSync12, writeFileSync as writeFileSync12, readdirSync as readdirSync6 } from "node:fs";
+import { join as join20 } from "node:path";
 function loadRoutePolicy(root) {
-  if (existsSync18(join19(root, RETIRED_POLICY))) throw new Error(`retired ${RETIRED_POLICY} present; use .kxmd/routes.yaml (kxmd.routes.v2)`);
-  const path4 = join19(root, ".kxmd", "routes.yaml");
-  if (!existsSync18(path4)) return empty();
+  if (existsSync19(join20(root, RETIRED_POLICY))) throw new Error(`retired ${RETIRED_POLICY} present; use .kxmd/routes.yaml (kxmd.routes.v2)`);
+  const path4 = join20(root, ".kxmd", "routes.yaml");
+  if (!existsSync19(path4)) return empty();
   const value = (0, import_yaml8.parse)(readFileSync16(path4, "utf8"));
   if (value?.schema !== "kxmd.routes.v2" || !Array.isArray(value.admitted)) throw new Error("invalid .kxmd/routes.yaml");
   return { schema: "kxmd.routes.v2", updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : (/* @__PURE__ */ new Date()).toISOString(), admitted: value.admitted.filter((x2) => typeof x2 === "string"), disabled: Array.isArray(value.disabled) ? value.disabled.filter((x2) => typeof x2 === "string") : [] };
@@ -33182,9 +33557,9 @@ function setRouteState(root, model, state, role, removeRole2 = false) {
   else policy.disabled.push(model);
   if (role) {
     if (!/^[a-z][a-z0-9_-]{0,63}$/i.test(role)) throw new Error("invalid role id");
-    const rolePath = join19(root, ".kxmd", "roles", `${role}.yaml`);
+    const rolePath = join20(root, ".kxmd", "roles", `${role}.yaml`);
     let roleFile = {};
-    if (existsSync18(rolePath)) {
+    if (existsSync19(rolePath)) {
       const parsed = (0, import_yaml8.parse)(readFileSync16(rolePath, "utf8"));
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) roleFile = parsed;
     }
@@ -33202,20 +33577,20 @@ function setRouteState(root, model, state, role, removeRole2 = false) {
     roleFile.permission ??= purpose === "writer" ? "edit" : "read-only";
     roleFile.description ??= role;
     roleFile.roster = roster;
-    mkdirSync11(join19(root, ".kxmd", "roles"), { recursive: true });
+    mkdirSync12(join20(root, ".kxmd", "roles"), { recursive: true });
     writeFileSync12(rolePath, (0, import_yaml8.stringify)(roleFile), "utf8");
   }
   policy.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-  mkdirSync11(join19(root, ".kxmd"), { recursive: true });
-  writeFileSync12(join19(root, ".kxmd", "routes.yaml"), (0, import_yaml8.stringify)(policy), "utf8");
+  mkdirSync12(join20(root, ".kxmd"), { recursive: true });
+  writeFileSync12(join20(root, ".kxmd", "routes.yaml"), (0, import_yaml8.stringify)(policy), "utf8");
   return policy;
 }
 function routeIdForInventoryModel(root, model) {
-  const modelsDir = join19(root, ".kxmd", "models");
-  if (!existsSync18(modelsDir)) return void 0;
-  for (const name of readdirSync5(modelsDir)) {
+  const modelsDir = join20(root, ".kxmd", "models");
+  if (!existsSync19(modelsDir)) return void 0;
+  for (const name of readdirSync6(modelsDir)) {
     if (!name.endsWith(".yaml") || name === "inventory.yaml") continue;
-    const parsedModel = (0, import_yaml8.parse)(readFileSync16(join19(modelsDir, name), "utf8"));
+    const parsedModel = (0, import_yaml8.parse)(readFileSync16(join20(modelsDir, name), "utf8"));
     if (parsedModel?.schema !== "kxmd.model.v2") continue;
     const vendor = typeof parsedModel.vendor === "string" ? parsedModel.vendor : "";
     const named = typeof parsedModel.model === "string" ? parsedModel.model : "";
@@ -33229,12 +33604,12 @@ function rolesForInventoryModel(root, inventoryId) {
   return Object.entries(listRoleBindings(root)).filter(([, ids]) => ids.includes(routeId2)).map(([role]) => role);
 }
 function listRoleBindings(root) {
-  const dir = join19(root, ".kxmd", "roles");
+  const dir = join20(root, ".kxmd", "roles");
   const result = {};
-  if (!existsSync18(dir)) return result;
-  for (const file of readdirSync5(dir).filter((name) => name.endsWith(".yaml"))) {
+  if (!existsSync19(dir)) return result;
+  for (const file of readdirSync6(dir).filter((name) => name.endsWith(".yaml"))) {
     const role = file.slice(0, -5);
-    const value = (0, import_yaml8.parse)(readFileSync16(join19(dir, file), "utf8"));
+    const value = (0, import_yaml8.parse)(readFileSync16(join20(dir, file), "utf8"));
     result[role] = (value.roster ?? []).map((entry) => entry.route).filter((route) => typeof route === "string");
   }
   return result;
@@ -33244,8 +33619,8 @@ function isRouteAdmitted(root, modelId2) {
   return policy.admitted.includes(modelId2) && !policy.disabled.includes(modelId2);
 }
 function listInventoryModels(root) {
-  const path4 = join19(root, ".kxmd", "models", "inventory.yaml");
-  if (!existsSync18(path4)) return [];
+  const path4 = join20(root, ".kxmd", "models", "inventory.yaml");
+  if (!existsSync19(path4)) return [];
   const value = (0, import_yaml8.parse)(readFileSync16(path4, "utf8"));
   return (value.models ?? []).map((m2) => m2.id).filter((id) => typeof id === "string");
 }
@@ -33503,8 +33878,8 @@ var init_arbiter = __esm({
 
 // plugins/kxmd/src/memory.ts
 import { randomUUID as randomUUID7 } from "node:crypto";
-import { existsSync as existsSync19, mkdirSync as mkdirSync12, readdirSync as readdirSync6, readFileSync as readFileSync17, writeFileSync as writeFileSync13 } from "node:fs";
-import { extname as extname2, join as join20, resolve as resolve14 } from "node:path";
+import { existsSync as existsSync20, mkdirSync as mkdirSync13, readdirSync as readdirSync7, readFileSync as readFileSync17, writeFileSync as writeFileSync13 } from "node:fs";
+import { extname as extname2, join as join21, resolve as resolve15 } from "node:path";
 function parseFrontmatter(content) {
   const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
   if (!match) {
@@ -33607,19 +33982,19 @@ ${yamlText}
 `;
 }
 function memoryDirectories(repoRoot) {
-  const root = resolve14(repoRoot);
-  const memoryDir = join20(root, ".kxmd", "memory");
-  const candidatesDir = join20(memoryDir, "candidates");
+  const root = resolve15(repoRoot);
+  const memoryDir = join21(root, ".kxmd", "memory");
+  const candidatesDir = join21(memoryDir, "candidates");
   return { memoryDir, candidatesDir };
 }
 function loadAuthoredMemory(repoRoot) {
   const { memoryDir } = memoryDirectories(repoRoot);
-  if (!existsSync19(memoryDir)) return [];
+  if (!existsSync20(memoryDir)) return [];
   const records = [];
-  const entries = readdirSync6(memoryDir, { withFileTypes: true });
+  const entries = readdirSync7(memoryDir, { withFileTypes: true });
   for (const entry of entries) {
     if (entry.isFile() && extname2(entry.name) === ".md") {
-      const fullPath = join20(memoryDir, entry.name);
+      const fullPath = join21(memoryDir, entry.name);
       try {
         const text = readFileSync17(fullPath, "utf8");
         const record = parseMemoryRecord(text, entry.name);
@@ -33659,9 +34034,9 @@ function createMemoryNote(repoRoot, summary, options = {}) {
     evidenceRefs: [],
     ...options.body ? { body: options.body.trim() } : {}
   };
-  const targetPath = join20(candidatesDir, `${id}.md`);
+  const targetPath = join21(candidatesDir, `${id}.md`);
   if (options.dryRun) return { record, path: targetPath };
-  mkdirSync12(candidatesDir, { recursive: true });
+  mkdirSync13(candidatesDir, { recursive: true });
   writeFileSync13(targetPath, formatMemoryRecord(record), "utf8");
   return { record, path: targetPath };
 }
@@ -33719,8 +34094,8 @@ ${block}
   return original.slice(0, startIdx) + block + original.slice(endIdx);
 }
 function syncHarnessMemory(repoRoot, options = {}) {
-  const root = resolve14(repoRoot);
-  const present = HARNESS_INSTRUCTION_FILES.filter((name) => existsSync19(join20(root, name)));
+  const root = resolve15(repoRoot);
+  const present = HARNESS_INSTRUCTION_FILES.filter((name) => existsSync20(join21(root, name)));
   const missing = HARNESS_INSTRUCTION_FILES.filter((name) => !present.includes(name));
   if (present.length === 0) {
     throw new Error(
@@ -33728,7 +34103,7 @@ function syncHarnessMemory(repoRoot, options = {}) {
     );
   }
   const documents = present.map((name) => {
-    const original = readFileSync17(join20(root, name), "utf8");
+    const original = readFileSync17(join21(root, name), "utf8");
     return { name, original, problem: memoryMarkerProblem(original) };
   });
   const malformed = documents.filter((doc) => doc.problem !== void 0);
@@ -33745,7 +34120,7 @@ function syncHarnessMemory(repoRoot, options = {}) {
     if (next === original) {
       unchanged.push(name);
     } else {
-      if (!options.dryRun) writeFileSync13(join20(root, name), next, "utf8");
+      if (!options.dryRun) writeFileSync13(join21(root, name), next, "utf8");
       updated.push(name);
     }
   }
@@ -33785,11 +34160,11 @@ var init_memory = __esm({
 });
 
 // plugins/kxmd/src/skills.ts
-import { createHash as createHash17 } from "node:crypto";
-import { existsSync as existsSync20, mkdirSync as mkdirSync13, readdirSync as readdirSync7, readFileSync as readFileSync18, renameSync as renameSync4, rmSync as rmSync5, statSync as statSync4, writeFileSync as writeFileSync14 } from "node:fs";
-import { dirname as dirname13, join as join21 } from "node:path";
+import { createHash as createHash18 } from "node:crypto";
+import { existsSync as existsSync21, mkdirSync as mkdirSync14, readdirSync as readdirSync8, readFileSync as readFileSync18, renameSync as renameSync4, rmSync as rmSync5, statSync as statSync5, writeFileSync as writeFileSync14 } from "node:fs";
+import { dirname as dirname14, join as join22 } from "node:path";
 function skillContentSha256(content) {
-  return createHash17("sha256").update(content, "utf8").digest("hex");
+  return createHash18("sha256").update(content, "utf8").digest("hex");
 }
 function skillIdFor(name, contentSha256) {
   const slug = name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
@@ -33862,7 +34237,7 @@ function boundedList(value, field) {
   return [...new Set(refs)];
 }
 function readdirSorted(dir) {
-  return readdirSync7(dir).filter((entry) => statSync4(join21(dir, entry)).isDirectory()).sort();
+  return readdirSync8(dir).filter((entry) => statSync5(join22(dir, entry)).isDirectory()).sort();
 }
 var import_yaml12, SKILL_CANDIDATE_SCHEMA, SKILL_EVALUATION_SCHEMA, SKILL_DECISION_SCHEMA, MAX_SKILL_NAME_CHARS, MAX_SKILL_CONTENT_CHARS, MAX_SKILL_EVIDENCE_REFS, MAX_SKILL_MODELS, PROMOTION_REQUIRED_EVALUATIONS, SkillLifecycleError, SkillLifecycle;
 var init_skills = __esm({
@@ -33909,23 +34284,23 @@ var init_skills = __esm({
           this.planned.push({ action: "write", target: file });
           return;
         }
-        mkdirSync13(dirname13(file), { recursive: true });
+        mkdirSync14(dirname14(file), { recursive: true });
         writeFileSync14(file, content);
       }
       dir(state) {
-        return join21(this.root, state === "candidate" ? "candidates" : `${state}s`.replace("rejecteds", "rejected").replace("promoteds", "promoted"));
+        return join22(this.root, state === "candidate" ? "candidates" : `${state}s`.replace("rejecteds", "rejected").replace("promoteds", "promoted"));
       }
       historyFile(id) {
-        return join21(this.root, "history", `${id}.jsonl`);
+        return join22(this.root, "history", `${id}.jsonl`);
       }
       paths(state, id) {
-        const dir = join21(this.dir(state), id);
-        return { dir, metadata: join21(dir, "metadata.json"), skill: join21(dir, "SKILL.md") };
+        const dir = join22(this.dir(state), id);
+        return { dir, metadata: join22(dir, "metadata.json"), skill: join22(dir, "SKILL.md") };
       }
       appendHistory(id, record) {
         const line = `${JSON.stringify(record)}
 `;
-        if (existsSync20(this.historyFile(id))) {
+        if (existsSync21(this.historyFile(id))) {
           const existing = readFileSync18(this.historyFile(id), "utf8");
           const lines = existing.split("\n").filter((entry) => entry.trim());
           this.write(this.historyFile(id), [...lines.slice(-499), line.trim()].join("\n") + "\n");
@@ -33935,28 +34310,28 @@ var init_skills = __esm({
       }
       history(id) {
         const file = this.historyFile(id);
-        if (!existsSync20(file)) return [];
+        if (!existsSync21(file)) return [];
         return readFileSync18(file, "utf8").split("\n").filter((line) => line.trim()).map((line) => JSON.parse(line));
       }
       readMetadata(state, id) {
         const { metadata } = this.paths(state, id);
-        if (!existsSync20(metadata)) {
+        if (!existsSync21(metadata)) {
           throw new SkillLifecycleError("skill_not_found", `skill ${id} not found in ${state}`);
         }
         return JSON.parse(readFileSync18(metadata, "utf8"));
       }
       move(from, to, id) {
-        const fromDir = join21(this.dir(from), id);
-        const toDir = join21(this.dir(to), id);
-        if (!existsSync20(fromDir)) {
+        const fromDir = join22(this.dir(from), id);
+        const toDir = join22(this.dir(to), id);
+        if (!existsSync21(fromDir)) {
           throw new SkillLifecycleError("skill_not_found", `skill ${id} not found in ${from}`);
         }
         if (this.dryRun) {
           this.planned.push({ action: "move", target: `${fromDir} -> ${toDir}` });
           return;
         }
-        mkdirSync13(this.dir(to), { recursive: true });
-        if (existsSync20(toDir)) rmSync5(toDir, { recursive: true, force: true });
+        mkdirSync14(this.dir(to), { recursive: true });
+        if (existsSync21(toDir)) rmSync5(toDir, { recursive: true, force: true });
         renameSync4(fromDir, toDir);
       }
       /** Submit a new skill candidate. Content is redacted of secret material at
@@ -33999,7 +34374,7 @@ var init_skills = __esm({
         const contentSha256 = skillContentSha256(content);
         const id = skillIdFor(name, contentSha256);
         const { metadata, skill } = this.paths("candidate", id);
-        if (existsSync20(metadata)) {
+        if (existsSync21(metadata)) {
           throw new SkillLifecycleError(
             "skill_candidate_exists",
             `identical candidate ${id} already exists; changed behavior requires changed content`
@@ -34112,7 +34487,7 @@ var init_skills = __esm({
         const metadataContent = readFileSync18(candidatePaths.metadata, "utf8");
         this.write(promotedPaths.skill, skillContent);
         this.write(promotedPaths.metadata, metadataContent);
-        const patchPath = join21(this.root, "patches", `${candidateId}.patch`);
+        const patchPath = join22(this.root, "patches", `${candidateId}.patch`);
         const relSkillPath = `.kxmd/skills/promoted/${candidateId}/SKILL.md`;
         const relMetaPath = `.kxmd/skills/promoted/${candidateId}/metadata.json`;
         const patch = `${createUnifiedPatch(relSkillPath, skillContent)}${createUnifiedPatch(relMetaPath, metadataContent)}`;
@@ -34158,7 +34533,7 @@ var init_skills = __esm({
       }
       list(state) {
         const dir = this.dir(state);
-        if (!existsSync20(dir)) return [];
+        if (!existsSync21(dir)) return [];
         const ids = readdirSorted(dir);
         return ids.map((id) => {
           try {
@@ -34207,9 +34582,9 @@ var init_dispatch_context = __esm({
 });
 
 // plugins/kxmd/src/modes.ts
-import { createHash as createHash18 } from "node:crypto";
-import { existsSync as existsSync21, readdirSync as readdirSync8, readFileSync as readFileSync19 } from "node:fs";
-import { join as join22 } from "node:path";
+import { createHash as createHash19 } from "node:crypto";
+import { existsSync as existsSync22, readdirSync as readdirSync9, readFileSync as readFileSync19 } from "node:fs";
+import { join as join23 } from "node:path";
 function estimateTokens(charCount) {
   return Math.ceil(charCount / TOKEN_ESTIMATOR_CHARS_PER_TOKEN);
 }
@@ -34217,8 +34592,8 @@ function loadModesConfig(projectRoot) {
   if (!projectRoot) {
     return DEFAULT_MODES_CONFIG;
   }
-  const modesPath = join22(projectRoot, ".kxmd", "modes.yaml");
-  if (!existsSync21(modesPath)) {
+  const modesPath = join23(projectRoot, ".kxmd", "modes.yaml");
+  if (!existsSync22(modesPath)) {
     return DEFAULT_MODES_CONFIG;
   }
   try {
@@ -34270,19 +34645,19 @@ function resolveActiveMode(config, majorModeName = "coder", domainNames = []) {
   };
 }
 function scanSkillDirectory(dir, source, out) {
-  if (!existsSync21(dir)) return;
+  if (!existsSync22(dir)) return;
   let entries;
   try {
-    entries = readdirSync8(dir);
+    entries = readdirSync9(dir);
   } catch {
     return;
   }
   for (const id of entries) {
-    const skillFile = join22(dir, id, "SKILL.md");
-    if (!existsSync21(skillFile)) continue;
+    const skillFile = join23(dir, id, "SKILL.md");
+    if (!existsSync22(skillFile)) continue;
     try {
       const content = readFileSync19(skillFile, "utf8");
-      const revision = createHash18("sha256").update(content, "utf8").digest("hex").slice(0, 12);
+      const revision = createHash19("sha256").update(content, "utf8").digest("hex").slice(0, 12);
       out.set(id, {
         id,
         source,
@@ -34298,10 +34673,10 @@ function discoverPortableSkillBundles(projectRoot) {
   const bundles = /* @__PURE__ */ new Map();
   const repoRoot = tryFindKxmdRepoRoot(import.meta.url);
   if (repoRoot) {
-    scanSkillDirectory(join22(repoRoot, "plugins", "kxmd", "skills"), "builtin", bundles);
+    scanSkillDirectory(join23(repoRoot, "plugins", "kxmd", "skills"), "builtin", bundles);
   }
   if (projectRoot) {
-    scanSkillDirectory(join22(projectRoot, ".kxmd", "skills", "promoted"), "promoted", bundles);
+    scanSkillDirectory(join23(projectRoot, ".kxmd", "skills", "promoted"), "promoted", bundles);
   }
   return bundles;
 }
@@ -34457,9 +34832,9 @@ function calculatePromptFootprint(resolved, projectRoot = process.cwd(), catalog
     estimatedTokens: estimateTokens(baseSystemPromptChars)
   });
   for (const relPath of resolved.contextFiles) {
-    const fullPath = join22(projectRoot, relPath);
+    const fullPath = join23(projectRoot, relPath);
     let chars = 0;
-    if (existsSync21(fullPath)) {
+    if (existsSync22(fullPath)) {
       try {
         chars = readFileSync19(fullPath, "utf8").length;
       } catch {
@@ -34826,15 +35201,15 @@ var init_modes = __esm({
 });
 
 // plugins/kxmd/src/artifacts-exist.ts
-import { lstatSync as lstatSync5, realpathSync as realpathSync5, statSync as statSync5 } from "node:fs";
-import { isAbsolute as isAbsolute7, relative as relative4, resolve as resolve15 } from "node:path";
+import { lstatSync as lstatSync6, realpathSync as realpathSync5, statSync as statSync6 } from "node:fs";
+import { isAbsolute as isAbsolute8, relative as relative5, resolve as resolve16 } from "node:path";
 function staysUnder(root, candidate) {
-  const child = relative4(root, candidate);
-  return child === "" || !isAbsolute7(child) && child !== ".." && !child.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`);
+  const child = relative5(root, candidate);
+  return child === "" || !isAbsolute8(child) && child !== ".." && !child.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`);
 }
 function verifyArtifactExists(rootInput, pathInput) {
-  const lexicalRoot = resolve15(rootInput);
-  const lexicalPath = resolve15(pathInput);
+  const lexicalRoot = resolve16(rootInput);
+  const lexicalPath = resolve16(pathInput);
   if (!staysUnder(lexicalRoot, lexicalPath)) {
     return { ok: false, error: "artifact_outside_workspace_assets", path: lexicalPath };
   }
@@ -34854,11 +35229,11 @@ function verifyArtifactExists(rootInput, pathInput) {
     return { ok: false, error: "artifact_outside_workspace_assets", path: lexicalPath };
   }
   try {
-    const link = lstatSync5(lexicalPath);
+    const link = lstatSync6(lexicalPath);
     if (link.isSymbolicLink()) {
       return { ok: false, error: "artifact_outside_workspace_assets", path: lexicalPath };
     }
-    const artifact = statSync5(realPath);
+    const artifact = statSync6(realPath);
     if (!artifact.isFile()) return { ok: false, error: "artifact_not_file", path: lexicalPath };
     if (artifact.size < 1) return { ok: false, error: "artifact_empty", path: lexicalPath };
     return { ok: true, path: realPath, bytes: artifact.size };
@@ -35902,8 +36277,8 @@ var init_routing = __esm({
 });
 
 // plugins/kxmd/src/engine.ts
-import { existsSync as existsSync22, readFileSync as readFileSync20 } from "node:fs";
-import { join as join23 } from "node:path";
+import { existsSync as existsSync23, readFileSync as readFileSync20 } from "node:fs";
+import { join as join24 } from "node:path";
 function registerTrustedProducer(producer) {
   trustedProducers.add(producer);
 }
@@ -35911,7 +36286,7 @@ function readYamlFile(file) {
   return readModelDocument(file);
 }
 function readModelDocument(file) {
-  if (!existsSync22(file)) return void 0;
+  if (!existsSync23(file)) return void 0;
   try {
     const parsed = (0, import_yaml14.parse)(readFileSync20(file, "utf8"));
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return void 0;
@@ -35930,8 +36305,8 @@ function resolveProducerRoute(projectRoot, step, agentId) {
       }
     };
   }
-  const agentFile = findYamlBasename(join23(projectRoot, ".kxmd", "agents"), agentId, "agent") ?? agentId;
-  const agent = readYamlFile(join23(projectRoot, ".kxmd", "agents", `${agentFile}.yaml`));
+  const agentFile = findYamlBasename(join24(projectRoot, ".kxmd", "agents"), agentId, "agent") ?? agentId;
+  const agent = readYamlFile(join24(projectRoot, ".kxmd", "agents", `${agentFile}.yaml`));
   const role = typeof agent?.role === "string" ? agent.role : "";
   if (!role) {
     return {
@@ -35942,7 +36317,7 @@ function resolveProducerRoute(projectRoot, step, agentId) {
       }
     };
   }
-  const roleDoc = readYamlFile(join23(projectRoot, ".kxmd", "roles", `${role}.yaml`));
+  const roleDoc = readYamlFile(join24(projectRoot, ".kxmd", "roles", `${role}.yaml`));
   const roster = Array.isArray(roleDoc?.roster) ? roleDoc.roster : void 0;
   if (!roster) {
     return {
@@ -35958,8 +36333,8 @@ function resolveProducerRoute(projectRoot, step, agentId) {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
     const record = entry;
     if (typeof record.route !== "string" || record.route.length === 0) continue;
-    const routeFile = findYamlBasename(join23(projectRoot, ".kxmd", "models"), record.route, "route") ?? record.route;
-    const modelPath = join23(projectRoot, ".kxmd", "models", `${routeFile}.yaml`);
+    const routeFile = findYamlBasename(join24(projectRoot, ".kxmd", "models"), record.route, "route") ?? record.route;
+    const modelPath = join24(projectRoot, ".kxmd", "models", `${routeFile}.yaml`);
     const doc = readModelDocument(modelPath);
     if (!doc) {
       return {
@@ -36065,11 +36440,11 @@ function yamlToolsPreset(doc) {
 function resolveToolDispatch(projectRoot, step, agentId) {
   const stepPermission = stepRepositoryPermission(step);
   if (step.kind !== "agent" && step.kind !== "moa") return { permission: stepPermission };
-  const agentFile = findYamlBasename(join23(projectRoot, ".kxmd", "agents"), agentId, "agent") ?? agentId;
-  const agent = readYamlFile(join23(projectRoot, ".kxmd", "agents", `${agentFile}.yaml`));
+  const agentFile = findYamlBasename(join24(projectRoot, ".kxmd", "agents"), agentId, "agent") ?? agentId;
+  const agent = readYamlFile(join24(projectRoot, ".kxmd", "agents", `${agentFile}.yaml`));
   const roleId = typeof agent?.role === "string" ? agent.role : "";
   if (!roleId) return { permission: stepPermission };
-  const roleDoc = readYamlFile(join23(projectRoot, ".kxmd", "roles", `${roleId}.yaml`));
+  const roleDoc = readYamlFile(join24(projectRoot, ".kxmd", "roles", `${roleId}.yaml`));
   const rawPermission = roleDoc?.permission;
   const rolePermission = rawPermission === "edit" || rawPermission === "read-only" ? rawPermission : void 0;
   if (!rolePermission) return { permission: stepPermission };
@@ -36169,7 +36544,7 @@ function starterGatePrerequisite(step, gates, projectRoot) {
   if (!definition || definition.kind !== "command" || definition.argv.length !== 2 || definition.argv[0] !== "npm" || definition.argv[1] !== "test") return void 0;
   let testScript;
   try {
-    const manifest = JSON.parse(readFileSync20(join23(projectRoot, "package.json"), "utf8"));
+    const manifest = JSON.parse(readFileSync20(join24(projectRoot, "package.json"), "utf8"));
     if (manifest && typeof manifest === "object" && "scripts" in manifest) {
       const scripts = manifest.scripts;
       if (scripts && typeof scripts === "object" && "test" in scripts) testScript = scripts.test;
@@ -36923,15 +37298,15 @@ var init_logger = __esm({
 
 // plugins/kxmd/src/runtime-supervisor.ts
 import { spawn as spawn2 } from "node:child_process";
-import { createHash as createHash19, createHmac as createHmac2, randomBytes as randomBytes3, timingSafeEqual as timingSafeEqual3 } from "node:crypto";
-import { chmodSync as chmodSync5, existsSync as existsSync23, lstatSync as lstatSync6, mkdirSync as mkdirSync14, readFileSync as readFileSync21, renameSync as renameSync5, rmSync as rmSync6, writeFileSync as writeFileSync15 } from "node:fs";
-import { dirname as dirname14, isAbsolute as isAbsolute8, join as join24 } from "node:path";
+import { createHash as createHash20, createHmac as createHmac2, randomBytes as randomBytes3, timingSafeEqual as timingSafeEqual3 } from "node:crypto";
+import { chmodSync as chmodSync6, existsSync as existsSync24, lstatSync as lstatSync7, mkdirSync as mkdirSync15, readFileSync as readFileSync21, renameSync as renameSync5, rmSync as rmSync6, writeFileSync as writeFileSync15 } from "node:fs";
+import { dirname as dirname15, isAbsolute as isAbsolute9, join as join25 } from "node:path";
 function kxmdSupervisorTokenFile(paths) {
-  return join24(paths.runtimeDir, "supervisor.token");
+  return join25(paths.runtimeDir, "supervisor.token");
 }
 function readKxmdSupervisorToken(paths) {
   const file = kxmdSupervisorTokenFile(paths);
-  const stat = lstatSync6(file, { throwIfNoEntry: false });
+  const stat = lstatSync7(file, { throwIfNoEntry: false });
   if (!stat) return void 0;
   if (stat.isSymbolicLink() || !stat.isFile()) {
     throw runtimeError("runtime_path_invalid", file, "supervisor token file must be a regular file, not a link");
@@ -36948,15 +37323,15 @@ function processAlive(pid) {
   }
 }
 function supervisorErrorFile(paths) {
-  return join24(paths.runtimeDir, "supervisor.error");
+  return join25(paths.runtimeDir, "supervisor.error");
 }
 function clearSupervisorError(paths) {
   const file = supervisorErrorFile(paths);
-  if (existsSync23(file)) rmSync6(file, { force: true });
+  if (existsSync24(file)) rmSync6(file, { force: true });
 }
 function readRecentSupervisorError(paths) {
   const file = supervisorErrorFile(paths);
-  const stat = lstatSync6(file, { throwIfNoEntry: false });
+  const stat = lstatSync7(file, { throwIfNoEntry: false });
   if (!stat) return void 0;
   const ageMs = Date.now() - stat.mtimeMs;
   if (ageMs > SUPERVISOR_ERROR_MAX_AGE_MS) return void 0;
@@ -36985,7 +37360,7 @@ function supervisorStatusOf(record) {
   };
 }
 function kxmdSupervisorStatus(paths, options = {}) {
-  if (!existsSync23(paths.registryDb)) return { running: false };
+  if (!existsSync24(paths.registryDb)) return { running: false };
   if (options.readOnly) {
     const database = openReadOnlyDatabase(paths.registryDb);
     try {
@@ -37051,7 +37426,7 @@ async function ensureKxmdSupervisor(options = {}) {
     throw runtimeError("runtime_supervisor_unreachable", paths.registryDb, `runtime supervisor pid ${status.pid} is registered as running but cannot be probed`);
   }
   clearSupervisorError(paths);
-  const scriptPath = join24(findKxmdRepoRoot(import.meta.url), "scripts", "kxmd-runtime-supervisor.mjs");
+  const scriptPath = join25(findKxmdRepoRoot(import.meta.url), "scripts", "kxmd-runtime-supervisor.mjs");
   const spawnImpl = options.spawnImpl ?? ((script, env) => {
     const child = spawn2(process.execPath, [script], {
       detached: true,
@@ -37133,264 +37508,6 @@ var init_runtime_supervisor = __esm({
   }
 });
 
-// plugins/kxmd/src/state-paths.ts
-import { createHash as createHash20 } from "node:crypto";
-import {
-  chmodSync as chmodSync6,
-  copyFileSync as copyFileSync2,
-  existsSync as existsSync24,
-  lstatSync as lstatSync7,
-  mkdirSync as mkdirSync15,
-  readdirSync as readdirSync9,
-  statSync as statSync6
-} from "node:fs";
-import { homedir as homedir7 } from "node:os";
-import { dirname as dirname15, isAbsolute as isAbsolute9, join as join25, relative as relative5, resolve as resolve16 } from "node:path";
-function resolveBaseHome(options = {}) {
-  const envHome = options.env?.HOME?.trim();
-  if (options.homeDir) return resolve16(options.homeDir);
-  if (envHome && isAbsolute9(envHome)) return resolve16(envHome);
-  return resolve16(homedir7());
-}
-function resolveKxmdHome(options = {}) {
-  const env = options.env ?? process.env;
-  const explicit = env.KXMD_HOME?.trim();
-  if (explicit) {
-    if (!isAbsolute9(explicit)) {
-      throw new Error(`KXMD_HOME must be an absolute path (got: ${explicit})`);
-    }
-    return resolve16(explicit);
-  }
-  return join25(resolveBaseHome(options), ".kxmd");
-}
-function resolveBridgeListenPath(home, platform = process.platform) {
-  if (platform === "win32") {
-    const id = createHash20("sha256").update(home.replaceAll("\\", "/").toLowerCase()).digest("hex").slice(0, 16);
-    return `\\\\.\\pipe\\kxmd-bridge-${id}`;
-  }
-  return join25(home, "run", "bridge.sock");
-}
-function resolveKxmdLayout(options = {}) {
-  const home = resolveKxmdHome(options);
-  const runDir = join25(home, "run");
-  return {
-    schema: KXMD_HOME_SCHEMA,
-    home,
-    configFile: join25(home, "config.json"),
-    stateDbFile: join25(home, "state.sqlite"),
-    workspacesDir: join25(home, "workspaces"),
-    runDir,
-    logsDir: join25(home, "logs"),
-    bridgeSocketPath: resolveBridgeListenPath(home),
-    nativeMessagingDir: join25(runDir, "native-messaging")
-  };
-}
-function safeChmod(path4, mode) {
-  if (process.platform === "win32") return;
-  try {
-    chmodSync6(path4, mode);
-  } catch {
-  }
-}
-function ensureKxmdLayoutDirs(layout) {
-  for (const dir of [
-    layout.home,
-    layout.workspacesDir,
-    layout.runDir,
-    layout.logsDir,
-    layout.nativeMessagingDir
-  ]) {
-    mkdirSync15(dir, { recursive: true, mode: 448 });
-    safeChmod(dir, 448);
-  }
-}
-function discoverLegacyRoots(options = {}) {
-  const env = options.env ?? process.env;
-  const baseHome = resolveBaseHome(options);
-  const platform = options.platform ?? process.platform;
-  const targetHome = resolveKxmdHome(options);
-  const candidates = [];
-  const explicitConfig = (env.KXMD_CONFIG_DIR ?? env.KXMD_USER_CONFIG_DIR ?? "").trim();
-  if (explicitConfig && isAbsolute9(explicitConfig)) {
-    candidates.push(resolve16(explicitConfig));
-  }
-  const xdgConfig = env.XDG_CONFIG_HOME?.trim();
-  candidates.push(
-    xdgConfig && isAbsolute9(xdgConfig) ? join25(resolve16(xdgConfig), "kxmd") : join25(baseHome, ".config", "kxmd")
-  );
-  const explicitState = env.KXMD_STATE_HOME?.trim();
-  if (explicitState && isAbsolute9(explicitState)) {
-    candidates.push(resolve16(explicitState));
-  }
-  if (platform === "darwin") {
-    candidates.push(join25(baseHome, "Library", "Application Support", "KXMD"));
-  } else if (platform === "win32") {
-    const localAppData = env.LOCALAPPDATA?.trim();
-    const base = localAppData && isAbsolute9(localAppData) ? resolve16(localAppData) : join25(baseHome, "AppData", "Local");
-    candidates.push(join25(base, "KXMD"));
-  } else {
-    const xdgState = env.XDG_STATE_HOME?.trim();
-    candidates.push(
-      xdgState && isAbsolute9(xdgState) ? join25(resolve16(xdgState), "kxmd") : join25(baseHome, ".local", "state", "kxmd")
-    );
-  }
-  const seen = /* @__PURE__ */ new Set();
-  const out = [];
-  for (const candidate of candidates) {
-    const normalized = resolve16(candidate);
-    if (normalized === targetHome || seen.has(normalized)) continue;
-    seen.add(normalized);
-    out.push(normalized);
-  }
-  return out;
-}
-function legacyLabel(rootPath, index) {
-  const normalized = rootPath.replaceAll("\\", "/").replace(/\/+$/, "").toLowerCase();
-  if (normalized.endsWith("/.config/kxmd")) return "config-kxmd";
-  if (normalized.endsWith("/library/application support/kxmd")) return "macos-app-support";
-  if (normalized.endsWith("/appdata/local/kxmd")) return "windows-local-appdata";
-  if (normalized.endsWith("/.local/state/kxmd")) return "linux-xdg-state";
-  return `legacy-${index}`;
-}
-function walkRegularFiles(rootDir) {
-  const files = [];
-  const skipped = [];
-  const visit2 = (currentDir) => {
-    for (const entry of readdirSync9(currentDir).sort()) {
-      const fullPath = join25(currentDir, entry);
-      const lst = lstatSync7(fullPath);
-      if (lst.isSymbolicLink()) {
-        skipped.push(fullPath);
-        continue;
-      }
-      if (lst.isDirectory()) {
-        visit2(fullPath);
-        continue;
-      }
-      if (!lst.isFile()) {
-        skipped.push(fullPath);
-        continue;
-      }
-      if (SKIP_FILE_PREFIXES.some((prefix) => entry.startsWith(prefix))) {
-        skipped.push(fullPath);
-        continue;
-      }
-      files.push(fullPath);
-    }
-  };
-  visit2(rootDir);
-  return { files, skipped };
-}
-function isSensitiveFilename(filePath) {
-  const lower = filePath.replaceAll("\\", "/").split("/").pop()?.toLowerCase() ?? "";
-  return SECRET_FILE_NAMES.has(lower) || lower.endsWith(".token");
-}
-function recordMigrationReceipt(stateDbFile, receipt) {
-  const db = new DatabaseSync(stateDbFile);
-  try {
-    db.exec(`
-      PRAGMA journal_mode = WAL;
-      PRAGMA busy_timeout = 5000;
-      CREATE TABLE IF NOT EXISTS kv_meta (
-        key TEXT PRIMARY KEY,
-        value TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-    `);
-    db.prepare(`
-      INSERT INTO kv_meta (key, value, updated_at)
-      VALUES (?, ?, ?)
-      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
-    `).run(LEGACY_MIGRATION_META_KEY, JSON.stringify(receipt), receipt.recordedAt);
-  } finally {
-    db.close();
-  }
-}
-function readExistingReceipt(stateDbFile) {
-  if (!existsSync24(stateDbFile)) return void 0;
-  const db = new DatabaseSync(stateDbFile, { readOnly: true });
-  try {
-    const row = db.prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'kv_meta'"
-    ).get();
-    if (!row) return void 0;
-    const saved = db.prepare("SELECT value FROM kv_meta WHERE key = ?").get(LEGACY_MIGRATION_META_KEY);
-    if (!saved || typeof saved.value !== "string") return void 0;
-    return JSON.parse(saved.value);
-  } catch {
-    return void 0;
-  } finally {
-    db.close();
-  }
-}
-function migrateLegacyStateToKxmdHome(options = {}) {
-  const layout = resolveKxmdLayout(options);
-  ensureKxmdLayoutDirs(layout);
-  const nowIso2 = (options.now?.() ?? /* @__PURE__ */ new Date()).toISOString();
-  const rawRoots = options.legacyRoots !== void 0 ? options.legacyRoots.map((p) => resolve16(p)).filter((p) => p !== layout.home) : discoverLegacyRoots(options);
-  const existingRoots = [];
-  const migratedFiles = [];
-  const skippedFiles = [];
-  for (let i = 0; i < rawRoots.length; i += 1) {
-    const root = rawRoots[i];
-    if (!existsSync24(root)) continue;
-    const rootStat = lstatSync7(root);
-    if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
-      skippedFiles.push(root);
-      continue;
-    }
-    existingRoots.push(root);
-    const label = legacyLabel(root, i);
-    const walked = walkRegularFiles(root);
-    skippedFiles.push(...walked.skipped);
-    for (const sourceFile of walked.files) {
-      const relPath = relative5(root, sourceFile);
-      const destinationPath = join25(layout.home, "legacy-imports", label, relPath);
-      if (existsSync24(destinationPath)) {
-        skippedFiles.push(sourceFile);
-        continue;
-      }
-      mkdirSync15(dirname15(destinationPath), { recursive: true, mode: 448 });
-      copyFileSync2(sourceFile, destinationPath);
-      if (isSensitiveFilename(sourceFile)) {
-        safeChmod(destinationPath, 384);
-      }
-      migratedFiles.push({
-        sourceRoot: root,
-        relativePath: relPath.replaceAll("\\", "/"),
-        destinationPath,
-        bytes: statSync6(destinationPath).size
-      });
-    }
-  }
-  const prior = readExistingReceipt(layout.stateDbFile);
-  const alreadyRecorded = Boolean(prior && migratedFiles.length === 0);
-  const receipt = {
-    schema: KXMD_HOME_SCHEMA,
-    home: layout.home,
-    sourceRoots: existingRoots,
-    migratedFiles,
-    skippedFiles,
-    alreadyRecorded,
-    recordedAt: alreadyRecorded && prior ? prior.recordedAt : nowIso2
-  };
-  if (!alreadyRecorded) {
-    recordMigrationReceipt(layout.stateDbFile, receipt);
-  }
-  return receipt;
-}
-var KXMD_HOME_SCHEMA, LEGACY_MIGRATION_META_KEY, SKIP_FILE_PREFIXES, SECRET_FILE_NAMES;
-var init_state_paths = __esm({
-  "plugins/kxmd/src/state-paths.ts"() {
-    "use strict";
-    init_sqlite();
-    KXMD_HOME_SCHEMA = "kxmd.home-layout.v2";
-    LEGACY_MIGRATION_META_KEY = "legacy_migration_receipt.v2";
-    SKIP_FILE_PREFIXES = ["state.sqlite"];
-    SECRET_FILE_NAMES = /* @__PURE__ */ new Set(["config", "config.json", "session.token", "credentials.json"]);
-  }
-});
-
 // plugins/kxmd/src/workspace-uid.ts
 import { chmodSync as chmodSync7, existsSync as existsSync25, mkdirSync as mkdirSync16, readFileSync as readFileSync22, renameSync as renameSync6, writeFileSync as writeFileSync16 } from "node:fs";
 import { join as join26, resolve as resolve17 } from "node:path";
@@ -37444,7 +37561,7 @@ var init_workspace_uid = __esm({
 import { spawnSync as spawnSync9 } from "node:child_process";
 import { chmodSync as chmodSync8, lstatSync as lstatSync8, mkdirSync as mkdirSync17, writeFileSync as writeFileSync17 } from "node:fs";
 import { createConnection } from "node:net";
-import { homedir as homedir8 } from "node:os";
+import { homedir as homedir6 } from "node:os";
 import { dirname as dirname16, isAbsolute as isAbsolute10, posix as posixPath, resolve as resolve18, win32 as win32Path2 } from "node:path";
 function buildNativeMessagingManifest(options) {
   const hostPath = options.hostBinaryPath.trim();
@@ -37472,7 +37589,7 @@ function buildNativeMessagingManifest(options) {
 function joinNativeMessagingPath(platform, ...parts) {
   return platform === "win32" ? win32Path2.join(...parts) : posixPath.join(...parts);
 }
-function resolveNativeMessagingManifestPaths(platform = process.platform, homeDir = homedir8()) {
+function resolveNativeMessagingManifestPaths(platform = process.platform, homeDir = homedir6()) {
   const fileName = `${NATIVE_HOST_NAME}.json`;
   if (platform === "darwin") {
     const base = joinNativeMessagingPath(platform, homeDir, "Library", "Application Support");
@@ -37582,7 +37699,7 @@ function installNativeMessagingHost(options) {
   const platform = options.platform ?? process.platform;
   const targets = options.manifestPaths ? options.manifestPaths.map((p) => resolve18(p)) : resolveNativeMessagingManifestPaths(
     platform,
-    options.homeDir ?? homedir8()
+    options.homeDir ?? homedir6()
   ).map((entry) => entry.path);
   if (targets.length === 0) {
     throw new Error(`No Native Messaging manifest paths available for platform: ${platform}`);
@@ -59707,7 +59824,7 @@ var init_external_effects = __esm({
 
 // plugins/kxmd/src/local-snapshot.ts
 import { existsSync as existsSync43, readdirSync as readdirSync17, readFileSync as readFileSync39 } from "node:fs";
-import { homedir as homedir9 } from "node:os";
+import { homedir as homedir7 } from "node:os";
 import { isAbsolute as isAbsolute12, join as join55, resolve as resolve33 } from "node:path";
 function processExists2(pid) {
   try {
@@ -59846,13 +59963,13 @@ function resolveKxmdStateRoot(stateDir, options) {
   let base;
   if (process.platform === "win32") {
     const localAppData = env.LOCALAPPDATA?.trim();
-    base = localAppData && isAbsolute12(localAppData) ? localAppData : join55(homedir9(), "AppData", "Local");
+    base = localAppData && isAbsolute12(localAppData) ? localAppData : join55(homedir7(), "AppData", "Local");
     base = resolve33(base, "KXMD");
   } else if (process.platform === "darwin") {
-    base = resolve33(homedir9(), "Library", "Application Support", "KXMD");
+    base = resolve33(homedir7(), "Library", "Application Support", "KXMD");
   } else {
     const xdgState = env.XDG_STATE_HOME?.trim();
-    base = xdgState && isAbsolute12(xdgState) ? xdgState : join55(homedir9(), ".local", "state");
+    base = xdgState && isAbsolute12(xdgState) ? xdgState : join55(homedir7(), ".local", "state");
     base = resolve33(base, "kxmd");
   }
   if (existsSync43(base)) return base;
@@ -61583,7 +61700,7 @@ import { existsSync as existsSync48, mkdirSync as mkdirSync36, readFileSync as r
 import { join as join61, resolve as resolve35 } from "node:path";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 import { dirname as dirname26 } from "node:path";
-import { homedir as homedir10 } from "node:os";
+import { homedir as homedir8 } from "node:os";
 function installProbeFrom(runtime) {
   const partial = runtime.io.installProbe ?? {};
   const moduleDir = partial.moduleDir ?? dirname26(fileURLToPath4(import.meta.url));
@@ -61598,7 +61715,7 @@ function installProbeFrom(runtime) {
     // directory, which classifies as `unknown` ("update it the way it was
     // installed") rather than inventing a source install.
     repoRoot: partial.repoRoot ?? tryFindKxmdRepoRoot(import.meta.url) ?? moduleDir,
-    homeDir: partial.homeDir ?? homedir10(),
+    homeDir: partial.homeDir ?? homedir8(),
     platform: partial.platform ?? process.platform,
     env: partial.env ?? runtime.env
   };
@@ -63115,7 +63232,7 @@ var init_improve_sources = __esm({
 // plugins/kxmd/src/ssh-remote.ts
 import { spawnSync as spawnSync17 } from "node:child_process";
 import { existsSync as existsSync51, mkdirSync as mkdirSync38, readFileSync as readFileSync46, readdirSync as readdirSync19, rmSync as rmSync13, statSync as statSync11 } from "node:fs";
-import { homedir as homedir11 } from "node:os";
+import { homedir as homedir9 } from "node:os";
 import { join as join64, resolve as resolve38 } from "node:path";
 function truncateSshOutput(raw) {
   let text = raw;
@@ -63138,7 +63255,7 @@ function truncateSshOutput(raw) {
   return { text, truncated };
 }
 function parseSshConfig(configPath) {
-  const targetPath = configPath ?? join64(homedir11(), ".ssh", "config");
+  const targetPath = configPath ?? join64(homedir9(), ".ssh", "config");
   if (!existsSync51(targetPath)) {
     return [];
   }
@@ -64036,7 +64153,7 @@ var init_autocomplete2 = __esm({
 
 // plugins/kxmd/src/completion-install.ts
 import { existsSync as existsSync53, mkdirSync as mkdirSync39, readFileSync as readFileSync48, writeFileSync as writeFileSync33 } from "node:fs";
-import { homedir as homedir12 } from "node:os";
+import { homedir as homedir10 } from "node:os";
 import { basename as basename12, delimiter, dirname as dirname28, isAbsolute as isAbsolute13, join as join65, resolve as resolve39 } from "node:path";
 function detectShell(env = process.env, platform = process.platform) {
   const shellPath = env.SHELL?.trim() || (process.platform === "win32" ? void 0 : env.SHELL?.trim());
@@ -64051,7 +64168,7 @@ function effectiveHome(options) {
   const env = options.env ?? process.env;
   if (options.homeDir) return options.homeDir;
   const envHome = env.HOME?.trim() ?? env.USERPROFILE?.trim();
-  return envHome && envHome.length > 0 ? resolve39(envHome) : homedir12();
+  return envHome && envHome.length > 0 ? resolve39(envHome) : homedir10();
 }
 function completionScriptPath(shell, options = {}) {
   const env = options.env ?? process.env;
@@ -66664,7 +66781,85 @@ function createProgram(ctx, result, argv) {
   addGlobalOptions(
     program2.command("doctor").description("Read-only check of harnesses, project policy, hub scope, and onboarding state").option("--offline", "Skip live harness auth probes")
   ).action(async function doctorAction(options) {
-    result.code = await cmdDoctor(runtimeFrom(ctx, this), options);
+    const runtime = runtimeFrom(ctx, this);
+    const v2Active = isKxmdV2HomeActive({ env: runtime.env });
+    const layout = resolveKxmdLayout({ env: runtime.env });
+    const stateDbExists = existsSync56(layout.stateDbFile);
+    let migratedReceiptPresent = false;
+    if (stateDbExists) {
+      const db = openReadOnlyDatabase(layout.stateDbFile);
+      try {
+        const hasTable = db.prepare(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'kv_meta'"
+        ).get();
+        if (hasTable) {
+          const row = db.prepare("SELECT value FROM kv_meta WHERE key = ?").get(LEGACY_MIGRATION_META_KEY);
+          migratedReceiptPresent = typeof row?.value === "string" && row.value.length > 0;
+        }
+      } catch {
+        migratedReceiptPresent = false;
+      } finally {
+        db.close();
+      }
+    }
+    const projectRoot = discoverKxmdProjectRoot(runtime.cwd) ?? runtime.cwd;
+    let workspaceUid = null;
+    try {
+      workspaceUid = readWorkspaceUid(projectRoot)?.workspaceUid ?? null;
+    } catch {
+      workspaceUid = null;
+    }
+    const legacyRootsDiscovered = discoverLegacyRoots({ env: runtime.env }).filter((root) => existsSync56(root));
+    const socketPath = resolveDefaultBrowserBridgeSocketPath(runtime.env) ?? layout.bridgeSocketPath;
+    const socketExists = existsSync56(socketPath);
+    let nativeHostManifestsPresent = 0;
+    try {
+      const manifestPaths = resolveNativeMessagingManifestPaths(process.platform, resolveBaseHome({ env: runtime.env }));
+      nativeHostManifestsPresent = manifestPaths.filter((entry) => existsSync56(entry.path)).length;
+    } catch {
+      nativeHostManifestsPresent = 0;
+    }
+    const v2State = {
+      active: v2Active,
+      home: layout.home,
+      stateDbExists,
+      migratedReceiptPresent,
+      workspaceUid,
+      legacyRootsDiscovered
+    };
+    const browserBridge = {
+      socketPath,
+      socketExists,
+      nativeHostManifestsPresent
+    };
+    if (!runtime.json) {
+      result.code = await cmdDoctor(runtime, options);
+      runtime.io.stdout(
+        `v2 state: active=${v2State.active} home=${v2State.home} stateDb=${v2State.stateDbExists} migrated=${v2State.migratedReceiptPresent} workspaceUid=${v2State.workspaceUid ?? "none"}
+browser bridge: socket=${browserBridge.socketPath} (${browserBridge.socketExists ? "present" : "absent"}) nativeManifests=${browserBridge.nativeHostManifestsPresent}
+`
+      );
+      return;
+    }
+    let captured = "";
+    const captureIo = {
+      ...runtime.io,
+      stdout: (text) => {
+        captured += text;
+      }
+    };
+    result.code = await cmdDoctor({ ...runtime, io: captureIo }, options);
+    const trimmed = captured.trim();
+    if (trimmed) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        runtime.io.stdout(`${JSON.stringify({ ...parsed, v2State, browserBridge })}
+`);
+        return;
+      } catch {
+      }
+    }
+    runtime.io.stdout(captured);
   });
   addGlobalOptions(
     program2.command("explain").description("Pre-flight context footprint and token cost inspection for workflow modes").option("--mode <name>", "Major mode (coder, planner, auditor, browser)", "coder").option("--domains <list>", "Comma-separated domain modules (git, workflow, k8s, database, peer, browser)").option("--model <id>", "Target model identifier (e.g. grok/grok-4.6, claude/fable)").option("--role <id>", "Inspect effective intersection and provenance against a kxmd.role.v2 role")

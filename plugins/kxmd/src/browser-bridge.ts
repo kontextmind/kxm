@@ -5,6 +5,7 @@ import { connect as netConnect, type Socket } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defaultKxmdUserConfigDir } from "./config.ts";
+import { isKxmdV2HomeActive, resolveBaseHome, resolveKxmdLayout } from "./state-paths.ts";
 
 export const DEFAULT_BROWSER_BRIDGE_HOST = "127.0.0.1";
 export const DEFAULT_BROWSER_BRIDGE_PORT = 17339;
@@ -63,6 +64,17 @@ export function getOrCreateBrowserBridgeToken(env: NodeJS.ProcessEnv = process.e
     const existing = readFileSync(tokenPath, "utf8").trim();
     if (existing) return existing;
   }
+  // Dual-read fallback from legacy ~/.config/kxmd/browser-bridge.token when V2 home is active.
+  if (!env.KXMD_BROWSER_BRIDGE_TOKEN_PATH?.trim() && isKxmdV2HomeActive({ env })) {
+    const legacyBase = env.XDG_CONFIG_HOME?.trim()
+      ? resolve(env.XDG_CONFIG_HOME.trim())
+      : join(resolveBaseHome({ env }), ".config");
+    const legacyTokenPath = join(legacyBase, "kxmd", "browser-bridge.token");
+    if (legacyTokenPath !== tokenPath && existsSync(legacyTokenPath)) {
+      const legacyToken = readFileSync(legacyTokenPath, "utf8").trim();
+      if (legacyToken) return legacyToken;
+    }
+  }
   mkdirSync(dirname(tokenPath), { recursive: true, mode: 0o700 });
   const token = randomBytes(32).toString("hex");
   writeFileSync(tokenPath, `${token}\n`, { encoding: "utf8", mode: 0o600 });
@@ -72,6 +84,24 @@ export function getOrCreateBrowserBridgeToken(env: NodeJS.ProcessEnv = process.e
     // Ignore on filesystems without POSIX permissions.
   }
   return token;
+}
+
+/**
+ * Resolve the default browser-bridge Unix socket path when V2 home is active
+ * and the socket file already exists on disk. Explicit socket/port overrides
+ * always take precedence.
+ */
+export function resolveDefaultBrowserBridgeSocketPath(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const explicitSocket = env.KXMD_BROWSER_BRIDGE_SOCKET_PATH?.trim();
+  if (explicitSocket) return resolveIpcListenPath(explicitSocket);
+  if (env.KXMD_BROWSER_BRIDGE_PORT?.trim()) return undefined;
+  if (!isKxmdV2HomeActive({ env })) return undefined;
+  try {
+    const candidate = resolveKxmdLayout({ env }).bridgeSocketPath;
+    return existsSync(candidate) ? candidate : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Resolve the loopback WebSocket relay port. */
@@ -892,9 +922,7 @@ export async function createBrowserBridgeClient(
   const host = DEFAULT_BROWSER_BRIDGE_HOST;
   const socketPath = options?.socketPath?.trim()
     ? resolveIpcListenPath(options.socketPath.trim())
-    : (env.KXMD_BROWSER_BRIDGE_SOCKET_PATH?.trim()
-      ? resolveIpcListenPath(env.KXMD_BROWSER_BRIDGE_SOCKET_PATH.trim())
-      : undefined);
+    : resolveDefaultBrowserBridgeSocketPath(env);
   const port = socketPath ? 0 : resolveBrowserBridgePort(env);
   const token = getOrCreateBrowserBridgeToken(env);
   const extensionDir = resolveBrowserExtensionDir();
