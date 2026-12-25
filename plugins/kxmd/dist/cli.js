@@ -48765,7 +48765,7 @@ function truncateFragmentToWidth(text, maxWidth) {
   if (!hasAnsi && !hasTabs) {
     let result2 = "";
     let width2 = 0;
-    for (const { segment } of graphemeSegmenter.segment(text)) {
+    for (const segment of graphemesOf(text)) {
       const w = graphemeWidth(segment);
       if (width2 + w > maxWidth) {
         break;
@@ -48807,7 +48807,7 @@ function truncateFragmentToWidth(text, maxWidth) {
       }
       end++;
     }
-    for (const { segment } of graphemeSegmenter.segment(text.slice(i, end))) {
+    for (const segment of graphemesOf(text.slice(i, end))) {
       const w = graphemeWidth(segment);
       if (width + w > maxWidth) {
         return { text: result, width };
@@ -48840,6 +48840,8 @@ function isStandaloneGraphemeUnit(code) {
     return true;
   if (code >= 160 && code <= 767)
     return code !== 173;
+  if (code >= 880 && code <= 1327)
+    return code < 1155 || code > 1161;
   if (code >= 8208 && code <= 11263) {
     return !(code >= 8232 && code <= 8238) && !(code >= 8288 && code <= 8303) && !(code >= 8400 && code <= 8447);
   }
@@ -48933,9 +48935,9 @@ function visibleWidth(str) {
   if (str.length === 0) {
     return 0;
   }
-  const asciiWidth = asciiVisibleWidth(str);
-  if (asciiWidth !== -1) {
-    return asciiWidth;
+  const simpleWidth = simpleVisibleWidth(str);
+  if (simpleWidth !== -1) {
+    return simpleWidth;
   }
   const cached = widthCache.get(str);
   if (cached !== void 0) {
@@ -48963,7 +48965,7 @@ function visibleWidth(str) {
     clean = stripped + clean.slice(copyFrom);
   }
   let width = 0;
-  for (const { segment } of graphemeSegmenter.segment(clean)) {
+  for (const segment of graphemesOf(clean)) {
     width += graphemeWidth(segment);
   }
   if (widthCache.size >= WIDTH_CACHE_SIZE) {
@@ -49075,7 +49077,7 @@ function getOsc8LinkAtColumn(line, column) {
     let textEnd = i;
     while (textEnd < line.length && !extractAnsiCode(line, textEnd))
       textEnd++;
-    for (const { segment } of graphemeSegmenter.segment(line.slice(i, textEnd))) {
+    for (const segment of graphemesOf(line.slice(i, textEnd))) {
       const width = segment === "	" ? 3 : graphemeWidth(segment);
       if (column >= currentCol && column < currentCol + width)
         return activeUrl;
@@ -49110,12 +49112,12 @@ function extractAnsiCode(str, pos) {
   const length = ansiCodeLength(str, pos);
   return length > 0 ? { code: str.substring(pos, pos + length), length } : null;
 }
-function asciiVisibleWidth(str) {
+function simpleVisibleWidth(str) {
   let width = 0;
   let i = 0;
   while (i < str.length) {
     const code = str.charCodeAt(i);
-    if (code >= 32 && code <= 126) {
+    if (code >= 32 && code <= 126 || code >= 9472 && code <= 9631) {
       width++;
       i++;
     } else if (code === 9) {
@@ -49217,10 +49219,6 @@ function getActiveBackgroundAnsi(text) {
   updateTrackerFromText(text, tracker);
   return tracker.getActiveBackgroundCode();
 }
-function* graphemeSegments(text) {
-  for (const { segment } of graphemeSegmenter.segment(text))
-    yield segment;
-}
 function splitIntoTokensWithAnsi(text) {
   const tokens = [];
   let current = "";
@@ -49250,7 +49248,7 @@ function splitIntoTokensWithAnsi(text) {
       end = text.length;
     const chunk = text.slice(i, end);
     const ascii = isPrintableAscii(chunk);
-    for (const segment of ascii ? chunk : graphemeSegments(chunk)) {
+    for (const segment of graphemesOf(chunk)) {
       const segmentIsSpace = segment === " ";
       if (!ascii && !segmentIsSpace && cjkBreakRegex.test(segment)) {
         flushCurrent();
@@ -49397,8 +49395,8 @@ function breakLongWord(word, width, tracker) {
         end++;
       }
       const textPortion = word.slice(i, end);
-      for (const seg of graphemeSegmenter.segment(textPortion)) {
-        segments.push({ type: "grapheme", value: seg.segment });
+      for (const segment of graphemesOf(textPortion)) {
+        segments.push({ type: "grapheme", value: segment });
       }
       i = end;
     }
@@ -49474,7 +49472,7 @@ function truncateToWidth(text, maxWidth, ellipsis = "...", pad2 = false) {
   const hasAnsi = text.includes("\x1B");
   const hasTabs = text.includes("	");
   if (!hasAnsi && !hasTabs) {
-    for (const { segment } of graphemeSegmenter.segment(text)) {
+    for (const segment of graphemesOf(text)) {
       const width = graphemeWidth(segment);
       if (keepContiguousPrefix && keptWidth + width <= targetWidth) {
         result += segment;
@@ -49526,7 +49524,7 @@ function truncateToWidth(text, maxWidth, ellipsis = "...", pad2 = false) {
         }
         end++;
       }
-      for (const { segment } of graphemeSegmenter.segment(text.slice(i, end))) {
+      for (const segment of graphemesOf(text.slice(i, end))) {
         const width = graphemeWidth(segment);
         if (keepContiguousPrefix && keptWidth + width <= targetWidth) {
           if (pendingAnsi) {
@@ -49638,7 +49636,7 @@ function extractSegments(line, beforeEnd, afterStart, afterLen, strictAfter = fa
     let textEnd = i;
     while (textEnd < line.length && !extractAnsiCode(line, textEnd))
       textEnd++;
-    for (const { segment } of graphemeSegmenter.segment(line.slice(i, textEnd))) {
+    for (const segment of graphemesOf(line.slice(i, textEnd))) {
       const w = graphemeWidth(segment);
       if (currentCol < beforeEnd && currentCol + w <= beforeEnd) {
         if (pendingAnsiBefore) {
@@ -50543,6 +50541,9 @@ function parseKey(data) {
   }
   return void 0;
 }
+function isControlCodepoint(codepoint) {
+  return codepoint < 32 || codepoint === 127 || codepoint >= 128 && codepoint <= 159;
+}
 function decodeKittyPrintable(data) {
   const match = data.match(KITTY_CSI_U_REGEX);
   if (!match)
@@ -50562,7 +50563,7 @@ function decodeKittyPrintable(data) {
     effectiveCodepoint = shiftedKey;
   }
   effectiveCodepoint = normalizeKittyFunctionalCodepoint(effectiveCodepoint);
-  if (!Number.isFinite(effectiveCodepoint) || effectiveCodepoint < 32)
+  if (!Number.isFinite(effectiveCodepoint) || isControlCodepoint(effectiveCodepoint))
     return void 0;
   if (effectiveCodepoint >= KITTY_FUNCTIONAL_PUA_START && effectiveCodepoint <= KITTY_FUNCTIONAL_PUA_END) {
     return void 0;
@@ -50572,6 +50573,24 @@ function decodeKittyPrintable(data) {
   } catch {
     return void 0;
   }
+}
+function decodeModifyOtherKeysPrintable(data) {
+  const parsed = parseModifyOtherKeysSequence(data);
+  if (!parsed)
+    return void 0;
+  const modifier = parsed.modifier & ~LOCK_MASK;
+  if ((modifier & ~MODIFIERS.shift) !== 0)
+    return void 0;
+  if (!Number.isFinite(parsed.codepoint) || isControlCodepoint(parsed.codepoint))
+    return void 0;
+  try {
+    return String.fromCodePoint(parsed.codepoint);
+  } catch {
+    return void 0;
+  }
+}
+function decodePrintableKey(data) {
+  return decodeKittyPrintable(data) ?? decodeModifyOtherKeysPrintable(data);
 }
 var _kittyProtocolActive, Key, SYMBOL_KEYS, SHIFTED_SYMBOL_KEYS, MODIFIER_NAMES, MODIFIERS, LOCK_MASK, CODEPOINTS, ARROW_CODEPOINTS, FUNCTIONAL_CODEPOINTS, KITTY_FUNCTIONAL_PUA_START, KITTY_FUNCTIONAL_PUA_END, KITTY_FUNCTIONAL_KEY_EQUIVALENTS, LEGACY_KEY_SEQUENCES, LEGACY_SHIFT_SEQUENCES, LEGACY_CTRL_SEQUENCES, LEGACY_SEQUENCE_KEY_IDS, matchesLegacySequence, matchesLegacyModifierSequence, _lastEventType, KITTY_CSI_U_REGEX, KITTY_PRINTABLE_ALLOWED_MODIFIERS;
 var init_keys = __esm({
@@ -51009,7 +51028,7 @@ function detectCapabilitiesFromEnvironment(tmuxForwardsHyperlink) {
     return { images: null, trueColor: hasTrueColorHint, hyperlinks: tmuxForwardsHyperlink() };
   }
   if (term.startsWith("screen")) {
-    return { images: null, trueColor: hasTrueColorHint, hyperlinks: false };
+    return { images: null, trueColor: term.endsWith("-direct"), hyperlinks: false };
   }
   if (termProgram === "herdr") {
     return { images: "kitty", trueColor: hasTrueColorHint, hyperlinks: true };
@@ -52231,14 +52250,19 @@ var init_tui = __esm({
         return result;
       }
       applyLineResets(lines) {
-        const reset = SEGMENT_RESET;
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i];
-          if (!isImageLine(line)) {
-            lines[i] = normalizeTerminalOutput(line.replaceAll(CURSOR_MARKER, "")) + reset;
-          }
+          if (!isImageLine(line))
+            lines[i] = this.prepareTextLine(line) + SEGMENT_RESET;
         }
         return lines;
+      }
+      /**
+       * Make a text line ready for the terminal, except for the SEGMENT_RESET that ends it: drop cursor
+       * markers and normalize it. Returns the same string when there is nothing to change.
+       */
+      prepareTextLine(line) {
+        return normalizeTerminalOutput(line.includes(CURSOR_MARKER) ? line.replaceAll(CURSOR_MARKER, "") : line);
       }
       compositeLineAt(baseLine, overlayLine, startCol, overlayWidth, totalWidth) {
         return compositeTuiLine(baseLine, overlayLine, startCol, overlayWidth, totalWidth);
@@ -52271,12 +52295,14 @@ var init_tui = __esm({
        * of components without focus have no CURSOR_MARKER and stay visible.
        */
       resolveFakeCursors(lines) {
-        return lines.map((line) => {
-          if (!line.includes(FAKE_CURSOR_START))
-            return line;
-          const resolved = this.showHardwareCursor ? line.replace(FOCUSED_FAKE_CURSOR, "$1$2") : line;
-          return resolved.replaceAll(FAKE_CURSOR_START, "\x1B[7m").replaceAll(FAKE_CURSOR_END, "\x1B[27m");
-        });
+        return lines.map((line) => this.resolveFakeCursor(line));
+      }
+      /** Resolve the fake cursor markers of one line; see resolveFakeCursors(). */
+      resolveFakeCursor(line) {
+        if (!line.includes(FAKE_CURSOR_START))
+          return line;
+        const resolved = this.showHardwareCursor ? line.replace(FOCUSED_FAKE_CURSOR, "$1$2") : line;
+        return resolved.replaceAll(FAKE_CURSOR_START, "\x1B[7m").replaceAll(FAKE_CURSOR_END, "\x1B[27m");
       }
       /**
        * Query the terminal's theme colors: the default foreground (OSC 10), the default background
@@ -52477,11 +52503,11 @@ var init_keybindings = __esm({
       "tui.editor.pageUp": { defaultKeys: ["pageUp", "ctrl+pageUp"], description: "Page up" },
       "tui.editor.pageDown": { defaultKeys: ["pageDown", "ctrl+pageDown"], description: "Page down" },
       "tui.editor.deleteCharBackward": {
-        defaultKeys: "backspace",
+        defaultKeys: ["backspace", "shift+backspace"],
         description: "Delete character backward"
       },
       "tui.editor.deleteCharForward": {
-        defaultKeys: ["delete", "ctrl+d"],
+        defaultKeys: ["delete", "shift+delete", "ctrl+d"],
         description: "Delete character forward"
       },
       "tui.editor.deleteWordBackward": {
@@ -53132,9 +53158,16 @@ var init_input = __esm({
       getValue() {
         return this.value;
       }
+      /**
+       * Replace the value and put the cursor after it, as `Editor.setText` does, so typing continues a prefilled value.
+       * The change is one undo step, and typing, kills and yank-pop after it do not continue edits from before it.
+       */
       setValue(value) {
+        this.lastAction = null;
+        if (value !== this.value)
+          this.pushUndo();
         this.value = value;
-        this.cursor = Math.min(this.cursor, value.length);
+        this.cursor = value.length;
       }
       handleInput(data) {
         if (data.includes("\x1B[200~")) {
@@ -53242,9 +53275,9 @@ var init_input = __esm({
           this.moveWordForwards();
           return;
         }
-        const kittyPrintable = decodeKittyPrintable(data);
-        if (kittyPrintable !== void 0) {
-          this.insertCharacter(kittyPrintable);
+        const printable = decodePrintableKey(data);
+        if (printable !== void 0) {
+          this.insertCharacter(printable);
           return;
         }
         const hasControlChars = [...data].some((ch) => {
@@ -53776,7 +53809,8 @@ var init_markdown = __esm({
         name: "latexBlock",
         level: "block",
         start(source) {
-          const match = /(?:^|\n) {0,3}(?:\$\$|\\\[)/.exec(source);
+          const blankLine = /\n[ \t]*\n/.exec(source);
+          const match = /(?:^|\n) {0,3}(?:\$\$|\\\[)/.exec(blankLine ? source.slice(0, blankLine.index) : source);
           return match ? match.index + (match[0].startsWith("\n") ? 1 : 0) : void 0;
         },
         tokenizer: tokenizeBlockLatex

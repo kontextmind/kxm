@@ -6,10 +6,10 @@ import { pathToFileURL } from "node:url";
 import test from "node:test";
 import { redactSecrets } from "../../plugins/kxmd/src/core.ts";
 import { kxmdRuntimePaths } from "../../plugins/kxmd/src/runtime.ts";
-import { API } from "typescript/unstable/sync";
-import type { Node } from "typescript/unstable/ast";
-import * as is from "typescript/unstable/ast/is";
-import { visitEachChild } from "typescript/unstable/ast/visitor";
+import { API } from "typescript/sync";
+import type { Node } from "typescript/ast";
+import * as is from "typescript/ast/is";
+import { visitEachChild } from "typescript/ast/visitor";
 
 import { npmPackArtifacts } from "../../scripts/npm-pack-json.mjs";
 const { GENERATED_ARTIFACTS } = await import(
@@ -217,9 +217,9 @@ function loadGraph(): Map<string, ModuleEdge[]> {
   const api = new API({ cwd: process.cwd() });
   try {
     const tsconfig = resolve("tsconfig.json");
-    const snapshot = api.updateSnapshot({ openProjects: [tsconfig, MJS_TSCONFIG] });
-    const tsProject = snapshot.getProject(tsconfig);
-    const jsProject = snapshot.getProject(MJS_TSCONFIG);
+    const snapshot = api.createSnapshot({ openProjects: [tsconfig, MJS_TSCONFIG] });
+    const tsProject = snapshot.getConfiguredProject(tsconfig);
+    const jsProject = snapshot.getConfiguredProject(MJS_TSCONFIG);
     assert.ok(tsProject, "tsconfig project did not load");
     assert.ok(jsProject, "allowJs mjs project did not load");
     const edges = new Map<string, ModuleEdge[]>();

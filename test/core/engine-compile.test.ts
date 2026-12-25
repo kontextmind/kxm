@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { API } from "typescript/unstable/sync";
-import type { Node } from "typescript/unstable/ast";
-import * as is from "typescript/unstable/ast/is";
-import { visitEachChild } from "typescript/unstable/ast/visitor";
+import { API } from "typescript/sync";
+import type { Node } from "typescript/ast";
+import * as is from "typescript/ast/is";
+import { visitEachChild } from "typescript/ast/visitor";
 import { parseRestrictedYaml, kxmdCanonicalJson, type JsonObject, type JsonValue } from "../../plugins/kxmd/src/project-config.ts";
 import {
   KXMD_COMPILED_WORKFLOW_SCHEMA,
@@ -607,7 +607,7 @@ test("numeric domains split count, cost, and duration", () => {
 test("compile module has no I/O or runtime-store value imports", () => {
   const api = new API({ cwd: process.cwd() });
   try {
-    const snapshot = api.updateSnapshot({ openProjects: [resolve(repoRoot, "tsconfig.json")] });
+    const snapshot = api.createSnapshot({ openProjects: [resolve(repoRoot, "tsconfig.json")] });
     const project = snapshot.getProjects()[0];
     assert.ok(project);
     const sourceFile = project.program.getSourceFile(compileModulePath);

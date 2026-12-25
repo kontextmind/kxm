@@ -23,10 +23,10 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import test from "node:test";
-import { API } from "typescript/unstable/sync";
-import type { Node } from "typescript/unstable/ast";
-import * as is from "typescript/unstable/ast/is";
-import { visitEachChild } from "typescript/unstable/ast/visitor";
+import { API } from "typescript/sync";
+import type { Node } from "typescript/ast";
+import * as is from "typescript/ast/is";
+import { visitEachChild } from "typescript/ast/visitor";
 
 const PACKAGES_ROOT = resolve("packages");
 const PI_RENDERER = "@earendil-works/pi-tui";
@@ -115,8 +115,8 @@ function importGraph(_files: readonly string[]): Map<string, ModuleEdge[]> {
   if (programGraph) return programGraph;
   const api = new API({ cwd: process.cwd() });
   try {
-    const snapshot = api.updateSnapshot({ openProjects: [resolve("tsconfig.json")] });
-    const project = snapshot.getProject(resolve("tsconfig.json"));
+    const snapshot = api.createSnapshot({ openProjects: [resolve("tsconfig.json")] });
+    const project = snapshot.getConfiguredProject(resolve("tsconfig.json"));
     assert.ok(project, "tsconfig project did not load; the layer gate cannot see imports");
     const edges = new Map<string, ModuleEdge[]>();
     for (const fileName of project.program.getSourceFileNames()) {

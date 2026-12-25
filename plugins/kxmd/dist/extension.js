@@ -3731,7 +3731,7 @@ var require_errors = __commonJS({
         super("YAMLWarning", pos, code, message);
       }
     };
-    var prettifyError = (src, lc) => (error2) => {
+    var prettifyError2 = (src, lc) => (error2) => {
       if (error2.pos[0] === -1)
         return;
       error2.linePos = error2.pos.map((pos) => lc.linePos(pos));
@@ -3769,7 +3769,7 @@ ${pointer}
     exports.YAMLError = YAMLError;
     exports.YAMLParseError = YAMLParseError;
     exports.YAMLWarning = YAMLWarning;
-    exports.prettifyError = prettifyError;
+    exports.prettifyError = prettifyError2;
   }
 });
 
@@ -31864,6 +31864,47 @@ function preprocess(fn, schema) {
 config(en_default2());
 
 // node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
+var MAX_ISSUES = 10;
+function limitIssues(schema) {
+  let count = 0;
+  let limited;
+  function build() {
+    const def = schema._zod.def;
+    const item = def.type === "array" ? def.element : def.valueType;
+    const counted = clone(item);
+    counted._zod.run = (payload, ctx2) => {
+      if (count >= MAX_ISSUES)
+        return payload;
+      const result2 = item._zod.run(payload, ctx2);
+      count += result2.issues.length;
+      return result2;
+    };
+    return clone(schema, { ...def, [def.type === "array" ? "element" : "valueType"]: counted });
+  }
+  schema._zod.run = (payload, ctx2) => {
+    const outer = count;
+    count = 0;
+    try {
+      const result2 = (limited ?? (limited = build()))._zod.run(payload, ctx2);
+      if (count >= MAX_ISSUES) {
+        if (result2.issues.length === 0)
+          result2.issues.push({ code: "custom", input: payload.value });
+        for (const issue3 of result2.issues)
+          Object.assign(issue3, { continue: false });
+      }
+      return result2;
+    } finally {
+      count = outer;
+    }
+  };
+  return schema;
+}
+function arrayOf(item) {
+  return limitIssues(array(item));
+}
+function recordOf2(value) {
+  return limitIssues(record(string2(), value));
+}
 var LATEST_PROTOCOL_VERSION = "2025-11-25";
 var SUPPORTED_PROTOCOL_VERSIONS = [LATEST_PROTOCOL_VERSION, "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"];
 var RELATED_TASK_META_KEY = "io.modelcontextprotocol/related-task";
@@ -32024,7 +32065,7 @@ var IconSchema = object2({
    *
    * If not provided, the client should assume that the icon can be used at any size.
    */
-  sizes: array(string2()).optional(),
+  sizes: arrayOf(string2()).optional(),
   /**
    * Optional specifier for the theme this icon is designed for. `light` indicates
    * the icon is designed to be used with a light background, and `dark` indicates
@@ -32046,7 +32087,7 @@ var IconsSchema = object2({
    * - `image/svg+xml` - SVG images (scalable but requires security precautions)
    * - `image/webp` - WebP images (modern, efficient format)
    */
-  icons: array(IconSchema).optional()
+  icons: arrayOf(IconSchema).optional()
 });
 var BaseMetadataSchema = object2({
   /** Intended for programmatic or logical use, but used as a display name in past specs or fallback */
@@ -32088,10 +32129,14 @@ var ElicitationCapabilitySchema = preprocess((value) => {
     }
   }
   return value;
-}, intersection(object2({
-  form: FormElicitationCapabilitySchema.optional(),
-  url: AssertObjectSchema.optional()
-}), record(string2(), unknown()).optional()));
+}, intersection(
+  object2({
+    form: FormElicitationCapabilitySchema.optional(),
+    url: AssertObjectSchema.optional()
+  }),
+  // The left side already returns form.
+  record(string2(), unknown()).overwrite(({ form: _form, ...rest }) => rest).optional()
+));
 var ClientTasksCapabilitySchema = looseObject({
   /**
    * Present if the client supports listing tasks.
@@ -32144,7 +32189,7 @@ var ClientCapabilitiesSchema = object2({
   /**
    * Experimental, non-standard capabilities that the client supports.
    */
-  experimental: record(string2(), AssertObjectSchema).optional(),
+  experimental: recordOf2(AssertObjectSchema).optional(),
   /**
    * Present if the client supports sampling from an LLM.
    */
@@ -32179,7 +32224,7 @@ var ClientCapabilitiesSchema = object2({
   /**
    * Extensions that the client supports. Keys are extension identifiers (vendor-prefix/extension-name).
    */
-  extensions: record(string2(), AssertObjectSchema).optional()
+  extensions: recordOf2(AssertObjectSchema).optional()
 });
 var InitializeRequestParamsSchema = BaseRequestParamsSchema.extend({
   /**
@@ -32197,7 +32242,7 @@ var ServerCapabilitiesSchema = object2({
   /**
    * Experimental, non-standard capabilities that the server supports.
    */
-  experimental: record(string2(), AssertObjectSchema).optional(),
+  experimental: recordOf2(AssertObjectSchema).optional(),
   /**
    * Present if the server supports sending log messages to the client.
    */
@@ -32244,7 +32289,7 @@ var ServerCapabilitiesSchema = object2({
   /**
    * Extensions that the server supports. Keys are extension identifiers (vendor-prefix/extension-name).
    */
-  extensions: record(string2(), AssertObjectSchema).optional()
+  extensions: recordOf2(AssertObjectSchema).optional()
 });
 var InitializeResultSchema = ResultSchema.extend({
   /**
@@ -32360,7 +32405,7 @@ var ListTasksRequestSchema = PaginatedRequestSchema.extend({
   method: literal("tasks/list")
 });
 var ListTasksResultSchema = PaginatedResultSchema.extend({
-  tasks: array(TaskSchema)
+  tasks: arrayOf(TaskSchema)
 });
 var CancelTaskRequestSchema = RequestSchema.extend({
   method: literal("tasks/cancel"),
@@ -32409,7 +32454,7 @@ var AnnotationsSchema = object2({
   /**
    * Intended audience(s) for the resource.
    */
-  audience: array(RoleSchema).optional(),
+  audience: arrayOf(RoleSchema).optional(),
   /**
    * Importance hint for the resource, from 0 (least) to 1 (most).
    */
@@ -32483,13 +32528,13 @@ var ListResourcesRequestSchema = PaginatedRequestSchema.extend({
   method: literal("resources/list")
 });
 var ListResourcesResultSchema = PaginatedResultSchema.extend({
-  resources: array(ResourceSchema)
+  resources: arrayOf(ResourceSchema)
 });
 var ListResourceTemplatesRequestSchema = PaginatedRequestSchema.extend({
   method: literal("resources/templates/list")
 });
 var ListResourceTemplatesResultSchema = PaginatedResultSchema.extend({
-  resourceTemplates: array(ResourceTemplateSchema)
+  resourceTemplates: arrayOf(ResourceTemplateSchema)
 });
 var ResourceRequestParamsSchema = BaseRequestParamsSchema.extend({
   /**
@@ -32505,7 +32550,7 @@ var ReadResourceRequestSchema = RequestSchema.extend({
   params: ReadResourceRequestParamsSchema
 });
 var ReadResourceResultSchema = ResultSchema.extend({
-  contents: array(union([TextResourceContentsSchema, BlobResourceContentsSchema]))
+  contents: arrayOf(union([TextResourceContentsSchema, BlobResourceContentsSchema]))
 });
 var ResourceListChangedNotificationSchema = NotificationSchema.extend({
   method: literal("notifications/resources/list_changed"),
@@ -32555,7 +32600,7 @@ var PromptSchema = object2({
   /**
    * A list of arguments to use for templating the prompt.
    */
-  arguments: optional(array(PromptArgumentSchema)),
+  arguments: optional(arrayOf(PromptArgumentSchema)),
   /**
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
@@ -32566,7 +32611,7 @@ var ListPromptsRequestSchema = PaginatedRequestSchema.extend({
   method: literal("prompts/list")
 });
 var ListPromptsResultSchema = PaginatedResultSchema.extend({
-  prompts: array(PromptSchema)
+  prompts: arrayOf(PromptSchema)
 });
 var GetPromptRequestParamsSchema = BaseRequestParamsSchema.extend({
   /**
@@ -32576,7 +32621,7 @@ var GetPromptRequestParamsSchema = BaseRequestParamsSchema.extend({
   /**
    * Arguments to use for templating the prompt.
    */
-  arguments: record(string2(), string2()).optional()
+  arguments: recordOf2(string2()).optional()
 });
 var GetPromptRequestSchema = RequestSchema.extend({
   method: literal("prompts/get"),
@@ -32693,7 +32738,7 @@ var GetPromptResultSchema = ResultSchema.extend({
    * An optional description for the prompt.
    */
   description: string2().optional(),
-  messages: array(PromptMessageSchema)
+  messages: arrayOf(PromptMessageSchema)
 });
 var PromptListChangedNotificationSchema = NotificationSchema.extend({
   method: literal("notifications/prompts/list_changed"),
@@ -32762,8 +32807,8 @@ var ToolSchema = object2({
    */
   inputSchema: object2({
     type: literal("object"),
-    properties: record(string2(), AssertObjectSchema).optional(),
-    required: array(string2()).optional()
+    properties: recordOf2(AssertObjectSchema).optional(),
+    required: arrayOf(string2()).optional()
   }).catchall(unknown()),
   /**
    * An optional JSON Schema 2020-12 object defining the structure of the tool's output
@@ -32772,8 +32817,8 @@ var ToolSchema = object2({
    */
   outputSchema: object2({
     type: literal("object"),
-    properties: record(string2(), AssertObjectSchema).optional(),
-    required: array(string2()).optional()
+    properties: recordOf2(AssertObjectSchema).optional(),
+    required: arrayOf(string2()).optional()
   }).catchall(unknown()).optional(),
   /**
    * Optional additional tool information.
@@ -32793,7 +32838,7 @@ var ListToolsRequestSchema = PaginatedRequestSchema.extend({
   method: literal("tools/list")
 });
 var ListToolsResultSchema = PaginatedResultSchema.extend({
-  tools: array(ToolSchema)
+  tools: arrayOf(ToolSchema)
 });
 var CallToolResultSchema = ResultSchema.extend({
   /**
@@ -32802,7 +32847,7 @@ var CallToolResultSchema = ResultSchema.extend({
    * If the Tool does not define an outputSchema, this field MUST be present in the result.
    * For backwards compatibility, this field is always present, but it may be empty.
    */
-  content: array(ContentBlockSchema).default([]),
+  content: arrayOf(ContentBlockSchema).default([]),
   /**
    * An object containing structured tool output.
    *
@@ -32905,7 +32950,7 @@ var ModelPreferencesSchema = object2({
   /**
    * Optional hints to use for model selection.
    */
-  hints: array(ModelHintSchema).optional(),
+  hints: arrayOf(ModelHintSchema).optional(),
   /**
    * How much to prioritize cost when selecting a model.
    */
@@ -32931,7 +32976,7 @@ var ToolChoiceSchema = object2({
 var ToolResultContentSchema = object2({
   type: literal("tool_result"),
   toolUseId: string2().describe("The unique identifier for the corresponding tool call."),
-  content: array(ContentBlockSchema).default([]),
+  content: arrayOf(ContentBlockSchema).default([]),
   structuredContent: object2({}).loose().optional(),
   isError: boolean2().optional(),
   /**
@@ -32950,7 +32995,7 @@ var SamplingMessageContentBlockSchema = discriminatedUnion("type", [
 ]);
 var SamplingMessageSchema = object2({
   role: RoleSchema,
-  content: union([SamplingMessageContentBlockSchema, array(SamplingMessageContentBlockSchema)]),
+  content: union([SamplingMessageContentBlockSchema, arrayOf(SamplingMessageContentBlockSchema)]),
   /**
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
@@ -32958,7 +33003,7 @@ var SamplingMessageSchema = object2({
   _meta: record(string2(), unknown()).optional()
 });
 var CreateMessageRequestParamsSchema = TaskAugmentedRequestParamsSchema.extend({
-  messages: array(SamplingMessageSchema),
+  messages: arrayOf(SamplingMessageSchema),
   /**
    * The server's preferences for which model to select. The client MAY modify or omit this request.
    */
@@ -32982,7 +33027,7 @@ var CreateMessageRequestParamsSchema = TaskAugmentedRequestParamsSchema.extend({
    * The client MAY choose to sample fewer tokens than the requested maximum.
    */
   maxTokens: number2().int(),
-  stopSequences: array(string2()).optional(),
+  stopSequences: arrayOf(string2()).optional(),
   /**
    * Optional metadata to pass through to the LLM provider. The format of this metadata is provider-specific.
    */
@@ -32991,7 +33036,7 @@ var CreateMessageRequestParamsSchema = TaskAugmentedRequestParamsSchema.extend({
    * Tools that the model may use during generation.
    * The client MUST return an error if this field is provided but ClientCapabilities.sampling.tools is not declared.
    */
-  tools: array(ToolSchema).optional(),
+  tools: arrayOf(ToolSchema).optional(),
   /**
    * Controls how the model uses tools.
    * The client MUST return an error if this field is provided but ClientCapabilities.sampling.tools is not declared.
@@ -33046,7 +33091,7 @@ var CreateMessageResultWithToolsSchema = ResultSchema.extend({
   /**
    * Response content. May be a single block or array. May include ToolUseContent if stopReason is "toolUse".
    */
-  content: union([SamplingMessageContentBlockSchema, array(SamplingMessageContentBlockSchema)])
+  content: union([SamplingMessageContentBlockSchema, arrayOf(SamplingMessageContentBlockSchema)])
 });
 var BooleanSchemaSchema = object2({
   type: literal("boolean"),
@@ -33075,14 +33120,14 @@ var UntitledSingleSelectEnumSchemaSchema = object2({
   type: literal("string"),
   title: string2().optional(),
   description: string2().optional(),
-  enum: array(string2()),
+  enum: arrayOf(string2()),
   default: string2().optional()
 });
 var TitledSingleSelectEnumSchemaSchema = object2({
   type: literal("string"),
   title: string2().optional(),
   description: string2().optional(),
-  oneOf: array(object2({
+  oneOf: arrayOf(object2({
     const: string2(),
     title: string2()
   })),
@@ -33092,8 +33137,8 @@ var LegacyTitledEnumSchemaSchema = object2({
   type: literal("string"),
   title: string2().optional(),
   description: string2().optional(),
-  enum: array(string2()),
-  enumNames: array(string2()).optional(),
+  enum: arrayOf(string2()),
+  enumNames: arrayOf(string2()).optional(),
   default: string2().optional()
 });
 var SingleSelectEnumSchemaSchema = union([UntitledSingleSelectEnumSchemaSchema, TitledSingleSelectEnumSchemaSchema]);
@@ -33105,9 +33150,9 @@ var UntitledMultiSelectEnumSchemaSchema = object2({
   maxItems: number2().optional(),
   items: object2({
     type: literal("string"),
-    enum: array(string2())
+    enum: arrayOf(string2())
   }),
-  default: array(string2()).optional()
+  default: arrayOf(string2()).optional()
 });
 var TitledMultiSelectEnumSchemaSchema = object2({
   type: literal("array"),
@@ -33116,12 +33161,12 @@ var TitledMultiSelectEnumSchemaSchema = object2({
   minItems: number2().optional(),
   maxItems: number2().optional(),
   items: object2({
-    anyOf: array(object2({
+    anyOf: arrayOf(object2({
       const: string2(),
       title: string2()
     }))
   }),
-  default: array(string2()).optional()
+  default: arrayOf(string2()).optional()
 });
 var MultiSelectEnumSchemaSchema = union([UntitledMultiSelectEnumSchemaSchema, TitledMultiSelectEnumSchemaSchema]);
 var EnumSchemaSchema = union([LegacyTitledEnumSchemaSchema, SingleSelectEnumSchemaSchema, MultiSelectEnumSchemaSchema]);
@@ -33143,8 +33188,8 @@ var ElicitRequestFormParamsSchema = TaskAugmentedRequestParamsSchema.extend({
    */
   requestedSchema: object2({
     type: literal("object"),
-    properties: record(string2(), PrimitiveSchemaDefinitionSchema),
-    required: array(string2()).optional()
+    properties: recordOf2(PrimitiveSchemaDefinitionSchema),
+    required: arrayOf(string2()).optional()
   })
 });
 var ElicitRequestURLParamsSchema = TaskAugmentedRequestParamsSchema.extend({
@@ -33195,7 +33240,7 @@ var ElicitResultSchema = ResultSchema.extend({
    * Per MCP spec, content is "typically omitted" for decline/cancel actions.
    * We normalize null to undefined for leniency while maintaining type compatibility.
    */
-  content: preprocess((val) => val === null ? void 0 : val, record(string2(), union([string2(), number2(), boolean2(), array(string2())])).optional())
+  content: preprocess((val) => val === null ? void 0 : val, recordOf2(union([string2(), number2(), boolean2(), arrayOf(string2())])).optional())
 });
 var ResourceTemplateReferenceSchema = object2({
   type: literal("ref/resource"),
@@ -33230,7 +33275,7 @@ var CompleteRequestParamsSchema = BaseRequestParamsSchema.extend({
     /**
      * Previously-resolved variables in a URI template or prompt.
      */
-    arguments: record(string2(), string2()).optional()
+    arguments: recordOf2(string2()).optional()
   }).optional()
 });
 var CompleteRequestSchema = RequestSchema.extend({
@@ -33254,7 +33299,7 @@ var CompleteResultSchema = ResultSchema.extend({
     /**
      * An array of completion values. Must not exceed 100 items.
      */
-    values: array(string2()).max(100),
+    values: limitIssues(array(string2()).max(100)),
     /**
      * The total number of completion options available. This can exceed the number of values actually sent in the response.
      */
@@ -33285,7 +33330,7 @@ var ListRootsRequestSchema = RequestSchema.extend({
   params: BaseRequestParamsSchema.optional()
 });
 var ListRootsResultSchema = ResultSchema.extend({
-  roots: array(RootSchema)
+  roots: arrayOf(RootSchema)
 });
 var RootsListChangedNotificationSchema = NotificationSchema.extend({
   method: literal("notifications/roots/list_changed"),
@@ -40785,7 +40830,7 @@ function truncateFragmentToWidth(text, maxWidth) {
   if (!hasAnsi && !hasTabs) {
     let result3 = "";
     let width2 = 0;
-    for (const { segment } of graphemeSegmenter.segment(text)) {
+    for (const segment of graphemesOf(text)) {
       const w = graphemeWidth(segment);
       if (width2 + w > maxWidth) {
         break;
@@ -40827,7 +40872,7 @@ function truncateFragmentToWidth(text, maxWidth) {
       }
       end++;
     }
-    for (const { segment } of graphemeSegmenter.segment(text.slice(i, end))) {
+    for (const segment of graphemesOf(text.slice(i, end))) {
       const w = graphemeWidth(segment);
       if (width + w > maxWidth) {
         return { text: result2, width };
@@ -40860,6 +40905,8 @@ function isStandaloneGraphemeUnit(code) {
     return true;
   if (code >= 160 && code <= 767)
     return code !== 173;
+  if (code >= 880 && code <= 1327)
+    return code < 1155 || code > 1161;
   if (code >= 8208 && code <= 11263) {
     return !(code >= 8232 && code <= 8238) && !(code >= 8288 && code <= 8303) && !(code >= 8400 && code <= 8447);
   }
@@ -40954,9 +41001,9 @@ function visibleWidth(str) {
   if (str.length === 0) {
     return 0;
   }
-  const asciiWidth = asciiVisibleWidth(str);
-  if (asciiWidth !== -1) {
-    return asciiWidth;
+  const simpleWidth = simpleVisibleWidth(str);
+  if (simpleWidth !== -1) {
+    return simpleWidth;
   }
   const cached2 = widthCache.get(str);
   if (cached2 !== void 0) {
@@ -40984,7 +41031,7 @@ function visibleWidth(str) {
     clean = stripped + clean.slice(copyFrom);
   }
   let width = 0;
-  for (const { segment } of graphemeSegmenter.segment(clean)) {
+  for (const segment of graphemesOf(clean)) {
     width += graphemeWidth(segment);
   }
   if (widthCache.size >= WIDTH_CACHE_SIZE) {
@@ -41094,7 +41141,7 @@ function getOsc8LinkAtColumn(line, column) {
     let textEnd = i;
     while (textEnd < line.length && !extractAnsiCode(line, textEnd))
       textEnd++;
-    for (const { segment } of graphemeSegmenter.segment(line.slice(i, textEnd))) {
+    for (const segment of graphemesOf(line.slice(i, textEnd))) {
       const width = segment === "	" ? 3 : graphemeWidth(segment);
       if (column >= currentCol && column < currentCol + width)
         return activeUrl;
@@ -41131,12 +41178,12 @@ function extractAnsiCode(str, pos) {
   const length = ansiCodeLength(str, pos);
   return length > 0 ? { code: str.substring(pos, pos + length), length } : null;
 }
-function asciiVisibleWidth(str) {
+function simpleVisibleWidth(str) {
   let width = 0;
   let i = 0;
   while (i < str.length) {
     const code = str.charCodeAt(i);
-    if (code >= 32 && code <= 126) {
+    if (code >= 32 && code <= 126 || code >= 9472 && code <= 9631) {
       width++;
       i++;
     } else if (code === 9) {
@@ -41439,10 +41486,6 @@ function getActiveBackgroundAnsi(text) {
   updateTrackerFromText(text, tracker);
   return tracker.getActiveBackgroundCode();
 }
-function* graphemeSegments(text) {
-  for (const { segment } of graphemeSegmenter.segment(text))
-    yield segment;
-}
 function splitIntoTokensWithAnsi(text) {
   const tokens = [];
   let current = "";
@@ -41472,7 +41515,7 @@ function splitIntoTokensWithAnsi(text) {
       end = text.length;
     const chunk = text.slice(i, end);
     const ascii = isPrintableAscii(chunk);
-    for (const segment of ascii ? chunk : graphemeSegments(chunk)) {
+    for (const segment of graphemesOf(chunk)) {
       const segmentIsSpace = segment === " ";
       if (!ascii && !segmentIsSpace && cjkBreakRegex.test(segment)) {
         flushCurrent();
@@ -41620,8 +41663,8 @@ function breakLongWord(word, width, tracker) {
         end++;
       }
       const textPortion = word.slice(i, end);
-      for (const seg of graphemeSegmenter.segment(textPortion)) {
-        segments.push({ type: "grapheme", value: seg.segment });
+      for (const segment of graphemesOf(textPortion)) {
+        segments.push({ type: "grapheme", value: segment });
       }
       i = end;
     }
@@ -41697,7 +41740,7 @@ function truncateToWidth(text, maxWidth, ellipsis = "...", pad = false) {
   const hasAnsi = text.includes("\x1B");
   const hasTabs = text.includes("	");
   if (!hasAnsi && !hasTabs) {
-    for (const { segment } of graphemeSegmenter.segment(text)) {
+    for (const segment of graphemesOf(text)) {
       const width = graphemeWidth(segment);
       if (keepContiguousPrefix && keptWidth + width <= targetWidth) {
         result2 += segment;
@@ -41749,7 +41792,7 @@ function truncateToWidth(text, maxWidth, ellipsis = "...", pad = false) {
         }
         end++;
       }
-      for (const { segment } of graphemeSegmenter.segment(text.slice(i, end))) {
+      for (const segment of graphemesOf(text.slice(i, end))) {
         const width = graphemeWidth(segment);
         if (keepContiguousPrefix && keptWidth + width <= targetWidth) {
           if (pendingAnsi) {
@@ -41862,7 +41905,7 @@ function extractSegments(line, beforeEnd, afterStart, afterLen, strictAfter = fa
     let textEnd = i;
     while (textEnd < line.length && !extractAnsiCode(line, textEnd))
       textEnd++;
-    for (const { segment } of graphemeSegmenter.segment(line.slice(i, textEnd))) {
+    for (const segment of graphemesOf(line.slice(i, textEnd))) {
       const w = graphemeWidth(segment);
       if (currentCol < beforeEnd && currentCol + w <= beforeEnd) {
         if (pendingAnsiBefore) {
@@ -42857,6 +42900,9 @@ function parseKey(data) {
 }
 var KITTY_CSI_U_REGEX = /^\x1b\[(\d+)(?::(\d*))?(?::(\d+))?(?:;(\d+))?(?::(\d+))?u$/;
 var KITTY_PRINTABLE_ALLOWED_MODIFIERS = MODIFIERS.shift | LOCK_MASK;
+function isControlCodepoint(codepoint) {
+  return codepoint < 32 || codepoint === 127 || codepoint >= 128 && codepoint <= 159;
+}
 function decodeKittyPrintable(data) {
   const match = data.match(KITTY_CSI_U_REGEX);
   if (!match)
@@ -42876,7 +42922,7 @@ function decodeKittyPrintable(data) {
     effectiveCodepoint = shiftedKey;
   }
   effectiveCodepoint = normalizeKittyFunctionalCodepoint(effectiveCodepoint);
-  if (!Number.isFinite(effectiveCodepoint) || effectiveCodepoint < 32)
+  if (!Number.isFinite(effectiveCodepoint) || isControlCodepoint(effectiveCodepoint))
     return void 0;
   if (effectiveCodepoint >= KITTY_FUNCTIONAL_PUA_START && effectiveCodepoint <= KITTY_FUNCTIONAL_PUA_END) {
     return void 0;
@@ -42886,6 +42932,24 @@ function decodeKittyPrintable(data) {
   } catch {
     return void 0;
   }
+}
+function decodeModifyOtherKeysPrintable(data) {
+  const parsed = parseModifyOtherKeysSequence(data);
+  if (!parsed)
+    return void 0;
+  const modifier = parsed.modifier & ~LOCK_MASK;
+  if ((modifier & ~MODIFIERS.shift) !== 0)
+    return void 0;
+  if (!Number.isFinite(parsed.codepoint) || isControlCodepoint(parsed.codepoint))
+    return void 0;
+  try {
+    return String.fromCodePoint(parsed.codepoint);
+  } catch {
+    return void 0;
+  }
+}
+function decodePrintableKey(data) {
+  return decodeKittyPrintable(data) ?? decodeModifyOtherKeysPrintable(data);
 }
 
 // node_modules/@earendil-works/pi-tui/dist/terminal-colors.js
@@ -42980,7 +43044,7 @@ function detectCapabilitiesFromEnvironment(tmuxForwardsHyperlink) {
     return { images: null, trueColor: hasTrueColorHint, hyperlinks: tmuxForwardsHyperlink() };
   }
   if (term.startsWith("screen")) {
-    return { images: null, trueColor: hasTrueColorHint, hyperlinks: false };
+    return { images: null, trueColor: term.endsWith("-direct"), hyperlinks: false };
   }
   if (termProgram === "herdr") {
     return { images: "kitty", trueColor: hasTrueColorHint, hyperlinks: true };
@@ -44185,14 +44249,19 @@ var TuiBase = class _TuiBase extends Container {
     return result2;
   }
   applyLineResets(lines) {
-    const reset = SEGMENT_RESET;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      if (!isImageLine(line)) {
-        lines[i] = normalizeTerminalOutput(line.replaceAll(CURSOR_MARKER, "")) + reset;
-      }
+      if (!isImageLine(line))
+        lines[i] = this.prepareTextLine(line) + SEGMENT_RESET;
     }
     return lines;
+  }
+  /**
+   * Make a text line ready for the terminal, except for the SEGMENT_RESET that ends it: drop cursor
+   * markers and normalize it. Returns the same string when there is nothing to change.
+   */
+  prepareTextLine(line) {
+    return normalizeTerminalOutput(line.includes(CURSOR_MARKER) ? line.replaceAll(CURSOR_MARKER, "") : line);
   }
   compositeLineAt(baseLine, overlayLine, startCol, overlayWidth, totalWidth) {
     return compositeTuiLine(baseLine, overlayLine, startCol, overlayWidth, totalWidth);
@@ -44225,12 +44294,14 @@ var TuiBase = class _TuiBase extends Container {
    * of components without focus have no CURSOR_MARKER and stay visible.
    */
   resolveFakeCursors(lines) {
-    return lines.map((line) => {
-      if (!line.includes(FAKE_CURSOR_START))
-        return line;
-      const resolved = this.showHardwareCursor ? line.replace(FOCUSED_FAKE_CURSOR, "$1$2") : line;
-      return resolved.replaceAll(FAKE_CURSOR_START, "\x1B[7m").replaceAll(FAKE_CURSOR_END, "\x1B[27m");
-    });
+    return lines.map((line) => this.resolveFakeCursor(line));
+  }
+  /** Resolve the fake cursor markers of one line; see resolveFakeCursors(). */
+  resolveFakeCursor(line) {
+    if (!line.includes(FAKE_CURSOR_START))
+      return line;
+    const resolved = this.showHardwareCursor ? line.replace(FOCUSED_FAKE_CURSOR, "$1$2") : line;
+    return resolved.replaceAll(FAKE_CURSOR_START, "\x1B[7m").replaceAll(FAKE_CURSOR_END, "\x1B[27m");
   }
   /**
    * Query the terminal's theme colors: the default foreground (OSC 10), the default background
@@ -44398,11 +44469,11 @@ var TUI_KEYBINDINGS = {
   "tui.editor.pageUp": { defaultKeys: ["pageUp", "ctrl+pageUp"], description: "Page up" },
   "tui.editor.pageDown": { defaultKeys: ["pageDown", "ctrl+pageDown"], description: "Page down" },
   "tui.editor.deleteCharBackward": {
-    defaultKeys: "backspace",
+    defaultKeys: ["backspace", "shift+backspace"],
     description: "Delete character backward"
   },
   "tui.editor.deleteCharForward": {
-    defaultKeys: ["delete", "ctrl+d"],
+    defaultKeys: ["delete", "shift+delete", "ctrl+d"],
     description: "Delete character forward"
   },
   "tui.editor.deleteWordBackward": {
@@ -44975,9 +45046,16 @@ var Input = class {
   getValue() {
     return this.value;
   }
+  /**
+   * Replace the value and put the cursor after it, as `Editor.setText` does, so typing continues a prefilled value.
+   * The change is one undo step, and typing, kills and yank-pop after it do not continue edits from before it.
+   */
   setValue(value) {
+    this.lastAction = null;
+    if (value !== this.value)
+      this.pushUndo();
     this.value = value;
-    this.cursor = Math.min(this.cursor, value.length);
+    this.cursor = value.length;
   }
   handleInput(data) {
     if (data.includes("\x1B[200~")) {
@@ -45085,9 +45163,9 @@ var Input = class {
       this.moveWordForwards();
       return;
     }
-    const kittyPrintable = decodeKittyPrintable(data);
-    if (kittyPrintable !== void 0) {
-      this.insertCharacter(kittyPrintable);
+    const printable = decodePrintableKey(data);
+    if (printable !== void 0) {
+      this.insertCharacter(printable);
       return;
     }
     const hasControlChars = [...data].some((ch) => {
@@ -45597,7 +45675,8 @@ var LATEX_MARKDOWN_EXTENSIONS = [
     name: "latexBlock",
     level: "block",
     start(source) {
-      const match = /(?:^|\n) {0,3}(?:\$\$|\\\[)/.exec(source);
+      const blankLine = /\n[ \t]*\n/.exec(source);
+      const match = /(?:^|\n) {0,3}(?:\$\$|\\\[)/.exec(blankLine ? source.slice(0, blankLine.index) : source);
       return match ? match.index + (match[0].startsWith("\n") ? 1 : 0) : void 0;
     },
     tokenizer: tokenizeBlockLatex
