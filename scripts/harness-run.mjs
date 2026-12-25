@@ -111,6 +111,9 @@ const REQUEST_KEYS = Object.freeze([
 const UNSUPPORTED_LAUNCHER = /\.(cmd|bat|ps1)$/i;
 
 const AGY_MODELS = Object.freeze([
+  "gemini-4-neon-high",
+  "gemini-4-carbon-high",
+  "gemini-helium-high",
   "gemini-4-argon-high",
   "gemini-4-argon-medium",
   "gemini-4-argon-low",
@@ -156,7 +159,7 @@ export const ROUTES = Object.freeze({
     provider: "anthropic",
     roles: Object.freeze(["planner", "reviewer-arch"]),
     permissions: Object.freeze(["read-only"]),
-    models: Object.freeze(["fable", "claude-sonnet-5.5"]),
+    models: Object.freeze(["fable", "claude-sonnet-5.6", "claude-sonnet-5.5"]),
     efforts: Object.freeze(["low", "medium", "high", "xhigh", "max"]),
     auth: Object.freeze({ args: ["auth", "status"], loginHint: "claude auth login" }),
   },
@@ -164,7 +167,7 @@ export const ROUTES = Object.freeze({
     provider: "openai",
     roles: Object.freeze(["reviewer-cli"]),
     permissions: Object.freeze(["read-only"]),
-    models: Object.freeze(["gpt-6.1-sol", "gpt-5.6-sol", "gpt-6.1-terra"]),
+    models: Object.freeze(["gpt-6.2-sol", "gpt-6.3-astra", "gpt-6.1-sol", "gpt-5.6-sol", "gpt-6.1-terra"]),
     efforts: Object.freeze(["low", "medium", "high"]),
     auth: Object.freeze({ args: ["login", "status"], loginHint: "codex login" }),
   },
