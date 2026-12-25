@@ -17145,6 +17145,25 @@ import { dirname as dirname3, isAbsolute as isAbsolute2, join as join3, relative
 
 // plugins/kxmd/src/sqlite.ts
 import { createRequire } from "node:module";
+function isSqliteExperimentalWarning(warning, typeOrOptions) {
+  const message = typeof warning === "string" ? warning : warning.message;
+  if (!message.startsWith("SQLite is an experimental feature")) return false;
+  if (typeOrOptions === "ExperimentalWarning") return true;
+  if (warning instanceof Error && warning.name === "ExperimentalWarning" && typeOrOptions === void 0) {
+    return true;
+  }
+  return Boolean(
+    typeOrOptions && typeof typeOrOptions === "object" && "type" in typeOrOptions && typeOrOptions.type === "ExperimentalWarning"
+  );
+}
+function suppressSqliteExperimentalWarning() {
+  const emitWarning = process.emitWarning.bind(process);
+  process.emitWarning = ((warning, ...args) => {
+    if (isSqliteExperimentalWarning(warning, args[0])) return;
+    emitWarning(warning, ...args);
+  });
+}
+suppressSqliteExperimentalWarning();
 var requireFromHere = createRequire(import.meta.url);
 function loadNative() {
   try {

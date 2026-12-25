@@ -2,7 +2,7 @@
 title: "Decisions"
 description: "Decisions of medium significance or higher made by automated KXMD work in this repository. One entry per decision: the options evaluated with their weights, and why the selected option won. Recorded the turn the decision is taken."
 audience: "agents and maintainers"
-updated: "2026-12-10"
+updated: "2026-12-25"
 ---
 
 # Decisions
@@ -287,3 +287,31 @@ Evidence: `plugins/kxmd/src/template.ts`, `plugins/kxmd/src/workforce-names.mjs`
   admitting a writer. Do not auto-run it on dispatch until that cost is a
   separate decision.
 Evidence: `plugins/kxmd/src/route-canary.ts`, `docs/reference/harness-routing.md`, and `test/core/route-canary.test.ts`.
+
+## 2026-12-25 — Suppress Node 22 SQLite ExperimentalWarning at sqlite load (runtime)
+
+- Context: Release run 51729752143 failed `validate:ci` on Node 22.19.0
+  because `test/core/mcp.test.ts` requires empty MCP stderr, and PR #464
+  made the bundled MCP server load `node:sqlite` at startup. Pull-request
+  CI runs Node 24, which no longer prints that warning. MCP clients spawn
+  `node dist/mcp-server.js` with no warning flags.
+- Options:
+  - Relax the MCP tests to ignore ExperimentalWarning — weight 0.2. Release
+    would pass, but real stdio clients would still see Node 22 noise on
+    stderr.
+  - Pass `--disable-warning=ExperimentalWarning` from `.mcp.json` and the
+    test spawn helper — weight 0.4. Claude's plugin launch would be quiet,
+    but other MCP clients, the package export, and a shebang launch would
+    still warn, and the flag hides every experimental warning.
+  - Drop only the SQLite ExperimentalWarning when `sqlite.ts` loads
+    `node:sqlite` — weight 0.9. Every Node entry that uses the shared
+    SQLite helper stays quiet on Node 22, unrelated warnings still print,
+    and the MCP stderr assertions keep matching production launches.
+- Selected: filter the SQLite ExperimentalWarning in `sqlite.ts` before
+  `node:sqlite` is required. Do not change the MCP spawn contract or the
+  empty-stderr assertions.
+- Solid recommendation: keep the filter next to the `node:sqlite` load, and
+  keep a child-process test that does not pass `--disable-warning`.
+- Interim recommendation: none; the filter is the product fix.
+Evidence: Release run 51729752143, `plugins/kxmd/src/sqlite.ts`,
+`plugins/kxmd/.mcp.json`, and `test/core/sqlite-warning.test.ts`.
