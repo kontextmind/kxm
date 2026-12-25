@@ -51,7 +51,7 @@ import {
 
 function makeTempDir(t: test.TestContext, prefix = "kxmd-v2-state-"): string {
   const dir = mkdtempSync(join(tmpdir(), prefix));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   return dir;
 }
 
@@ -126,7 +126,9 @@ test("discoverLegacyRoots finds OS-specific roots and excludes target KXMD_HOME"
 });
 
 test("migrateLegacyStateToKxmdHome copies non-destructively, skips symlinks/sqlite, and is idempotent", (t) => {
-  const fakeHome = makeTempDir(t);
+  const tmpBase = makeTempDir(t);
+  // Mirror WindowsRUNNER tmpdir containing AppData/Local/Temp to prevent label collisions.
+  const fakeHome = join(tmpBase, "AppData", "Local", "Temp", "home");
   const legacyCfg = join(fakeHome, ".config", "kxmd");
   const legacyMac = join(fakeHome, "Library", "Application Support", "KXMD");
   const legacyLinux = join(fakeHome, ".local", "state", "kxmd");
@@ -274,70 +276,72 @@ test("ensureWorkspaceUid creates immutable ws_<24-hex> identity surviving repo m
 test("KxmdStateStore supports WAL CRUD, foreign-key cascade, and rejects raw secrets", (t) => {
   const fakeHome = makeTempDir(t);
   const store = new KxmdStateStore({ homeDir: fakeHome, env: {} });
-  t.after(() => store.close());
+  try {
+    assert.equal(store.getSchemaVersion(), STATE_STORE_SCHEMA_VERSION);
+    if (process.platform !== "win32") {
+      assert.equal(statSync(store.dbPath).mode & 0o777, 0o600);
+    }
 
-  assert.equal(store.getSchemaVersion(), STATE_STORE_SCHEMA_VERSION);
-  if (process.platform !== "win32") {
-    assert.equal(statSync(store.dbPath).mode & 0o777, 0o600);
+    // kv_meta
+    store.setMeta("theme", "dark");
+    assert.equal(store.getMeta("theme"), "dark");
+    assert.throws(() => store.setMeta("bad", "sk_live_TESTONLY123456"), AuthBrokerError);
+    store.deleteMeta("theme");
+    assert.equal(store.getMeta("theme"), undefined);
+
+    // workspaces + cascade delete on repo_bindings & sync_watermarks
+    const uid = `ws_${"a".repeat(24)}`;
+    store.upsertWorkspace({ workspaceUid: uid, slug: "alpha", lastKnownRoot: "/tmp/alpha" });
+    assert.equal(store.getWorkspace(uid)?.slug, "alpha");
+    assert.equal(store.listWorkspaces().length, 1);
+
+    store.upsertRepoBinding({ workspaceUid: uid, repoId: "api", hostPath: "/tmp/alpha/api" });
+    assert.equal(store.listRepoBindings(uid).length, 1);
+    store.deleteRepoBinding(uid, "api");
+    assert.equal(store.listRepoBindings(uid).length, 0);
+    store.upsertRepoBinding({ workspaceUid: uid, repoId: "web", hostPath: "/tmp/alpha/web" });
+
+    store.setSyncWatermark({ workspaceUid: uid, stream: "events", cursor: "42" });
+    assert.equal(store.getSyncWatermark(uid, "events")?.cursor, "42");
+    assert.equal(store.listSyncWatermarks(uid).length, 1);
+
+    store.deleteWorkspace(uid);
+    assert.equal(store.getWorkspace(uid), undefined);
+    assert.equal(store.listRepoBindings(uid).length, 0);
+    assert.equal(store.listSyncWatermarks(uid).length, 0);
+
+    // hub_bindings rejects raw secrets and invalid refs
+    assert.throws(
+      () => store.upsertHubBinding({ scope: "default", url: "https://hub.example.test", tokenRef: "sk_test_12345678" }),
+      AuthBrokerError,
+    );
+    assert.throws(
+      () => store.upsertHubBinding({ scope: "default", url: "https://hub.example.test", tokenRef: "plain-not-a-ref" }),
+      /Invalid hub binding tokenRef/,
+    );
+
+    store.upsertHubBinding({
+      scope: "cloud",
+      url: "https://hub.example.test",
+      cloud: true,
+      tokenRef: "keychain://kxmd/cloud-hub-token",
+    });
+    const binding = store.getHubBinding("cloud");
+    assert.equal(binding?.cloud, true);
+    assert.equal(binding?.tokenRef, "keychain://kxmd/cloud-hub-token");
+    assert.equal(store.listHubBindings().length, 1);
+    store.deleteHubBinding("cloud");
+    assert.equal(store.getHubBinding("cloud"), undefined);
+
+    // bridge_peers
+    store.upsertBridgePeer({ profileId: "prof_0123456789abcdef", browser: "chrome", extensionId: "ext_demo", tabCount: 3 });
+    assert.equal(store.getBridgePeer("prof_0123456789abcdef")?.tabCount, 3);
+    assert.equal(store.listBridgePeers().length, 1);
+    store.deleteBridgePeer("prof_0123456789abcdef");
+    assert.equal(store.getBridgePeer("prof_0123456789abcdef"), undefined);
+  } finally {
+    store.close();
   }
-
-  // kv_meta
-  store.setMeta("theme", "dark");
-  assert.equal(store.getMeta("theme"), "dark");
-  assert.throws(() => store.setMeta("bad", "sk_live_TESTONLY123456"), AuthBrokerError);
-  store.deleteMeta("theme");
-  assert.equal(store.getMeta("theme"), undefined);
-
-  // workspaces + cascade delete on repo_bindings & sync_watermarks
-  const uid = `ws_${"a".repeat(24)}`;
-  store.upsertWorkspace({ workspaceUid: uid, slug: "alpha", lastKnownRoot: "/tmp/alpha" });
-  assert.equal(store.getWorkspace(uid)?.slug, "alpha");
-  assert.equal(store.listWorkspaces().length, 1);
-
-  store.upsertRepoBinding({ workspaceUid: uid, repoId: "api", hostPath: "/tmp/alpha/api" });
-  assert.equal(store.listRepoBindings(uid).length, 1);
-  store.deleteRepoBinding(uid, "api");
-  assert.equal(store.listRepoBindings(uid).length, 0);
-  store.upsertRepoBinding({ workspaceUid: uid, repoId: "web", hostPath: "/tmp/alpha/web" });
-
-  store.setSyncWatermark({ workspaceUid: uid, stream: "events", cursor: "42" });
-  assert.equal(store.getSyncWatermark(uid, "events")?.cursor, "42");
-  assert.equal(store.listSyncWatermarks(uid).length, 1);
-
-  store.deleteWorkspace(uid);
-  assert.equal(store.getWorkspace(uid), undefined);
-  assert.equal(store.listRepoBindings(uid).length, 0);
-  assert.equal(store.listSyncWatermarks(uid).length, 0);
-
-  // hub_bindings rejects raw secrets and invalid refs
-  assert.throws(
-    () => store.upsertHubBinding({ scope: "default", url: "https://hub.example.test", tokenRef: "sk_test_12345678" }),
-    AuthBrokerError,
-  );
-  assert.throws(
-    () => store.upsertHubBinding({ scope: "default", url: "https://hub.example.test", tokenRef: "plain-not-a-ref" }),
-    /Invalid hub binding tokenRef/,
-  );
-
-  store.upsertHubBinding({
-    scope: "cloud",
-    url: "https://hub.example.test",
-    cloud: true,
-    tokenRef: "keychain://kxmd/cloud-hub-token",
-  });
-  const binding = store.getHubBinding("cloud");
-  assert.equal(binding?.cloud, true);
-  assert.equal(binding?.tokenRef, "keychain://kxmd/cloud-hub-token");
-  assert.equal(store.listHubBindings().length, 1);
-  store.deleteHubBinding("cloud");
-  assert.equal(store.getHubBinding("cloud"), undefined);
-
-  // bridge_peers
-  store.upsertBridgePeer({ profileId: "prof_0123456789abcdef", browser: "chrome", extensionId: "ext_demo", tabCount: 3 });
-  assert.equal(store.getBridgePeer("prof_0123456789abcdef")?.tabCount, 3);
-  assert.equal(store.listBridgePeers().length, 1);
-  store.deleteBridgePeer("prof_0123456789abcdef");
-  assert.equal(store.getBridgePeer("prof_0123456789abcdef"), undefined);
 });
 
 test("KxmdStateStore.importLegacyJsonState imports bindings and watermarks without plaintext secrets", (t) => {

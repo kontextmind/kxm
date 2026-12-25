@@ -37245,10 +37245,10 @@ function discoverLegacyRoots(options = {}) {
   return out;
 }
 function legacyLabel(rootPath, index) {
-  const normalized = rootPath.replaceAll("\\", "/").toLowerCase();
+  const normalized = rootPath.replaceAll("\\", "/").replace(/\/+$/, "").toLowerCase();
   if (normalized.endsWith("/.config/kxmd")) return "config-kxmd";
-  if (normalized.includes("application support")) return "macos-app-support";
-  if (normalized.includes("appdata/local")) return "windows-local-appdata";
+  if (normalized.endsWith("/library/application support/kxmd")) return "macos-app-support";
+  if (normalized.endsWith("/appdata/local/kxmd")) return "windows-local-appdata";
   if (normalized.endsWith("/.local/state/kxmd")) return "linux-xdg-state";
   return `legacy-${index}`;
 }
