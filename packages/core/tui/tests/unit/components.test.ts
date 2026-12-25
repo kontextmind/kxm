@@ -1,33 +1,33 @@
 /**
- * KXM terminal kit tests: The renderer, the Pi component adapter, and the host adapters.
+ * KXMD terminal kit tests: The renderer, the Pi component adapter, and the host adapters.
  */
 
 import assert from "node:assert/strict";
 import test from "node:test";
 import { stripTerminalSequences } from "@earendil-works/pi-tui";
 import {
-  KXM_TUI_SET_ACTION,
-  type KxmTuiSectionView,
+  KXMD_TUI_SET_ACTION,
+  type KxmdTuiSectionView,
 } from "../../src/types/surface.ts";
-import { initialKxmTuiPanelState, reduceKxmTuiInput } from "../../src/tui/panel.ts";
-import { renderKxmTuiPanel } from "../../src/tui/render.ts";
-import { KxmTuiPanelComponent } from "../../src/tui/panelComponent.ts";
-import { createKxmTuiRegistry } from "../../src/services/registry.ts";
-import { renderKxmTuiPanelFrame, runKxmTuiPanel } from "../../src/adapters/terminal.ts";
-import { createKxmTuiPiPanel } from "../../src/adapters/pi.ts";
-import { createPlainKxmTuiTheme, createKxmTuiAnsiTheme } from "../../src/tui/theme.ts";
+import { initialKxmdTuiPanelState, reduceKxmdTuiInput } from "../../src/tui/panel.ts";
+import { renderKxmdTuiPanel } from "../../src/tui/render.ts";
+import { KxmdTuiPanelComponent } from "../../src/tui/panelComponent.ts";
+import { createKxmdTuiRegistry } from "../../src/services/registry.ts";
+import { renderKxmdTuiPanelFrame, runKxmdTuiPanel } from "../../src/adapters/terminal.ts";
+import { createKxmdTuiPiPanel } from "../../src/adapters/pi.ts";
+import { createPlainKxmdTuiTheme, createKxmdTuiAnsiTheme } from "../../src/tui/theme.ts";
 import { KEYS, drive, referenceSurface } from "../helpers/surface.ts";
 
 test("render: a wide frame shows both panes, groups, statuses, and the key path", () => {
   const sections = referenceSurface();
-  const state = drive(initialKxmTuiPanelState(sections), [KEYS.right, KEYS.enter], sections);
-  const frame = renderKxmTuiPanel(sections, state, createPlainKxmTuiTheme(), {
-    title: "kxm configure",
+  const state = drive(initialKxmdTuiPanelState(sections), [KEYS.right, KEYS.enter], sections);
+  const frame = renderKxmdTuiPanel(sections, state, createPlainKxmdTuiTheme(), {
+    title: "kxmd configure",
     breadcrumb: "model selector",
     footer: "esc back",
   }, 120);
   const text = frame.join("\n");
-  assert.match(text, /kxm configure/u);
+  assert.match(text, /kxmd configure/u);
   assert.match(text, /SECTIONS/u);
   assert.match(text, /configuration/u);
   assert.match(text, /XAI/u);
@@ -40,22 +40,22 @@ test("render: a wide frame shows both panes, groups, statuses, and the key path"
 
 test("render: narrow terminals collapse, help replaces the body, and colour stays optional", () => {
   const sections = referenceSurface();
-  const state = { ...drive(initialKxmTuiPanelState(sections), [KEYS.right], sections), help: false };
-  const narrow = renderKxmTuiPanel(sections, state, createKxmTuiAnsiTheme(true), { title: "kxm configure" }, 48);
+  const state = { ...drive(initialKxmdTuiPanelState(sections), [KEYS.right], sections), help: false };
+  const narrow = renderKxmdTuiPanel(sections, state, createKxmdTuiAnsiTheme(true), { title: "kxmd configure" }, 48);
   assert.equal(narrow.some((line) => /SECTIONS/u.test(line)), false, "only the focused pane draws");
   for (const line of narrow) assert.ok(stripTerminalSequences(line).length <= 48);
   assert.ok(narrow.some((line) => line.includes("\u001b[")), "the ANSI theme paints when colour is on");
 
-  const help = renderKxmTuiPanel(sections, { ...state, help: true }, createPlainKxmTuiTheme(), { title: "t", helpLines: ["first line", "second line"] }, 60);
+  const help = renderKxmdTuiPanel(sections, { ...state, help: true }, createPlainKxmdTuiTheme(), { title: "t", helpLines: ["first line", "second line"] }, 60);
   assert.match(help.join("\n"), /first line/u);
   assert.match(help.join("\n"), /esc close help/u);
-  const defaultHelp = renderKxmTuiPanel(sections, { ...state, help: true }, createPlainKxmTuiTheme(), { title: "t" }, 60);
+  const defaultHelp = renderKxmdTuiPanel(sections, { ...state, help: true }, createPlainKxmdTuiTheme(), { title: "t" }, 60);
   assert.match(defaultHelp.join("\n"), /no help published/u);
 });
 
 test("render: focused detail draws errors, progress, steps, output, and actions", () => {
-  const sections: KxmTuiSectionView[] = [{
-    source: "kxm/models",
+  const sections: KxmdTuiSectionView[] = [{
+    source: "kxmd/models",
     id: "models",
     title: "models",
     order: 10,
@@ -81,8 +81,8 @@ test("render: focused detail draws errors, progress, steps, output, and actions"
       { id: "note", label: "note", kind: "info" },
     ],
   }];
-  const state = { ...initialKxmTuiPanelState(sections), pane: "fields" as const };
-  const frame = renderKxmTuiPanel(sections, state, createPlainKxmTuiTheme(), { title: "kxm configure", nowMs: Date.parse("2026-09-18T12:00:00.000Z") }, 100);
+  const state = { ...initialKxmdTuiPanelState(sections), pane: "fields" as const };
+  const frame = renderKxmdTuiPanel(sections, state, createPlainKxmdTuiTheme(), { title: "kxmd configure", nowMs: Date.parse("2026-09-18T12:00:00.000Z") }, 100);
   const text = frame.join("\n");
   assert.match(text, /catalog is 41 days old/u);
   assert.match(text, /the last write was refused/u);
@@ -97,51 +97,51 @@ test("render: focused detail draws errors, progress, steps, output, and actions"
 });
 
 test("render: empty and pending states say so instead of lying", () => {
-  const state = { ...initialKxmTuiPanelState([]), pane: "fields" as const, fieldIndex: 3 };
-  const empty = renderKxmTuiPanel([], state, createPlainKxmTuiTheme(), { title: "kxm configure" }, 100);
+  const state = { ...initialKxmdTuiPanelState([]), pane: "fields" as const, fieldIndex: 3 };
+  const empty = renderKxmdTuiPanel([], state, createPlainKxmdTuiTheme(), { title: "kxmd configure" }, 100);
   assert.match(empty.join("\n"), /no surface is published/u);
-  const pending = renderKxmTuiPanel(
+  const pending = renderKxmdTuiPanel(
     referenceSurface(),
-    { ...initialKxmTuiPanelState(referenceSurface()), pane: "fields", pending: ["kxm/config\u0000config\u0000context-window"] },
-    createPlainKxmTuiTheme(),
-    { title: "kxm configure" },
+    { ...initialKxmdTuiPanelState(referenceSurface()), pane: "fields", pending: ["kxmd/config\u0000config\u0000context-window"] },
+    createPlainKxmdTuiTheme(),
+    { title: "kxmd configure" },
     100,
   );
   assert.match(pending.join("\n"), /saving…/u);
-  const noMatch = renderKxmTuiPanel(
+  const noMatch = renderKxmdTuiPanel(
     referenceSurface(),
-    { ...initialKxmTuiPanelState(referenceSurface()), pane: "fields", mode: "choices", fieldIndex: 1, filtering: true, filter: "zzz" },
-    createPlainKxmTuiTheme(),
-    { title: "kxm configure" },
+    { ...initialKxmdTuiPanelState(referenceSurface()), pane: "fields", mode: "choices", fieldIndex: 1, filtering: true, filter: "zzz" },
+    createPlainKxmdTuiTheme(),
+    { title: "kxmd configure" },
     100,
   );
   assert.match(noMatch.join("\n"), /no match/u);
 });
 
 test("component: it renders, edits through the registry, and unsubscribes", async () => {
-  const registry = createKxmTuiRegistry();
+  const registry = createKxmdTuiRegistry();
   let value = "high";
   registry.register({
-    source: "kxm/config",
+    source: "kxmd/config",
     listSections: () => [{
-      source: "kxm/config",
+      source: "kxmd/config",
       id: "config",
       title: "configuration",
       order: 10,
       fields: [{ id: "effort", label: "thinking", kind: "enum", value, choices: [{ id: "high", label: "high" }, { id: "low", label: "low" }] }],
     }],
     handlers: {
-      [KXM_TUI_SET_ACTION]: ({ value: next }) => {
+      [KXMD_TUI_SET_ACTION]: ({ value: next }) => {
         if (next === "nope") throw new Error("refused");
         value = next ?? value;
       },
     },
   });
   let renders = 0;
-  const panel = new KxmTuiPanelComponent({
+  const panel = new KxmdTuiPanelComponent({
     registry,
-    theme: createPlainKxmTuiTheme(),
-    title: "kxm configure",
+    theme: createPlainKxmdTuiTheme(),
+    title: "kxmd configure",
     requestRender: () => {
       renders += 1;
     },
@@ -155,7 +155,7 @@ test("component: it renders, edits through the registry, and unsubscribes", asyn
 
   panel.handleInput(KEYS.right);
   panel.handleInput(KEYS.enter);
-  assert.deepEqual(panel.getState().pending, ["kxm/config\u0000config\u0000effort"]);
+  assert.deepEqual(panel.getState().pending, ["kxmd/config\u0000config\u0000effort"]);
   await new Promise((resolve) => setTimeout(resolve, 10));
   assert.match(panel.render(90).map((line) => stripTerminalSequences(line)).join("\n"), /low/u);
   assert.ok(renders > 0);
@@ -173,12 +173,12 @@ test("component: it renders, edits through the registry, and unsubscribes", asyn
 });
 
 test("component: mouse and unknown keys are tolerated, and quit is delegated", () => {
-  const registry = createKxmTuiRegistry();
-  registry.register({ source: "kxm/x", listSections: () => referenceSurface(), handlers: {} });
+  const registry = createKxmdTuiRegistry();
+  registry.register({ source: "kxmd/x", listSections: () => referenceSurface(), handlers: {} });
   let quit = 0;
-  const panel = new KxmTuiPanelComponent({
+  const panel = new KxmdTuiPanelComponent({
     registry,
-    theme: createKxmTuiAnsiTheme(true),
+    theme: createKxmdTuiAnsiTheme(true),
     title: "t",
     requestRender: () => undefined,
     onQuit: () => {
@@ -192,29 +192,29 @@ test("component: mouse and unknown keys are tolerated, and quit is delegated", (
 });
 
 test("mount: a non-TTY caller gets one plain frame and exit code zero", async () => {
-  const registry = createKxmTuiRegistry();
-  registry.register({ source: "kxm/config", listSections: () => referenceSurface(), handlers: {} });
+  const registry = createKxmdTuiRegistry();
+  registry.register({ source: "kxmd/config", listSections: () => referenceSurface(), handlers: {} });
   const frames: string[] = [];
-  const code = await runKxmTuiPanel({
+  const code = await runKxmdTuiPanel({
     registry,
-    title: "kxm configure",
-    breadcrumb: "kxm.config.v1",
+    title: "kxmd configure",
+    breadcrumb: "kxmd.config.v1",
     stdout: (text) => frames.push(text),
     isTty: false,
-    theme: createPlainKxmTuiTheme(),
+    theme: createPlainKxmdTuiTheme(),
     now: () => Date.parse("2026-09-18T12:00:00.000Z"),
   });
   assert.equal(code, 0);
   assert.equal(frames.length, 1);
   assert.match(frames[0] ?? "", /grok-4\.6/u);
   assert.equal(/\u001b/u.test(frames[0] ?? ""), false, "a piped frame must be plain text");
-  const standalone = renderKxmTuiPanelFrame({ registry, title: "kxm configure", width: 80, nowMs: 1, footer: "f" });
-  assert.match(standalone, /kxm configure/u);
+  const standalone = renderKxmdTuiPanelFrame({ registry, title: "kxmd configure", width: 80, nowMs: 1, footer: "f" });
+  assert.match(standalone, /kxmd configure/u);
 });
 
 test("mount: a terminal session quits through the panel and stops cleanly", async () => {
-  const registry = createKxmTuiRegistry();
-  registry.register({ source: "kxm/config", listSections: () => referenceSurface(), handlers: {} });
+  const registry = createKxmdTuiRegistry();
+  registry.register({ source: "kxmd/config", listSections: () => referenceSurface(), handlers: {} });
   const written: string[] = [];
   const fakeTerminal = {
     start(onInput: (data: string) => void) {
@@ -264,13 +264,13 @@ test("mount: a terminal session quits through the panel and stops cleanly", asyn
       return undefined;
     },
   };
-  const code = await runKxmTuiPanel({
+  const code = await runKxmdTuiPanel({
     registry,
-    title: "kxm configure",
+    title: "kxmd configure",
     stdout: () => undefined,
     terminal: fakeTerminal,
     isTty: true,
-    theme: createPlainKxmTuiTheme(),
+    theme: createPlainKxmdTuiTheme(),
     pollMs: 5_000,
   });
   assert.equal(code, 0);
@@ -279,31 +279,31 @@ test("mount: a terminal session quits through the panel and stops cleanly", asyn
 
 
 test("adapters/pi: a Pi custom component renders, edits once, then closes", async () => {
-  const registry = createKxmTuiRegistry();
+  const registry = createKxmdTuiRegistry();
   let value = "high";
   registry.register({
-    source: "kxm/config",
+    source: "kxmd/config",
     listSections: () => [{
-      source: "kxm/config",
+      source: "kxmd/config",
       id: "config",
       title: "configuration",
       order: 10,
       fields: [{ id: "effort", label: "thinking", kind: "enum", value, choices: [{ id: "high", label: "high" }, { id: "low", label: "low" }] }],
     }],
     handlers: {
-      [KXM_TUI_SET_ACTION]: ({ value: next }) => {
+      [KXMD_TUI_SET_ACTION]: ({ value: next }) => {
         value = next ?? value;
       },
     },
   });
   let painted = 0;
   let closed: true | undefined;
-  const component = createKxmTuiPiPanel({
+  const component = createKxmdTuiPiPanel({
     registry,
     tui: { requestRender: () => { painted += 1; } },
     theme: { fg: (_token, text) => text, bg: (_token, text) => text },
-    title: "kxm configure",
-    breadcrumb: "kxm.config.v1",
+    title: "kxmd configure",
+    breadcrumb: "kxmd.config.v1",
     width: () => 88,
     done: (result) => { closed = result; },
   });

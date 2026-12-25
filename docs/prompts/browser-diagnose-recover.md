@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "PROMPT-BROWSER-004"
 type: "prompt"
 title: "Diagnose and recover a failed browser session"
-project: "kxm"
+project: "kxmd"
 status: "accepted"
 owner: "@operator"
 created: "2026-09-14"
@@ -23,8 +23,8 @@ Use this prompt to troubleshoot unresponsive sessions, CDP attachment errors, au
 
 ## Canonical skill references
 
-- `kxm-browser-diagnostics`
-- `kxm-browser-session`
+- `kxmd-browser-diagnostics`
+- `kxmd-browser-session`
 
 ## Parameters and placeholders
 
@@ -53,4 +53,4 @@ Use this prompt to troubleshoot unresponsive sessions, CDP attachment errors, au
 
 4. **Verify WebSocket / CDP Ingress**:
    - Steel is reached only through Caddy and Authentik forward auth. Direct LAN, tailnet, and host-forward connections are blocked. The CDP path is `/v1/devtools` with an `Authorization` header.
-   - If the response is a 302 to `id.kxmd.dev`, or CDP fails with 401 or 403, send `Authorization: Basic` from `STEEL_AUTH_HEADER`, then `STEEL_AUTH_BASIC`, then `STEEL_AUTH_USER` and `STEEL_AUTH_TOKEN`. A Bearer token is not accepted. Do not put the credential in the URL. `STEEL_API_KEY` is deprecated. Steel and Caddy do not enforce it. Sessions return `websocketUrl` `wss://steel.kontextmind.com/`. `kxm` 0.7.135 or newer is required.
+   - If the response is a 302 to `id.kxmd.dev`, or CDP fails with 401 or 403, send `Authorization: Basic` from `STEEL_AUTH_HEADER`, then `STEEL_AUTH_BASIC`, then `STEEL_AUTH_USER` and `STEEL_AUTH_TOKEN`. A Bearer token is not accepted. Do not put the credential in the URL. `STEEL_API_KEY` is deprecated. Steel and Caddy do not enforce it. Sessions return `websocketUrl` `wss://steel.kontextmind.com/`. `kxmd` 0.7.135 or newer is required.

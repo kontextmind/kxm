@@ -5,40 +5,40 @@ import { join } from "node:path";
 import test from "node:test";
 import { removeTempDir } from "../helpers.ts";
 import { engineProject } from "../helpers/project.ts";
-import { loadKxmProject, kxmCanonicalJson } from "../../plugins/kxm/src/project-config.ts";
-import { recordGateIntent } from "../../plugins/kxm/src/engine-gate-records.ts";
-import { loadKxmRunPlanEnvelope } from "../../plugins/kxm/src/engine-plan.ts";
-import { computeKxmPermissionDiff } from "../../plugins/kxm/src/permission.ts";
-import { kxmCommandGateSeams } from "../../plugins/kxm/src/engine-command.ts";
+import { loadKxmdProject, kxmdCanonicalJson } from "../../plugins/kxmd/src/project-config.ts";
+import { recordGateIntent } from "../../plugins/kxmd/src/engine-gate-records.ts";
+import { loadKxmdRunPlanEnvelope } from "../../plugins/kxmd/src/engine-plan.ts";
+import { computeKxmdPermissionDiff } from "../../plugins/kxmd/src/permission.ts";
+import { kxmdCommandGateSeams } from "../../plugins/kxmd/src/engine-command.ts";
 import {
-  KxmRunScheduler,
-  createKxmSimulatedProducer,
-  driveKxmRun,
+  KxmdRunScheduler,
+  createKxmdSimulatedProducer,
+  driveKxmdRun,
   gateRecoveryPreflight,
-  pinKxmCompiledPlan,
-  startKxmRun,
-  stepKxmRun,
-  kxmGateDispatchSeams,
-} from "../../plugins/kxm/src/engine.ts";
-import { kxmToolPolicyRevision } from "../../plugins/kxm/src/runtime-service.ts";
+  pinKxmdCompiledPlan,
+  startKxmdRun,
+  stepKxmdRun,
+  kxmdGateDispatchSeams,
+} from "../../plugins/kxmd/src/engine.ts";
+import { kxmdToolPolicyRevision } from "../../plugins/kxmd/src/runtime-service.ts";
 import {
-  finishKxmOwnedGate,
-  markKxmGateHoldUnsettled,
-  registerKxmAttemptController,
-  unregisterKxmAttemptController,
-  kxmActiveScheduledRuns,
-  kxmAdmittedToken,
-  kxmGateHold,
-  kxmQueuedScheduledRuns,
-} from "../../plugins/kxm/src/runtime-owner.ts";
+  finishKxmdOwnedGate,
+  markKxmdGateHoldUnsettled,
+  registerKxmdAttemptController,
+  unregisterKxmdAttemptController,
+  kxmdActiveScheduledRuns,
+  kxmdAdmittedToken,
+  kxmdGateHold,
+  kxmdQueuedScheduledRuns,
+} from "../../plugins/kxmd/src/runtime-owner.ts";
 import {
-  acceptKxmRun,
-  cancelKxmRun,
-  closeKxmRuntimeContext,
-  foldStoredKxmRun,
-  openKxmRuntimeContext,
-  type KxmRuntimeContext,
-} from "../../plugins/kxm/src/runtime-service.ts";
+  acceptKxmdRun,
+  cancelKxmdRun,
+  closeKxmdRuntimeContext,
+  foldStoredKxmdRun,
+  openKxmdRuntimeContext,
+  type KxmdRuntimeContext,
+} from "../../plugins/kxmd/src/runtime-service.ts";
 
 const HOME = "rtm_01JENGINE00000000000000000";
 const NODE = process.execPath;
@@ -54,7 +54,7 @@ const WORKFLOWS = [
 ];
 
 function producer() {
-  return createKxmSimulatedProducer(async () => ({ outcome: "passed" }));
+  return createKxmdSimulatedProducer(async () => ({ outcome: "passed" }));
 }
 
 function sha256(bytes: Buffer | string): string {
@@ -68,7 +68,7 @@ function writeGates(root: string, testGate: {
 }): void {
   const timeoutMs = testGate.timeoutMs ?? 3_600_000;
   const cwd = testGate.cwd === "control" ? "\n    cwd: control" : "";
-  writeFileSync(join(root, ".kxm", "gates.yaml"), `schema: kxm.gate-registry.v1
+  writeFileSync(join(root, ".kxmd", "gates.yaml"), `schema: kxmd.gate-registry.v1
 gates:
   test:
     kind: command
@@ -108,30 +108,30 @@ function killPid(pid: number): void {
 }
 
 function resetSeams(): void {
-  kxmCommandGateSeams.timing = undefined;
-  kxmCommandGateSeams.beforeSpawn = undefined;
-  kxmCommandGateSeams.afterSpawned = undefined;
-  kxmCommandGateSeams.afterStopRequested = undefined;
-  kxmCommandGateSeams.afterChildClose = undefined;
-  kxmGateDispatchSeams.afterEvaluate = undefined;
-  kxmGateDispatchSeams.afterObservationWrite = undefined;
-  kxmGateDispatchSeams.afterUncertaintyWrite = undefined;
-  kxmGateDispatchSeams.afterSettlementCommit = undefined;
-  kxmGateDispatchSeams.afterSpawnRecord = undefined;
-  kxmGateDispatchSeams.beforeCommandSpawn = undefined;
-  kxmGateDispatchSeams.beforeCommandSettle = undefined;
+  kxmdCommandGateSeams.timing = undefined;
+  kxmdCommandGateSeams.beforeSpawn = undefined;
+  kxmdCommandGateSeams.afterSpawned = undefined;
+  kxmdCommandGateSeams.afterStopRequested = undefined;
+  kxmdCommandGateSeams.afterChildClose = undefined;
+  kxmdGateDispatchSeams.afterEvaluate = undefined;
+  kxmdGateDispatchSeams.afterObservationWrite = undefined;
+  kxmdGateDispatchSeams.afterUncertaintyWrite = undefined;
+  kxmdGateDispatchSeams.afterSettlementCommit = undefined;
+  kxmdGateDispatchSeams.afterSpawnRecord = undefined;
+  kxmdGateDispatchSeams.beforeCommandSpawn = undefined;
+  kxmdGateDispatchSeams.beforeCommandSettle = undefined;
 }
 
 function writeConcurrentRunLimit(root: string, maxConcurrentRuns: number): void {
-  const path = join(root, ".kxm", "project.yaml");
+  const path = join(root, ".kxmd", "project.yaml");
   const current = readFileSync(path, "utf8");
   if (current.includes("maxConcurrentRuns:")) {
     writeFileSync(path, current.replace(/maxConcurrentRuns:\s*\d+/, `maxConcurrentRuns: ${maxConcurrentRuns}`));
     return;
   }
   writeFileSync(path, current.replace(
-    "defaultHarness: pi\n",
-    `defaultHarness: pi\nlimits:\n  maxConcurrentRuns: ${maxConcurrentRuns}\n`,
+    "defaultHarness: opencode\n",
+    `defaultHarness: opencode\nlimits:\n  maxConcurrentRuns: ${maxConcurrentRuns}\n`,
   ));
 }
 
@@ -139,20 +139,20 @@ async function withS4(
   gate: { argv: readonly string[]; timeoutMs?: number; cwd?: "control"; maxConcurrentRuns?: number },
   fn: (args: {
     root: string;
-    context: KxmRuntimeContext;
-    bundle: ReturnType<typeof loadKxmProject>;
+    context: KxmdRuntimeContext;
+    bundle: ReturnType<typeof loadKxmdProject>;
   }) => Promise<void> | void,
 ): Promise<void> {
-  const { root, stateRoot } = engineProject("kxm-s4-", WORKFLOWS);
+  const { root, stateRoot } = engineProject("kxmd-s4-", WORKFLOWS);
   try {
     writeGates(root, gate);
     if (gate.maxConcurrentRuns !== undefined) writeConcurrentRunLimit(root, gate.maxConcurrentRuns);
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
       await fn({ root, context, bundle });
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
       resetSeams();
     }
   } finally {
@@ -161,18 +161,18 @@ async function withS4(
 }
 
 function acceptReady(
-  context: KxmRuntimeContext,
-  bundle: ReturnType<typeof loadKxmProject>,
+  context: KxmdRuntimeContext,
+  bundle: ReturnType<typeof loadKxmdProject>,
   workflowId: string,
   prompt: string,
 ) {
-  const accepted = acceptKxmRun(context, bundle, { workflowId, prompt });
-  pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-  startKxmRun(context, accepted.run.runId);
+  const accepted = acceptKxmdRun(context, bundle, { workflowId, prompt });
+  pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+  startKxmdRun(context, accepted.run.runId);
   return accepted.run;
 }
 
-function observation(context: KxmRuntimeContext, runId: string) {
+function observation(context: KxmdRuntimeContext, runId: string) {
   const attempt = context.eventStore.gateAttemptsForRun(runId)[0]!;
   return { attempt, row: context.eventStore.gateObservationForAttempt(attempt.attemptId) };
 }
@@ -188,41 +188,41 @@ test("S4 admission hold is armed during spawn and released after evaluated settl
     const run = acceptReady(context, bundle, "gate-command-ready", "hold-step");
     let seen = 0;
     let busyCheck: Promise<void> | undefined;
-    kxmCommandGateSeams.afterSpawned = () => {
-      seen = kxmActiveScheduledRuns(context.eventStore.path);
-      const hold = kxmGateHold(context.eventStore.path, run.runId);
+    kxmdCommandGateSeams.afterSpawned = () => {
+      seen = kxmdActiveScheduledRuns(context.eventStore.path);
+      const hold = kxmdGateHold(context.eventStore.path, run.runId);
       assert.equal(hold?.state, "active");
       assert.equal(hold?.attemptId, context.eventStore.gateAttemptsForRun(run.runId)[0]!.attemptId);
-      busyCheck = assert.rejects(() => stepKxmRun(context, run.runId, producer()), /run_busy/);
+      busyCheck = assert.rejects(() => stepKxmdRun(context, run.runId, producer()), /run_busy/);
     };
-    const result = await stepKxmRun(context, run.runId, producer());
+    const result = await stepKxmdRun(context, run.runId, producer());
     assert.equal(result.state.status, "completed");
     await busyCheck;
     assert.equal(seen, 1);
-    assert.equal(kxmActiveScheduledRuns(context.eventStore.path), 0);
-    assert.equal(kxmGateHold(context.eventStore.path, run.runId), undefined);
+    assert.equal(kxmdActiveScheduledRuns(context.eventStore.path), 0);
+    assert.equal(kxmdGateHold(context.eventStore.path, run.runId), undefined);
   });
 
   await withS4({ argv: emptyScript(0) }, async ({ context, bundle }) => {
     const run = acceptReady(context, bundle, "gate-command-ready", "hold-drive");
-    const driven = await driveKxmRun(context, run.runId, producer());
+    const driven = await driveKxmdRun(context, run.runId, producer());
     assert.equal(driven.state.status, "completed");
-    assert.equal(kxmActiveScheduledRuns(context.eventStore.path), 0);
+    assert.equal(kxmdActiveScheduledRuns(context.eventStore.path), 0);
   });
 
   await withS4({ argv: emptyScript(0) }, async ({ context, bundle }) => {
-    const scheduled = acceptKxmRun(context, bundle, { workflowId: "gate-command-ready", prompt: "hold-sched" });
-    pinKxmCompiledPlan(context, bundle, scheduled.run.runId);
-    const scheduler = KxmRunScheduler.for(context, bundle);
+    const scheduled = acceptKxmdRun(context, bundle, { workflowId: "gate-command-ready", prompt: "hold-sched" });
+    pinKxmdCompiledPlan(context, bundle, scheduled.run.runId);
+    const scheduler = KxmdRunScheduler.for(context, bundle);
     let seen = 0;
-    kxmCommandGateSeams.afterSpawned = () => {
-      seen = kxmActiveScheduledRuns(context.eventStore.path);
+    kxmdCommandGateSeams.afterSpawned = () => {
+      seen = kxmdActiveScheduledRuns(context.eventStore.path);
     };
     const result = await scheduler.enqueue(scheduled.run.runId, producer());
     await Promise.resolve();
     assert.equal(result.state.status, "completed");
     assert.equal(seen, 1);
-    assert.equal(kxmActiveScheduledRuns(context.eventStore.path), 0);
+    assert.equal(kxmdActiveScheduledRuns(context.eventStore.path), 0);
   });
 });
 
@@ -230,7 +230,7 @@ test("S4 evaluated command outcomes hash streams and never pass after a stop req
   const payload = Buffer.alloc(70_000, 0x61);
   await withS4({ argv: [NODE, "-e", "process.stdout.write(Buffer.alloc(70000, 0x61), () => { process.stderr.write('x', () => { process.exitCode = 3; }); });"] }, async ({ context, bundle }) => {
     const run = acceptReady(context, bundle, "gate-command-ready", "bytes");
-    const result = await driveKxmRun(context, run.runId, producer());
+    const result = await driveKxmdRun(context, run.runId, producer());
     assert.equal(result.state.status, "failed");
     const { row } = observation(context, run.runId);
     assert.equal(row?.completeness, "complete");
@@ -254,7 +254,7 @@ test("S4 evaluated command outcomes hash streams and never pass after a stop req
 
   await withS4({ argv: emptyScript(3) }, async ({ context, bundle }) => {
     const run = acceptReady(context, bundle, "gate-command-expect-fail", "fail-pass");
-    const result = await driveKxmRun(context, run.runId, producer());
+    const result = await driveKxmdRun(context, run.runId, producer());
     assert.equal(result.state.status, "completed");
     const { row } = observation(context, run.runId);
     assert.equal(context.eventStore.gateEvidenceForAttempt(row!.attemptId)?.outcome, "passed");
@@ -262,7 +262,7 @@ test("S4 evaluated command outcomes hash streams and never pass after a stop req
 
   await withS4({ argv: emptyScript(0) }, async ({ context, bundle }) => {
     const run = acceptReady(context, bundle, "gate-command-expect-fail", "repro");
-    const result = await driveKxmRun(context, run.runId, producer());
+    const result = await driveKxmdRun(context, run.runId, producer());
     assert.equal(result.state.status, "failed");
     const { row } = observation(context, run.runId);
     assert.equal(context.eventStore.gateEvidenceForAttempt(row!.attemptId)?.outcome, "repro-missing");
@@ -270,7 +270,7 @@ test("S4 evaluated command outcomes hash streams and never pass after a stop req
 
   await withS4({ argv: emptyScript(0), cwd: "control" }, async ({ root, context, bundle }) => {
     const run = acceptReady(context, bundle, "gate-command-ready", "cwd");
-    const result = await driveKxmRun(context, run.runId, producer());
+    const result = await driveKxmdRun(context, run.runId, producer());
     assert.equal(result.state.status, "completed");
     assert.equal(result.state.status === "completed", true);
     void root;
@@ -278,9 +278,9 @@ test("S4 evaluated command outcomes hash streams and never pass after a stop req
 });
 
 test("S4 no-start covers missing executable, validation, and cancel after intent before spawn", async () => {
-  await withS4({ argv: ["/no/such/kxm-s4-command"] }, async ({ context, bundle }) => {
+  await withS4({ argv: ["/no/such/kxmd-s4-command"] }, async ({ context, bundle }) => {
     const run = acceptReady(context, bundle, "gate-command-ready", "missing");
-    const result = await driveKxmRun(context, run.runId, producer());
+    const result = await driveKxmdRun(context, run.runId, producer());
     assert.equal(result.state.status, "failed");
     assert.equal(result.state.status === "failed", true);
     const { row } = observation(context, run.runId);
@@ -288,17 +288,17 @@ test("S4 no-start covers missing executable, validation, and cancel after intent
     assert.equal(row?.errorClass, "spawn-error");
     assert.equal(row?.stopCause, "none");
     assert.equal(context.eventStore.gateEvidenceForAttempt(row!.attemptId), undefined);
-    assert.equal(kxmGateHold(context.eventStore.path, run.runId), undefined);
-    assert.equal(kxmActiveScheduledRuns(context.eventStore.path), 0);
+    assert.equal(kxmdGateHold(context.eventStore.path, run.runId), undefined);
+    assert.equal(kxmdActiveScheduledRuns(context.eventStore.path), 0);
     assert.equal(context.eventStore.events(run.runId, 0, 50).some((event) => event.eventType === "effect.dispatched"), false);
   });
 
   await withS4({ argv: emptyScript(0) }, async ({ context, bundle }) => {
-    kxmCommandGateSeams.beforeSpawn = () => {
+    kxmdCommandGateSeams.beforeSpawn = () => {
       throw new Error("validation seam");
     };
     const run = acceptReady(context, bundle, "gate-command-ready", "validation");
-    const result = await driveKxmRun(context, run.runId, producer());
+    const result = await driveKxmdRun(context, run.runId, producer());
     assert.equal(result.state.status, "failed");
     const { row } = observation(context, run.runId);
     assert.equal(row?.completeness, "no-start");
@@ -307,27 +307,27 @@ test("S4 no-start covers missing executable, validation, and cancel after intent
 
   await withS4({ argv: emptyScript(0) }, async ({ context, bundle }) => {
     const run = acceptReady(context, bundle, "gate-command-ready", "cancel-before-spawn");
-    kxmGateDispatchSeams.beforeCommandSpawn = () => {
-      cancelKxmRun(context, run.runId);
+    kxmdGateDispatchSeams.beforeCommandSpawn = () => {
+      cancelKxmdRun(context, run.runId);
     };
-    const result = await stepKxmRun(context, run.runId, producer());
+    const result = await stepKxmdRun(context, run.runId, producer());
     assert.equal(result.state.status, "cancelled");
     const { row } = observation(context, run.runId);
     assert.equal(row?.completeness, "no-start");
     assert.equal(row?.stopCause, "cancel");
     assert.equal(row?.errorClass, null);
     assert.equal(context.eventStore.events(run.runId, 0, 50).some((event) => event.eventType === "effect.dispatched"), false);
-    assert.equal(kxmGateHold(context.eventStore.path, run.runId), undefined);
+    assert.equal(kxmdGateHold(context.eventStore.path, run.runId), undefined);
   });
 });
 
 test("S4 timeout, term-kill, and exit-0-during-grace stay uncertain", { timeout: 15_000 }, async () => {
-  kxmCommandGateSeams.timing = { termGraceMs: 120, finalWaitMs: 120, lingerMs: 120 };
+  kxmdCommandGateSeams.timing = { termGraceMs: 120, finalWaitMs: 120, lingerMs: 120 };
   const sleeper = [NODE, "-e", "setInterval(() => {}, 1e9)"];
   await withS4({ argv: sleeper, timeoutMs: 200 }, async ({ context, bundle }) => {
-    kxmCommandGateSeams.timing = { termGraceMs: 120, finalWaitMs: 120, lingerMs: 120 };
+    kxmdCommandGateSeams.timing = { termGraceMs: 120, finalWaitMs: 120, lingerMs: 120 };
     const run = acceptReady(context, bundle, "gate-command-ready", "timeout");
-    const result = await stepKxmRun(context, run.runId, producer());
+    const result = await stepKxmdRun(context, run.runId, producer());
     assert.equal(result.handoff?.reason, "attempt_unsettled");
     assert.equal(result.handoff?.detail, "timeout");
     assert.equal(result.state.status, "running");
@@ -337,15 +337,15 @@ test("S4 timeout, term-kill, and exit-0-during-grace stay uncertain", { timeout:
     assert.ok(row?.signalsAttempted === "term" || row?.signalsAttempted === "term-kill");
     assert.equal(context.eventStore.gateEvidenceForAttempt(attempt.attemptId), undefined);
     assert.equal(context.eventStore.capabilityByAttempt(attempt.attemptId)?.state, "issued");
-    assert.equal(kxmGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
-    assert.equal(kxmActiveScheduledRuns(context.eventStore.path), 1);
+    assert.equal(kxmdGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
+    assert.equal(kxmdActiveScheduledRuns(context.eventStore.path), 1);
   });
 
   const ignoreTerm = [NODE, "-e", "process.on('SIGTERM', () => {}); setInterval(() => {}, 1e9)"];
   await withS4({ argv: ignoreTerm, timeoutMs: 200 }, async ({ context, bundle }) => {
-    kxmCommandGateSeams.timing = { termGraceMs: 80, finalWaitMs: 120, lingerMs: 80 };
+    kxmdCommandGateSeams.timing = { termGraceMs: 80, finalWaitMs: 120, lingerMs: 80 };
     const run = acceptReady(context, bundle, "gate-command-ready", "kill");
-    const result = await stepKxmRun(context, run.runId, producer());
+    const result = await stepKxmdRun(context, run.runId, producer());
     assert.equal(result.handoff?.detail, "timeout");
     const { row } = observation(context, run.runId);
     assert.equal(row?.signalsAttempted, "term-kill");
@@ -355,15 +355,15 @@ test("S4 timeout, term-kill, and exit-0-during-grace stay uncertain", { timeout:
     argv: [NODE, "-e", "process.on('SIGTERM', () => process.exit(0)); require('fs').writeFileSync(process.argv[1], 'ready'); setInterval(() => {}, 1e9);"],
     timeoutMs: 400,
   }, async ({ root, context, bundle }) => {
-    kxmCommandGateSeams.timing = { termGraceMs: 400, finalWaitMs: 120, lingerMs: 120 };
+    kxmdCommandGateSeams.timing = { termGraceMs: 400, finalWaitMs: 120, lingerMs: 120 };
     const ready = join(root, "term-ready");
     writeGates(root, {
       argv: [NODE, "-e", "process.on('SIGTERM', () => process.exit(0)); require('fs').writeFileSync(process.argv[1], 'ready'); setInterval(() => {}, 1e9);", ready],
       timeoutMs: 400,
     });
-    const bundle2 = loadKxmProject(root);
+    const bundle2 = loadKxmdProject(root);
     const run = acceptReady(context, bundle2, "gate-command-ready", "exit0-grace");
-    const pending = stepKxmRun(context, run.runId, producer());
+    const pending = stepKxmdRun(context, run.runId, producer());
     await waitForPath(ready);
     const result = await pending;
     assert.equal(result.handoff?.reason, "attempt_unsettled");
@@ -380,7 +380,7 @@ test("S4 timeout, term-kill, and exit-0-during-grace stay uncertain", { timeout:
 test("S4 external SIGTERM is signal-termination and never evaluated pass", async () => {
   await withS4({ argv: [NODE, "-e", "setImmediate(() => process.kill(process.pid, 'SIGTERM'))"] }, async ({ context, bundle }) => {
     const run = acceptReady(context, bundle, "gate-command-expect-fail", "self-term");
-    const result = await stepKxmRun(context, run.runId, producer());
+    const result = await stepKxmdRun(context, run.runId, producer());
     assert.equal(result.handoff?.reason, "attempt_unsettled");
     assert.equal(result.handoff?.detail, "signal-termination");
     const { row } = observation(context, run.runId);
@@ -394,7 +394,7 @@ test("S4 external SIGTERM is signal-termination and never evaluated pass", async
 test("S4 delayed close still records a complete observation", async () => {
   await withS4({ argv: [NODE, "-e", "setTimeout(() => process.exit(0), 50)"] }, async ({ context, bundle }) => {
     const run = acceptReady(context, bundle, "gate-command-ready", "delayed-close");
-    const result = await driveKxmRun(context, run.runId, producer());
+    const result = await driveKxmdRun(context, run.runId, producer());
     assert.equal(result.state.status, "completed");
     const { row } = observation(context, run.runId);
     assert.equal(row?.closeObserved, 1);
@@ -414,7 +414,7 @@ setInterval(() => {}, 1e9);
 `],
     timeoutMs: 250,
   }, async ({ root, context, bundle }) => {
-    kxmCommandGateSeams.timing = { termGraceMs: 120, finalWaitMs: 200, lingerMs: 120 };
+    kxmdCommandGateSeams.timing = { termGraceMs: 120, finalWaitMs: 200, lingerMs: 120 };
     const descendant = join(root, childPidPath);
     const parent = join(root, "parent.pid");
     writeGates(root, {
@@ -427,9 +427,9 @@ setInterval(() => {}, 1e9);
 `, descendant, parent],
       timeoutMs: 250,
     });
-    const bundle2 = loadKxmProject(root);
+    const bundle2 = loadKxmdProject(root);
     const run = acceptReady(context, bundle2, "gate-command-ready", "same-group");
-    const result = await stepKxmRun(context, run.runId, producer());
+    const result = await stepKxmdRun(context, run.runId, producer());
     assert.equal(result.handoff?.reason, "attempt_unsettled");
     await waitForPath(descendant, 500).catch(() => undefined);
     if (existsSync(descendant)) {
@@ -447,7 +447,7 @@ setInterval(() => {}, 1e9);
   });
 
   await withS4({ argv: emptyScript(0), timeoutMs: 3_600_000 }, async ({ root, context, bundle }) => {
-    kxmCommandGateSeams.timing = { termGraceMs: 80, finalWaitMs: 80, lingerMs: 80 };
+    kxmdCommandGateSeams.timing = { termGraceMs: 80, finalWaitMs: 80, lingerMs: 80 };
     const grandchildPid = join(root, "grandchild.pid");
     writeGates(root, {
       argv: [NODE, "-e", `
@@ -459,9 +459,9 @@ child.unref();
 process.exit(0);
 `, grandchildPid],
     });
-    const bundle2 = loadKxmProject(root);
+    const bundle2 = loadKxmdProject(root);
     const run = acceptReady(context, bundle2, "gate-command-ready", "detached-grandchild");
-    const result = await stepKxmRun(context, run.runId, producer());
+    const result = await stepKxmdRun(context, run.runId, producer());
     assert.equal(result.handoff?.reason, "attempt_unsettled");
     assert.equal(result.handoff?.detail, "lost-close");
     const { row } = observation(context, run.runId);
@@ -486,16 +486,16 @@ process.exit(0);
 
 test("S4 recording failures distinguish rollback from committed proof", async () => {
   await withS4({ argv: [NODE, "-e", "setInterval(() => {}, 1e9)"], timeoutMs: 200 }, async ({ context, bundle }) => {
-    kxmCommandGateSeams.timing = { termGraceMs: 80, finalWaitMs: 80, lingerMs: 80 };
+    kxmdCommandGateSeams.timing = { termGraceMs: 80, finalWaitMs: 80, lingerMs: 80 };
     const run = acceptReady(context, bundle, "gate-command-ready", "spawn-record-rollback");
     let holdAtStop: string | undefined;
-    kxmGateDispatchSeams.afterSpawnRecord = () => {
+    kxmdGateDispatchSeams.afterSpawnRecord = () => {
       throw new Error("spawn record rolled back");
     };
-    kxmCommandGateSeams.afterStopRequested = () => {
-      holdAtStop = kxmGateHold(context.eventStore.path, run.runId)?.state;
+    kxmdCommandGateSeams.afterStopRequested = () => {
+      holdAtStop = kxmdGateHold(context.eventStore.path, run.runId)?.state;
     };
-    const result = await stepKxmRun(context, run.runId, producer());
+    const result = await stepKxmdRun(context, run.runId, producer());
     assert.equal(result.handoff?.reason, "attempt_unsettled");
     assert.equal(result.handoff?.detail, "recording-error");
     assert.equal(holdAtStop, "unsettled");
@@ -503,37 +503,37 @@ test("S4 recording failures distinguish rollback from committed proof", async ()
     assert.equal(row?.completeness, "incomplete");
     assert.equal(row?.errorClass, "recording-error");
     assert.equal(context.eventStore.events(run.runId, 0, 10_000).some((event) => event.eventType === "effect.dispatched"), false);
-    assert.equal(kxmGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
+    assert.equal(kxmdGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
   });
 
   await withS4({ argv: [NODE, "-e", "setInterval(() => {}, 1e9)"], timeoutMs: 200, maxConcurrentRuns: 2 }, async ({ context, bundle }) => {
-    kxmCommandGateSeams.timing = { termGraceMs: 80, finalWaitMs: 80, lingerMs: 80 };
-    kxmGateDispatchSeams.afterUncertaintyWrite = () => {
+    kxmdCommandGateSeams.timing = { termGraceMs: 80, finalWaitMs: 80, lingerMs: 80 };
+    kxmdGateDispatchSeams.afterUncertaintyWrite = () => {
       throw new Error("uncertainty rolled back");
     };
     const run = acceptReady(context, bundle, "gate-command-ready", "uncertain-fail");
-    await assert.rejects(() => stepKxmRun(context, run.runId, producer()), /uncertainty rolled back/);
+    await assert.rejects(() => stepKxmdRun(context, run.runId, producer()), /uncertainty rolled back/);
     assert.equal(context.eventStore.gateRowCounts(run.runId).observations, 0);
     const attempt = context.eventStore.gateAttemptsForRun(run.runId)[0]!;
-    assert.equal(foldStoredKxmRun(context, context.eventStore.run(run.runId)!).currentStep?.effectState, "dispatched");
+    assert.equal(foldStoredKxmdRun(context, context.eventStore.run(run.runId)!).currentStep?.effectState, "dispatched");
     assert.equal(context.eventStore.capabilityByAttempt(attempt.attemptId)?.state, "issued");
-    assert.equal(kxmGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
-    await assert.rejects(() => stepKxmRun(context, run.runId, producer()), /run_busy/);
-    const blocked = await stepKxmRun(
+    assert.equal(kxmdGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
+    await assert.rejects(() => stepKxmdRun(context, run.runId, producer()), /run_busy/);
+    const blocked = await stepKxmdRun(
       context,
       acceptReady(context, bundle, "gate-command-ready", "blocked-after-fail").runId,
       producer(),
     );
     assert.equal(blocked.handoff?.reason, "gate_recovery_pending");
-    assert.equal(kxmGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
+    assert.equal(kxmdGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
   });
 
   await withS4({ argv: emptyScript(0) }, async ({ context, bundle }) => {
-    kxmGateDispatchSeams.afterObservationWrite = () => {
+    kxmdGateDispatchSeams.afterObservationWrite = () => {
       throw new Error("settlement rolled back");
     };
     const run = acceptReady(context, bundle, "gate-command-ready", "settle-rollback");
-    const result = await stepKxmRun(context, run.runId, producer());
+    const result = await stepKxmdRun(context, run.runId, producer());
     assert.equal(result.handoff?.reason, "attempt_unsettled");
     assert.equal(result.handoff?.detail, "recording-error");
     const { row } = observation(context, run.runId);
@@ -542,15 +542,15 @@ test("S4 recording failures distinguish rollback from committed proof", async ()
     assert.equal(typeof row?.pid, "number");
     assert.equal(row?.exitObserved, 1);
     assert.equal(context.eventStore.gateEvidenceForAttempt(row!.attemptId), undefined);
-    assert.equal(kxmGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
+    assert.equal(kxmdGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
   });
 
   await withS4({ argv: emptyScript(0) }, async ({ context, bundle }) => {
-    kxmGateDispatchSeams.beforeCommandSettle = () => {
+    kxmdGateDispatchSeams.beforeCommandSettle = () => {
       throw new Error("settle hook failed before write");
     };
     const run = acceptReady(context, bundle, "gate-command-ready", "settle-hook-fail");
-    const result = await stepKxmRun(context, run.runId, producer());
+    const result = await stepKxmdRun(context, run.runId, producer());
     assert.equal(result.handoff?.reason, "attempt_unsettled");
     assert.equal(result.handoff?.detail, "recording-error");
     const { row } = observation(context, run.runId);
@@ -560,15 +560,15 @@ test("S4 recording failures distinguish rollback from committed proof", async ()
     assert.equal(row?.signal, null);
     assert.equal(row?.closeObserved, 1);
     assert.equal(context.eventStore.gateEvidenceForAttempt(row!.attemptId), undefined);
-    assert.equal(kxmGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
+    assert.equal(kxmdGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
   });
 
   await withS4({ argv: emptyScript(0), maxConcurrentRuns: 1 }, async ({ context, bundle }) => {
-    kxmGateDispatchSeams.afterSettlementCommit = () => {
+    kxmdGateDispatchSeams.afterSettlementCommit = () => {
       throw new Error("committed proof then failed");
     };
     const run = acceptReady(context, bundle, "gate-command-ready", "committed-proof");
-    await assert.rejects(() => stepKxmRun(context, run.runId, producer()), /committed proof then failed/);
+    await assert.rejects(() => stepKxmdRun(context, run.runId, producer()), /committed proof then failed/);
     const { row } = observation(context, run.runId);
     const evidence = context.eventStore.gateEvidenceForAttempt(row!.attemptId);
     assert.equal(row?.completeness, "complete");
@@ -577,9 +577,9 @@ test("S4 recording failures distinguish rollback from committed proof", async ()
     assert.equal(evidence?.outcome, "passed");
     assert.equal(evidence?.observationId, row?.observationId);
     assert.equal(context.eventStore.capabilityByAttempt(row!.attemptId)?.state, "settled");
-    assert.equal(kxmGateHold(context.eventStore.path, run.runId), undefined);
-    assert.equal(kxmActiveScheduledRuns(context.eventStore.path), 0);
-    kxmGateDispatchSeams.afterSettlementCommit = undefined;
+    assert.equal(kxmdGateHold(context.eventStore.path, run.runId), undefined);
+    assert.equal(kxmdActiveScheduledRuns(context.eventStore.path), 0);
+    kxmdGateDispatchSeams.afterSettlementCommit = undefined;
     const snapshot = {
       observationId: row!.observationId,
       contentHash: row!.contentHash,
@@ -589,7 +589,7 @@ test("S4 recording failures distinguish rollback from committed proof", async ()
       events: context.eventStore.events(run.runId, 0, 10_000).length,
     };
     const next = acceptReady(context, bundle, "gate-command-ready", "after-committed-proof");
-    const admitted = await stepKxmRun(context, next.runId, producer());
+    const admitted = await stepKxmdRun(context, next.runId, producer());
     assert.equal(admitted.state.status, "completed");
     const again = observation(context, run.runId);
     const evidenceAgain = context.eventStore.gateEvidenceForAttempt(again.row!.attemptId);
@@ -604,57 +604,57 @@ test("S4 recording failures distinguish rollback from committed proof", async ()
 });
 
 test("S4 committed-proof active hold finishes for proof-only settlement and wakes the scheduler queue", async () => {
-  await withS4({ argv: ["/no/such/kxm-s4-command"], maxConcurrentRuns: 1 }, async ({ context, bundle }) => {
-    kxmGateDispatchSeams.afterSettlementCommit = () => {
+  await withS4({ argv: ["/no/such/kxmd-s4-command"], maxConcurrentRuns: 1 }, async ({ context, bundle }) => {
+    kxmdGateDispatchSeams.afterSettlementCommit = () => {
       throw new Error("committed proof then failed");
     };
     const run = acceptReady(context, bundle, "gate-command-ready", "no-start-proof");
-    await assert.rejects(() => stepKxmRun(context, run.runId, producer()), /committed proof then failed/);
+    await assert.rejects(() => stepKxmdRun(context, run.runId, producer()), /committed proof then failed/);
     const { row } = observation(context, run.runId);
     assert.equal(row?.completeness, "no-start");
     assert.equal(context.eventStore.gateEvidenceForAttempt(row!.attemptId), undefined);
     assert.equal(context.eventStore.gateRowCounts(run.runId).observations, 1);
     assert.equal(context.eventStore.capabilityByAttempt(row!.attemptId)?.state, "settled");
-    assert.equal(kxmGateHold(context.eventStore.path, run.runId), undefined);
-    assert.equal(kxmActiveScheduledRuns(context.eventStore.path), 0);
-    kxmGateDispatchSeams.afterSettlementCommit = undefined;
+    assert.equal(kxmdGateHold(context.eventStore.path, run.runId), undefined);
+    assert.equal(kxmdActiveScheduledRuns(context.eventStore.path), 0);
+    kxmdGateDispatchSeams.afterSettlementCommit = undefined;
     const next = acceptReady(context, bundle, "gate-command-ready", "after-no-start-proof");
-    const admitted = await stepKxmRun(context, next.runId, producer());
+    const admitted = await stepKxmdRun(context, next.runId, producer());
     assert.equal(admitted.state.status, "failed");
-    assert.equal(kxmGateHold(context.eventStore.path, next.runId), undefined);
+    assert.equal(kxmdGateHold(context.eventStore.path, next.runId), undefined);
     assert.equal(context.eventStore.gateRowCounts(run.runId).observations, 1);
   });
 
   await withS4({ argv: emptyScript(0), maxConcurrentRuns: 1 }, async ({ context, bundle }) => {
     const run = acceptReady(context, bundle, "gate-command-ready", "cancel-proof");
-    kxmGateDispatchSeams.afterSettlementCommit = () => {
+    kxmdGateDispatchSeams.afterSettlementCommit = () => {
       throw new Error("committed proof then failed");
     };
-    kxmGateDispatchSeams.beforeCommandSettle = () => {
-      cancelKxmRun(context, run.runId);
+    kxmdGateDispatchSeams.beforeCommandSettle = () => {
+      cancelKxmdRun(context, run.runId);
     };
-    await assert.rejects(() => stepKxmRun(context, run.runId, producer()), /committed proof then failed/);
+    await assert.rejects(() => stepKxmdRun(context, run.runId, producer()), /committed proof then failed/);
     const { attempt, row } = observation(context, run.runId);
     assert.equal(row?.completeness, "complete");
     assert.equal(context.eventStore.gateEvidenceForAttempt(attempt.attemptId), undefined);
     assert.equal(context.eventStore.capabilityByAttempt(attempt.attemptId)?.state, "settled");
-    assert.equal(kxmGateHold(context.eventStore.path, run.runId), undefined);
-    assert.equal(kxmActiveScheduledRuns(context.eventStore.path), 0);
+    assert.equal(kxmdGateHold(context.eventStore.path, run.runId), undefined);
+    assert.equal(kxmdActiveScheduledRuns(context.eventStore.path), 0);
   });
 
   await withS4({ argv: emptyScript(0), maxConcurrentRuns: 1 }, async ({ context, bundle }) => {
     let injected = 0;
-    let queued: Promise<Awaited<ReturnType<KxmRunScheduler["enqueue"]>>> | undefined;
-    const first = acceptKxmRun(context, bundle, { workflowId: "gate-command-ready", prompt: "queue-first" });
-    const second = acceptKxmRun(context, bundle, { workflowId: "gate-command-ready", prompt: "queue-second" });
-    pinKxmCompiledPlan(context, bundle, first.run.runId);
-    pinKxmCompiledPlan(context, bundle, second.run.runId);
-    const scheduler = KxmRunScheduler.for(context, bundle);
-    kxmGateDispatchSeams.afterSettlementCommit = () => {
+    let queued: Promise<Awaited<ReturnType<KxmdRunScheduler["enqueue"]>>> | undefined;
+    const first = acceptKxmdRun(context, bundle, { workflowId: "gate-command-ready", prompt: "queue-first" });
+    const second = acceptKxmdRun(context, bundle, { workflowId: "gate-command-ready", prompt: "queue-second" });
+    pinKxmdCompiledPlan(context, bundle, first.run.runId);
+    pinKxmdCompiledPlan(context, bundle, second.run.runId);
+    const scheduler = KxmdRunScheduler.for(context, bundle);
+    kxmdGateDispatchSeams.afterSettlementCommit = () => {
       injected += 1;
       if (injected === 1) {
         queued = scheduler.enqueue(second.run.runId, producer());
-        assert.equal(kxmQueuedScheduledRuns(context.eventStore.path), 1);
+        assert.equal(kxmdQueuedScheduledRuns(context.eventStore.path), 1);
         throw new Error("committed proof then failed");
       }
     };
@@ -664,8 +664,8 @@ test("S4 committed-proof active hold finishes for proof-only settlement and wake
     await Promise.resolve();
     assert.equal(woken.state.status, "completed");
     assert.equal(injected, 2);
-    assert.equal(kxmGateHold(context.eventStore.path, first.run.runId), undefined);
-    assert.equal(kxmActiveScheduledRuns(context.eventStore.path), 0);
+    assert.equal(kxmdGateHold(context.eventStore.path, first.run.runId), undefined);
+    assert.equal(kxmdActiveScheduledRuns(context.eventStore.path), 0);
     assert.equal(context.eventStore.gateRowCounts(first.run.runId).observations, 1);
   });
 });
@@ -673,83 +673,83 @@ test("S4 committed-proof active hold finishes for proof-only settlement and wake
 test("S4 post-commit hold stays when unsettled, mismatched, or unverifiable", async () => {
   await withS4({ argv: emptyScript(0), maxConcurrentRuns: 1 }, async ({ context, bundle }) => {
     const run = acceptReady(context, bundle, "gate-command-ready", "unsettled-after-commit");
-    kxmGateDispatchSeams.afterSettlementCommit = () => {
-      const hold = kxmGateHold(context.eventStore.path, run.runId);
-      const token = kxmAdmittedToken(context.eventStore.path, run.runId);
+    kxmdGateDispatchSeams.afterSettlementCommit = () => {
+      const hold = kxmdGateHold(context.eventStore.path, run.runId);
+      const token = kxmdAdmittedToken(context.eventStore.path, run.runId);
       assert.equal(hold?.state, "active");
-      markKxmGateHoldUnsettled(context.eventStore.path, run.runId, token!, hold!.attemptId);
+      markKxmdGateHoldUnsettled(context.eventStore.path, run.runId, token!, hold!.attemptId);
       throw new Error("committed proof then failed");
     };
-    await assert.rejects(() => stepKxmRun(context, run.runId, producer()), /committed proof then failed/);
+    await assert.rejects(() => stepKxmdRun(context, run.runId, producer()), /committed proof then failed/);
     const { row } = observation(context, run.runId);
     assert.equal(row?.completeness, "complete");
     assert.equal(context.eventStore.gateRowCounts(run.runId).observations, 1);
-    assert.equal(kxmGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
-    assert.equal(kxmActiveScheduledRuns(context.eventStore.path), 1);
+    assert.equal(kxmdGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
+    assert.equal(kxmdActiveScheduledRuns(context.eventStore.path), 1);
     const next = acceptReady(context, bundle, "gate-command-ready", "blocked-unsettled-after-commit");
-    await assert.rejects(() => stepKxmRun(context, next.runId, producer()), /run_admission_exceeded/);
+    await assert.rejects(() => stepKxmdRun(context, next.runId, producer()), /run_admission_exceeded/);
   });
 
   await withS4({ argv: emptyScript(0), maxConcurrentRuns: 1 }, async ({ context, bundle }) => {
     const run = acceptReady(context, bundle, "gate-command-ready", "mismatch-finish");
-    kxmCommandGateSeams.afterSpawned = () => {
-      const hold = kxmGateHold(context.eventStore.path, run.runId);
+    kxmdCommandGateSeams.afterSpawned = () => {
+      const hold = kxmdGateHold(context.eventStore.path, run.runId);
       assert.equal(hold?.state, "active");
       assert.throws(
-        () => finishKxmOwnedGate(context.eventStore.path, run.runId, "mismatched-token", hold!.attemptId),
+        () => finishKxmdOwnedGate(context.eventStore.path, run.runId, "mismatched-token", hold!.attemptId),
         /owned gate finish requires the exact admitted token/,
       );
       assert.throws(
-        () => finishKxmOwnedGate(context.eventStore.path, run.runId, hold!.token, "mismatched-attempt"),
+        () => finishKxmdOwnedGate(context.eventStore.path, run.runId, hold!.token, "mismatched-attempt"),
         /owned gate finish does not match the armed attempt/,
       );
-      assert.equal(kxmGateHold(context.eventStore.path, run.runId)?.state, "active");
+      assert.equal(kxmdGateHold(context.eventStore.path, run.runId)?.state, "active");
     };
-    const result = await stepKxmRun(context, run.runId, producer());
+    const result = await stepKxmdRun(context, run.runId, producer());
     assert.equal(result.state.status, "completed");
-    assert.equal(kxmGateHold(context.eventStore.path, run.runId), undefined);
+    assert.equal(kxmdGateHold(context.eventStore.path, run.runId), undefined);
   });
 
   await withS4({ argv: emptyScript(0), maxConcurrentRuns: 1 }, async ({ context, bundle }) => {
-    kxmGateDispatchSeams.afterSettlementCommit = () => {
-      closeKxmRuntimeContext(context);
+    kxmdGateDispatchSeams.afterSettlementCommit = () => {
+      closeKxmdRuntimeContext(context);
       throw new Error("committed proof then failed");
     };
     const run = acceptReady(context, bundle, "gate-command-ready", "closed-after-commit");
-    await assert.rejects(() => stepKxmRun(context, run.runId, producer()), /committed proof then failed/);
-    assert.equal(kxmGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
-    assert.equal(kxmActiveScheduledRuns(context.eventStore.path), 1);
+    await assert.rejects(() => stepKxmdRun(context, run.runId, producer()), /committed proof then failed/);
+    assert.equal(kxmdGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
+    assert.equal(kxmdActiveScheduledRuns(context.eventStore.path), 1);
   });
 });
 
 test("S4 context close during execution suppresses late writes and does not stop another context", { timeout: 15_000 }, async () => {
   const sleeper = [NODE, "-e", "setInterval(() => {}, 1e9)"];
-  const { root, stateRoot } = engineProject("kxm-s4-close-", WORKFLOWS);
+  const { root, stateRoot } = engineProject("kxmd-s4-close-", WORKFLOWS);
   try {
     writeGates(root, { argv: sleeper, timeoutMs: 3_600_000 });
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     const run = acceptReady(context, bundle, "gate-command-ready", "close-live");
     const before = context.eventStore.events(run.runId, 0, 10_000).length;
     let spawned = false;
-    kxmCommandGateSeams.timing = { termGraceMs: 80, finalWaitMs: 80, lingerMs: 80 };
-    kxmCommandGateSeams.afterSpawned = () => {
+    kxmdCommandGateSeams.timing = { termGraceMs: 80, finalWaitMs: 80, lingerMs: 80 };
+    kxmdCommandGateSeams.afterSpawned = () => {
       spawned = true;
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     };
-    const result = await stepKxmRun(context, run.runId, producer());
+    const result = await stepKxmdRun(context, run.runId, producer());
     assert.equal(spawned, true);
     assert.equal(result.handoff?.reason, "attempt_unsettled");
-    const reopened = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const reopened = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
     try {
       const events = reopened.eventStore.events(run.runId, 0, 10_000);
       assert.equal(events.length >= before, true);
       assert.equal(reopened.eventStore.gateRowCounts(run.runId).observations, 0);
-      const folded = foldStoredKxmRun(reopened, reopened.eventStore.run(run.runId)!);
+      const folded = foldStoredKxmdRun(reopened, reopened.eventStore.run(run.runId)!);
       assert.ok(folded.currentStep?.effectState === "intent" || folded.currentStep?.effectState === "dispatched");
-      assert.equal(kxmGateHold(reopened.eventStore.path, run.runId)?.state, "unsettled");
+      assert.equal(kxmdGateHold(reopened.eventStore.path, run.runId)?.state, "unsettled");
     } finally {
-      closeKxmRuntimeContext(reopened);
+      closeKxmdRuntimeContext(reopened);
     }
   } finally {
     resetSeams();
@@ -758,27 +758,27 @@ test("S4 context close during execution suppresses late writes and does not stop
 
   await withS4({ argv: emptyScript(0) }, async ({ context, bundle }) => {
     const other = acceptReady(context, bundle, "gate-command-ready", "other-context");
-    const result = await driveKxmRun(context, other.runId, producer());
+    const result = await driveKxmdRun(context, other.runId, producer());
     assert.equal(result.state.status, "completed");
   });
 });
 
 test("run-duration budget overrun during a command gate keeps budget_run_duration", { timeout: 15_000 }, async () => {
   await withS4({ argv: emptyScript(0) }, async ({ root, context }) => {
-    writeFileSync(join(root, ".kxm", "workflows", "gate-command-ready.yaml"), readFileSync(join(root, ".kxm", "workflows", "gate-command-ready.yaml"), "utf8").replace(
+    writeFileSync(join(root, ".kxmd", "workflows", "gate-command-ready.yaml"), readFileSync(join(root, ".kxmd", "workflows", "gate-command-ready.yaml"), "utf8").replace(
       "  maxTransitions: 4\n",
       "  maxTransitions: 4\n  maxRunDurationMs: 60000\n",
     ));
-    const bundle = loadKxmProject(root);
-    const accepted = acceptKxmRun(context, bundle, { workflowId: "gate-command-ready", prompt: "gate-budget" });
-    pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-    kxmGateDispatchSeams.beforeCommandSettle = () => {
-      cancelKxmRun(context, accepted.run.runId, {
+    const bundle = loadKxmdProject(root);
+    const accepted = acceptKxmdRun(context, bundle, { workflowId: "gate-command-ready", prompt: "gate-budget" });
+    pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+    kxmdGateDispatchSeams.beforeCommandSettle = () => {
+      cancelKxmdRun(context, accepted.run.runId, {
         reason: "budget_run_duration",
         budget: { budgetMs: 60_000, elapsedMs: 60_000, source: "workflow" },
       });
     };
-    const session = await KxmRunScheduler.for(context, bundle).openDriveSession(accepted.run.runId, {
+    const session = await KxmdRunScheduler.for(context, bundle).openDriveSession(accepted.run.runId, {
       mode: "simulated",
       createProducer: producer,
     });
@@ -801,12 +801,12 @@ test("run-duration budget overrun during a command gate keeps budget_run_duratio
 
 test("S4 cancel after spawn is uncertain; complete observation with revoke is proof-only", async () => {
   await withS4({ argv: [NODE, "-e", "setInterval(() => {}, 1e9)"], timeoutMs: 3_600_000 }, async ({ context, bundle }) => {
-    kxmCommandGateSeams.timing = { termGraceMs: 80, finalWaitMs: 80, lingerMs: 80 };
+    kxmdCommandGateSeams.timing = { termGraceMs: 80, finalWaitMs: 80, lingerMs: 80 };
     const run = acceptReady(context, bundle, "gate-command-ready", "cancel-after");
-    kxmCommandGateSeams.afterSpawned = () => {
-      cancelKxmRun(context, run.runId);
+    kxmdCommandGateSeams.afterSpawned = () => {
+      cancelKxmdRun(context, run.runId);
     };
-    const result = await stepKxmRun(context, run.runId, producer());
+    const result = await stepKxmdRun(context, run.runId, producer());
     assert.equal(result.handoff?.reason, "attempt_unsettled");
     assert.equal(result.handoff?.detail, "cancel");
     assert.equal(result.state.status, "cancelling");
@@ -818,10 +818,10 @@ test("S4 cancel after spawn is uncertain; complete observation with revoke is pr
 
   await withS4({ argv: emptyScript(0) }, async ({ context, bundle }) => {
     const run = acceptReady(context, bundle, "gate-command-ready", "proof-only");
-    kxmGateDispatchSeams.beforeCommandSettle = () => {
-      cancelKxmRun(context, run.runId);
+    kxmdGateDispatchSeams.beforeCommandSettle = () => {
+      cancelKxmdRun(context, run.runId);
     };
-    const result = await stepKxmRun(context, run.runId, producer());
+    const result = await stepKxmdRun(context, run.runId, producer());
     assert.equal(result.state.status, "cancelled");
     const { attempt, row } = observation(context, run.runId);
     assert.equal(row?.completeness, "complete");
@@ -832,34 +832,34 @@ test("S4 cancel after spawn is uncertain; complete observation with revoke is pr
 
 test("S4 restart brake: in-process busy, durable recovery pending, controller without hold is not owned", async () => {
   await withS4({ argv: [NODE, "-e", "setInterval(() => {}, 1e9)"], timeoutMs: 200 }, async ({ context, bundle }) => {
-    kxmCommandGateSeams.timing = { termGraceMs: 80, finalWaitMs: 80, lingerMs: 80 };
+    kxmdCommandGateSeams.timing = { termGraceMs: 80, finalWaitMs: 80, lingerMs: 80 };
     const run = acceptReady(context, bundle, "gate-command-ready", "unsettled");
-    const result = await stepKxmRun(context, run.runId, producer());
+    const result = await stepKxmdRun(context, run.runId, producer());
     assert.equal(result.handoff?.reason, "attempt_unsettled");
-    await assert.rejects(() => stepKxmRun(context, run.runId, producer()), /run_busy/);
+    await assert.rejects(() => stepKxmdRun(context, run.runId, producer()), /run_busy/);
     const next = acceptReady(context, bundle, "gate-command-ready", "next");
-    await assert.rejects(() => stepKxmRun(context, next.runId, producer()), /run_admission_exceeded/);
-    assert.equal(kxmGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
+    await assert.rejects(() => stepKxmdRun(context, next.runId, producer()), /run_admission_exceeded/);
+    assert.equal(kxmdGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
   });
 
   await withS4({ argv: [NODE, "-e", "setInterval(() => {}, 1e9)"], timeoutMs: 200, maxConcurrentRuns: 2 }, async ({ context, bundle }) => {
-    kxmCommandGateSeams.timing = { termGraceMs: 80, finalWaitMs: 80, lingerMs: 80 };
+    kxmdCommandGateSeams.timing = { termGraceMs: 80, finalWaitMs: 80, lingerMs: 80 };
     const run = acceptReady(context, bundle, "gate-command-ready", "unsettled-spare");
-    const result = await stepKxmRun(context, run.runId, producer());
+    const result = await stepKxmdRun(context, run.runId, producer());
     assert.equal(result.handoff?.reason, "attempt_unsettled");
-    assert.equal(kxmGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
+    assert.equal(kxmdGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
     const next = acceptReady(context, bundle, "gate-command-ready", "next-spare");
-    const blocked = await stepKxmRun(context, next.runId, producer());
+    const blocked = await stepKxmdRun(context, next.runId, producer());
     assert.equal(blocked.handoff?.reason, "gate_recovery_pending");
-    assert.equal(kxmGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
+    assert.equal(kxmdGateHold(context.eventStore.path, run.runId)?.state, "unsettled");
   });
 
   await withS4({ argv: emptyScript(0) }, async ({ context, bundle }) => {
     const run = acceptReady(context, bundle, "gate-command-ready", "controller-no-hold");
-    const envelope = loadKxmRunPlanEnvelope(context.eventStore, run);
+    const envelope = loadKxmdRunPlanEnvelope(context.eventStore, run);
     recordGateIntent(context, run, envelope, "check");
     const attempt = context.eventStore.gateAttemptsForRun(run.runId)[0]!;
-    registerKxmAttemptController(context.eventStore.path, run.runId, {
+    registerKxmdAttemptController(context.eventStore.path, run.runId, {
       attemptId: attempt.attemptId,
       controller: new AbortController(),
     });
@@ -868,10 +868,10 @@ test("S4 restart brake: in-process busy, durable recovery pending, controller wi
       assert.equal(preflight.owned, 0);
       assert.equal(preflight.blocking.some((item) => item.attemptId === attempt.attemptId), true);
       const next = acceptReady(context, bundle, "gate-command-ready", "blocked-no-hold");
-      const blocked = await stepKxmRun(context, next.runId, producer());
+      const blocked = await stepKxmdRun(context, next.runId, producer());
       assert.equal(blocked.handoff?.reason, "gate_recovery_pending");
     } finally {
-      unregisterKxmAttemptController(context.eventStore.path, run.runId, attempt.attemptId);
+      unregisterKxmdAttemptController(context.eventStore.path, run.runId, attempt.attemptId);
     }
   });
 });
@@ -884,37 +884,37 @@ test("S4 declarations refuse before intent; equal timeout proceeds; timeout-only
 
   await withS4({ argv: emptyScript(0) }, async ({ context, bundle }) => {
     const noRepos = acceptReady(context, bundle, "gate-command", "no-repos");
-    const refused = await stepKxmRun(context, noRepos.runId, producer());
+    const refused = await stepKxmdRun(context, noRepos.runId, producer());
     assert.equal(refused.handoff?.reason, "step_unsupported");
     assert.equal(refused.handoff?.field, "repositories");
     assert.equal(context.eventStore.events(noRepos.runId, 0, 50).some((event) => event.eventType === "step.entered"), false);
     assert.equal(context.eventStore.gateRowCounts(noRepos.runId).attempts, 0);
 
     const narrow = acceptReady(context, bundle, "gate-command-timeout-narrow", "narrow");
-    const narrowResult = await stepKxmRun(context, narrow.runId, producer());
+    const narrowResult = await stepKxmdRun(context, narrow.runId, producer());
     assert.equal(narrowResult.handoff?.reason, "step_unsupported");
     assert.equal(narrowResult.handoff?.field, "timeoutMs");
     assert.equal(context.eventStore.gateRowCounts(narrow.runId).attempts, 0);
 
     const equal = acceptReady(context, bundle, "gate-command-timeout-equal", "equal");
-    const equalResult = await stepKxmRun(context, equal.runId, producer());
+    const equalResult = await stepKxmdRun(context, equal.runId, producer());
     assert.equal(equalResult.state.status, "completed");
 
     const artifactsTimeout = acceptReady(context, bundle, "artifacts-gate", "artifacts-timeout");
     void artifactsTimeout;
   });
 
-  const { root, stateRoot } = engineProject("kxm-s4-perm-", WORKFLOWS);
+  const { root, stateRoot } = engineProject("kxmd-s4-perm-", WORKFLOWS);
   try {
     writeGates(root, { argv: ["npm", "test"], timeoutMs: 3_600_000 });
-    const base = loadKxmProject(root);
+    const base = loadKxmdProject(root);
     writeGates(root, { argv: ["npm", "test"], timeoutMs: 1000 });
-    const narrowed = loadKxmProject(root);
-    const diff = computeKxmPermissionDiff(base, narrowed);
+    const narrowed = loadKxmdProject(root);
+    const diff = computeKxmdPermissionDiff(base, narrowed);
     assert.equal(diff.expansions.length, 0);
     assert.equal(diff.narrowings.length, 1);
     assert.notEqual(base.configRevision, narrowed.configRevision);
-    assert.notEqual(kxmToolPolicyRevision(base), kxmToolPolicyRevision(narrowed));
+    assert.notEqual(kxmdToolPolicyRevision(base), kxmdToolPolicyRevision(narrowed));
   } finally {
     removeTempDir(root, stateRoot);
   }
@@ -923,9 +923,9 @@ test("S4 declarations refuse before intent; equal timeout proceeds; timeout-only
 test("S4 complete rows carry no raw stdout/stderr text keys", async () => {
   await withS4({ argv: emptyScript(0) }, async ({ context, bundle }) => {
     const run = acceptReady(context, bundle, "gate-command-ready", "keys");
-    await driveKxmRun(context, run.runId, producer());
+    await driveKxmdRun(context, run.runId, producer());
     const { row } = observation(context, run.runId);
     assertNoRawText(row!);
-    assert.equal(kxmCanonicalJson(row as never).includes("hello"), false);
+    assert.equal(kxmdCanonicalJson(row as never).includes("hello"), false);
   });
 });

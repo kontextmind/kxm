@@ -22,7 +22,7 @@ pi-mesh CLI
 
 ## Command contracts
 
-Additive bin `pi-mesh`. Keep `kxm-hub` and `kxm-worker`.
+Additive bin `pi-mesh`. Keep `kxmd-hub` and `kxmd-worker`.
 
 Global: `--json`, `--dry-run`, `--workspace <dir>`.
 

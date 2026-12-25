@@ -34,7 +34,7 @@ jobs:
       - name: Cache Obscura binaries
         uses: actions/cache@v6
         with:
-          path: .kxm/bin
+          path: .kxmd/bin
           key: obscura-v0.2.3-${{ runner.os }}-${{ runner.arch }}
 
       - name: Install locked dependencies

@@ -1,4 +1,4 @@
-# KXM session brief
+# KXMD session brief
 
 Read this first. Then follow
 [`plans/implementation-plan.md`](plans/implementation-plan.md)
@@ -6,17 +6,17 @@ Read this first. Then follow
 
 ## Product
 
-- Name is **KXM**. Not Mesh, not pi-extensions.
+- Name is **KXMD**. Not Mesh, not pi-extensions.
 - Future work is not backwards-compatible. Fix leftovers with **brakes** (fail
-  closed on old names), not dual Mesh/KXM aliases.
-- Hub process: `kxm hub start` · `kxm hub view` · `kxm hub stop`
-- Live screens: `kxm dash` (optional `--screen agents|tasks|workflows|plans|inbox|procs|spend`)
-- Hub-local session: `kxm session brief`; Pi TUI `/kxm` picker + status line.
-  `kxm hub bind <url>` binds this host to a running hub; `kxm init` is project-only.
-- DB: `.kxm/state/kxm.db`
-- Plugin / npm: `kxm` / `@kontextmind/kxm`
+  closed on old names), not dual Mesh/KXMD aliases.
+- Hub process: `kxmd hub start` · `kxmd hub view` · `kxmd hub stop`
+- Live screens: `kxmd dash` (optional `--screen agents|tasks|workflows|plans|inbox|procs|spend`)
+- Hub-local session: `kxmd session brief`; Pi TUI `/kxmd` picker + status line.
+  `kxmd hub bind <url>` binds this host to a running hub; `kxmd init` is project-only.
+- DB: `.kxmd/state/kxmd.db`
+- Plugin / npm: `kxmd` / `@kontextmind/kxmd`
 - Wiki compile/ingest stays **unselected**. The npm update-source is selected:
-  `kxm update --kxm` installs `@kontextmind/kxm` from the public npm registry, except
+  `kxmd update --kxmd` installs `@kontextmind/kxmd` from the public npm registry, except
   when the working directory is this repository, where it installs the local files.
 
 ## Tools
@@ -26,7 +26,7 @@ Read this first. Then follow
 - Prefer Bun over npm when Bun can install or run the package. npm is the
   fallback, not the first choice.
 - Host and guest install repair stays with the operator. The checked-in
-  `kxm-control` package does not change those installs.
+  `kxmd-control` package does not change those installs.
 - After a task is successfully complete, show what is left in recommended
   order.
 - Use the Proxmox CLI (`qm`, `pvesh`) for KXMD VMs and infrastructure when
@@ -43,12 +43,12 @@ router.
 
 Current **admissions** — who is allowed to write now, relief routes, exceptions — are not
 listed here; that list changed three times in a week and this table went stale with it. Read
-**Tracking → Decided** and `kxm harness list`. What stays here is the shape: a starting
+**Tracking → Decided** and `kxmd harness list`. What stays here is the shape: a starting
 rotation per role, and a writer that is never also a critic.
 
 | Role | Starting rotation | Why |
 |---|---|---|
-| **Implement / write code** | Grok (`grok --model grok-4.7`), headless, as the **starting** rotation | Fast at repo-shaped edits. This is a default, not an admission: which routes are admitted right now, including any Pi-provider relief writer and its exact-model conditions, comes from **Tracking → Decided** and `kxm harness list`. After a failure, use the next eligible authenticated model rather than stopping. Never bill one vendor through another harness. Not a fixed sole writer. |
+| **Implement / write code** | Grok (`grok --model grok-4.7`), headless, as the **starting** rotation | Fast at repo-shaped edits. This is a default, not an admission: which routes are admitted right now, including any Pi-provider relief writer and its exact-model conditions, comes from **Tracking → Decided** and `kxmd harness list`. After a failure, use the next eligible authenticated model rather than stopping. Never bill one vendor through another harness. Not a fixed sole writer. |
 | **Plan** | **Claude Fable** (`claude --model fable`) | Architecture and permissions; independent of the writer. |
 | **Review** | **Fable** (architecture/permissions) and **Codex gpt-6.1-sol** (CLI/docs) | Different providers from the writer. Both designated critics are required for acceptance on this runner; a single critic is at most preliminary triage. |
 | **Portability / mapping** | **Kimi** only when the task is Windows/path/CLI-portability | Not a default reviewer. |
@@ -90,19 +90,19 @@ attribute` and `just observe-cost` keep private history without editing
 list estimates, unmetered, unknown, partial data, all attempts, and explicit
 exclusions. Root bootstrap costs remain unknown and are recorded as
 cost-only. Public PR/CI ids are observations, not success proof. Low-level
-One-step workflows (`kxm lane run`) are harness transport only;
+One-step workflows (`kxmd lane run`) are harness transport only;
 they do not mint assignment, witness, or acceptance proof.
 
 Evidence-informed **effort defaults** (not a ranking, not a catalog): medium
 for implementation, planning, and architecture review; low for CLI review.
 
-**Provider-native harness:** If the model’s provider has its own harness and that harness is **installed and logged in**, use it — not Pi’s copy of the same provider. That is why `kxm harness list` checks auth.
+**Provider-native harness:** If the model’s provider has its own harness and that harness is **installed and logged in**, use it — not Pi’s copy of the same provider. That is why `kxmd harness list` checks auth.
 
 Current admitted routes are **not listed here.** They change and this file
 drifted when they were duplicated here, so read them from their single authority:
 **Tracking → Decided** in
 [`plans/implementation-plan.md`](plans/implementation-plan.md) for product
-direction, and `kxm harness list` plus `pi auth check --provider <id>` for what is
+direction, and `kxmd harness list` plus `pi auth check --provider <id>` for what is
 installed and authenticated on this machine right now. The rule that does not
 change: if a provider has its own harness and that harness is installed **and**
 logged in, use it rather than Pi's copy of the same provider, and fail closed
@@ -114,8 +114,8 @@ shell-out to the `agy` CLI (which stays a catalog helper, with the deprecated
 new writer eligibility, and no provider migration is scheduled for hosting.
 
 **Aggregators are Pi *providers*, not a second coding harness.** There is no
-OpenRouter or Nous `kxm agent worker` CLI and no fake Nous harness. Pi is
-still the only long-lived worker (`kxm agent worker` / `pi --mode rpc`).
+OpenRouter or Nous `kxmd agent worker` CLI and no fake Nous harness. Pi is
+still the only long-lived worker (`kxmd agent worker` / `pi --mode rpc`).
 Two helper prefixes are allowlisted after fail-closed `pi auth check
 --provider <id>`:
 
@@ -139,11 +139,11 @@ routes need reviewed admission.
 
 If the native harness is missing or logged out, do **not** silently bill through Pi’s other-provider key. Fail closed or ask to log in. Pi remains default only for providers it actually hosts that have **no** authenticated native harness — the current list of those, and the reviewed exceptions to it, come from **Tracking → Decided** and `pi auth check`, not from this file.
 
-**Harness ≠ long-lived worker.** Moving the writer role to the Grok CLI does not make `grok` a supervised RPC worker: `kxm agent worker` / `pi --mode rpc` is still Pi-only. The Grok CLI is a one-shot headless writer (`grok --prompt-file`). `agy` is also one-shot headless (`agy -p`), not a worker. Do not declare a `grok` or `agy` long-lived worker until one exists and is tested.
+**Harness ≠ long-lived worker.** Moving the writer role to the Grok CLI does not make `grok` a supervised RPC worker: `kxmd agent worker` / `pi --mode rpc` is still Pi-only. The Grok CLI is a one-shot headless writer (`grok --prompt-file`). `agy` is also one-shot headless (`agy -p`), not a worker. Do not declare a `grok` or `agy` long-lived worker until one exists and is tested.
 
 **Cost and quality insights:** Every assignment should make the next one faster, cheaper, or better — not just billed. Track harness + provider + model + thinking + **context size + input/output (and cache) tokens + latency + cost + whether verify passed / rework happened**. Some providers charge **more as context grows** (long-context premiums, thinking tokens, uncached input). Sticker $/1M is not enough — compare **cost at the context we actually send**. Prefer the cheapest logged-in native harness that still meets quality. Drop xhigh thinking, extra critics, and huge dumps when the report shows they don’t pay for themselves. Do not “upgrade” model or harness without evidence. Fail closed on untracked spend.
 
-**Catalog and prices:** Refresh model lists through each harness’s updater (`kxm update --models` for Pi; other CLIs as they support it). Do not let an LLM invent prices or “top models.” A later catalog feed (vendor/OpenRouter-style JSON, dated, hashed) should list **current models, context tiers, and list prices**; **our** ranking of “top” providers is that feed **plus** `kxm routing report` (quality, latency, real spend). Until that feed exists, treat list prices as `unknown` and use recorded run cost. Stale catalog must not silently underquote.
+**Catalog and prices:** Refresh model lists through each harness’s updater (`kxmd update --models` for Pi; other CLIs as they support it). Do not let an LLM invent prices or “top models.” A later catalog feed (vendor/OpenRouter-style JSON, dated, hashed) should list **current models, context tiers, and list prices**; **our** ranking of “top” providers is that feed **plus** `kxmd routing report` (quality, latency, real spend). Until that feed exists, treat list prices as `unknown` and use recorded run cost. Stale catalog must not silently underquote.
 
 **Side by side:** When we need evidence (new model, harness, or thinking level), run two or three routes on the **same** task and compare. That is an experiment, not the daily loop. Don’t fan out every plan. Record all arms in routing telemetry, including dissent.
 
@@ -157,7 +157,7 @@ If the native harness is missing or logged out, do **not** silently bill through
 
 Harness default is **Pi** (omit `harness:` in YAML). Other CLIs are opt-in on the agent.
 
-**Harness ≠ model, and not every harness is headless.** Pi is the only harness we treat as a long-lived headless worker (`kxm agent worker` / `pi --mode rpc`). Claude/Codex/Kimi/Gemini/DeepSeek each have their own model catalog; e.g. `harness: claude` cannot run Grok. Some only have interactive or one-shot print modes (`claude -p`, `codex exec`) — that is not a Pi-style RPC worker. Do not declare a harness/model pair the CLI cannot run. `kxm harness list` reports installed/auth, not “this can go headless.”
+**Harness ≠ model, and not every harness is headless.** Pi is the only harness we treat as a long-lived headless worker (`kxmd agent worker` / `pi --mode rpc`). Claude/Codex/Kimi/Gemini/DeepSeek each have their own model catalog; e.g. `harness: claude` cannot run Grok. Some only have interactive or one-shot print modes (`claude -p`, `codex exec`) — that is not a Pi-style RPC worker. Do not declare a harness/model pair the CLI cannot run. `kxmd harness list` reports installed/auth, not “this can go headless.”
 
 ## Daily loop
 
@@ -193,7 +193,7 @@ Ship GitHub checks + Jira webhooks first. GitLab (and other trackers) are adapte
 
 On `/new` and `/fork`, update Tracking and affected docs in the **same** change.
 Work is **agents** and **workflows**. Warn before fixing contradictions or
-deleting duplicate docs/code. Product name is KXM.
+deleting duplicate docs/code. Product name is KXMD.
 
 Two combined gates (already in npm/CI). Do not add a third unless a test fails.
 
@@ -206,56 +206,64 @@ Cleanup (`git status`, no `nul`/tmp/secrets; `dist` if CLI changed) is **before*
 
 A commit is not a PR. A PR is not a release.
 
+**PR Architecture, Roadmap & Flags Sync Gate (mandatory on every PR push):**
+Before opening or pushing changes to a PR, review and update affected:
+
+- **Documents** (`docs/`, `README.md`, and `kxmd-infra/docs/architecture/*.md` when interfaces change)
+- **Roadmaps & plans** (`plans/kxmd-roadmap/state.json` and `kxmd-infra` `MASTER_EXECUTION_WAVES`)
+- **Live state & topology** (`kxmd-portal` / `kxmd-architecture` `architectureData.js`)
+- **Decisions (ADRs)** and **Flags** (contradictions, stale docs, overlaps, drift register, recommended improvements)
+
 **PR loop (do not sit on this in the interactive session):** push the branch,
 open the MR, run the local pipeline on the PR head, then `gh pr merge --rebase`. Fix failures
 and conflicts until green. After merge: update local `main`, delete the branch
 (and worktree if used).
 
-<!-- kxm:codex:commands:start -->
-## KXM agent commands
+<!-- kxmd:codex:commands:start -->
+## KXMD agent commands
 
-The `kxm` CLI is the unified agent surface for peer collaboration and workflow stages. Every command supports `--json`.
+The `kxmd` CLI is the unified agent surface for peer collaboration and workflow stages. Every command supports `--json`.
 
-### Peer messaging (`kxm peer <verb> --json`)
-
-| Command | Purpose | Key options |
-|---|---|---|
-| `kxm peer list` | List online peer agents and purposes | `--json` |
-| `kxm peer send [target] [content]` | Send a focused request to a peer | `--target`, `--content`, `--delivery <steer\|followUp\|nextTurn>`, `--correlation-id`, `--idempotency-key`, `--workflow-context <json>`, `--ttl-ms`, `--allow-offline` |
-| `kxm peer get [messageId]` | Check request status without blocking | `--message-id` |
-| `kxm peer await [messageId]` | Wait for reply (capped at 60 seconds) | `--message-id`, `--timeout-ms` (max 60000) |
-| `kxm peer cancel [messageId]` | Cancel a queued or delivered request | `--message-id` |
-| `kxm peer fanout` | Send same request to 1–3 peers | `--targets <t1,t2>`, `--content`, `--timeout-ms`, `--workflow-context <json>` |
-| `kxm peer inbox` | List inbound requests awaiting a reply | `--json` |
-| `kxm peer reply [messageId] [content]` | Reply to an inbound request | `--message-id`, `--content` |
-
-### Workflow lifecycle (`kxm workflow <verb> --json`)
+### Peer messaging (`kxmd peer <verb> --json`)
 
 | Command | Purpose | Key options |
 |---|---|---|
-| `kxm workflow checkpoint [runId] [stageId] [status] [summary]` | Record stage result with verified evidence | `--run-id`, `--stage-id`, `--status <passed\|warning\|failed>`, `--summary`, `--evidence <json>`, `--evidence-refs <json>` |
-| `kxm workflow record [runId] [category] [area] [summary]` | Record journal knowledge in one of ten categories; area is optional with `--stage-id` | `--run-id`, `--category <plan\|decision\|contradiction\|error\|lesson\|observation\|hypothesis\|experiment\|state-change\|skill-candidate>`, `--stage-id`, `--area`, `--severity <info\|warning\|error>`, `--details`, `--evidence <items...>` |
-| `kxm workflow wait [runId] [stageId] [signalKey] [summary]` | Pause stage until an external signed signal arrives | `--run-id`, `--stage-id`, `--signal-key`, `--summary`, `--evidence <json>`, `--evidence-refs <json>`, `--timeout-ms` |
-| `kxm workflow signal <runId> <signalKey> <status> <summary>` | Resume or unblock a waiting stage or KXM run | `[evidence...]`, `--delivery-id` |
-| `kxm workflow list` | List local workflow runs | `--json` |
-| `kxm workflow get <runId>` | Get stages and journal for a run | `--json` |
+| `kxmd peer list` | List online peer agents and purposes | `--json` |
+| `kxmd peer send [target] [content]` | Send a focused request to a peer | `--target`, `--content`, `--delivery <steer\|followUp\|nextTurn>`, `--correlation-id`, `--idempotency-key`, `--workflow-context <json>`, `--ttl-ms`, `--allow-offline` |
+| `kxmd peer get [messageId]` | Check request status without blocking | `--message-id` |
+| `kxmd peer await [messageId]` | Wait for reply (capped at 60 seconds) | `--message-id`, `--timeout-ms` (max 60000) |
+| `kxmd peer cancel [messageId]` | Cancel a queued or delivered request | `--message-id` |
+| `kxmd peer fanout` | Send same request to 1–3 peers | `--targets <t1,t2>`, `--content`, `--timeout-ms`, `--workflow-context <json>` |
+| `kxmd peer inbox` | List inbound requests awaiting a reply | `--json` |
+| `kxmd peer reply [messageId] [content]` | Reply to an inbound request | `--message-id`, `--content` |
 
-### Context operating system (`kxm context <verb> --json`)
+### Workflow lifecycle (`kxmd workflow <verb> --json`)
 
 | Command | Purpose | Key options |
 |---|---|---|
-| `kxm context get <project>` | Assemble role-aware context packet | `--role`, `--task`, `--run`, `--stage`, `--budget` |
-| `kxm context recall <project>` | Search durable context metadata | `--query`, `--kinds`, `--limit` |
-| `kxm context state <project> <key>` | Query authoritative temporal state | `--as-of <timestamp>` |
-| `kxm context episode <project>` | Query workflow learning episodes | `--run` |
-| `kxm context promote <project> <proposalId>` | Promote an approved state proposal (control plane) | required `--evidence <refs>` |
-<!-- kxm:codex:commands:end -->
+| `kxmd workflow checkpoint [runId] [stageId] [status] [summary]` | Record stage result with verified evidence | `--run-id`, `--stage-id`, `--status <passed\|warning\|failed>`, `--summary`, `--evidence <json>`, `--evidence-refs <json>` |
+| `kxmd workflow record [runId] [category] [area] [summary]` | Record journal knowledge in one of ten categories; area is optional with `--stage-id` | `--run-id`, `--category <plan\|decision\|contradiction\|error\|lesson\|observation\|hypothesis\|experiment\|state-change\|skill-candidate>`, `--stage-id`, `--area`, `--severity <info\|warning\|error>`, `--details`, `--evidence <items...>` |
+| `kxmd workflow wait [runId] [stageId] [signalKey] [summary]` | Pause stage until an external signed signal arrives | `--run-id`, `--stage-id`, `--signal-key`, `--summary`, `--evidence <json>`, `--evidence-refs <json>`, `--timeout-ms` |
+| `kxmd workflow signal <runId> <signalKey> <status> <summary>` | Resume or unblock a waiting stage or KXMD run | `[evidence...]`, `--delivery-id` |
+| `kxmd workflow list` | List local workflow runs | `--json` |
+| `kxmd workflow get <runId>` | Get stages and journal for a run | `--json` |
 
-<!-- kxm:memory:start -->
+### Context operating system (`kxmd context <verb> --json`)
+
+| Command | Purpose | Key options |
+|---|---|---|
+| `kxmd context get <project>` | Assemble role-aware context packet | `--role`, `--task`, `--run`, `--stage`, `--budget` |
+| `kxmd context recall <project>` | Search durable context metadata | `--query`, `--kinds`, `--limit` |
+| `kxmd context state <project> <key>` | Query authoritative temporal state | `--as-of <timestamp>` |
+| `kxmd context episode <project>` | Query workflow learning episodes | `--run` |
+| `kxmd context promote <project> <proposalId>` | Promote an approved state proposal (control plane) | required `--evidence <refs>` |
+<!-- kxmd:codex:commands:end -->
+
+<!-- kxmd:memory:start -->
 ## Project memory (read-only projection)
 
 *No active project memory.*
-<!-- kxm:memory:end -->
+<!-- kxmd:memory:end -->
 
 ## Do not
 
@@ -264,6 +272,6 @@ The `kxm` CLI is the unified agent surface for peer collaboration and workflow s
 - Bypass fail-closed identity checks
 - Weaken `/fix` independent repro-before-oracle
 - Add backwards-compat shims or dual product names; brake old names instead
-- Import a third-party skill or plugin without the intake review in [`docs/contributing/third-party-skills.md`](docs/contributing/third-party-skills.md) and a clean `kxm skills audit`. `kxm plugin install` installs the plugin from this repository
+- Import a third-party skill or plugin without the intake review in [`docs/contributing/third-party-skills.md`](docs/contributing/third-party-skills.md) and a clean `kxmd skills audit`. `kxmd plugin install` installs the plugin from this repository
 
 @RTK.md

@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import { expect, test } from "./fixtures.ts";
 
-const PAGE = "<!doctype html><html><head><title>KXM Obscura smoke</title></head><body><h1>obscura-local-ok</h1></body></html>";
+const PAGE = "<!doctype html><html><head><title>KXMD Obscura smoke</title></head><body><h1>obscura-local-ok</h1></body></html>";
 
 let server: Server;
 let url = "";
@@ -30,7 +30,7 @@ test.afterAll(async () => {
 test("local page via obscura", async ({ page }) => {
   const response = await page.goto(url);
   expect(response?.ok()).toBe(true);
-  await expect(page).toHaveTitle("KXM Obscura smoke");
+  await expect(page).toHaveTitle("KXMD Obscura smoke");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("obscura-local-ok");
   expect(page.url().startsWith("http://127.0.0.1:")).toBe(true);
 });

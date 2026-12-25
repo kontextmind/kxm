@@ -6,23 +6,23 @@ import { tmpdir } from "node:os";
 import { delimiter, join, relative } from "node:path";
 import test from "node:test";
 import {
-  loadKxmConfig,
-  setKxmConfigValue,
-  getKxmConfigValue,
-  formatKxmConfig,
-  KXM_CONFIG_SCHEMA,
-  type KxmResolvedConfig,
-} from "../../plugins/kxm/src/config.ts";
-import { generateShellCompletion } from "../../plugins/kxm/src/autocomplete.ts";
+  loadKxmdConfig,
+  setKxmdConfigValue,
+  getKxmdConfigValue,
+  formatKxmdConfig,
+  KXMD_CONFIG_SCHEMA,
+  type KxmdResolvedConfig,
+} from "../../plugins/kxmd/src/config.ts";
+import { generateShellCompletion } from "../../plugins/kxmd/src/autocomplete.ts";
 import {
   completionRcTarget,
   completionScriptPath,
   detectShell,
   installPathEntry,
   installShellCompletion,
-  kxmBinDir,
-} from "../../plugins/kxm/src/completion-install.ts";
-import { suggestWorkflowAndRoles } from "../../plugins/kxm/src/suggest.ts";
+  kxmdBinDir,
+} from "../../plugins/kxmd/src/completion-install.ts";
+import { suggestWorkflowAndRoles } from "../../plugins/kxmd/src/suggest.ts";
 import {
   createGoal,
   createTask,
@@ -32,18 +32,18 @@ import {
   syncTaskWithTracker,
   GOAL_SCHEMA,
   TASK_SCHEMA,
-} from "../../plugins/kxm/src/task-manager.ts";
-import { runCli as runCliImplementation, type CliIo } from "../../plugins/kxm/src/cli.ts";
-import { PROMOTION_REQUIRED_EVALUATIONS } from "../../plugins/kxm/src/skills.ts";
-import { DatabaseSync } from "../../plugins/kxm/src/sqlite.ts";
-import { KxmRunEventStore, kxmProjectRunEventsPath, kxmRuntimePaths } from "../../plugins/kxm/src/runtime-store.ts";
-import { kxmSupervisorStatus } from "../../plugins/kxm/src/runtime-supervisor.ts";
-import { WORKFLOW_TEMPLATES } from "../../plugins/kxm/src/workflow-manager.ts";
-import { loadKxmProject } from "../../plugins/kxm/src/project-config.ts";
-import { compileKxmWorkflow } from "../../plugins/kxm/src/engine-compile.ts";
+} from "../../plugins/kxmd/src/task-manager.ts";
+import { runCli as runCliImplementation, type CliIo } from "../../plugins/kxmd/src/cli.ts";
+import { PROMOTION_REQUIRED_EVALUATIONS } from "../../plugins/kxmd/src/skills.ts";
+import { DatabaseSync } from "../../plugins/kxmd/src/sqlite.ts";
+import { KxmdRunEventStore, kxmdProjectRunEventsPath, kxmdRuntimePaths } from "../../plugins/kxmd/src/runtime-store.ts";
+import { kxmdSupervisorStatus } from "../../plugins/kxmd/src/runtime-supervisor.ts";
+import { WORKFLOW_TEMPLATES } from "../../plugins/kxmd/src/workflow-manager.ts";
+import { loadKxmdProject } from "../../plugins/kxmd/src/project-config.ts";
+import { compileKxmdWorkflow } from "../../plugins/kxmd/src/engine-compile.ts";
 
 function createSandbox(): { dir: string; cleanup: () => void } {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-cli-exp-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-cli-exp-"));
   return {
     dir,
     cleanup: () => {
@@ -59,10 +59,10 @@ function createSandbox(): { dir: string; cleanup: () => void } {
 test("config: loads defaults and resolves user/repo overrides", () => {
   const sandbox = createSandbox();
   try {
-    const config = loadKxmConfig(sandbox.dir, {
+    const config = loadKxmdConfig(sandbox.dir, {
       userConfigDir: join(sandbox.dir, "user-config"),
     });
-    assert.equal(config.schema, KXM_CONFIG_SCHEMA);
+    assert.equal(config.schema, KXMD_CONFIG_SCHEMA);
     assert.equal(config.dash.defaultScreen, "agents");
     assert.equal(config.sync.defaultTracker, "none");
     assert.equal(config.user.theme, "dark");
@@ -76,12 +76,12 @@ test("config: loads defaults and resolves user/repo overrides", () => {
     assert.equal(config.telemetry.anonymize, true);
 
     // Set repo-level config
-    setKxmConfigValue(sandbox.dir, "user.preferredModel", "grok-4.6", { scope: "project" });
-    setKxmConfigValue(sandbox.dir, "sync.defaultTracker", "github", { scope: "project" });
-    setKxmConfigValue(sandbox.dir, "dash.defaultScreen", "workflows", { scope: "project" });
-    setKxmConfigValue(sandbox.dir, "improvement.promotionPolicy", "critic_quorum", { scope: "project" });
+    setKxmdConfigValue(sandbox.dir, "user.preferredModel", "grok-4.6", { scope: "project" });
+    setKxmdConfigValue(sandbox.dir, "sync.defaultTracker", "github", { scope: "project" });
+    setKxmdConfigValue(sandbox.dir, "dash.defaultScreen", "workflows", { scope: "project" });
+    setKxmdConfigValue(sandbox.dir, "improvement.promotionPolicy", "critic_quorum", { scope: "project" });
 
-    const reloaded = loadKxmConfig(sandbox.dir, {
+    const reloaded = loadKxmdConfig(sandbox.dir, {
       userConfigDir: join(sandbox.dir, "user-config"),
     });
     assert.equal(reloaded.user.preferredModel, "grok-4.6");
@@ -89,12 +89,12 @@ test("config: loads defaults and resolves user/repo overrides", () => {
     assert.equal(reloaded.dash.defaultScreen, "workflows");
     assert.equal(reloaded.improvement.promotionPolicy, "critic_quorum");
 
-    setKxmConfigValue(sandbox.dir, "improvement.promotionPolicy", "auto_threshold", { scope: "project" });
-    setKxmConfigValue(sandbox.dir, "routing.shadowExecution.enabled", true, { scope: "project" });
-    setKxmConfigValue(sandbox.dir, "routing.shadowExecution.sampleRate", 0.15, { scope: "project" });
-    setKxmConfigValue(sandbox.dir, "routing.circuitBreaker.mode", "quarantine", { scope: "project" });
-    setKxmConfigValue(sandbox.dir, "telemetry.federated", false, { scope: "project" });
-    const reloaded2 = loadKxmConfig(sandbox.dir, {
+    setKxmdConfigValue(sandbox.dir, "improvement.promotionPolicy", "auto_threshold", { scope: "project" });
+    setKxmdConfigValue(sandbox.dir, "routing.shadowExecution.enabled", true, { scope: "project" });
+    setKxmdConfigValue(sandbox.dir, "routing.shadowExecution.sampleRate", 0.15, { scope: "project" });
+    setKxmdConfigValue(sandbox.dir, "routing.circuitBreaker.mode", "quarantine", { scope: "project" });
+    setKxmdConfigValue(sandbox.dir, "telemetry.federated", false, { scope: "project" });
+    const reloaded2 = loadKxmdConfig(sandbox.dir, {
       userConfigDir: join(sandbox.dir, "user-config"),
     });
     assert.equal(reloaded2.improvement.promotionPolicy, "auto_threshold");
@@ -104,21 +104,21 @@ test("config: loads defaults and resolves user/repo overrides", () => {
     assert.equal(reloaded2.telemetry.federated, false);
 
     // improvement.* fails closed: an unknown policy is manual_pr and an out-of-range half-life is 14 days.
-    setKxmConfigValue(sandbox.dir, "improvement.promotionPolicy", "auto_merge", { scope: "project" });
-    setKxmConfigValue(sandbox.dir, "improvement.telemetryHalfLifeDays", 0, { scope: "project" });
-    const normalized = loadKxmConfig(sandbox.dir, {
+    setKxmdConfigValue(sandbox.dir, "improvement.promotionPolicy", "auto_merge", { scope: "project" });
+    setKxmdConfigValue(sandbox.dir, "improvement.telemetryHalfLifeDays", 0, { scope: "project" });
+    const normalized = loadKxmdConfig(sandbox.dir, {
       userConfigDir: join(sandbox.dir, "user-config"),
     });
     assert.equal(normalized.improvement.promotionPolicy, "manual_pr");
     assert.equal(normalized.improvement.telemetryHalfLifeDays, 14);
 
     // Getter works for deep keys
-    assert.equal(getKxmConfigValue(reloaded, "user.preferredModel"), "grok-4.6");
-    assert.equal(getKxmConfigValue(reloaded, "dash.defaultScreen"), "workflows");
-    assert.equal(getKxmConfigValue(reloaded, "non.existent.key"), undefined);
+    assert.equal(getKxmdConfigValue(reloaded, "user.preferredModel"), "grok-4.6");
+    assert.equal(getKxmdConfigValue(reloaded, "dash.defaultScreen"), "workflows");
+    assert.equal(getKxmdConfigValue(reloaded, "non.existent.key"), undefined);
 
     // Formatter outputs valid text
-    const text = formatKxmConfig(reloaded);
+    const text = formatKxmdConfig(reloaded);
     assert.match(text, /preferredModel:\s*grok-4\.6/);
   } finally {
     sandbox.cleanup();
@@ -127,7 +127,7 @@ test("config: loads defaults and resolves user/repo overrides", () => {
 
 test("autocomplete: generates bash, zsh, and fish completion scripts", () => {
   const bash = generateShellCompletion("bash");
-  assert.match(bash, /_kxm_completions\(\)/);
+  assert.match(bash, /_kxmd_completions\(\)/);
   assert.match(bash, /workflow/);
   assert.match(bash, /memory/);
   assert.match(bash, /context/);
@@ -137,11 +137,11 @@ test("autocomplete: generates bash, zsh, and fish completion scripts", () => {
   assert.match(bash, /goal/);
 
   const zsh = generateShellCompletion("zsh");
-  assert.match(zsh, /#compdef kxm/);
-  assert.match(zsh, /_kxm\(\)/);
+  assert.match(zsh, /#compdef kxmd/);
+  assert.match(zsh, /_kxmd\(\)/);
 
   const fish = generateShellCompletion("fish");
-  assert.match(fish, /complete -c kxm/);
+  assert.match(fish, /complete -c kxmd/);
 });
 
 test("completion install: detects shell, writes script and rc stanza idempotently", () => {
@@ -157,7 +157,7 @@ test("completion install: detects shell, writes script and rc stanza idempotentl
     assert.equal(detectShell({ SHELL: "/usr/local/bin/fish" } as NodeJS.ProcessEnv), "fish");
     assert.equal(detectShell({} as NodeJS.ProcessEnv), "unknown");
 
-    const env = { HOME: home, SHELL: "/bin/bash", KXM_USER_CONFIG_DIR: config } as NodeJS.ProcessEnv;
+    const env = { HOME: home, SHELL: "/bin/bash", KXMD_USER_CONFIG_DIR: config } as NodeJS.ProcessEnv;
 
     // dry-run plans without writing
     const planned = installShellCompletion("auto", { env, homeDir: home, configDir: config, dryRun: true });
@@ -174,7 +174,7 @@ test("completion install: detects shell, writes script and rc stanza idempotentl
     assert.equal(existsSync(scriptPath), true);
     assert.equal(readFileSync(scriptPath, "utf8"), generateShellCompletion("bash"));
     const rc = readFileSync(join(home, ".bashrc"), "utf8");
-    assert.match(rc, /# kxm completion/);
+    assert.match(rc, /# kxmd completion/);
     assert.ok(rc.includes(scriptPath));
 
     // second install is idempotent: no duplicate stanza, script unchanged
@@ -183,7 +183,7 @@ test("completion install: detects shell, writes script and rc stanza idempotentl
     assert.equal(second.alreadyInstalled, true);
     assert.equal(second.rcModified, false);
     const rcAfter = readFileSync(join(home, ".bashrc"), "utf8");
-    assert.equal(rcAfter.match(/# kxm completion/g)?.length, 1);
+    assert.equal(rcAfter.match(/# kxmd completion/g)?.length, 1);
 
     // zsh uses .zshrc; fish writes only to the auto-loaded completions dir
     const zshHome = join(sandbox.dir, "zsh-home");
@@ -197,7 +197,7 @@ test("completion install: detects shell, writes script and rc stanza idempotentl
     const fish = installShellCompletion("fish", { env: { ...env, HOME: fishHome, SHELL: "/usr/bin/fish" }, homeDir: fishHome, configDir: config });
     assert.equal(fish.ok, true);
     assert.equal(fish.rcFile, undefined);
-    assert.equal(existsSync(join(fishHome, ".config", "fish", "completions", "kxm.fish")), true);
+    assert.equal(existsSync(join(fishHome, ".config", "fish", "completions", "kxmd.fish")), true);
 
     // unknown shell fails closed with a reason
     const unknown = installShellCompletion("auto", { env: { ...env, SHELL: "/bin/tcsh" }, homeDir: home, configDir: config });
@@ -214,17 +214,17 @@ test("completion install: PATH entry is added once and only when missing", () =>
   const binDir = join(sandbox.dir, "bin");
   mkdirSync(home, { recursive: true });
   mkdirSync(binDir, { recursive: true });
-  const executable = join(binDir, process.platform === "win32" ? "kxm.cmd" : "kxm");
+  const executable = join(binDir, process.platform === "win32" ? "kxmd.cmd" : "kxmd");
   writeFileSync(executable, "#!/bin/sh\n", { mode: 0o755 });
   try {
     const env = { HOME: home, SHELL: "/bin/bash", PATH: ["/usr/bin", "/bin"].join(delimiter) } as NodeJS.ProcessEnv;
 
     // bin dir discovery via explicit entry point
-    const found = kxmBinDir({ ...env, KXM_ENTRY: executable });
+    const found = kxmdBinDir({ ...env, KXMD_ENTRY: executable });
     assert.equal(found, binDir);
 
     // already on PATH: nothing written
-    const onPathEnv = { ...env, PATH: [binDir, "/usr/bin", "/bin"].join(delimiter), KXM_ENTRY: executable } as NodeJS.ProcessEnv;
+    const onPathEnv = { ...env, PATH: [binDir, "/usr/bin", "/bin"].join(delimiter), KXMD_ENTRY: executable } as NodeJS.ProcessEnv;
     const noop = installPathEntry("bash", { env: onPathEnv, homeDir: home, binDir });
     assert.equal(noop.ok, true);
     assert.equal(noop.alreadyInstalled, true);
@@ -235,13 +235,13 @@ test("completion install: PATH entry is added once and only when missing", () =>
     assert.equal(first.ok, true);
     assert.equal(first.rcModified, true);
     const rc = readFileSync(join(home, ".bashrc"), "utf8");
-    assert.match(rc, /# kxm path/);
-    assert.equal(rc.match(/# kxm path/g)?.length, 1);
+    assert.match(rc, /# kxmd path/);
+    assert.equal(rc.match(/# kxmd path/g)?.length, 1);
 
     const second = installPathEntry("bash", { env, homeDir: home, binDir });
     assert.equal(second.alreadyInstalled, true);
     assert.equal(second.rcModified, false);
-    assert.equal(readFileSync(join(home, ".bashrc"), "utf8").match(/# kxm path/g)?.length, 1);
+    assert.equal(readFileSync(join(home, ".bashrc"), "utf8").match(/# kxmd path/g)?.length, 1);
 
     // dry-run never writes
     const otherHome = join(sandbox.dir, "home2");
@@ -260,14 +260,14 @@ test("cli completion install: executes cleanly with json and dry-run", async () 
   const config = join(sandbox.dir, "config");
   const binDir = join(sandbox.dir, "bin");
   for (const dir of [home, config, binDir]) mkdirSync(dir, { recursive: true });
-  const executable = join(binDir, process.platform === "win32" ? "kxm.cmd" : "kxm");
+  const executable = join(binDir, process.platform === "win32" ? "kxmd.cmd" : "kxmd");
   writeFileSync(executable, "#!/bin/sh\n", { mode: 0o755 });
   try {
     const env = {
       HOME: home,
       SHELL: "/bin/bash",
-      KXM_USER_CONFIG_DIR: config,
-      KXM_ENTRY: executable,
+      KXMD_USER_CONFIG_DIR: config,
+      KXMD_ENTRY: executable,
       PATH: ["/usr/bin", "/bin"].join(delimiter),
     } as NodeJS.ProcessEnv;
 
@@ -279,7 +279,7 @@ test("cli completion install: executes cleanly with json and dry-run", async () 
     // real run: installs script, rc stanza, and PATH entry
     const io = capture();
     assert.equal(await runCli(["completion", "install"], env, io, sandbox.dir), 0);
-    assert.equal(existsSync(join(config, "completions", "kxm.bash")), true);
+    assert.equal(existsSync(join(config, "completions", "kxmd.bash")), true);
     const installedRc = readFileSync(join(home, ".bashrc"), "utf8");
 
     // rerun is idempotent
@@ -298,7 +298,7 @@ test("cli completion install: executes cleanly with json and dry-run", async () 
     // explicit --shell zsh works and legacy generation still works
     const zshIo = capture();
     assert.equal(await runCli(["completion", "zsh"], env, zshIo, sandbox.dir), 0);
-    assert.match(zshIo.read().stdout, /#compdef kxm/);
+    assert.match(zshIo.read().stdout, /#compdef kxmd/);
 
     // --no-path skips PATH handling
     const noPathIo = capture();
@@ -322,16 +322,16 @@ test("suggest: refuses a Claude-only bug fix without verified harness authentica
   assert.equal("createCommand" in suggestion.execution, false);
   assert.equal("driveCommand" in suggestion.execution, false);
   assert.ok(suggestion.execution.nextSteps.some((step) => step.includes("Claude Code")));
-  assert.equal(suggestion.suggestedCommand, "kxm workflow add bug-fix --template implement-and-verify");
+  assert.equal(suggestion.suggestedCommand, "kxmd workflow add bug-fix --template implement-and-verify");
 });
 
-test("suggest recommendations install as flat, addressable workflows and name shipped KXM skills", async () => {
+test("suggest recommendations install as flat, addressable workflows and name shipped KXMD skills", async () => {
   const sandbox = createSandbox();
   const env = {
     HOME: join(sandbox.dir, "home"),
-    KXM_USER_CONFIG_DIR: join(sandbox.dir, "user-config"),
-    KXM_SKIP_COMPLETION_PROMPT: "1",
-    KXM_SKIP_GUIDE_SETUP_PROMPT: "1",
+    KXMD_USER_CONFIG_DIR: join(sandbox.dir, "user-config"),
+    KXMD_SKIP_COMPLETION_PROMPT: "1",
+    KXMD_SKIP_GUIDE_SETUP_PROMPT: "1",
     PATH: process.env.PATH,
   };
   const expected: Array<[string, string, string]> = [
@@ -347,13 +347,13 @@ test("suggest recommendations install as flat, addressable workflows and name sh
     assert.equal(spawnSync("git", ["-c", "init.defaultBranch=main", "init", "--quiet", sandbox.dir]).status, 0);
     const initIo = capture();
     assert.equal(await runCli(["init", "--name", "Suggestion templates"], env, initIo, sandbox.dir), 0, initIo.read().stderr);
-    const skillsRoot = join(process.cwd(), "plugins", "kxm", "skills");
+    const skillsRoot = join(process.cwd(), "plugins", "kxmd", "skills");
     for (const [prompt, workflowId, area] of expected) {
       const suggestion = suggestWorkflowAndRoles(prompt);
       assert.equal(suggestion.workflowId, workflowId, prompt);
       assert.equal(suggestion.area, area, prompt);
       for (const skill of suggestion.suggestedSkills) {
-        assert.ok(existsSync(join(skillsRoot, skill, "SKILL.md")), `${skill} ships in plugins/kxm/skills`);
+        assert.ok(existsSync(join(skillsRoot, skill, "SKILL.md")), `${skill} ships in plugins/kxmd/skills`);
       }
       const installIo = capture();
       assert.equal(await runCli(suggestion.suggestedCommand.split(" ").slice(1), env, installIo, sandbox.dir), 0, installIo.read().stderr);
@@ -370,7 +370,7 @@ test("task-manager: creates goals, tasks, updates lifecycle, and syncs with trac
   const sandbox = createSandbox();
   try {
     const goal = createGoal(sandbox.dir, {
-      title: "Deliver KXM 0.6 Control Plane",
+      title: "Deliver KXMD 0.6 Control Plane",
       area: "software-engineering",
       successMetrics: ["All verification gates green", "TUI and Web dashboards functional"],
     });
@@ -434,9 +434,9 @@ function capture() {
 }
 
 async function runCli(argv: string[], env: NodeJS.ProcessEnv, io: CliIo, cwd = process.cwd()): Promise<number> {
-  const isolatedLogs = mkdtempSync(join(tmpdir(), "kxm-cli-exp-run-"));
+  const isolatedLogs = mkdtempSync(join(tmpdir(), "kxmd-cli-exp-run-"));
   try {
-    return await runCliImplementation(argv, { KXM_LOGS_DIR: isolatedLogs, KXM_STATE_HOME: isolatedLogs, ...env }, io, cwd);
+    return await runCliImplementation(argv, { KXMD_LOGS_DIR: isolatedLogs, KXMD_STATE_HOME: isolatedLogs, ...env }, io, cwd);
   } finally {
     rmSync(isolatedLogs, { recursive: true, force: true });
   }
@@ -448,15 +448,15 @@ test("cli commands: completion, config, suggest, goal, task, and studio layout e
     // 1. Completion
     const bashIo = capture();
     assert.equal(await runCli(["completion", "bash"], {}, bashIo, sandbox.dir), 0);
-    assert.match(bashIo.read().stdout, /_kxm_completions/);
+    assert.match(bashIo.read().stdout, /_kxmd_completions/);
 
     const zshIo = capture();
     assert.equal(await runCli(["completion", "zsh"], {}, zshIo, sandbox.dir), 0);
-    assert.match(zshIo.read().stdout, /#compdef kxm/);
+    assert.match(zshIo.read().stdout, /#compdef kxmd/);
 
     const fishIo = capture();
     assert.equal(await runCli(["completion", "fish"], {}, fishIo, sandbox.dir), 0);
-    assert.match(fishIo.read().stdout, /complete -c kxm/);
+    assert.match(fishIo.read().stdout, /complete -c kxmd/);
 
     const invalidIo = capture();
     assert.equal(await runCli(["completion", "invalid"], {}, invalidIo, sandbox.dir), 1);
@@ -557,7 +557,7 @@ test("cli commands: completion, config, suggest, goal, task, and studio layout e
     // 6. Studio layout
     const studioIo = capture();
     assert.equal(
-      await runCli(["studio", "layout", "examples/project/.kxm/workflows/default.yaml"], {}, studioIo, sandbox.dir),
+      await runCli(["studio", "layout", "examples/project/.kxmd/workflows/default.yaml"], {}, studioIo, sandbox.dir),
       0,
     );
     assert.match(studioIo.read().stdout, /workflowId/);
@@ -608,20 +608,20 @@ function treeSnapshot(root: string): Record<string, string> {
 }
 
 test("every mutating command under --dry-run leaves the workspace, state root, and hub untouched", async () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-dry-run-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-dry-run-"));
   const project = join(root, "project");
   const state = join(root, "state");
   mkdirSync(project, { recursive: true });
   const env: NodeJS.ProcessEnv = {
     HOME: join(root, "home"),
-    KXM_STATE_HOME: state,
-    KXM_USER_CONFIG_DIR: join(root, "user-config"),
-    KXM_USER_TELEMETRY_DIR: join(root, "telemetry"),
+    KXMD_STATE_HOME: state,
+    KXMD_USER_CONFIG_DIR: join(root, "user-config"),
+    KXMD_USER_TELEMETRY_DIR: join(root, "telemetry"),
     XDG_CONFIG_HOME: join(root, "xdg-config"),
     XDG_STATE_HOME: join(root, "xdg-state"),
-    KXM_SERVER_URL: "http://hub.kxm-dry-run.invalid",
-    KXM_SKIP_COMPLETION_PROMPT: "1",
-    KXM_SKIP_GUIDE_SETUP_PROMPT: "1",
+    KXMD_SERVER_URL: "http://hub.kxmd-dry-run.invalid",
+    KXMD_SKIP_COMPLETION_PROMPT: "1",
+    KXMD_SKIP_GUIDE_SETUP_PROMPT: "1",
     PATH: process.env.PATH,
   };
   const requests: string[] = [];
@@ -629,18 +629,18 @@ test("every mutating command under --dry-run leaves the workspace, state root, a
     const url = new URL(String(input));
     requests.push(`${init?.method ?? "GET"} ${url.pathname}`);
     if (url.pathname === "/v1/context/wiki/compile") {
-      return Response.json({ audit: { pages: ["index.md"], contradictions: 0 }, pages: [{ path: ".kxm/knowledge/wiki/index.md", content: "# wiki\n" }] });
+      return Response.json({ audit: { pages: ["index.md"], contradictions: 0 }, pages: [{ path: ".kxmd/knowledge/wiki/index.md", content: "# wiki\n" }] });
     }
     return Response.json({ ok: true });
   };
-  const kxm = async (argv: string[]): Promise<{ code: number; out: string; err: string }> => {
+  const kxmd = async (argv: string[]): Promise<{ code: number; out: string; err: string }> => {
     let out = "";
     let err = "";
     const code = await runCliImplementation(argv, env, { stdout: (text) => { out += text; }, stderr: (text) => { err += text; }, fetchImpl: stubHub }, project);
     return { code, out, err };
   };
   const seed = async (argv: string[]): Promise<Record<string, unknown>> => {
-    const result = await kxm([...argv, "--json"]);
+    const result = await kxmd([...argv, "--json"]);
     assert.equal(result.code, 0, `seed ${argv.join(" ")}: ${result.err}`);
     return JSON.parse(result.out) as Record<string, unknown>;
   };
@@ -652,11 +652,11 @@ test("every mutating command under --dry-run leaves the workspace, state root, a
     assert.equal(spawnSync("git", ["-c", "init.defaultBranch=main", "init", "--quiet", project]).status, 0);
     await seed(["init", "--project-id", "prj_01JDRYRUN0000000000000000", "--name", "Dry Run"]);
     // Task planning requires a route the live read-only Runtime can execute.
-    writeFileSync(join(project, ".kxm", "workflows", "inspect.yaml"), "schema: kxm.workflow.v1\ncoordinator: coordinator\nsteps:\n  - id: inspect\n    kind: agent\n    agent: implementer\n    repositories:\n      control: read\n    on:\n      passed:\n        target: $terminal\n        terminalStatus: completed\n      failed:\n        target: $terminal\n        terminalStatus: failed\n");
-    writeFileSync(join(project, ".kxm", "agents", "implementer.yaml"), JSON.stringify({
-      schema: "kxm.agent.v1", purpose: "Inspect", role: "writer", repositories: { control: "write" },
+    writeFileSync(join(project, ".kxmd", "workflows", "inspect.yaml"), "schema: kxmd.workflow.v1\ncoordinator: coordinator\nsteps:\n  - id: inspect\n    kind: agent\n    agent: implementer\n    repositories:\n      control: read\n    on:\n      passed:\n        target: $terminal\n        terminalStatus: completed\n      failed:\n        target: $terminal\n        terminalStatus: failed\n");
+    writeFileSync(join(project, ".kxmd", "agents", "implementer.yaml"), JSON.stringify({
+      schema: "kxmd.agent.v1", purpose: "Inspect", role: "writer", repositories: { control: "write" },
     }));
-    writeFileSync(join(project, ".kxm", "models", "qwen-route.yaml"), `schema: kxm.model.v2
+    writeFileSync(join(project, ".kxmd", "models", "qwen-route.yaml"), `schema: kxmd.model.v2
 id: qwen-route
 harness: pi
 model: qwen/qwen3-coder-plus
@@ -665,10 +665,10 @@ status: admitted
 permissions:
   - edit
 origin:
-  source: .kxm/project.yaml
-  sha256: ${createHash("sha256").update(readFileSync(join(project, ".kxm", "project.yaml"))).digest("hex")}
+  source: .kxmd/project.yaml
+  sha256: ${createHash("sha256").update(readFileSync(join(project, ".kxmd", "project.yaml"))).digest("hex")}
 `);
-    writeFileSync(join(project, ".kxm", "roles", "writer.yaml"), `schema: kxm.role.v2
+    writeFileSync(join(project, ".kxmd", "roles", "writer.yaml"), `schema: kxmd.role.v2
 id: writer
 purpose: writer
 permission: edit
@@ -676,7 +676,7 @@ description: Writer aligned to the dry-run implementer.
 roster:
   - route: qwen-route
 `);
-    writeFileSync(join(project, ".kxm", "routes.yaml"), "schema: kxm.routes.v2\nadmitted:\n  - openrouter/qwen/qwen3-coder-plus\ndisabled: []\nroles: {}\n");
+    writeFileSync(join(project, ".kxmd", "routes.yaml"), "schema: kxmd.routes.v2\nadmitted:\n  - openrouter/qwen/qwen3-coder-plus\ndisabled: []\nroles: {}\n");
     writeFileSync(join(project, "AGENTS.md"), "# Dry Run\n");
     assert.equal(spawnSync("git", ["-C", project, "add", "-A"]).status, 0);
     assert.equal(spawnSync("git", ["-C", project, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--quiet", "-m", "init"]).status, 0);
@@ -691,8 +691,8 @@ roster:
     for (const kind of PROMOTION_REQUIRED_EVALUATIONS) await seed(["skills", "evaluate", skillId, "--kind", kind, "--evaluator", "v1"]);
     // A WAL store, like every real hub store: a careless read-only open of one
     // leaves -wal/-shm sidecars behind, which the snapshot below would catch.
-    mkdirSync(join(project, ".kxm", "state"), { recursive: true });
-    const hubStore = new DatabaseSync(join(project, ".kxm", "state", "kxm.db"));
+    mkdirSync(join(project, ".kxmd", "state"), { recursive: true });
+    const hubStore = new DatabaseSync(join(project, ".kxmd", "state", "kxmd.db"));
     hubStore.exec(`PRAGMA journal_mode = WAL;
       CREATE TABLE workflow_runs (id TEXT PRIMARY KEY, record TEXT NOT NULL);
       CREATE TABLE workflow_journal (id TEXT PRIMARY KEY, run_id TEXT NOT NULL, category TEXT NOT NULL, area TEXT NOT NULL, record TEXT NOT NULL);`);
@@ -704,7 +704,7 @@ roster:
       createdAt: "2026-09-23T00:00:00.000Z", updatedAt: "2026-09-23T00:00:00.000Z",
     }));
     hubStore.close();
-    const runtimeStore = new KxmRunEventStore(kxmProjectRunEventsPath(project, env));
+    const runtimeStore = new KxmdRunEventStore(kxmdProjectRunEventsPath(project, env));
     try {
       const at = "2026-09-23T00:00:00.000Z";
       runtimeStore.insertRun({
@@ -746,12 +746,12 @@ roster:
       [["session", "brief", "--token"], "write"],
       [["auth", "token"], "write"],
       [["auth", "token", "--issue"], "write"],
-      [["ssh", "run", "host.kxm-dry-run.invalid", "touch", "/tmp/x"], "ssh"],
-      [["ssh", "file", "host.kxm-dry-run.invalid", "/tmp/x", "--content", "x"], "ssh"],
-      [["ssh", "close", "host.kxm-dry-run.invalid"], "ssh"],
+      [["ssh", "run", "host.kxmd-dry-run.invalid", "touch", "/tmp/x"], "ssh"],
+      [["ssh", "file", "host.kxmd-dry-run.invalid", "/tmp/x", "--content", "x"], "ssh"],
+      [["ssh", "close", "host.kxmd-dry-run.invalid"], "ssh"],
     ];
     for (const [argv, action] of planned) {
-      const result = await kxm([...argv, "--dry-run", "--json"]);
+      const result = await kxmd([...argv, "--dry-run", "--json"]);
       assert.equal(result.code, 0, `${argv.join(" ")}: ${result.err}`);
       const payload = JSON.parse(result.out) as { ok: boolean; dryRun: boolean; planned: Array<{ action: string }> };
       assert.equal(payload.dryRun, true, argv.join(" "));
@@ -760,7 +760,7 @@ roster:
     // Two answers without a plan: a read that would have to start the Runtime, and a
     // command that never learned --dry-run. Both refuse instead of acting.
     for (const argv of [["runs", "status", `run_${"0".repeat(32)}`], ["models"]]) {
-      const result = await kxm([...argv, "--dry-run", "--json"]);
+      const result = await kxmd([...argv, "--dry-run", "--json"]);
       assert.equal(result.code, 2, argv.join(" "));
       assert.equal((JSON.parse(result.err) as { error: string }).error, "dry_run_unsupported");
     }
@@ -770,58 +770,58 @@ roster:
     assert.deepEqual(changed, [], "paths a dry run created, changed, or removed");
     const hubReads = new Set(["GET /health", "POST /v1/context/wiki/compile"]);
     assert.deepEqual(requests.filter((request) => !hubReads.has(request)), []);
-    assert.equal(kxmSupervisorStatus(kxmRuntimePaths({ env })).running, false);
+    assert.equal(kxmdSupervisorStatus(kxmdRuntimePaths({ env })).running, false);
   } finally {
-    const supervisor = kxmSupervisorStatus(kxmRuntimePaths({ env }));
+    const supervisor = kxmdSupervisorStatus(kxmdRuntimePaths({ env }));
     if (supervisor.running && supervisor.pid) process.kill(supervisor.pid);
     rmSync(root, { recursive: true, force: true });
   }
 });
 
 test("workflow add templates validate and plan a run, and a gate outcome the step can never produce is refused", async () => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "kxm-workflow-add-")));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "kxmd-workflow-add-")));
   const project = join(root, "project");
   mkdirSync(project, { recursive: true });
   const env: NodeJS.ProcessEnv = {
     HOME: join(root, "home"),
-    KXM_STATE_HOME: join(root, "state"),
-    KXM_USER_CONFIG_DIR: join(root, "user-config"),
-    KXM_USER_TELEMETRY_DIR: join(root, "telemetry"),
+    KXMD_STATE_HOME: join(root, "state"),
+    KXMD_USER_CONFIG_DIR: join(root, "user-config"),
+    KXMD_USER_TELEMETRY_DIR: join(root, "telemetry"),
     XDG_CONFIG_HOME: join(root, "xdg-config"),
     XDG_STATE_HOME: join(root, "xdg-state"),
-    KXM_SKIP_COMPLETION_PROMPT: "1",
-    KXM_SKIP_GUIDE_SETUP_PROMPT: "1",
+    KXMD_SKIP_COMPLETION_PROMPT: "1",
+    KXMD_SKIP_GUIDE_SETUP_PROMPT: "1",
     PATH: process.env.PATH,
   };
-  const kxm = async (argv: string[]): Promise<{ code: number; out: string; err: string }> => {
+  const kxmd = async (argv: string[]): Promise<{ code: number; out: string; err: string }> => {
     let out = "";
     let err = "";
     const code = await runCliImplementation([...argv, "--json"], env, { stdout: (text) => { out += text; }, stderr: (text) => { err += text; } }, project);
     return { code, out, err };
   };
-  const workflowFile = (id: string) => join(project, ".kxm", "workflows", `${id}.yaml`);
+  const workflowFile = (id: string) => join(project, ".kxmd", "workflows", `${id}.yaml`);
   try {
     assert.equal(spawnSync("git", ["-c", "init.defaultBranch=main", "init", "--quiet", project]).status, 0);
-    assert.equal((await kxm(["init", "--project-id", "prj_01JWORKFLOWADD00000000000", "--name", "Workflow add"])).code, 0);
+    assert.equal((await kxmd(["init", "--project-id", "prj_01JWORKFLOWADD00000000000", "--name", "Workflow add"])).code, 0);
 
     const ids = ["demo"];
-    assert.equal((await kxm(["workflow", "add", "demo"])).code, 0, "the one-step scaffold");
+    assert.equal((await kxmd(["workflow", "add", "demo"])).code, 0, "the one-step scaffold");
     for (const template of Object.keys(WORKFLOW_TEMPLATES)) {
       const id = `demo-${template}`;
-      const planned = await kxm(["workflow", "add", id, "--template", template, "--dry-run"]);
+      const planned = await kxmd(["workflow", "add", id, "--template", template, "--dry-run"]);
       assert.equal(planned.code, 0, planned.err);
       assert.equal((JSON.parse(planned.out) as { dryRun: boolean }).dryRun, true);
       assert.equal(existsSync(workflowFile(id)), false, `--dry-run writes no ${id}.yaml`);
-      const added = await kxm(["workflow", "add", id, "--template", template]);
+      const added = await kxmd(["workflow", "add", id, "--template", template]);
       assert.equal(added.code, 0, added.err);
       assert.equal(realpathSync.native((JSON.parse(added.out) as { filePath: string }).filePath), realpathSync.native(workflowFile(id)));
       ids.push(id);
 
       const beforePick = treeSnapshot(root);
-      const pickPlan = await kxm(["workflow", "add", "--pick", template, "--dry-run"]);
+      const pickPlan = await kxmd(["workflow", "add", "--pick", template, "--dry-run"]);
       assert.equal(pickPlan.code, 0, pickPlan.err);
       assert.deepEqual(treeSnapshot(root), beforePick, `--pick ${template} --dry-run leaves all paths unchanged`);
-      const picked = await kxm(["workflow", "add", "--pick", template]);
+      const picked = await kxmd(["workflow", "add", "--pick", template]);
       assert.equal(picked.code, 0, picked.err);
       ids.push(template);
     }
@@ -831,30 +831,30 @@ test("workflow add templates validate and plan a run, and a gate outcome the ste
       "dual-critic-review": ["writer", "reviewer-arch", "reviewer-cli", "verify"],
       "spec-and-plan": ["plan", "reviewer-arch"],
     };
-    const bundle = loadKxmProject(project);
+    const bundle = loadKxmdProject(project);
     for (const id of ids) {
       const definition = bundle.workflows.get(id);
       assert.ok(definition, `${id} is available to the project loader`);
-      const plan = compileKxmWorkflow({ id, value: definition.value, logicalPath: definition.logicalPath });
+      const plan = compileKxmdWorkflow({ id, value: definition.value, logicalPath: definition.logicalPath });
       assert.deepEqual(plan.order, expectedStages[id.replace(/^demo-/, "")], `${id} compiles to its executable stage sequence`);
     }
-    const unknown = await kxm(["workflow", "add", "other", "--template", "nope"]);
+    const unknown = await kxmd(["workflow", "add", "other", "--template", "nope"]);
     assert.equal(unknown.code, 2);
     assert.equal((JSON.parse(unknown.err) as { error: string }).error, "workflow_template_unknown");
 
     // The built-in default declares failed beside implementation-failure on its
     // gate step: a dead key next to every outcome the gate produces still settles.
-    const validated = await kxm(["init"]);
+    const validated = await kxmd(["init"]);
     assert.equal(validated.code, 0, validated.err);
     assert.equal((JSON.parse(validated.out) as { action: string }).action, "validated");
     for (const id of ids) {
-      const plan = await kxm(["run", id, "x", "--dry-run"]);
+      const plan = await kxmd(["run", id, "x", "--dry-run"]);
       assert.equal(plan.code, 0, `${id}: ${plan.err}`);
       assert.equal((JSON.parse(plan.out) as { workflowId: string; dryRun: boolean }).workflowId, id);
     }
 
     writeFileSync(workflowFile("stuck"), [
-      "schema: kxm.workflow.v1",
+      "schema: kxmd.workflow.v1",
       "coordinator: coordinator",
       "steps:",
       "  - id: verify",
@@ -874,12 +874,12 @@ test("workflow add templates validate and plan a run, and a gate outcome the ste
     const expectedIssue = {
       phase: "semantic",
       code: "gate_outcome_impossible",
-      file: ".kxm/workflows/stuck.yaml",
+      file: ".kxmd/workflows/stuck.yaml",
       message: "verify declares failed, which a gate step with expect pass never produces; it settles on passed or implementation-failure, so declare implementation-failure",
     };
-    const refusedInit = await kxm(["init", "--dry-run"]);
+    const refusedInit = await kxmd(["init", "--dry-run"]);
     assert.deepEqual((JSON.parse(refusedInit.out) as { issues: unknown[] }).issues, [expectedIssue]);
-    const refusedRun = await kxm(["run", "demo", "x", "--dry-run"]);
+    const refusedRun = await kxmd(["run", "demo", "x", "--dry-run"]);
     assert.equal(refusedRun.code, 1);
     const runError = JSON.parse(refusedRun.err) as { error: string; issues: unknown[] };
     assert.equal(runError.error, "run_failed");

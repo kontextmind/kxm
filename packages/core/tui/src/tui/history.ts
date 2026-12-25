@@ -64,7 +64,7 @@ export function renderWorkflowHistoryMarkdown(
   const passedCount = events.filter((ev) => ev.status === "passed").length;
   const failedCount = events.filter((ev) => ev.status === "failed").length;
 
-  let mdContent = `# KXM Workflow Retrospective: ${runId}\n\n`;
+  let mdContent = `# KXMD Workflow Retrospective: ${runId}\n\n`;
   mdContent += `**Total Events:** ${events.length} (Passed: ${passedCount}, Failed: ${failedCount})\n`;
   mdContent += `**Total Spend:** $${totalSpend.toFixed(4)} USD\n\n`;
   mdContent += `## Chronological Event Journal\n\n`;
@@ -99,7 +99,7 @@ export function formatWorkflowHistoryJsonl(
   events: readonly HistoryEventItem[],
 ): string {
   return events.map((ev) => JSON.stringify({
-    schema: "kxm.workflow-history-event.v1",
+    schema: "kxmd.workflow-history-event.v1",
     runId,
     ...ev,
   })).join("\n") + "\n";

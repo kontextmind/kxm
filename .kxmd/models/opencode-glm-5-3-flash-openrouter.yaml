@@ -1,0 +1,13 @@
+schema: kxmd.model.v2
+id: opencode-glm-5-3-flash-openrouter
+aliases:
+  - pi-glm-5-3-flash-openrouter
+harness: opencode
+model: openrouter/z-ai/glm-5.3-flash
+vendor: z-ai
+status: admitted
+permissions:
+  - read-only
+origin:
+  source: plans/evidence/route-pi-glm-5-3-flash-openrouter.md
+  sha256: 4707488cfbba377fdd94bd5d4aac18d1568250e7925ea56cac4b1e3a47f2f332

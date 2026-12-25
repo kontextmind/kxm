@@ -17,7 +17,7 @@ export function authFixture(name: string): Record<string, unknown> {
 }
 
 export function tempDir(): string {
-  return mkdtempSync(join(tmpdir(), "kxm-harness-"));
+  return mkdtempSync(join(tmpdir(), "kxmd-harness-"));
 }
 
 export function promptFile(dir: string, body = "brief"): string {
@@ -114,7 +114,7 @@ export async function dispatch(request: Record<string, unknown>, assignment: {
   const spawns: Array<{ command: string; argv: string[]; options: { shell?: boolean; stdio?: unknown } }> = [];
   const result = await runHarness(request as never, {
     platform: extras.platform ?? process.platform,
-    env: { PATH: extras.pathEnv ?? "/tmp/kxm-harness-bin", ...(extras.env as object ?? {}) },
+    env: { PATH: extras.pathEnv ?? "/tmp/kxmd-harness-bin", ...(extras.env as object ?? {}) },
     existsSync: extras.existsSync ?? ((path: string) => String(path).includes(String(request.harness))),
     spawnSync: () => auth,
     spawn: (command: string, argv: string[], options: { shell?: boolean; stdio?: unknown }) => {

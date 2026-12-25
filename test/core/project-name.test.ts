@@ -3,17 +3,17 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import test from "node:test";
-import { defaultProjectName } from "../../plugins/kxm/src/project-name.ts";
+import { defaultProjectName } from "../../plugins/kxmd/src/project-name.ts";
 
 function fixture(): string {
-  return mkdtempSync(join(tmpdir(), "kxm-project-name-"));
+  return mkdtempSync(join(tmpdir(), "kxmd-project-name-"));
 }
 
-test("KXM_PROJECT env wins over package.json and directory name", () => {
+test("KXMD_PROJECT env wins over package.json and directory name", () => {
   const dir = fixture();
   try {
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "pkg-name" }));
-    assert.equal(defaultProjectName(dir, { KXM_PROJECT: "  env-name  " }), "env-name");
+    assert.equal(defaultProjectName(dir, { KXMD_PROJECT: "  env-name  " }), "env-name");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -22,16 +22,16 @@ test("KXM_PROJECT env wins over package.json and directory name", () => {
 test("project.yaml id wins over package.json and is found by walking upward", () => {
   const dir = fixture();
   try {
-    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "@kontextmind/kxm" }));
-    mkdirSync(join(dir, ".kxm"));
-    writeFileSync(join(dir, ".kxm", "project.yaml"), "schema: kxm.project.v1\nid: prj_unifiedcheckout01\n");
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "@kontextmind/kxmd" }));
+    mkdirSync(join(dir, ".kxmd"));
+    writeFileSync(join(dir, ".kxmd", "project.yaml"), "schema: kxmd.project.v1\nid: prj_unifiedcheckout01\n");
     const sub = join(dir, "packages", "cli");
     mkdirSync(sub, { recursive: true });
     writeFileSync(join(sub, "package.json"), JSON.stringify({ name: "nested-pkg" }));
     assert.equal(defaultProjectName(dir, {}), "prj_unifiedcheckout01");
     assert.equal(defaultProjectName(sub, {}), "prj_unifiedcheckout01");
     assert.equal(defaultProjectName(sub, {}, "  flag-id  "), "flag-id");
-    assert.equal(defaultProjectName(sub, { KXM_PROJECT: "env-id" }), "env-id");
+    assert.equal(defaultProjectName(sub, { KXMD_PROJECT: "env-id" }), "env-id");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -41,8 +41,8 @@ test("a malformed project.yaml falls through to package.json", () => {
   const dir = fixture();
   try {
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "pkg-name" }));
-    mkdirSync(join(dir, ".kxm"));
-    writeFileSync(join(dir, ".kxm", "project.yaml"), "id: [");
+    mkdirSync(join(dir, ".kxmd"));
+    writeFileSync(join(dir, ".kxmd", "project.yaml"), "id: [");
     assert.equal(defaultProjectName(dir, {}), "pkg-name");
   } finally {
     rmSync(dir, { recursive: true, force: true });

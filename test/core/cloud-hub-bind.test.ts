@@ -4,18 +4,18 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { HubClient, RuntimeHubClient } from "../../plugins/kxm/src/client.ts";
-import { runCli, type CliIo } from "../../plugins/kxm/src/cli.ts";
-import { createMeshHub, type MeshHub } from "../../plugins/kxm/src/hub.ts";
-import { readHubBinding } from "../../plugins/kxm/src/hub-binding.ts";
+import { HubClient, RuntimeHubClient } from "../../plugins/kxmd/src/client.ts";
+import { runCli, type CliIo } from "../../plugins/kxmd/src/cli.ts";
+import { createMeshHub, type MeshHub } from "../../plugins/kxmd/src/hub.ts";
+import { readHubBinding } from "../../plugins/kxmd/src/hub-binding.ts";
 import {
   agentSessionEnv,
   resolveAgentHubAuthToken,
   resolveClientAdminAuthToken,
   resolveClientHubAuthToken,
   writeHubEnvRecord,
-} from "../../plugins/kxm/src/hub-env.ts";
-import { workflowWebhookHeaders } from "../../plugins/kxm/src/workflow.ts";
+} from "../../plugins/kxmd/src/hub-env.ts";
+import { workflowWebhookHeaders } from "../../plugins/kxmd/src/workflow.ts";
 
 const REMOTE = "remote-admin-token-value";
 const LOCAL = "local-admin-token-value";
@@ -97,17 +97,17 @@ test("cloud hub bind uses one project id and the remote token for every hub work
     }],
   });
   const address = await hub.start();
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-cloud-project-"));
-  const state = mkdtempSync(join(tmpdir(), "kxm-cloud-state-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-cloud-project-"));
+  const state = mkdtempSync(join(tmpdir(), "kxmd-cloud-state-"));
   const extras: string[] = [];
   const watch = watchFetch();
   const baseEnv: NodeJS.ProcessEnv = {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
-    KXM_STATE_HOME: state,
-    KXM_AGENT_NAME: "reviewer",
+    KXMD_STATE_HOME: state,
+    KXMD_AGENT_NAME: "reviewer",
     KXMD_HUB_TOKEN: REMOTE,
-    KXM_AUTH_TOKEN: LOCAL,
+    KXMD_AUTH_TOKEN: LOCAL,
   };
   const inbox = new HubClient({
     serverUrl: address.url,
@@ -121,9 +121,9 @@ test("cloud hub bind uses one project id and the remote token for every hub work
     gitRoot(cwd);
     const init = capture();
     assert.equal(await runCli(["init", "--json", "--name", "Unified", "--project-id", PROJECT], baseEnv, init, cwd), 0, init.read().stderr);
-    writeFileSync(join(cwd, "package.json"), `${JSON.stringify({ name: "@kontextmind/kxm" })}\n`);
+    writeFileSync(join(cwd, "package.json"), `${JSON.stringify({ name: "@kontextmind/kxmd" })}\n`);
     writeHubEnvRecord({
-      schema: "kxm.hub-env.v1",
+      schema: "kxmd.hub-env.v1",
       createdAt: "2026-09-27T00:00:00.000Z",
       authToken: LOCAL,
     }, baseEnv);
@@ -159,7 +159,7 @@ test("cloud hub bind uses one project id and the remote token for every hub work
     assertOnlyBearer(listSnap.auth, REMOTE);
     const register = listSnap.bodies.map((body) => JSON.parse(body) as { project?: string }).find((body) => body.project);
     assert.equal(register?.project, PROJECT);
-    assert.equal(listed.read().stdout.includes("@kontextmind/kxm"), false);
+    assert.equal(listed.read().stdout.includes("@kontextmind/kxmd"), false);
     assert.match(listed.read().stdout, new RegExp(PROJECT));
 
     const sent = capture();
@@ -283,9 +283,9 @@ test("cloud hub bind uses one project id and the remote token for every hub work
     assert.equal(metrics.status, 200);
 
     const session = agentSessionEnv(cwd, baseEnv);
-    assert.equal(session.KXM_PROJECT, PROJECT);
-    assert.equal(session.KXM_SERVER_URL, address.url);
-    assert.equal(session.KXM_AUTH_TOKEN, REMOTE);
+    assert.equal(session.KXMD_PROJECT, PROJECT);
+    assert.equal(session.KXMD_SERVER_URL, address.url);
+    assert.equal(session.KXMD_AUTH_TOKEN, REMOTE);
     assert.equal(readFileSync(join(state, "hub-binding.cloud.json"), "utf8").includes(REMOTE), false);
 
     const localCalls: string[] = [];
@@ -344,17 +344,17 @@ test("cloud hub bind uses one project id and the remote token for every hub work
     assert.equal(await runCli(["peer", "--json", "list"], commandEnv, { ...commandList, fetchImpl: watch.fetchImpl }, cwd), 0, commandList.read().stderr);
     assertOnlyBearer(watch.reset().auth, REMOTE);
 
-    const plain = mkdtempSync(join(tmpdir(), "kxm-plain-state-"));
+    const plain = mkdtempSync(join(tmpdir(), "kxmd-plain-state-"));
     extras.push(plain);
     const plainEnv: NodeJS.ProcessEnv = {
       PATH: process.env.PATH,
       HOME: process.env.HOME,
-      KXM_STATE_HOME: plain,
-      KXM_AGENT_NAME: "reviewer",
+      KXMD_STATE_HOME: plain,
+      KXMD_AGENT_NAME: "reviewer",
       KXMD_HUB_TOKEN: REMOTE,
     };
     writeHubEnvRecord({
-      schema: "kxm.hub-env.v1",
+      schema: "kxmd.hub-env.v1",
       createdAt: "2026-09-27T00:00:00.000Z",
       authToken: LOCAL,
     }, plainEnv);
@@ -377,13 +377,13 @@ test("cloud hub bind uses one project id and the remote token for every hub work
     assert.match(plainPeer.read().stderr, /project_token_missing/);
     assert.equal(watch.reset().auth.includes(`Bearer ${REMOTE}`), false);
 
-    const broken = mkdtempSync(join(tmpdir(), "kxm-broken-local-"));
+    const broken = mkdtempSync(join(tmpdir(), "kxmd-broken-local-"));
     extras.push(broken);
     writeFileSync(join(broken, "hub-env.json"), "{malformed");
     const brokenIo = capture();
     assert.equal(await runCli(
       ["hub", "bind", address.url],
-      { KXM_STATE_HOME: broken },
+      { KXMD_STATE_HOME: broken },
       { ...brokenIo, fetchImpl: async () => new Response(JSON.stringify({ ok: true, agents: 0 }), {
         status: 200,
         headers: { "content-type": "application/json" },

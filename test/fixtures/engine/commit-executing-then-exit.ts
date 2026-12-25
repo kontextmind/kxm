@@ -1,5 +1,5 @@
-import { createKxmSimulatedProducer, driveKxmRun } from "../../../plugins/kxm/src/engine.ts";
-import { closeKxmRuntimeContext, openKxmRuntimeContext } from "../../../plugins/kxm/src/runtime-service.ts";
+import { createKxmdSimulatedProducer, driveKxmdRun } from "../../../plugins/kxmd/src/engine.ts";
+import { closeKxmdRuntimeContext, openKxmdRuntimeContext } from "../../../plugins/kxmd/src/runtime-service.ts";
 
 const payload = JSON.parse(process.argv[2] ?? "{}") as {
   projectRoot?: string;
@@ -17,26 +17,26 @@ const stateRoot = payload.stateRoot;
 const homeRuntimeId = payload.homeRuntimeId;
 const runId = payload.runId;
 
-const context = openKxmRuntimeContext(projectRoot, {
+const context = openKxmdRuntimeContext(projectRoot, {
   stateRoot,
   homeRuntimeId,
 });
-const neverSettle = createKxmSimulatedProducer(() => new Promise(() => undefined));
-void driveKxmRun(context, runId, neverSettle).catch(() => undefined);
+const neverSettle = createKxmdSimulatedProducer(() => new Promise(() => undefined));
+void driveKxmdRun(context, runId, neverSettle).catch(() => undefined);
 
 const deadline = Date.now() + 8_000;
 const wait = async (): Promise<void> => {
   while (Date.now() < deadline) {
     const events = context.eventStore.events(runId, 0, 1_000);
     if (events.some((event) => event.eventType === "attempt.status_changed" && event.payload.status === "executing")) {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
       process.stdout.write("executing\n");
       process.exit(0);
     }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   try {
-    closeKxmRuntimeContext(context);
+    closeKxmdRuntimeContext(context);
   } catch {
     /* already closed */
   }

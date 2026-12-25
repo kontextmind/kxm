@@ -7,22 +7,22 @@ let restoreSession: () => void;
 before(() => { restoreSession = isolateSessionEnvironment(); });
 after(() => { restoreSession(); });
 import { fileURLToPath } from "node:url";
-import { loadKxmProject } from "../../plugins/kxm/src/project-config.ts";
+import { loadKxmdProject } from "../../plugins/kxmd/src/project-config.ts";
 import {
-  driveKxmRun,
-  pinKxmCompiledPlan,
-} from "../../plugins/kxm/src/engine.ts";
+  driveKxmdRun,
+  pinKxmdCompiledPlan,
+} from "../../plugins/kxmd/src/engine.ts";
 import {
-  acceptKxmRun,
-  closeKxmRuntimeContext,
-  openKxmRuntimeContext,
-} from "../../plugins/kxm/src/runtime-service.ts";
+  acceptKxmdRun,
+  closeKxmdRuntimeContext,
+  openKxmdRuntimeContext,
+} from "../../plugins/kxmd/src/runtime-service.ts";
 import {
-  createKxmOneShotProducer,
+  createKxmdOneShotProducer,
   defaultSpawn,
-  type KxmOneShotProcessResult,
-  type KxmOneShotSpawn,
-} from "../../plugins/kxm/src/oneshot-producer.ts";
+  type KxmdOneShotProcessResult,
+  type KxmdOneShotSpawn,
+} from "../../plugins/kxmd/src/oneshot-producer.ts";
 import {
   parseClaudeOneShotUsage,
   parseCodexOneShotUsage,
@@ -30,8 +30,8 @@ import {
   parseKimiOneShotUsage,
   parseAgyOneShotUsage,
   resolveDispatchStatus,
-} from "../../plugins/kxm/src/harness.ts";
-import { loadPriceCatalog } from "../../plugins/kxm/src/prices.ts";
+} from "../../plugins/kxmd/src/harness.ts";
+import { loadPriceCatalog } from "../../plugins/kxmd/src/prices.ts";
 import { emitCodexArtifacts } from "../../scripts/emit-codex-artifacts.mjs";
 import { admitDefaultWriterRoute, engineProject } from "../helpers/project.ts";
 import { removeTempDir } from "../helpers.ts";
@@ -131,7 +131,7 @@ test("Claude one-shot producer isolates stdin execution and separates reported e
   let capturedArgs: readonly string[] = [];
   let capturedInput: string | undefined;
 
-  const mockSpawn: KxmOneShotSpawn = async (command, args, options) => {
+  const mockSpawn: KxmdOneShotSpawn = async (command, args, options) => {
     capturedCommand = command;
     capturedArgs = args;
     capturedInput = options.input;
@@ -151,7 +151,7 @@ test("Claude one-shot producer isolates stdin execution and separates reported e
     };
   };
 
-  const producer = createKxmOneShotProducer({
+  const producer = createKxmdOneShotProducer({
     defaultModel: "claude-3-7-sonnet",
     priceCatalog: catalog,
     probeHarness: fakeAuth as any,
@@ -215,7 +215,7 @@ test("Codex one-shot producer dispatches with JSONL output and unmetered subscri
   let capturedArgs: readonly string[] = [];
   let capturedInput: string | undefined;
 
-  const mockSpawn: KxmOneShotSpawn = async (command, args, options) => {
+  const mockSpawn: KxmdOneShotSpawn = async (command, args, options) => {
     capturedCommand = command;
     capturedArgs = args;
     capturedInput = options.input;
@@ -239,14 +239,14 @@ test("Codex one-shot producer dispatches with JSONL output and unmetered subscri
 
   // Empty catalog so Codex falls back to unmetered subscription pricing
   const emptyCatalog = {
-    schema: "kxm.prices.v1" as const,
+    schema: "kxmd.prices.v1" as const,
     date: "2026-09-08",
     sha256: "0000000000000000000000000000000000000000000000000000000000000000",
     currency: "USD",
     models: [],
   };
 
-  const producer = createKxmOneShotProducer({
+  const producer = createKxmdOneShotProducer({
     defaultModel: "gpt-5.6-sol",
     priceCatalog: emptyCatalog as any,
     probeHarness: fakeAuth as any,
@@ -304,7 +304,7 @@ test("Codex one-shot producer dispatches with JSONL output and unmetered subscri
 test("One-shot producer fails closed when harness is unauthenticated or not detected", async () => {
   // 1. Not detected
   const notDetectedProbe = () => ({ detected: false, authenticated: false as const, issues: ["binary not found"] });
-  const p1 = createKxmOneShotProducer({
+  const p1 = createKxmdOneShotProducer({
     defaultModel: "fable",
     probeHarness: notDetectedProbe as any,
   });
@@ -326,7 +326,7 @@ test("One-shot producer fails closed when harness is unauthenticated or not dete
 
   // 2. Not authenticated
   const loggedOutProbe = () => ({ detected: true, authenticated: false as const, issues: ["not_authenticated"] });
-  const p2 = createKxmOneShotProducer({
+  const p2 = createKxmdOneShotProducer({
     defaultModel: "gpt-5.6-sol",
     probeHarness: loggedOutProbe as any,
   });
@@ -348,10 +348,10 @@ test("One-shot producer fails closed when harness is unauthenticated or not dete
 
   // 3. Inventory not authenticated
   const unauthInventory = {
-    defaultHarness: "pi" as const,
+    defaultHarness: "opencode" as const,
     harnesses: [{ id: "claude", label: "Claude", default: false, mode: "either" as const, detected: true, authenticated: false, canUpdate: { self: false, extensions: false, models: false }, issues: ["logged_out"] }],
   };
-  const p3 = createKxmOneShotProducer({
+  const p3 = createKxmdOneShotProducer({
     defaultModel: "fable",
     inventory: unauthInventory,
     probeHarness: (() => ({ detected: true, authenticated: true as const, issues: [] })) as any,
@@ -377,7 +377,7 @@ test("One-shot producer handles pre-aborted signal and abort during execution", 
   const fakeAuth = () => ({ detected: true, authenticated: true as const, issues: [] });
 
   // 1. Pre-aborted signal
-  const producer = createKxmOneShotProducer({
+  const producer = createKxmdOneShotProducer({
     defaultModel: "fable",
     probeHarness: fakeAuth as any,
   });
@@ -400,7 +400,7 @@ test("One-shot producer handles pre-aborted signal and abort during execution", 
   assert.equal(preResult.outcome, "cancelled");
 
   // 2. Abort during execution
-  const activeProducer = createKxmOneShotProducer({
+  const activeProducer = createKxmdOneShotProducer({
     defaultModel: "fable",
     probeHarness: fakeAuth as any,
     spawnProcess: async (_cmd, _args, options) => {
@@ -432,14 +432,14 @@ test("One-shot producer handles pre-aborted signal and abort during execution", 
 
 for (const cacheReadTokens of [10, 1_000_001]) {
 test(`One-shot producer settles in engine with ${cacheReadTokens} cumulative cache-read tokens`, async () => {
-  const { root, stateRoot } = engineProject("kxm-oneshot-driver-");
+  const { root, stateRoot } = engineProject("kxmd-oneshot-driver-");
   try {
     admitDefaultWriterRoute(root);
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: HOME });
 
     const fakeAuth = () => ({ detected: true, authenticated: true as const, issues: [] });
-    const producer = createKxmOneShotProducer({
+    const producer = createKxmdOneShotProducer({
       projectRoot: root,
       probeHarness: fakeAuth as any,
       spawnProcess: async () => ({
@@ -454,10 +454,10 @@ test(`One-shot producer settles in engine with ${cacheReadTokens} cumulative cac
     });
 
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "one-step", prompt: "test prompt" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "one-step", prompt: "test prompt" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
 
-      const result = await driveKxmRun(context, accepted.run.runId, producer, { allowLimits: true });
+      const result = await driveKxmdRun(context, accepted.run.runId, producer, { allowLimits: true });
       assert.equal(result.state.status, "completed");
 
       // The route file names grok. The producer must not substitute another harness.
@@ -474,7 +474,7 @@ test(`One-shot producer settles in engine with ${cacheReadTokens} cumulative cac
       }
     } finally {
       await producer.close();
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);
@@ -486,16 +486,16 @@ test("Codex artifacts: skills directory and AGENTS.md block are emitted and matc
   const result = emitCodexArtifacts(repoRoot);
 
   // Check that the suite manifest exists
-  assert.ok(existsSync(join(repoRoot, "plugins", "kxm", "skill-suite.json")));
+  assert.ok(existsSync(join(repoRoot, "plugins", "kxmd", "skill-suite.json")));
 
   // Load the suite manifest to verify it covers all expected skills
-  const suiteManifest = JSON.parse(readFileSync(join(repoRoot, "plugins", "kxm", "skill-suite.json"), "utf8"));
+  const suiteManifest = JSON.parse(readFileSync(join(repoRoot, "plugins", "kxmd", "skill-suite.json"), "utf8"));
   assert.ok(Array.isArray(suiteManifest.skills));
   assert.ok(suiteManifest.skills.length > 0);
 
   // Check that all skills from the manifest exist in both authored and generated locations
   for (const skill of suiteManifest.skills) {
-    const authoredSkillPath = join(repoRoot, "plugins", "kxm", "skills", skill.name, "SKILL.md");
+    const authoredSkillPath = join(repoRoot, "plugins", "kxmd", "skills", skill.name, "SKILL.md");
     const generatedSkillPath = join(repoRoot, ".agents", "skills", skill.name, "SKILL.md");
 
     assert.ok(existsSync(authoredSkillPath), `Authored skill file should exist: ${authoredSkillPath}`);
@@ -503,22 +503,22 @@ test("Codex artifacts: skills directory and AGENTS.md block are emitted and matc
   }
 
   // Check that the protocol reference exists if it's part of a skill
-  if (existsSync(join(repoRoot, "plugins", "kxm", "skills", "kxm", "references", "protocol.md"))) {
-    assert.ok(existsSync(join(repoRoot, ".agents", "skills", "kxm", "references", "protocol.md")));
+  if (existsSync(join(repoRoot, "plugins", "kxmd", "skills", "kxmd", "references", "protocol.md"))) {
+    assert.ok(existsSync(join(repoRoot, ".agents", "skills", "kxmd", "references", "protocol.md")));
   }
 
   const agentsContent = readFileSync(join(repoRoot, "AGENTS.md"), "utf8");
-  assert.ok(agentsContent.includes("<!-- kxm:codex:commands:start -->"));
-  assert.ok(agentsContent.includes("<!-- kxm:codex:commands:end -->"));
-  assert.ok(agentsContent.includes("kxm peer send"));
-  assert.ok(agentsContent.includes("kxm workflow checkpoint"));
+  assert.ok(agentsContent.includes("<!-- kxmd:codex:commands:start -->"));
+  assert.ok(agentsContent.includes("<!-- kxmd:codex:commands:end -->"));
+  assert.ok(agentsContent.includes("kxmd peer send"));
+  assert.ok(agentsContent.includes("kxmd workflow checkpoint"));
 });
 
 test("One-shot producer uses the request harness, resolveModel, an explicit prompt, and defaultSpawn", async () => {
   const fakeAuth = () => ({ detected: true, authenticated: true as const, issues: [] });
 
   let capturedInput: string | undefined;
-  const producer = createKxmOneShotProducer({
+  const producer = createKxmdOneShotProducer({
     resolveModel: (agentId) => {
       if (agentId === "custom_agent") {
         return { provider: "xai", model: "grok-4.6", thinking: "medium" };
@@ -563,23 +563,24 @@ test("One-shot producer uses the request harness, resolveModel, an explicit prom
     await producer.close();
   }
 
-  // Pi's one-shot is audited since S5 (no tools, ephemeral session), so a pi
-  // one-shot now dispatches instead of refusing; unaudited harnesses still do.
+  // OpenCode's one-shot is audited (standalone, archived, no auto tools), so it
+  // dispatches instead of refusing; unaudited harnesses still do.
   let capturedArgs: readonly string[] = [];
-  const piStream = [
-    JSON.stringify({ type: "turn_end", message: { role: "assistant", content: [{ type: "text", text: '{"outcome":"completed"}' }], model: "qwen3.8-flash", usage: { input: 9, output: 4 } } }),
+  const opencodeStream = [
+    JSON.stringify({ type: "text", part: { text: '{"outcome":"completed"}' } }),
+    JSON.stringify({ type: "step_finish", part: { reason: "stop", modelID: "qwen3.8-flash", tokens: { input: 9, output: 4 } } }),
   ].join("\n");
-  const argProducer = createKxmOneShotProducer({
-    defaultModel: "qwen3-coder-plus",
+  const argProducer = createKxmdOneShotProducer({
+    defaultModel: "openrouter/qwen/qwen3-coder-plus",
     probeHarness: fakeAuth as any,
     spawnProcess: async (cmd, args) => {
       capturedArgs = args;
-      return { stdout: piStream, stderr: "", code: 0 };
+      return { stdout: opencodeStream, stderr: "", code: 0 };
     },
   });
-  const piResult = await argProducer.produce({
+  const opencodeResult = await argProducer.produce({
     runId: "run_arg_1",
-    harness: "pi",
+    harness: "opencode",
     stepId: "s1",
     stepAttempt: 1,
     assignmentId: "asg_arg",
@@ -590,11 +591,11 @@ test("One-shot producer uses the request harness, resolveModel, an explicit prom
     prompt: "Prompt in args",
     signal: new AbortController().signal,
   });
-  assert.equal(piResult.outcome, "completed");
-  assert.ok(capturedArgs.includes("--no-tools") && capturedArgs.includes("--no-extensions") && capturedArgs.includes("--no-session"));
+  assert.equal(opencodeResult.outcome, "completed");
+  assert.ok(capturedArgs.includes("run") && capturedArgs.includes("--standalone") && capturedArgs.includes("--archived") && capturedArgs.includes("--format") && capturedArgs.includes("json"));
   await argProducer.close();
 
-  const refusedProducer = createKxmOneShotProducer({
+  const refusedProducer = createKxmdOneShotProducer({
     defaultModel: "deepseek-v4",
     probeHarness: fakeAuth as any,
     spawnProcess: async () => { throw new Error("must not spawn"); },
@@ -611,7 +612,7 @@ test("One-shot producer uses the request harness, resolveModel, an explicit prom
     allowedOutcomes: ["completed"],
     prompt: "Prompt in args",
     signal: new AbortController().signal,
-  }), /permission_profile_unaudited/);
+  }), /oneshot_harness_unsupported|harness_unknown/);
   await refusedProducer.close();
 });
 
@@ -665,7 +666,7 @@ test("defaultSpawn handles standard process execution, stdin piping, and exit co
   assert.ok(res5.error);
 
   // Test spawn error (invalid executable)
-  const res6 = await defaultSpawn("/invalid/path/to/binary_kxm", [], {});
+  const res6 = await defaultSpawn("/invalid/path/to/binary_kxmd", [], {});
   assert.ok(res6.error);
 });
 
@@ -707,7 +708,7 @@ test("One-shot rejects unprofiled executables and preserves native option resolu
     },
   ];
 
-  const producer = createKxmOneShotProducer({
+  const producer = createKxmdOneShotProducer({
     defaultModel: "eval",
     inventory: customInventory as any,
     catalog: customCatalog as any,
@@ -734,7 +735,7 @@ test("One-shot rejects unprofiled executables and preserves native option resolu
 
   // The request names the harness. resolveModel supplies provider and model when the request omits them.
   let capturedModelOpts: any;
-  const resolveModelProducer = createKxmOneShotProducer({
+  const resolveModelProducer = createKxmdOneShotProducer({
     resolveModel: () => ({ provider: "anthropic", model: "fable" }),
     probeHarness: fakeAuth as any,
     spawnProcess: async (cmd, args) => {
@@ -758,7 +759,7 @@ test("One-shot rejects unprofiled executables and preserves native option resolu
   await resolveModelProducer.close();
 
   // Test model spec with slash e.g. "openai/o3"
-  const slashProducer = createKxmOneShotProducer({
+  const slashProducer = createKxmdOneShotProducer({
     probeHarness: fakeAuth as any,
     spawnProcess: async () => {
       return { stdout: JSON.stringify({ result: "done" }), stderr: "", code: 0 };
@@ -860,7 +861,7 @@ test("Kimi one-shot execution applies sandboxed --plan flag with authenticated p
   const fakeAuth = () => ({ detected: true, authenticated: true as const, issues: [] });
 
   let capturedArgs: readonly string[] = [];
-  const kimiProducer = createKxmOneShotProducer({
+  const kimiProducer = createKxmdOneShotProducer({
     probeHarness: fakeAuth as any,
     spawnProcess: async (cmd, args) => {
       capturedArgs = args;
@@ -901,7 +902,7 @@ test("AGY subscription auth executes one-shot with sandboxed flags", async () =>
   const fakeAuth = () => ({ detected: true, authenticated: true as const, authMethod: "antigravity-oauth", issues: [] });
 
   let capturedArgs: readonly string[] = [];
-  const agyProducer = createKxmOneShotProducer({
+  const agyProducer = createKxmdOneShotProducer({
     probeHarness: fakeAuth as any,
     spawnProcess: async (cmd, args) => {
       capturedArgs = args;
@@ -952,7 +953,7 @@ test("AGY subscription auth executes one-shot with sandboxed flags", async () =>
 test("Gemini CLI is non-dispatchable and fails closed with clear message", async () => {
   const fakeAuth = () => ({ detected: true, authenticated: true as const, issues: [] });
 
-  const geminiProducer = createKxmOneShotProducer({
+  const geminiProducer = createKxmdOneShotProducer({
     defaultModel: "gemini-2.0-flash",
     probeHarness: fakeAuth as any,
     spawnProcess: async () => ({ stdout: "", stderr: "", code: 0 }),
@@ -1034,11 +1035,11 @@ test("resolveDispatchStatus calculates dispatch availability and reason accurate
 test("one-shot edit permission uses the audited writer argv and refuses a missing profile", async () => {
   const fakeAuth = () => ({ detected: true, authenticated: true as const, authMethod: "subscription", issues: [] });
   let grokArgs: readonly string[] = [];
-  const spawn: KxmOneShotSpawn = async (_command, args) => {
+  const spawn: KxmdOneShotSpawn = async (_command, args) => {
     grokArgs = args;
     return { stdout: "{\"outcome\":\"passed\",\"summary\":\"edited\"}", stderr: "", code: 0 };
   };
-  const grok = createKxmOneShotProducer({
+  const grok = createKxmdOneShotProducer({
     defaultModel: "grok-4.6",
     probeHarness: fakeAuth as never,
     spawnProcess: spawn,
@@ -1064,7 +1065,7 @@ test("one-shot edit permission uses the audited writer argv and refuses a missin
     await grok.close();
   }
 
-  const claude = createKxmOneShotProducer({
+  const claude = createKxmdOneShotProducer({
     defaultModel: "fable",
     probeHarness: fakeAuth as never,
     spawnProcess: spawn,
@@ -1089,7 +1090,7 @@ test("one-shot edit permission uses the audited writer argv and refuses a missin
 });
 
 test("a live one-shot request without harness is refused", async () => {
-  const producer = createKxmOneShotProducer({
+  const producer = createKxmdOneShotProducer({
     defaultModel: "fable",
     probeHarness: (() => ({ detected: true, authenticated: true as const, issues: [] })) as never,
     spawnProcess: async () => { throw new Error("must not spawn"); },
@@ -1112,7 +1113,7 @@ test("a live one-shot request without harness is refused", async () => {
 });
 
 test("one-shot refuses a missing model instead of a silent default", async () => {
-  const producer = createKxmOneShotProducer({
+  const producer = createKxmdOneShotProducer({
     probeHarness: (() => ({ detected: true, authenticated: true as const, issues: [] })) as never,
   });
   try {
@@ -1134,7 +1135,7 @@ test("one-shot refuses a missing model instead of a silent default", async () =>
 });
 
 async function settleOneShotText(text: string, allowedOutcomes: readonly string[]): Promise<string> {
-  const producer = createKxmOneShotProducer({
+  const producer = createKxmdOneShotProducer({
     defaultModel: "grok-4.7",
     probeHarness: (() => ({ detected: true, authenticated: true as const, authMethod: "subscription", issues: [] })) as never,
     spawnProcess: async () => ({
@@ -1286,7 +1287,7 @@ test("a repeated opener prefix settles within the outcome parse bound", async ()
 test("findings prose with quotes, backticks, and braces settles the inline outcome", async () => {
   const text = [
     "## Findings",
-    "The witness names a `missing-argument` path. A sample call is `kxm assign run { id: \"x\" }`.",
+    "The witness names a `missing-argument` path. A sample call is `kxmd assign run { id: \"x\" }`.",
     'The write-up quotes "the docs misname the missing-argument error."',
     "Braces in the notes ({braces}) and a sample {\"outcome\":\"failed\"} stay in the prose.",
     "{",
@@ -1408,7 +1409,7 @@ test("an honest inch mark with no prefix container opener settles", async () => 
 test("findings prose then an inline outcome whose summary holds braces and quotes settles", async () => {
   const text = [
     "## Findings",
-    "The witness names a `missing-argument` path. A sample call is `kxm assign run { id: \"x\" }`.",
+    "The witness names a `missing-argument` path. A sample call is `kxmd assign run { id: \"x\" }`.",
     'The write-up quotes "the docs misname the missing-argument error."',
     "Braces in the notes ({braces}) and a sample {\"outcome\":\"failed\"} stay in the prose.",
     'Result {"outcome":"passed","summary":"the docs say \\"missing\\" and a sample { id: 1 }"}',
@@ -1449,10 +1450,10 @@ test("a final fenced object settles as the allowed outcome", async () => {
   assert.equal(await settleOneShotText(wholeReply, ["passed", "failed"]), "passed");
 });
 
-// Opt-in real test behind KXM_SMOKE
-const smokeTest = process.env.KXM_SMOKE ? test : test.skip;
-smokeTest("real Claude one-shot dispatch behind KXM_SMOKE", async () => {
-  const producer = createKxmOneShotProducer({ defaultModel: "fable" });
+// Opt-in real test behind KXMD_SMOKE
+const smokeTest = process.env.KXMD_SMOKE ? test : test.skip;
+smokeTest("real Claude one-shot dispatch behind KXMD_SMOKE", async () => {
+  const producer = createKxmdOneShotProducer({ defaultModel: "fable" });
   try {
     const controller = new AbortController();
     const result = await producer.produce({
@@ -1474,7 +1475,7 @@ smokeTest("real Claude one-shot dispatch behind KXM_SMOKE", async () => {
 });
 
 test.skip("Kimi live one-shot deferred: permission profile unaudited", async () => {
-  const producer = createKxmOneShotProducer({});
+  const producer = createKxmdOneShotProducer({});
   try {
     const controller = new AbortController();
     const result = await producer.produce({
@@ -1497,7 +1498,7 @@ test.skip("Kimi live one-shot deferred: permission profile unaudited", async () 
 });
 
 test.skip("AGY live one-shot deferred: permission profile unaudited", async () => {
-  const producer = createKxmOneShotProducer({});
+  const producer = createKxmdOneShotProducer({});
   try {
     const controller = new AbortController();
     const result = await producer.produce({

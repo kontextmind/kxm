@@ -1,11 +1,11 @@
 # Artifact templates
 
-These templates give the artifacts a KXM workflow produces a common shape:
+These templates give the artifacts a KXMD workflow produces a common shape:
 feature specifications, research briefs, bug reports, architecture designs,
 decision records, test plans and reports, reviews, handoffs, runbooks and
 postmortems. Agents and people fill them in during a run. For a human-facing
 docs page, use the page template in
-[Write KXM documentation](../contributing/writing-docs.md) instead.
+[Write KXMD documentation](../contributing/writing-docs.md) instead.
 
 ## Principles
 
@@ -16,11 +16,11 @@ docs page, use the page template in
    (test report, witness receipt, postmortem) are separate artifacts.
 3. **Pin every piece of evidence.** A test or review report cites an exact
    commit (`git rev-parse HEAD`), a branch such as
-   `kxm/run-<run-id>-<description>`, and content-addressed artifacts written as
+   `kxmd/run-<run-id>-<description>`, and content-addressed artifacts written as
    `artifact:<path>@sha256:<digest>`.
 4. **Use the context vocabulary.** The `authority`, `confidence`, `summary` and
-   `tags` fields use the same values as KXM context items, so an indexer can
-   weigh an artifact. `schemas/doc.schema.json` validates `kxm.doc.v1`
+   `tags` fields use the same values as KXMD context items, so an indexer can
+   weigh an artifact. `schemas/doc.schema.json` validates `kxmd.doc.v1`
    frontmatter. Status is `draft`, `in_review`, `approved`, `blocked`,
    `superseded`, or `archived`.
 
@@ -36,7 +36,7 @@ docs page, use the page template in
 | [Test plan](test-plan.md) | Verification design | Before implementation | Risk-to-coverage matrix, test cases, entry and exit criteria |
 | [Test execution report](test-report.md) | A witness run | Verification | Exact commit, case outcomes, coverage |
 | [Dual-critic review](review.md) | Independent review | Review | Findings by severity, `PASS` or `BLOCK` per critic |
-| [Handoff manifest](handoff.md) | A stage transition | Between stages | `kxm.handoff-manifest.v1` fields, base commit, deliverables |
+| [Handoff manifest](handoff.md) | A stage transition | Between stages | `kxmd.handoff-manifest.v1` fields, base commit, deliverables |
 | [Operational runbook](runbook.md) | Diagnosis and mitigation | Operations | Triage steps, safe commands, rollback, escalation |
 | [Incident postmortem](postmortem.md) | A blameless retrospective | After an incident | Timeline, root cause, corrective actions |
 
@@ -96,6 +96,6 @@ They are documentation identifiers only; they imply no runtime configuration.
 
 ## Related
 
-- [Write KXM documentation](../contributing/writing-docs.md): the docs page template and style rules
+- [Write KXMD documentation](../contributing/writing-docs.md): the docs page template and style rules
 - [Workflow catalog](../reference/workflow-catalog.md): workflow and role slugs
-- [Assignment runner](../contributing/assignment-runner.md): witness, critics and acceptance in the KXM repository
+- [Assignment runner](../contributing/assignment-runner.md): witness, critics and acceptance in the KXMD repository

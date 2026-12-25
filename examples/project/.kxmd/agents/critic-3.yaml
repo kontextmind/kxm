@@ -1,0 +1,14 @@
+schema: kxmd.agent.v1
+purpose: Third architecture critic, bound to reviewer-arch like critic-1.
+role: reviewer-arch
+tools:
+  preset: read-only
+defaultRepositoryAccess: read
+repositories:
+  control: read
+  api: read
+  web: read
+network: provider-only
+resultSchema: kxmd.assignment-result.v1
+session:
+  reuse: compatible-run-scope

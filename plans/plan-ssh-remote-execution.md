@@ -1,11 +1,11 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "FEAT-SSH-REMOTE"
 type: "feature"
 title: "Multiplexed remote SSH execution and worker orchestration"
-project: "kxm"
+project: "kxmd"
 status: "draft"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-11"
 updated: "2026-09-23"
 authority: "hypothesis"
@@ -14,7 +14,7 @@ summary: "Technical reference for existing SSH helpers and proposed remote recov
 tags: ["ssh", "remote"]
 related:
   - implementation-plan.md
-  - plan-unified-kxm-milestones.md
+  - plan-unified-kxmd-milestones.md
   - history/plan-safety-security-process-integrity.md
   - research-agent-producer-architecture.md
   - history/plan-role-configuration-governance.md
@@ -34,7 +34,7 @@ Task Reference: `task_ssh_remote_execution`
 Status: Draft / Proposed  
 Tracking: [`plans/implementation-plan.md`](implementation-plan.md)
 
-**Design reference.** This document retains remote transport and lifecycle design. The [implementation plan](implementation-plan.md) owns decisions, status, owners and phase gates, including Phase 6; the [unified plan](plan-unified-kxm-milestones.md) supplies proposed M2/M3 scope/order, with M8 credential and M9 platform work. Existing SSH helpers do not establish remote workflow recovery, and this document is not an independent backlog.
+**Design reference.** This document retains remote transport and lifecycle design. The [implementation plan](implementation-plan.md) owns decisions, status, owners and phase gates, including Phase 6; the [unified plan](plan-unified-kxmd-milestones.md) supplies proposed M2/M3 scope/order, with M8 credential and M9 platform work. Existing SSH helpers do not establish remote workflow recovery, and this document is not an independent backlog.
 
 **Related plans:** [`implementation-plan.md`](implementation-plan.md) (execution tracker);
 archived [`plan-safety-security-process-integrity.md`](history/plan-safety-security-process-integrity.md)
@@ -58,9 +58,9 @@ Extend existing SSH helpers toward the canonical remote workflow contract: verif
 
 ## 2. Background and Architectural Gap
 
-In KXM today:
+In KXMD today:
 
-- `plugins/kxm/src/ssh-remote.ts` and `plugins/kxm/src/cli/system.ts` already provide SSH discovery, command/file execution helpers, multiplexing and pinned-host-key checks, exposed through `kxm ssh`.
+- `plugins/kxmd/src/ssh-remote.ts` and `plugins/kxmd/src/cli/system.ts` already provide SSH discovery, command/file execution helpers, multiplexing and pinned-host-key checks, exposed through `kxmd ssh`.
 - These helpers do not prove durable remote worker orchestration. Phase 6 still requires equivalent local/remote workflow contracts and connection-loss recovery.
 - **The Security & Performance Hazards of Ad-Hoc SSH:**
   1. Repeated SSH handshakes can add latency; the former 500ms–2000ms estimate is unmeasured for this environment.
@@ -82,18 +82,18 @@ In KXM today:
 - **Masked Credential Security:**
   - SSH password authentication can use `sshpass -e`, avoiding password argv fields; process environment access remains a separate exposure to control.
   - Remote `sudo` commands pipe passwords to `sudo -S -p ''` over stdin.
-  - KXM must redact credentials before logs/prompts and keep scoped secret references. Dropping a JavaScript reference is not proof of memory zeroization.
+  - KXMD must redact credentials before logs/prompts and keep scoped secret references. Dropping a JavaScript reference is not proof of memory zeroization.
 - **Approval Windows:**
   - A host connection lease is distinct from permission. Any reusable approval must remain bound to actor, project, target and effect; connection reuse never authorizes arbitrary commands.
 
 ---
 
-## 4. Proposed Changes in KXM
+## 4. Proposed Changes in KXMD
 
 ```mermaid
 sequenceDiagram
-    participant Agent as KXM Agent
-    participant SSHRun as ssh_run Tool (KXM)
+    participant Agent as KXMD Agent
+    participant SSHRun as ssh_run Tool (KXMD)
     participant Config as ~/.ssh/config
     participant Master as ControlMaster Socket
     participant Remote as Remote Worker Host
@@ -114,9 +114,9 @@ sequenceDiagram
     SSHRun-->>Agent: Structured execution receipt
 ```
 
-### 1. Existing Helper Contract (`plugins/kxm/src/ssh-remote.ts`)
+### 1. Existing Helper Contract (`plugins/kxmd/src/ssh-remote.ts`)
 
-The following is an abbreviated interface illustration, not a new `tools/ssh-run.ts` implementation target. Existing CLI handlers live in `plugins/kxm/src/cli/system.ts`.
+The following is an abbreviated interface illustration, not a new `tools/ssh-run.ts` implementation target. Existing CLI handlers live in `plugins/kxmd/src/cli/system.ts`.
 
 ```typescript
 export interface SshRunParams {
@@ -139,11 +139,11 @@ export interface SshRunParams {
 
 ### 3. Connection Multiplexing Engine
 
-- Existing sockets use `.kxm/run/ssh-sockets/%C`; retain bounded lifecycle ownership and verify directory access and Windows support before treating that layout as portable.
+- Existing sockets use `.kxmd/run/ssh-sockets/%C`; retain bounded lifecycle ownership and verify directory access and Windows support before treating that layout as portable.
 - Arguments for master connection:
 
   ```bash
-  ssh -o ControlMaster=auto -o ControlPath=.kxm/run/ssh-sockets/%C -o ControlPersist=10m -o BatchMode=yes -o StrictHostKeyChecking=yes <host>
+  ssh -o ControlMaster=auto -o ControlPath=.kxmd/run/ssh-sockets/%C -o ControlPersist=10m -o BatchMode=yes -o StrictHostKeyChecking=yes <host>
   ```
 
 ### 4. Credential Security & In-Memory Masking

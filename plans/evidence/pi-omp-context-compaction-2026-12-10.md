@@ -1,11 +1,11 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "RES-PI-OMP-CONTEXT-COMPACTION"
 type: "research"
-title: "Pi 1.7.0 and omp compaction knobs kxm can pass at spawn"
-project: "kxm"
+title: "Pi 1.7.0 and omp compaction knobs kxmd can pass at spawn"
+project: "kxmd"
 status: "approved"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-12-10"
 updated: "2026-12-10"
 authority: "evidence"
@@ -38,20 +38,20 @@ Lodha, Varnosfaderani, Chakraborty, and Mithal, Microsoft, "Less Context, Better
 
 The authors describe this as evidence for one enterprise tool-use workflow, not a universal coding-agent result. The unit is a whole tool call/response pair. `N = 5` and summary window `W = 3` are counts of interactions, not token budgets.
 
-## What KXM does today
+## What KXMD does today
 
-Dispatch context is capped at `DISPATCH_CONTEXT_BUDGET_TOKENS` (`4_000`) in `plugins/kxm/src/dispatch-context.ts`. A formal context packet defaults `allocatedTokens` to `16000` when the caller omits `tokenBudget` (`plugins/kxm/src/context-packet.ts`). Both bounds apply to the packet assembled before a step starts. Neither trims tool results inside a live Pi session.
+Dispatch context is capped at `DISPATCH_CONTEXT_BUDGET_TOKENS` (`4_000`) in `plugins/kxmd/src/dispatch-context.ts`. A formal context packet defaults `allocatedTokens` to `16000` when the caller omits `tokenBudget` (`plugins/kxmd/src/context-packet.ts`). Both bounds apply to the packet assembled before a step starts. Neither trims tool results inside a live Pi session.
 
-A search of `plugins/kxm/src` for `keepRecentTokens`, `dropUseless`, `supersedeReads`, and `compaction` finds no session-compaction policy. The Runtime supervisor constructs the one-shot producer (`plugins/kxm/src/runtime-supervisor.ts`). The harness routing reference states that the Runtime runs Pi through that one-shot producer, and that the long-lived Pi producer is not called by the Runtime.
+A search of `plugins/kxmd/src` for `keepRecentTokens`, `dropUseless`, `supersedeReads`, and `compaction` finds no session-compaction policy. The Runtime supervisor constructs the one-shot producer (`plugins/kxmd/src/runtime-supervisor.ts`). The harness routing reference states that the Runtime runs Pi through that one-shot producer, and that the long-lived Pi producer is not called by the Runtime.
 
-One-shot Pi argv is built in `plugins/kxm/src/oneshot-producer.ts` and `plugins/kxm/src/harness.ts`:
+One-shot Pi argv is built in `plugins/kxmd/src/oneshot-producer.ts` and `plugins/kxmd/src/harness.ts`:
 
-| Permission | Arguments kxm adds, besides the model and `-p --mode json` |
+| Permission | Arguments kxmd adds, besides the model and `-p --mode json` |
 | --- | --- |
 | read-only | `--no-tools --no-extensions --no-skills --no-prompt-templates --no-context-files --no-session` |
 | edit | `-a --no-extensions --no-skills --no-prompt-templates --no-session` |
 
-The unused RPC producer (`plugins/kxm/src/pi-producer.ts`) spawns `pi --mode rpc --name <display>` and optionally `--session-dir` and `--model`. The commands it sends are `prompt` and `abort`. It does not send `compact` or `set_auto_compaction`.
+The unused RPC producer (`plugins/kxmd/src/pi-producer.ts`) spawns `pi --mode rpc --name <display>` and optionally `--session-dir` and `--model`. The commands it sends are `prompt` and `abort`. It does not send `compact` or `set_auto_compaction`.
 
 `parsePiOneShotUsage` records input, output, cache read, and cache write from the final assistant message, and stores `contextTokens` as `null`.
 
@@ -59,8 +59,8 @@ The named routes are harness `pi`:
 
 | Route file | Model |
 | --- | --- |
-| `.kxm/models/pi-qwen3-7-plus-openrouter.yaml` | `openrouter/qwen/qwen3.7-plus` |
-| `.kxm/models/pi-glm-5-3-flash-openrouter.yaml` | `openrouter/z-ai/glm-5.3-flash` |
+| `.kxmd/models/pi-qwen3-7-plus-openrouter.yaml` | `openrouter/qwen/qwen3.7-plus` |
+| `.kxmd/models/pi-glm-5-3-flash-openrouter.yaml` | `openrouter/z-ai/glm-5.3-flash` |
 
 `omp` is a separate catalog entry (`commands: ["omp"]`). Those two routes do not select it.
 
@@ -107,7 +107,7 @@ Sources retrieved 2026-12-10:
 
 The checked-in extract [omp 18.3.1](omp-config-settings-18.3.1.md) (2026-09-25) already lists `compaction.keepRecentTokens`, `compaction.dropUseless`, and `compaction.supersedeReads`. The 2026-12-10 docs still describe those, plus `compaction.methodOrder` (`remote`, `snapcompact`, `handoff`, `shake`, `soft`) and `compaction.summaryMaxTokens`. `keepRecentTokens` remains a token budget (default `20000`). `dropUseless` and `supersedeReads` drop particular stale tool results. They do not keep the last N call/response pairs, and they do not summarize the last W evicted pairs.
 
-kxm's omp one-shot argv does not pass `--config`.
+kxmd's omp one-shot argv does not pass `--config`.
 
 ## Conclusion
 

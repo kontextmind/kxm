@@ -1,11 +1,11 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "PLAN-PI-CONTEXT-TRIMMING"
 type: "feature"
 title: "In-session context trimming for Pi-hosted routes"
-project: "kxm"
+project: "kxmd"
 status: "blocked"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-12-10"
 updated: "2026-12-10"
 authority: "hypothesis"
@@ -94,15 +94,15 @@ could express the policy.
 
 ## Non-goals
 
-- No change to `.kxm/models/*.yaml`, `.kxm/routes.yaml`, or role rosters.
+- No change to `.kxmd/models/*.yaml`, `.kxmd/routes.yaml`, or role rosters.
 - No silent fallback that bills another vendor.
 - No copy of `auth.json` into a temporary agent directory.
-- No project `.pi/settings.json` written by kxm.
-- No claim that the hotel-expense result predicts a KXM writer task.
+- No project `.pi/settings.json` written by kxmd.
+- No claim that the hotel-expense result predicts a KXMD writer task.
 
 ## Design to build when Pi grows a knob
 
-Add optional `contextPolicy` on `kxm.model.v2` (`schemas/model.schema.json`),
+Add optional `contextPolicy` on `kxmd.model.v2` (`schemas/model.schema.json`),
 enum `full` | `last-n` | `last-n-summary`, omitted by default. Load it next
 to the other route fields. Pass it only when the active harness documents a
 matching control.

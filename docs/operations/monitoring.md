@@ -1,21 +1,21 @@
-# Monitor KXM
+# Monitor KXMD
 
-Check that the [hub](../glossary.md#hub) and the [Runtime](../glossary.md#runtime) supervisor are healthy, watch live work in the terminal dashboard, scrape Prometheus metrics, and read the structured logs. This page is for operators running KXM as a service. You end with a health check, a metrics scrape, log shipping, and a short list of alerts worth setting.
+Check that the [hub](../glossary.md#hub) and the [Runtime](../glossary.md#runtime) supervisor are healthy, watch live work in the terminal dashboard, scrape Prometheus metrics, and read the structured logs. This page is for operators running KXMD as a service. You end with a health check, a metrics scrape, log shipping, and a short list of alerts worth setting.
 
 ## Before you begin
 
-- A hub started with `kxm hub start` (see [Deploy KXM](deploy.md)).
-- The admin token for `/metrics`, the operations endpoints and `kxm tenant status`. Health probes need no token, and a project token is enough for the dashboard's fallback mode.
-- For Runtime checks, a KXM project (`kxm init`) on the machine that runs the supervisor.
+- A hub started with `kxmd hub start` (see [Deploy KXMD](deploy.md)).
+- The admin token for `/metrics`, the operations endpoints and `kxmd tenant status`. Health probes need no token, and a project token is enough for the dashboard's fallback mode.
+- For Runtime checks, a KXMD project (`kxmd init`) on the machine that runs the supervisor.
 
 ## Check health from the command line
 
 Three read-only commands cover the whole machine:
 
 ```bash
-kxm hub view          # hub /health and /ready, and whether the URL is loopback or remote
-kxm runtime status    # supervisor liveness plus per-project sync state
-kxm tenant status     # hub metadata and Runtime runs as one labelled view
+kxmd hub view          # hub /health and /ready, and whether the URL is loopback or remote
+kxmd runtime status    # supervisor liveness plus per-project sync state
+kxmd tenant status     # hub metadata and Runtime runs as one labelled view
 ```
 
 Expected output:
@@ -30,7 +30,7 @@ runtime 1 runs (authoritative, on this box)
 cross-check: unavailable — no run id appears in both sources (independent id spaces)
 ```
 
-`kxm hub view` exits `1` when either probe fails, and `kxm runtime status` exits `1` when the supervisor is not running, so both work in a health timer. Add `--json` for machine-readable results. The sync states are explained in [Operate Runtime sync and leases](runtime-sync.md#check-sync-status).
+`kxmd hub view` exits `1` when either probe fails, and `kxmd runtime status` exits `1` when the supervisor is not running, so both work in a health timer. Add `--json` for machine-readable results. The sync states are explained in [Operate Runtime sync and leases](runtime-sync.md#check-sync-status).
 
 ### Probe the hub directly
 
@@ -47,26 +47,26 @@ curl --fail --silent http://127.0.0.1:7331/ready
 
 Route traffic on `/ready` and restart on `/health`.
 
-## Watch live work with `kxm dash`
+## Watch live work with `kxmd dash`
 
-`kxm dash` opens a full-screen terminal dashboard for the current project. It never loads or renders message bodies.
+`kxmd dash` opens a full-screen terminal dashboard for the current project. It never loads or renders message bodies.
 
 ```bash
-kxm dash                      # opens on the Agents screen
-kxm dash --screen workflows   # open on another screen
+kxmd dash                      # opens on the Agents screen
+kxmd dash --screen workflows   # open on another screen
 ```
 
 Without a terminal, for example in a pipe, it prints one plain snapshot and exits:
 
 ```text
- kxm dash       ● hub ok  ● ready  live ops  0/0 online  updated 18:29:32 UTC · http://127.0.0.1:7331
+ kxmd dash       ● hub ok  ● ready  live ops  0/0 online  updated 18:29:32 UTC · http://127.0.0.1:7331
  [1 Agents 0/0]  2 Tasks 0   3 Workflows 0   4 Plans 0   5 Inbox 0   6 Procs 1/1   7 Spend 0
  list                          detail
  Nothing here yet              No agent selected
  tab Agents · list · 1–7 tabs · h help · a/r/d/s/c · q quit · live
 ```
 
-`--json` is refused; use `kxm hub view --json` for automation.
+`--json` is refused; use `kxmd hub view --json` for automation.
 
 ### Screens
 
@@ -78,14 +78,14 @@ Without a terminal, for example in a pipe, it prints one plain snapshot and exit
 | `4` | Plans | Plan entries from workflow journals: age, run, stage and summary |
 | `5` | Inbox | Open messages: state, sender, recipient, delivery mode and age |
 | `6` | Procs | PID claims in the workspace state directory (hub and workers), live or dead |
-| `7` | Spend | Always empty: it reads `telemetry.jsonl` from the workspace state directory, but KXM writes it under `.kxm/logs/`. Use `kxm routing report` |
+| `7` | Spend | Always empty: it reads `telemetry.jsonl` from the workspace state directory, but KXMD writes it under `.kxmd/logs/`. Use `kxmd routing report` |
 
 ### Where the data comes from
 
-- **With the admin token** (header `live ops`), agents, open messages, runs and plans come from the hub's `/v1/ops/snapshot`, refreshed on every `/v1/ops/events` wake-up. The Tasks and Workflows screens then show the hub's webhook workflow runs only. Use `kxm runs list` or `kxm tenant status` for Runtime runs.
+- **With the admin token** (header `live ops`), agents, open messages, runs and plans come from the hub's `/v1/ops/snapshot`, refreshed on every `/v1/ops/events` wake-up. The Tasks and Workflows screens then show the hub's webhook workflow runs only. Use `kxmd runs list` or `kxmd tenant status` for Runtime runs.
 - **With a project token** (header `presence/local`), the operations endpoints refuse, so the dashboard registers a hidden observer, opens a presence-only event stream, and reads the rest from the local hub database and Runtime run stores. It refuses a hub that cannot guarantee a presence-only stream.
 
-The dashboard uses `KXM_AUTH_TOKEN`, then the saved project token for its project, then the saved admin token. When the project has a saved project token, the dashboard therefore starts in fallback mode; export the admin token as `KXM_AUTH_TOKEN` in that terminal for admin mode.
+The dashboard uses `KXMD_AUTH_TOKEN`, then the saved project token for its project, then the saved admin token. When the project has a saved project token, the dashboard therefore starts in fallback mode; export the admin token as `KXMD_AUTH_TOKEN` in that terminal for admin mode.
 
 ### Keys
 
@@ -100,21 +100,21 @@ The dashboard uses `KXM_AUTH_TOKEN`, then the saved project token for its projec
 | `q`, `Ctrl+C`, `Esc` | Quit (`Esc` closes help first) |
 
 > [!WARNING]
-> The dashboard is not read-only. The keys `a`, `r`, `s` and `c` post approve, reject, signal and cancel requests to a hub route that does not exist, so they change nothing, although the status line reports the action. The `d` key does the same and then creates a Git branch and worktree under `.kxm/worktrees/` in the current directory. Act on runs with `kxm runs cancel`, `kxm gate signal` or `kxm gate degrade` instead.
+> The dashboard is not read-only. The keys `a`, `r`, `s` and `c` post approve, reject, signal and cancel requests to a hub route that does not exist, so they change nothing, although the status line reports the action. The `d` key does the same and then creates a Git branch and worktree under `.kxmd/worktrees/` in the current directory. Act on runs with `kxmd runs cancel`, `kxmd gate signal` or `kxmd gate degrade` instead.
 
 ## Scrape metrics
 
-`GET /metrics` returns Prometheus text. It needs the admin token whenever the hub has one, including on loopback, and `kxm hub start` always creates one. Counters live in memory and restart from zero with the hub.
+`GET /metrics` returns Prometheus text. It needs the admin token whenever the hub has one, including on loopback, and `kxmd hub start` always creates one. Counters live in memory and restart from zero with the hub.
 
 Example Prometheus job:
 
 ```yaml
 scrape_configs:
-  - job_name: kxm
+  - job_name: kxmd
     metrics_path: /metrics
     authorization:
       type: Bearer
-      credentials_file: /etc/kxm/admin-token
+      credentials_file: /etc/kxmd/admin-token
     static_configs:
       - targets: ["127.0.0.1:7331"]
 ```
@@ -123,34 +123,34 @@ For a one-off look, keep the token out of the process list by reading the header
 
 ```bash
 umask 077
-printf 'Authorization: Bearer %s\n' "$KXM_AUTH_TOKEN" > "$HOME/.kxm-metrics-header"
-curl --silent --header @"$HOME/.kxm-metrics-header" http://127.0.0.1:7331/metrics
+printf 'Authorization: Bearer %s\n' "$KXMD_AUTH_TOKEN" > "$HOME/.kxmd-metrics-header"
+curl --silent --header @"$HOME/.kxmd-metrics-header" http://127.0.0.1:7331/metrics
 ```
 
 | Area | Metrics |
 |---|---|
-| Presence and load | `kxm_online_agents` (gauge), `kxm_messages` (retained messages, gauge), `kxm_requests_total`, `kxm_errors_total`, `kxm_registrations_total` |
-| Messages | `kxm_messages_sent_total`, `kxm_messages_replied_total`, `kxm_messages_cancelled_total`, `kxm_messages_expired_total`, `kxm_messages_purged_total` |
-| Workflows | `kxm_webhooks_accepted_total`, `kxm_workflow_checkpoints_total`, `kxm_workflow_waits_total`, `kxm_workflow_signals_total`, `kxm_workflow_wait_timeouts_total`, `kxm_workflow_degradations_total`, `kxm_workflow_journal_entries_total` |
-| Context | `kxm_context_requests_total` |
-| Leases | `kxm_leases_granted_total`, `kxm_leases_refused_total`, `kxm_leases_released_total` |
-| Runtime sync | `kxm_sync_events_accepted_total`, `kxm_sync_events_duplicate_total`, `kxm_sync_events_refused_total`, `kxm_sync_conflicts_total`, `kxm_runtime_heartbeats_total` |
-| Reserved | `kxm_attempt_latency_seconds_total`, `kxm_metered_cost_usd_total`: exported, but the hub does not increment them yet, so they stay `0` |
+| Presence and load | `kxmd_online_agents` (gauge), `kxmd_messages` (retained messages, gauge), `kxmd_requests_total`, `kxmd_errors_total`, `kxmd_registrations_total` |
+| Messages | `kxmd_messages_sent_total`, `kxmd_messages_replied_total`, `kxmd_messages_cancelled_total`, `kxmd_messages_expired_total`, `kxmd_messages_purged_total` |
+| Workflows | `kxmd_webhooks_accepted_total`, `kxmd_workflow_checkpoints_total`, `kxmd_workflow_waits_total`, `kxmd_workflow_signals_total`, `kxmd_workflow_wait_timeouts_total`, `kxmd_workflow_degradations_total`, `kxmd_workflow_journal_entries_total` |
+| Context | `kxmd_context_requests_total` |
+| Leases | `kxmd_leases_granted_total`, `kxmd_leases_refused_total`, `kxmd_leases_released_total` |
+| Runtime sync | `kxmd_sync_events_accepted_total`, `kxmd_sync_events_duplicate_total`, `kxmd_sync_events_refused_total`, `kxmd_sync_conflicts_total`, `kxmd_runtime_heartbeats_total` |
+| Reserved | `kxmd_attempt_latency_seconds_total`, `kxmd_metered_cost_usd_total`: exported, but the hub does not increment them yet, so they stay `0` |
 
 The admin-only operations endpoints `GET /v1/ops/snapshot?project=<name>` and `GET /v1/ops/events?project=<name>` return project metadata and metadata-only wake-ups; they answer `503 admin_auth_not_configured` when the hub has no admin token. See the [Hub HTTP API reference](../reference/http-api.md).
 
 ## Read the logs
 
-KXM writes JSON lines. Structured logs carry actors, project, state and request IDs, never prompt, request or reply bodies.
+KXMD writes JSON lines. Structured logs carry actors, project, state and request IDs, never prompt, request or reply bodies.
 
 | Log | Default location | Rotation |
 |---|---|---|
-| Hub | `.kxm/logs/kxm-hub.jsonl` (`KXM_LOG_PATH`); also mirrored to stdout unless `KXM_DAEMON=1` | 10 MB, three rotated files |
-| Runtime supervisor | `runtime/logs/kxm-runtime.jsonl` under the user state root | 2 MiB, three rotated files |
-| Worker lifecycle | `.kxm/logs/kxm-worker-<key>.jsonl` (`KXM_WORKER_LOG_PATH`) | None; rotate externally |
-| Raw Pi output | `.kxm/logs/pi-agent-<key>.log` (`KXM_AGENT_LOG_PATH`) | None; rotate externally |
+| Hub | `.kxmd/logs/kxmd-hub.jsonl` (`KXMD_LOG_PATH`); also mirrored to stdout unless `KXMD_DAEMON=1` | 10 MB, three rotated files |
+| Runtime supervisor | `runtime/logs/kxmd-runtime.jsonl` under the user state root | 2 MiB, three rotated files |
+| Worker lifecycle | `.kxmd/logs/kxmd-worker-<key>.jsonl` (`KXMD_WORKER_LOG_PATH`) | None; rotate externally |
+| Raw Pi output | `.kxmd/logs/pi-agent-<key>.log` (`KXMD_AGENT_LOG_PATH`) | None; rotate externally |
 
-The supervisor runs detached with no terminal, so its log and `kxm runtime status` are its only voice.
+The supervisor runs detached with no terminal, so its log and `kxmd runtime status` are its only voice.
 
 ### What is redacted
 
@@ -182,12 +182,12 @@ Ship logs to an approved collector, restrict file access, and never commit them 
 Alert on these conditions:
 
 - `/ready` fails for more than one minute, or the hub restarts repeatedly.
-- `kxm runtime status` exits `1`, or any project reports `blocked` or `refusing`; also alert on `runtime_sync_stalled` in the Runtime log.
-- `kxm_errors_total` or HTTP 429 responses rise faster than usual.
-- `kxm_messages` keeps growing although `kxm_messages_purged_total` advances.
-- `security_alert` appears, or `kxm_sync_conflicts_total` increases.
-- `kxm_workflow_wait_timeouts_total` rises, or waiting runs outlast the expected external latency.
-- `kxm_workflow_degradations_total` increases outside a declared incident or change window.
+- `kxmd runtime status` exits `1`, or any project reports `blocked` or `refusing`; also alert on `runtime_sync_stalled` in the Runtime log.
+- `kxmd_errors_total` or HTTP 429 responses rise faster than usual.
+- `kxmd_messages` keeps growing although `kxmd_messages_purged_total` advances.
+- `security_alert` appears, or `kxmd_sync_conflicts_total` increases.
+- `kxmd_workflow_wait_timeouts_total` rises, or waiting runs outlast the expected external latency.
+- `kxmd_workflow_degradations_total` increases outside a declared incident or change window.
 - Webhook signature rejections (HTTP 401 on `/v1/webhooks/...`) or provider retries climb.
 - Free disk space nears the database's expected growth margin.
 
@@ -196,14 +196,14 @@ Alert on these conditions:
 | Symptom | Cause | Fix |
 |---|---|---|
 | `/metrics` returns 401 on loopback | The hub has an admin token, so loopback is no longer open | Send the admin token |
-| The dashboard header shows `presence/local` instead of `live ops` | It found a project token before the admin token | Export the admin token as `KXM_AUTH_TOKEN` in that terminal |
-| Tasks and Workflows are empty while Runtime runs exist | Admin mode lists hub workflow runs only | Use `kxm runs list` or `kxm tenant status` |
-| Spend is always empty | The screen reads `telemetry.jsonl` from the workspace state directory, but KXM writes it under `.kxm/logs/` | Use `kxm routing report` for Runtime attempt costs |
+| The dashboard header shows `presence/local` instead of `live ops` | It found a project token before the admin token | Export the admin token as `KXMD_AUTH_TOKEN` in that terminal |
+| Tasks and Workflows are empty while Runtime runs exist | Admin mode lists hub workflow runs only | Use `kxmd runs list` or `kxmd tenant status` |
+| Spend is always empty | The screen reads `telemetry.jsonl` from the workspace state directory, but KXMD writes it under `.kxmd/logs/` | Use `kxmd routing report` for Runtime attempt costs |
 | No Runtime log file | The supervisor writes its log on the first sync state change | Wait one sync tick (10 seconds), then check again |
 
 ## Next steps
 
-- Diagnose a failing check: [Troubleshoot KXM](troubleshooting.md)
+- Diagnose a failing check: [Troubleshoot KXMD](troubleshooting.md)
 - Fix sync problems: [Operate Runtime sync and leases](runtime-sync.md)
-- Protect the state you are watching: [Back up and restore KXM](backup-and-restore.md)
+- Protect the state you are watching: [Back up and restore KXMD](backup-and-restore.md)
 - Every command used here: [CLI reference](../reference/cli-reference.md)

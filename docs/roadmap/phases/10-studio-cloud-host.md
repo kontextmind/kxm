@@ -1,1 +1,1 @@
-../../../plans/kxm-roadmap/phases/10-studio-cloud-host.md
+../../../plans/kxmd-roadmap/phases/10-studio-cloud-host.md

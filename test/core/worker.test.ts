@@ -5,29 +5,29 @@ import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
-import { recoveryEnvelopePath, workerStateKey } from "../../plugins/kxm/src/recovery.ts";
-import { workflowWebhookHeaders } from "../../plugins/kxm/src/workflow.ts";
+import { recoveryEnvelopePath, workerStateKey } from "../../plugins/kxmd/src/recovery.ts";
+import { workflowWebhookHeaders } from "../../plugins/kxmd/src/workflow.ts";
 import { createTestMesh, removeTempDir, waitFor, workerLogs } from "../helpers.ts";
 
 const inheritedWorkspaceKeys = [
-  "KXM_WORKSPACE_DIR",
-  "KXM_CONFIG_DIR",
-  "KXM_LOGS_DIR",
-  "KXM_ASSETS_DIR",
-  "KXM_STATE_DIR",
-  "KXM_WORKER_LOG_PATH",
-  "KXM_AGENT_LOG_PATH",
-  "KXM_WORKER_CONTINUE",
-  "KXM_WORKER_INITIAL_CONTINUE",
-  "KXM_WORKER_EXTENSION_PATHS",
-  "KXM_WORKER_SKILL_PATHS",
-  "KXM_WORKER_FALLBACK_MODELS",
-  "KXM_WORKER_PROVIDER_RETRY_MS",
-  "KXM_WORKER_TOOL_TIMEOUT_MS",
-  "KXM_WORKER_TOOLS",
-  "KXM_WORKER_SESSION_ISOLATION",
-  "KXM_WORKER_CHILD_INCARCATION",
-  "KXM_WORKER_MAX_RUN_SESSIONS",
+  "KXMD_WORKSPACE_DIR",
+  "KXMD_CONFIG_DIR",
+  "KXMD_LOGS_DIR",
+  "KXMD_ASSETS_DIR",
+  "KXMD_STATE_DIR",
+  "KXMD_WORKER_LOG_PATH",
+  "KXMD_AGENT_LOG_PATH",
+  "KXMD_WORKER_CONTINUE",
+  "KXMD_WORKER_INITIAL_CONTINUE",
+  "KXMD_WORKER_EXTENSION_PATHS",
+  "KXMD_WORKER_SKILL_PATHS",
+  "KXMD_WORKER_FALLBACK_MODELS",
+  "KXMD_WORKER_PROVIDER_RETRY_MS",
+  "KXMD_WORKER_TOOL_TIMEOUT_MS",
+  "KXMD_WORKER_TOOLS",
+  "KXMD_WORKER_SESSION_ISOLATION",
+  "KXMD_WORKER_CHILD_INCARCATION",
+  "KXMD_WORKER_MAX_RUN_SESSIONS",
 ] as const;
 
 function isolatedWorkerEnv(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -40,7 +40,7 @@ function isolatedWorkerEnv(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 
 function runWorker(environment: NodeJS.ProcessEnv): Promise<{ code: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, ["scripts/kxm-worker.mjs"], {
+    const child = spawn(process.execPath, ["scripts/kxmd-worker.mjs"], {
       cwd: process.cwd(),
       env: isolatedWorkerEnv(environment),
       stdio: ["ignore", "pipe", "pipe"],
@@ -55,14 +55,14 @@ function runWorker(environment: NodeJS.ProcessEnv): Promise<{ code: number | nul
 
 function workerFile(workdir: string, project: string, name: string, kind: "structured-log" | "agent-log" | "pid" | "control" | "context" | "recovery" | "session-binding" | "session-request"): string {
   const key = workerStateKey(project, name);
-  if (kind === "structured-log") return join(workdir, ".kxm", "logs", `kxm-worker-${key}.jsonl`);
-  if (kind === "agent-log") return join(workdir, ".kxm", "logs", `pi-agent-${key}.log`);
-  if (kind === "pid") return join(workdir, ".kxm", "state", `worker-${key}.pid`);
-  if (kind === "control") return join(workdir, ".kxm", "state", `worker-${key}.stop`);
-  if (kind === "context") return join(workdir, ".kxm", "state", `worker-context-${key}.json`);
-  if (kind === "session-binding") return join(workdir, ".kxm", "state", `worker-session-binding-${key}.json`);
-  if (kind === "session-request") return join(workdir, ".kxm", "state", `worker-session-request-${key}.json`);
-  return recoveryEnvelopePath(join(workdir, ".kxm", "state"), name, project);
+  if (kind === "structured-log") return join(workdir, ".kxmd", "logs", `kxmd-worker-${key}.jsonl`);
+  if (kind === "agent-log") return join(workdir, ".kxmd", "logs", `pi-agent-${key}.log`);
+  if (kind === "pid") return join(workdir, ".kxmd", "state", `worker-${key}.pid`);
+  if (kind === "control") return join(workdir, ".kxmd", "state", `worker-${key}.stop`);
+  if (kind === "context") return join(workdir, ".kxmd", "state", `worker-context-${key}.json`);
+  if (kind === "session-binding") return join(workdir, ".kxmd", "state", `worker-session-binding-${key}.json`);
+  if (kind === "session-request") return join(workdir, ".kxmd", "state", `worker-session-request-${key}.json`);
+  return recoveryEnvelopePath(join(workdir, ".kxmd", "state"), name, project);
 }
 
 async function waitForFile(path: string, timeoutMs = 5_000): Promise<void> {
@@ -176,21 +176,21 @@ async function waitForPidRecord(
 }
 
 test("long-lived worker validates its stable identity", async () => {
-  const result = await runWorker({ ...process.env, KXM_AGENT_NAME: "", KXM_PROJECT: "" });
+  const result = await runWorker({ ...process.env, KXMD_AGENT_NAME: "", KXMD_PROJECT: "" });
   assert.notEqual(result.code, 0);
-  assert.match(result.stderr, /AGENT_NAME and KXM_PROJECT are required/);
+  assert.match(result.stderr, /AGENT_NAME and KXMD_PROJECT are required/);
 });
 
 test("long-lived worker supervises Pi and honors the restart limit", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-"));
   try {
     const result = await runWorker({
       ...process.env,
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: process.execPath,
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: process.execPath,
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.notEqual(result.code, 0);
     assert.match(result.stdout, /"event":"worker_starting"/);
@@ -207,16 +207,16 @@ test("long-lived worker supervises Pi and honors the restart limit", async () =>
     assert.equal(existsSync(agentLog), true);
     assert.match(readFileSync(structuredLog, "utf8"), /"event":"worker_restart_limit_reached"/);
     assert.match(readFileSync(agentLog, "utf8"), /bad option|unknown option|not allowed/i);
-    assert.equal(existsSync(join(workdir, ".kxm", "config")), true);
-    assert.equal(existsSync(join(workdir, ".kxm", "assets")), true);
-    assert.equal(existsSync(join(workdir, ".kxm", "state")), true);
+    assert.equal(existsSync(join(workdir, ".kxmd", "config")), true);
+    assert.equal(existsSync(join(workdir, ".kxmd", "assets")), true);
+    assert.equal(existsSync(join(workdir, ".kxmd", "state")), true);
   } finally {
     removeTempDir(workdir);
   }
 });
 
 test("workflow isolation serially swaps one child across bounded run-specific Pi sessions", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-session-route-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-session-route-"));
   const fixture = join(workdir, "route-session.cjs");
   const invocations = join(workdir, "invocations.jsonl");
   const command = join(workdir, process.platform === "win32" ? "route-session.cmd" : "route-session.sh");
@@ -230,15 +230,15 @@ test("workflow isolation serially swaps one child across bounded run-specific Pi
       "const path = require('node:path');",
       `const output = ${JSON.stringify(invocations)};`,
       "const args = process.argv.slice(2);",
-      "const scope = process.env.KXM_WORKER_SESSION_SCOPE;",
-      "fs.appendFileSync(output, JSON.stringify({ scope, args, generation: process.env.KXM_WORKER_GENERATION, childIncarnation: Number(process.env.KXM_WORKER_CHILD_INCARCATION) }) + '\\n');",
+      "const scope = process.env.KXMD_WORKER_SESSION_SCOPE;",
+      "fs.appendFileSync(output, JSON.stringify({ scope, args, generation: process.env.KXMD_WORKER_GENERATION, childIncarnation: Number(process.env.KXMD_WORKER_CHILD_INCARCATION) }) + '\\n');",
       "function route(from, toRunId, messageId) {",
-      `  const requestPath = path.join(process.env.KXM_STATE_DIR, 'worker-session-request-' + process.env.KXM_WORKER_IDENTITY_KEY + '.json');`,
-      "  const request = { version: 1, agentName: 'coordinator', project: 'product', workerKey: process.env.KXM_WORKER_IDENTITY_KEY, generation: process.env.KXM_WORKER_GENERATION, childIncarnation: Number(process.env.KXM_WORKER_CHILD_INCARCATION), from, to: { kind: 'workflow', runId: toRunId }, sourceSessionId: '11111111-1111-4111-8111-111111111111', messageId, createdAt: new Date().toISOString() };",
+      `  const requestPath = path.join(process.env.KXMD_STATE_DIR, 'worker-session-request-' + process.env.KXMD_WORKER_IDENTITY_KEY + '.json');`,
+      "  const request = { version: 1, agentName: 'coordinator', project: 'product', workerKey: process.env.KXMD_WORKER_IDENTITY_KEY, generation: process.env.KXMD_WORKER_GENERATION, childIncarnation: Number(process.env.KXMD_WORKER_CHILD_INCARCATION), from, to: { kind: 'workflow', runId: toRunId }, sourceSessionId: '11111111-1111-4111-8111-111111111111', messageId, createdAt: new Date().toISOString() };",
       "  fs.writeFileSync(requestPath + '.tmp', JSON.stringify(request) + '\\n');",
       "  fs.renameSync(requestPath + '.tmp', requestPath);",
       "}",
-      `if (scope === 'default') { const target = path.join(process.env.KXM_STATE_DIR, 'pi-sessions', process.env.KXM_WORKER_IDENTITY_KEY, 'runs', ${JSON.stringify(runId)}); fs.mkdirSync(target, { recursive: true }); fs.writeFileSync(path.join(target, 'history.jsonl'), '{}\\n'); route({ kind: 'default' }, ${JSON.stringify(runId)}, ${JSON.stringify(messageId)}); process.exit(0); }`,
+      `if (scope === 'default') { const target = path.join(process.env.KXMD_STATE_DIR, 'pi-sessions', process.env.KXMD_WORKER_IDENTITY_KEY, 'runs', ${JSON.stringify(runId)}); fs.mkdirSync(target, { recursive: true }); fs.writeFileSync(path.join(target, 'history.jsonl'), '{}\\n'); route({ kind: 'default' }, ${JSON.stringify(runId)}, ${JSON.stringify(messageId)}); process.exit(0); }`,
       `if (scope === ${JSON.stringify(`workflow:${runId}`)}) { route({ kind: 'workflow', runId: ${JSON.stringify(runId)} }, ${JSON.stringify(secondRunId)}, ${JSON.stringify(secondMessageId)}); process.exit(0); }`,
       "process.exit(7);",
       "",
@@ -248,14 +248,14 @@ test("workflow isolation serially swaps one child across bounded run-specific Pi
       : `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "$@"\n`);
     if (process.platform !== "win32") chmodSync(command, 0o700);
     const result = await runWorker({
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: command,
-      KXM_WORKER_SESSION_ISOLATION: "workflow",
-      KXM_WORKER_MAX_RUN_SESSIONS: "1",
-      KXM_WORKER_INITIAL_CONTINUE: "false",
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: command,
+      KXMD_WORKER_SESSION_ISOLATION: "workflow",
+      KXMD_WORKER_MAX_RUN_SESSIONS: "1",
+      KXMD_WORKER_INITIAL_CONTINUE: "false",
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.equal(result.code, 7, `${result.stderr}\n${result.stdout}\n${workerLogs(workdir)}`);
     const calls = readFileSync(invocations, "utf8").trim().split("\n").map((line) => JSON.parse(line)) as Array<{
@@ -278,8 +278,8 @@ test("workflow isolation serially swaps one child across bounded run-specific Pi
     const firstRunSessionDir = calls[1]!.args[calls[1]!.args.indexOf("--session-dir") + 1]!;
     const secondRunSessionDir = calls[2]!.args[calls[2]!.args.indexOf("--session-dir") + 1]!;
     assert.match(firstSessionDir, /[\\/]default$/);
-    assert.equal(firstRunSessionDir, join(workdir, ".kxm", "state", "pi-sessions", workerStateKey("product", "coordinator"), "runs", runId));
-    assert.equal(secondRunSessionDir, join(workdir, ".kxm", "state", "pi-sessions", workerStateKey("product", "coordinator"), "runs", secondRunId));
+    assert.equal(firstRunSessionDir, join(workdir, ".kxmd", "state", "pi-sessions", workerStateKey("product", "coordinator"), "runs", runId));
+    assert.equal(secondRunSessionDir, join(workdir, ".kxmd", "state", "pi-sessions", workerStateKey("product", "coordinator"), "runs", secondRunId));
     assert.equal(existsSync(firstSessionDir), true);
     assert.equal(existsSync(firstRunSessionDir), false, "least-recently-used run session should be evicted at the configured bound");
     assert.equal(existsSync(secondRunSessionDir), true);
@@ -309,11 +309,11 @@ test("hub, extension, and supervisor complete the real pre-ack route and destina
       stages: [{ id: "work", label: "Work", instructions: "Reply from the isolated scope", requiredEvidence: [], maxAttempts: 1 }],
     }],
   });
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-integrated-route-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-integrated-route-"));
   const fixture = join(workdir, "integrated-child.mjs");
   const invocations = join(workdir, "integrated-invocations.jsonl");
   const command = join(workdir, process.platform === "win32" ? "integrated-child.cmd" : "integrated-child.sh");
-  const extensionUrl = pathToFileURL(resolve("plugins/kxm/src/extension.ts")).href;
+  const extensionUrl = pathToFileURL(resolve("plugins/kxmd/src/extension.ts")).href;
   try {
     writeFileSync(fixture, [
       "import fs from 'node:fs';",
@@ -341,9 +341,9 @@ test("hub, extension, and supervisor complete the real pre-ack route and destina
       "const api = {",
       "  on(name, handler) { const list = handlers.get(name) ?? []; list.push(handler); handlers.set(name, list); },",
       "  registerTool() {}, registerCommand() {},",
-      "  getSessionName() { return process.env.KXM_AGENT_NAME; },",
+      "  getSessionName() { return process.env.KXMD_AGENT_NAME; },",
       "  sendMessage(message) {",
-      "    if (message.customType !== 'kxm-inbound' || finishing) return;",
+      "    if (message.customType !== 'kxmd-inbound' || finishing) return;",
       "    finishing = true;",
       "    queueMicrotask(async () => {",
       "      await emit('message_start', { message });",
@@ -354,7 +354,7 @@ test("hub, extension, and supervisor complete the real pre-ack route and destina
       "  },",
       "};",
       "piMeshExtension(api);",
-      "const scope = process.env.KXM_WORKER_SESSION_SCOPE;",
+      "const scope = process.env.KXMD_WORKER_SESSION_SCOPE;",
       "const sessionId = scope === 'default' ? '44444444-4444-4444-8444-444444444444' : '55555555-5555-4555-8555-555555555555';",
       "const ui = { setStatus() {}, notify() {} };",
       "const ctx = { cwd: process.cwd(), model: { provider: 'test', id: 'integrated' }, sessionManager: { getSessionId: () => sessionId }, ui, shutdown() { return finish(0); } };",
@@ -368,16 +368,16 @@ test("hub, extension, and supervisor complete the real pre-ack route and destina
       : `#!/bin/sh\nexec "${process.execPath}" --disable-warning=ExperimentalWarning --experimental-strip-types "${fixture}" "$@"\n`);
     if (process.platform !== "win32") chmodSync(command, 0o700);
     const workerResult = runWorker({
-      KXM_AGENT_NAME: "integrated-worker",
-      KXM_AGENT_PURPOSE: "integrated route test",
-      KXM_PROJECT: "integrated-project",
-      KXM_SERVER_URL: mesh.address.url,
-      KXM_AUTH_TOKEN: mesh.token,
-      KXM_PI_COMMAND: command,
-      KXM_WORKER_SESSION_ISOLATION: "workflow",
-      KXM_WORKER_INITIAL_CONTINUE: "false",
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "integrated-worker",
+      KXMD_AGENT_PURPOSE: "integrated route test",
+      KXMD_PROJECT: "integrated-project",
+      KXMD_SERVER_URL: mesh.address.url,
+      KXMD_AUTH_TOKEN: mesh.token,
+      KXMD_PI_COMMAND: command,
+      KXMD_WORKER_SESSION_ISOLATION: "workflow",
+      KXMD_WORKER_INITIAL_CONTINUE: "false",
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     await waitFor(() => [...mesh.hub.state.agents.values()].some((agent) => agent.name === "integrated-worker" && agent.online), 5_000);
     const body = JSON.stringify({ task: "this workflow" });
@@ -404,7 +404,7 @@ test("hub, extension, and supervisor complete the real pre-ack route and destina
 });
 
 test("workflow isolation rejects a current-generation route whose source is not active", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-invalid-route-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-invalid-route-"));
   const fixture = join(workdir, "invalid-route.cjs");
   const command = join(workdir, process.platform === "win32" ? "invalid-route.cmd" : "invalid-route.sh");
   const wrongRun = `run_${"e".repeat(32)}`;
@@ -413,8 +413,8 @@ test("workflow isolation rejects a current-generation route whose source is not 
     writeFileSync(fixture, [
       "const fs = require('node:fs');",
       "const path = require('node:path');",
-      "const requestPath = path.join(process.env.KXM_STATE_DIR, 'worker-session-request-' + process.env.KXM_WORKER_IDENTITY_KEY + '.json');",
-      `const request = { version: 1, agentName: 'coordinator', project: 'product', workerKey: process.env.KXM_WORKER_IDENTITY_KEY, generation: process.env.KXM_WORKER_GENERATION, childIncarnation: Number(process.env.KXM_WORKER_CHILD_INCARCATION), from: { kind: 'workflow', runId: ${JSON.stringify(wrongRun)} }, to: { kind: 'workflow', runId: ${JSON.stringify(targetRun)} }, sourceSessionId: '11111111-1111-4111-8111-111111111111', messageId: 'msg_${"1".repeat(32)}', createdAt: new Date().toISOString() };`,
+      "const requestPath = path.join(process.env.KXMD_STATE_DIR, 'worker-session-request-' + process.env.KXMD_WORKER_IDENTITY_KEY + '.json');",
+      `const request = { version: 1, agentName: 'coordinator', project: 'product', workerKey: process.env.KXMD_WORKER_IDENTITY_KEY, generation: process.env.KXMD_WORKER_GENERATION, childIncarnation: Number(process.env.KXMD_WORKER_CHILD_INCARCATION), from: { kind: 'workflow', runId: ${JSON.stringify(wrongRun)} }, to: { kind: 'workflow', runId: ${JSON.stringify(targetRun)} }, sourceSessionId: '11111111-1111-4111-8111-111111111111', messageId: 'msg_${"1".repeat(32)}', createdAt: new Date().toISOString() };`,
       "fs.writeFileSync(requestPath, JSON.stringify(request) + '\\n');",
       "process.exit(7);",
       "",
@@ -424,13 +424,13 @@ test("workflow isolation rejects a current-generation route whose source is not 
       : `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "$@"\n`);
     if (process.platform !== "win32") chmodSync(command, 0o700);
     const result = await runWorker({
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: command,
-      KXM_WORKER_SESSION_ISOLATION: "workflow",
-      KXM_WORKER_INITIAL_CONTINUE: "false",
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: command,
+      KXMD_WORKER_SESSION_ISOLATION: "workflow",
+      KXMD_WORKER_INITIAL_CONTINUE: "false",
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.equal(result.code, 7, `${result.stderr}\n${result.stdout}`);
     assert.match(result.stdout, /"event":"worker_session_request_rejected"/);
@@ -444,13 +444,13 @@ test("workflow isolation rejects a current-generation route whose source is not 
 });
 
 test("workflow isolation quarantines corrupt bindings and safely recovers the stable default session", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-corrupt-session-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-corrupt-session-"));
   const fixture = join(workdir, "exit.cjs");
   const command = join(workdir, process.platform === "win32" ? "exit.cmd" : "exit.sh");
   try {
-    mkdirSync(join(workdir, ".kxm", "state"), { recursive: true });
+    mkdirSync(join(workdir, ".kxmd", "state"), { recursive: true });
     const retainedRunId = `run_${"9".repeat(32)}`;
-    const retainedRunDir = join(workdir, ".kxm", "state", "pi-sessions", workerStateKey("product", "coordinator"), "runs", retainedRunId);
+    const retainedRunDir = join(workdir, ".kxmd", "state", "pi-sessions", workerStateKey("product", "coordinator"), "runs", retainedRunId);
     mkdirSync(retainedRunDir, { recursive: true });
     writeFileSync(join(retainedRunDir, "history.jsonl"), "{}\n");
     const manifestPath = workerFile(workdir, "product", "coordinator", "session-binding");
@@ -461,16 +461,16 @@ test("workflow isolation quarantines corrupt bindings and safely recovers the st
       : `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "$@"\n`);
     if (process.platform !== "win32") chmodSync(command, 0o700);
     const result = await runWorker({
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: command,
-      KXM_WORKER_SESSION_ISOLATION: "workflow",
-      KXM_WORKER_INITIAL_CONTINUE: "false",
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: command,
+      KXMD_WORKER_SESSION_ISOLATION: "workflow",
+      KXMD_WORKER_INITIAL_CONTINUE: "false",
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.equal(result.code, 7, `${result.stderr}\n${result.stdout}`);
-    const stateFiles = readdirSync(join(workdir, ".kxm", "state"));
+    const stateFiles = readdirSync(join(workdir, ".kxmd", "state"));
     assert.ok(stateFiles.some((name) => name.startsWith(`${manifestPath.split(/[\\/]/).at(-1)}.corrupt-`)));
     const recovered = JSON.parse(readFileSync(manifestPath, "utf8"));
     assert.deepEqual(recovered.active, { kind: "default" });
@@ -485,19 +485,19 @@ test("workflow isolation quarantines corrupt bindings and safely recovers the st
 });
 
 test("workflow isolation rejects linked session roots before Pi can write an aliased history", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-linked-session-"));
-  const external = mkdtempSync(join(tmpdir(), "kxm-worker-linked-target-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-linked-session-"));
+  const external = mkdtempSync(join(tmpdir(), "kxmd-worker-linked-target-"));
   try {
-    const root = join(workdir, ".kxm", "state", "pi-sessions", workerStateKey("product", "coordinator"));
+    const root = join(workdir, ".kxmd", "state", "pi-sessions", workerStateKey("product", "coordinator"));
     mkdirSync(join(root, ".."), { recursive: true });
     symlinkSync(external, root, process.platform === "win32" ? "junction" : "dir");
     const result = await runWorker({
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_WORKER_SESSION_ISOLATION: "workflow",
-      KXM_WORKER_INITIAL_CONTINUE: "false",
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_WORKER_SESSION_ISOLATION: "workflow",
+      KXMD_WORKER_INITIAL_CONTINUE: "false",
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.equal(result.code, 1);
     assert.match(result.stderr, /session root is not a safe real directory|session root must be a real directory/);
@@ -509,7 +509,7 @@ test("workflow isolation rejects linked session roots before Pi can write an ali
 });
 
 test("worker ownership rejects exact duplicates while isolating projects and sanitized-name collisions", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-identity-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-identity-"));
   const fixture = join(workdir, "rpc.cjs");
   const command = join(workdir, process.platform === "win32" ? "rpc.cmd" : "rpc.sh");
   writeFileSync(fixture, [
@@ -526,16 +526,16 @@ test("worker ownership rejects exact duplicates while isolating projects and san
   if (process.platform !== "win32") chmodSync(command, 0o700);
   const children: Array<ReturnType<typeof spawn>> = [];
   const launch = (project: string, name: string) => {
-    const child = spawn(process.execPath, ["scripts/kxm-worker.mjs"], {
+    const child = spawn(process.execPath, ["scripts/kxmd-worker.mjs"], {
       cwd: process.cwd(),
       env: isolatedWorkerEnv({
-        KXM_AGENT_NAME: name,
-        KXM_PROJECT: project,
-        KXM_PI_COMMAND: command,
-        KXM_WORKER_CONTINUE: "false",
-        KXM_WORKER_DRAIN_MS: "1000",
-        KXM_WORKER_MAX_RESTARTS: "0",
-        KXM_WORKDIR: workdir,
+        KXMD_AGENT_NAME: name,
+        KXMD_PROJECT: project,
+        KXMD_PI_COMMAND: command,
+        KXMD_WORKER_CONTINUE: "false",
+        KXMD_WORKER_DRAIN_MS: "1000",
+        KXMD_WORKER_MAX_RESTARTS: "0",
+        KXMD_WORKDIR: workdir,
       }),
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -585,8 +585,8 @@ test("worker ownership rejects exact duplicates while isolating projects and san
 });
 
 test("worker refuses stale claims and never deletes a replacement generation during cleanup", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-generation-"));
-  const stateDir = join(workdir, ".kxm", "state");
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-generation-"));
+  const stateDir = join(workdir, ".kxmd", "state");
   mkdirSync(stateDir, { recursive: true });
   const stalePath = workerFile(workdir, "product", "stale-agent", "pid");
   const stale = `${JSON.stringify({ version: 1, pid: 2_147_483_647, role: "worker", startedAt: "2000-01-01T00:00:00.000Z" })}\n`;
@@ -594,10 +594,10 @@ test("worker refuses stale claims and never deletes a replacement generation dur
   let child: ChildProcess | undefined;
   try {
     const rejected = await runWorker({
-      KXM_AGENT_NAME: "stale-agent",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: process.execPath,
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "stale-agent",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: process.execPath,
+      KXMD_WORKDIR: workdir,
     });
     assert.notEqual(rejected.code, 0);
     assert.match(rejected.stderr, /PID claim is stale/);
@@ -611,14 +611,14 @@ test("worker refuses stale claims and never deletes a replacement generation dur
       : `#!/bin/sh\nexec "${process.execPath}" "${fixture}"\n`);
     if (process.platform !== "win32") chmodSync(command, 0o700);
     const ownedPath = workerFile(workdir, "product", "owned-agent", "pid");
-    child = spawn(process.execPath, ["scripts/kxm-worker.mjs"], {
+    child = spawn(process.execPath, ["scripts/kxmd-worker.mjs"], {
       cwd: process.cwd(),
       env: isolatedWorkerEnv({
-        KXM_AGENT_NAME: "owned-agent",
-        KXM_PROJECT: "product",
-        KXM_PI_COMMAND: command,
-        KXM_WORKER_DRAIN_MS: "1000",
-        KXM_WORKDIR: workdir,
+        KXMD_AGENT_NAME: "owned-agent",
+        KXMD_PROJECT: "product",
+        KXMD_PI_COMMAND: command,
+        KXMD_WORKER_DRAIN_MS: "1000",
+        KXMD_WORKDIR: workdir,
       }),
       stdio: "ignore",
     });
@@ -648,7 +648,7 @@ test("worker refuses stale claims and never deletes a replacement generation dur
 });
 
 test("PID record readiness distinguishes partial JSON, wrong identity, and a complete valid record", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-pid-ready-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-pid-ready-"));
   const path = join(workdir, "worker.pid");
   const expected: WorkerPidIdentity = {
     pid: 4242,
@@ -719,15 +719,15 @@ test("waitForChildStop does not treat a live-child deadline as exit", async () =
 });
 
 test("long-lived worker treats spawn failures as retryable nonzero exits", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-spawn-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-spawn-"));
   try {
     const result = await runWorker({
       ...process.env,
-      KXM_AGENT_NAME: "missing-pi",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: join(workdir, "does-not-exist"),
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "missing-pi",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: join(workdir, "does-not-exist"),
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.notEqual(result.code, 0);
     assert.match(result.stdout, /"event":"worker_process_error"/);
@@ -741,7 +741,7 @@ test("long-lived worker treats spawn failures as retryable nonzero exits", async
 });
 
 test("long-lived worker pins an explicit worktree extension and skill", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-explicit-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-explicit-"));
   const fixture = join(workdir, "capture-arguments.cjs");
   const receivedArguments = join(workdir, "received-arguments.json");
   const command = join(workdir, process.platform === "win32" ? "capture.cmd" : "capture.sh");
@@ -765,16 +765,16 @@ test("long-lived worker pins an explicit worktree extension and skill", async ()
       : `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "$@"\n`);
     if (process.platform !== "win32") chmodSync(command, 0o700);
     const result = await runWorker({
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: command,
-      KXM_WORKER_CONTINUE: "false",
-      KXM_WORKER_MODEL: "vendor/model:latest",
-      KXM_WORKER_TOOLS: "read,grep,read,kxm_fanout",
-      KXM_WORKER_EXTENSION_PATHS: [extensionPath, providerExtensionPath].join(delimiter),
-      KXM_WORKER_SKILL_PATHS: skillPath,
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: command,
+      KXMD_WORKER_CONTINUE: "false",
+      KXMD_WORKER_MODEL: "vendor/model:latest",
+      KXMD_WORKER_TOOLS: "read,grep,read,kxmd_fanout",
+      KXMD_WORKER_EXTENSION_PATHS: [extensionPath, providerExtensionPath].join(delimiter),
+      KXMD_WORKER_SKILL_PATHS: skillPath,
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.equal(result.code, 7, `${result.stderr}\n${result.stdout}`);
     assert.match(result.stdout, /"explicitExtensionCount":2/);
@@ -787,7 +787,7 @@ test("long-lived worker pins an explicit worktree extension and skill", async ()
       "--model",
       "vendor/model:latest",
       "--tools",
-      "read,grep,kxm_fanout",
+      "read,grep,kxmd_fanout",
       "--no-extensions",
       "--extension",
       resolve(workdir, extensionPath),
@@ -803,7 +803,7 @@ test("long-lived worker pins an explicit worktree extension and skill", async ()
 });
 
 test("long-lived worker revalidates exact resources before every restart", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-revalidate-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-revalidate-"));
   const skillPath = join(workdir, "reviewed-skill");
   const fixture = join(workdir, "remove-skill.cjs");
   const invocationCount = join(workdir, "invocation-count.txt");
@@ -825,13 +825,13 @@ test("long-lived worker revalidates exact resources before every restart", async
       : `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "$@"\n`);
     if (process.platform !== "win32") chmodSync(command, 0o700);
     const result = await runWorker({
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: command,
-      KXM_WORKER_CONTINUE: "false",
-      KXM_WORKER_SKILL_PATHS: skillPath,
-      KXM_WORKER_MAX_RESTARTS: "1",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: command,
+      KXMD_WORKER_CONTINUE: "false",
+      KXMD_WORKER_SKILL_PATHS: skillPath,
+      KXMD_WORKER_MAX_RESTARTS: "1",
+      KXMD_WORKDIR: workdir,
     });
     assert.notEqual(result.code, 0);
     assert.equal(readFileSync(invocationCount, "utf8"), "1");
@@ -844,7 +844,7 @@ test("long-lived worker revalidates exact resources before every restart", async
 });
 
 test("long-lived worker rotates to a configured fallback after a settled provider error", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-provider-fallback-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-provider-fallback-"));
   const fixture = join(workdir, "provider-failure.cjs");
   const invocations = join(workdir, "models.jsonl");
   const command = join(workdir, process.platform === "win32" ? "provider-failure.cmd" : "provider-failure.sh");
@@ -868,15 +868,15 @@ test("long-lived worker rotates to a configured fallback after a settled provide
       : `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "$@"\n`);
     if (process.platform !== "win32") chmodSync(command, 0o700);
     const result = await runWorker({
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: command,
-      KXM_WORKER_CONTINUE: "true",
-      KXM_WORKER_INITIAL_CONTINUE: "false",
-      KXM_WORKER_MODEL: "vendor/primary",
-      KXM_WORKER_FALLBACK_MODELS: "vendor/fallback,vendor/fallback",
-      KXM_WORKER_MAX_RESTARTS: "1",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: command,
+      KXMD_WORKER_CONTINUE: "true",
+      KXMD_WORKER_INITIAL_CONTINUE: "false",
+      KXMD_WORKER_MODEL: "vendor/primary",
+      KXMD_WORKER_FALLBACK_MODELS: "vendor/fallback,vendor/fallback",
+      KXMD_WORKER_MAX_RESTARTS: "1",
+      KXMD_WORKDIR: workdir,
     });
     assert.equal(result.code, 7, `${result.stderr}\n${result.stdout}`);
     assert.match(result.stdout, /"event":"worker_provider_failure"/);
@@ -905,7 +905,7 @@ test("long-lived worker rotates to a configured fallback after a settled provide
 });
 
 test("long-lived worker waits for Pi retries to settle before rotating models", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-provider-retry-order-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-provider-retry-order-"));
   const fixture = join(workdir, "provider-retry-order.cjs");
   const command = join(workdir, process.platform === "win32" ? "provider-retry-order.cmd" : "provider-retry-order.sh");
   try {
@@ -923,13 +923,13 @@ test("long-lived worker waits for Pi retries to settle before rotating models", 
       : `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "$@"\n`);
     if (process.platform !== "win32") chmodSync(command, 0o700);
     const result = await runWorker({
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: command,
-      KXM_WORKER_MODEL: "vendor/primary",
-      KXM_WORKER_FALLBACK_MODELS: "vendor/fallback",
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: command,
+      KXMD_WORKER_MODEL: "vendor/primary",
+      KXMD_WORKER_FALLBACK_MODELS: "vendor/fallback",
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.equal(result.code, 7, `${result.stderr}\n${result.stdout}`);
     assert.doesNotMatch(result.stdout, /worker_provider_failure|worker_provider_restart/);
@@ -941,7 +941,7 @@ test("long-lived worker waits for Pi retries to settle before rotating models", 
 });
 
 test("long-lived worker recovers the final provider failure from an oversized bounded frame", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-provider-large-frame-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-provider-large-frame-"));
   const fixture = join(workdir, "provider-large-frame.cjs");
   const command = join(workdir, process.platform === "win32" ? "provider-large-frame.cmd" : "provider-large-frame.sh");
   try {
@@ -961,12 +961,12 @@ test("long-lived worker recovers the final provider failure from an oversized bo
       : `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "$@"\n`);
     if (process.platform !== "win32") chmodSync(command, 0o700);
     const result = await runWorker({
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: command,
-      KXM_WORKER_MODEL: "vendor/primary",
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: command,
+      KXMD_WORKER_MODEL: "vendor/primary",
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.notEqual(result.code, 0);
     assert.match(result.stdout, /"event":"worker_rpc_frame_oversized".*"storedPrefixChars":4194304.*"storedTailChars":65536.*"eventType":"agent_end".*"metadataRecovered":true/);
@@ -981,7 +981,7 @@ test("long-lived worker recovers the final provider failure from an oversized bo
 });
 
 test("long-lived worker bounds and isolates an oversized malformed frame without a newline", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-malformed-frame-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-malformed-frame-"));
   const fixture = join(workdir, "malformed-frame.cjs");
   const command = join(workdir, process.platform === "win32" ? "malformed-frame.cmd" : "malformed-frame.sh");
   try {
@@ -995,11 +995,11 @@ test("long-lived worker bounds and isolates an oversized malformed frame without
       : `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "$@"\n`);
     if (process.platform !== "win32") chmodSync(command, 0o700);
     const result = await runWorker({
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: command,
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: command,
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.notEqual(result.code, 0);
     assert.match(result.stdout, /"event":"worker_rpc_frame_oversized".*"storedPrefixChars":4194304.*"storedTailChars":65536.*"eventType":"unknown".*"metadataRecovered":false/);
@@ -1014,7 +1014,7 @@ test("long-lived worker bounds and isolates an oversized malformed frame without
 });
 
 test("long-lived worker retries a settled unresumable continuation fresh without rotating models", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-settled-unresumable-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-settled-unresumable-"));
   const fixture = join(workdir, "settled-unresumable.cjs");
   const invocations = join(workdir, "invocations.jsonl");
   const command = join(workdir, process.platform === "win32" ? "settled-unresumable.cmd" : "settled-unresumable.sh");
@@ -1039,14 +1039,14 @@ test("long-lived worker retries a settled unresumable continuation fresh without
       : `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "$@"\n`);
     if (process.platform !== "win32") chmodSync(command, 0o700);
     const result = await runWorker({
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: command,
-      KXM_WORKER_CONTINUE: "true",
-      KXM_WORKER_MODEL: "vendor/primary",
-      KXM_WORKER_FALLBACK_MODELS: "vendor/fallback",
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: command,
+      KXMD_WORKER_CONTINUE: "true",
+      KXMD_WORKER_MODEL: "vendor/primary",
+      KXMD_WORKER_FALLBACK_MODELS: "vendor/fallback",
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.equal(result.code, 7, `${result.stderr}\n${result.stdout}`);
     assert.match(result.stdout, /"event":"worker_continue_fallback".*"settledError":true/);
@@ -1067,7 +1067,7 @@ test("long-lived worker retries a settled unresumable continuation fresh without
 });
 
 test("long-lived worker exhausts ordered fallbacks without cycling and uses the bounded provider delay", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-fallback-exhaustion-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-fallback-exhaustion-"));
   const fixture = join(workdir, "fallback-exhaustion.cjs");
   const invocations = join(workdir, "models.jsonl");
   const command = join(workdir, process.platform === "win32" ? "fallback-exhaustion.cmd" : "fallback-exhaustion.sh");
@@ -1090,14 +1090,14 @@ test("long-lived worker exhausts ordered fallbacks without cycling and uses the 
       : `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "$@"\n`);
     if (process.platform !== "win32") chmodSync(command, 0o700);
     const result = await runWorker({
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: command,
-      KXM_WORKER_MODEL: "vendor/primary",
-      KXM_WORKER_FALLBACK_MODELS: "vendor/fallback-one,vendor/fallback-two",
-      KXM_WORKER_PROVIDER_RETRY_MS: "1500",
-      KXM_WORKER_MAX_RESTARTS: "3",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: command,
+      KXMD_WORKER_MODEL: "vendor/primary",
+      KXMD_WORKER_FALLBACK_MODELS: "vendor/fallback-one,vendor/fallback-two",
+      KXMD_WORKER_PROVIDER_RETRY_MS: "1500",
+      KXMD_WORKER_MAX_RESTARTS: "3",
+      KXMD_WORKDIR: workdir,
     });
     assert.notEqual(result.code, 0);
     assert.deepEqual(
@@ -1112,7 +1112,7 @@ test("long-lived worker exhausts ordered fallbacks without cycling and uses the 
 });
 
 test("long-lived worker restarts a timed-out tool and records only bounded metadata", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-tool-timeout-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-tool-timeout-"));
   const fixture = join(workdir, "hung-tool.cjs");
   const command = join(workdir, process.platform === "win32" ? "hung-tool.cmd" : "hung-tool.sh");
   try {
@@ -1128,15 +1128,15 @@ test("long-lived worker restarts a timed-out tool and records only bounded metad
       : `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "$@"\n`);
     if (process.platform !== "win32") chmodSync(command, 0o700);
     const result = await runWorker({
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: command,
-      KXM_WORKER_CONTINUE: "true",
-      KXM_WORKER_MODEL: "vendor/primary",
-      KXM_WORKER_TOOL_TIMEOUT_MS: "1000",
-      KXM_WORKER_DRAIN_MS: "1000",
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: command,
+      KXMD_WORKER_CONTINUE: "true",
+      KXMD_WORKER_MODEL: "vendor/primary",
+      KXMD_WORKER_TOOL_TIMEOUT_MS: "1000",
+      KXMD_WORKER_DRAIN_MS: "1000",
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.notEqual(result.code, 0);
     assert.match(result.stdout, /"event":"worker_tool_timeout"/);
@@ -1155,7 +1155,7 @@ test("long-lived worker restarts a timed-out tool and records only bounded metad
 });
 
 test("long-lived worker bounds an oversized tool frame and still cancels its watchdog", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-tool-complete-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-tool-complete-"));
   const fixture = join(workdir, "completed-tool.cjs");
   const command = join(workdir, process.platform === "win32" ? "completed-tool.cmd" : "completed-tool.sh");
   try {
@@ -1171,12 +1171,12 @@ test("long-lived worker bounds an oversized tool frame and still cancels its wat
       : `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "$@"\n`);
     if (process.platform !== "win32") chmodSync(command, 0o700);
     const result = await runWorker({
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: command,
-      KXM_WORKER_TOOL_TIMEOUT_MS: "1000",
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: command,
+      KXMD_WORKER_TOOL_TIMEOUT_MS: "1000",
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.equal(result.code, 7);
     assert.doesNotMatch(result.stdout, /worker_tool_timeout|worker_tool_restart/);
@@ -1190,38 +1190,38 @@ test("long-lived worker bounds an oversized tool frame and still cancels its wat
 });
 
 test("long-lived worker rejects invalid explicit resource paths before supervision", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-invalid-resource-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-invalid-resource-"));
   const extensionDirectory = join(workdir, "not-an-extension-file");
   try {
     mkdirSync(extensionDirectory);
     const missing = await runWorker({
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_WORKER_EXTENSION_PATHS: join(workdir, "missing.ts"),
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_WORKER_EXTENSION_PATHS: join(workdir, "missing.ts"),
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.notEqual(missing.code, 0);
     assert.match(missing.stderr, /WORKER_EXTENSION_PATHS path does not exist/);
     assert.doesNotMatch(missing.stdout, /worker_starting/);
 
     const missingSkill = await runWorker({
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_WORKER_SKILL_PATHS: join(workdir, "missing-skill"),
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_WORKER_SKILL_PATHS: join(workdir, "missing-skill"),
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.notEqual(missingSkill.code, 0);
     assert.match(missingSkill.stderr, /WORKER_SKILL_PATHS path does not exist/);
     assert.doesNotMatch(missingSkill.stdout, /worker_starting/);
 
     const wrongType = await runWorker({
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_WORKER_EXTENSION_PATHS: extensionDirectory,
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_WORKER_EXTENSION_PATHS: extensionDirectory,
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.notEqual(wrongType.code, 0);
     assert.match(wrongType.stderr, /path must be an extension file/);
@@ -1232,20 +1232,20 @@ test("long-lived worker rejects invalid explicit resource paths before supervisi
 });
 
 test("long-lived worker refuses a native-vendor model or fallback before supervising Pi", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-native-brake-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-native-brake-"));
   try {
     for (const models of [
-      { KXM_WORKER_MODEL: "openrouter/qwen/qwen3-coder-plus", KXM_WORKER_FALLBACK_MODELS: "xai/grok-4.6" },
-      { KXM_WORKER_MODEL: "antigravity/claude-sonnet-4-6" },
+      { KXMD_WORKER_MODEL: "openrouter/qwen/qwen3-coder-plus", KXMD_WORKER_FALLBACK_MODELS: "xai/grok-4.6" },
+      { KXMD_WORKER_MODEL: "antigravity/claude-sonnet-4-6" },
     ]) {
       const refused = await runWorker({
-        KXM_AGENT_NAME: "coordinator",
-        KXM_PROJECT: "product",
+        KXMD_AGENT_NAME: "coordinator",
+        KXMD_PROJECT: "product",
         ...models,
         // A regressed brake must fail this test, never reach a real Pi.
-        KXM_PI_COMMAND: join(workdir, "pi-must-not-start"),
-        KXM_WORKER_MAX_RESTARTS: "0",
-        KXM_WORKDIR: workdir,
+        KXMD_PI_COMMAND: join(workdir, "pi-must-not-start"),
+        KXMD_WORKER_MAX_RESTARTS: "0",
+        KXMD_WORKDIR: workdir,
       });
       assert.notEqual(refused.code, 0);
       assert.match(refused.stderr, /pi_native_impersonation_blocked/);
@@ -1259,7 +1259,7 @@ test("long-lived worker refuses a native-vendor model or fallback before supervi
 test("long-lived worker launches command scripts through ComSpec on Windows", {
   skip: process.platform !== "win32",
 }, async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-cmd-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-cmd-"));
   const commandDirectory = join(workdir, "command scripts");
   const command = join(commandDirectory, "fake pi.cmd");
   const receivedArguments = join(workdir, "received-arguments.txt");
@@ -1268,12 +1268,12 @@ test("long-lived worker launches command scripts through ComSpec on Windows", {
     writeFileSync(command, `@echo off\r\necho %* > "${receivedArguments}"\r\nexit /b 7\r\n`, "utf8");
     const result = await runWorker({
       ...process.env,
-      KXM_AGENT_NAME: "windows coordinator &(safe)",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: command,
-      KXM_WORKER_MODEL: "vendor/model:latest",
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "windows coordinator &(safe)",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: command,
+      KXMD_WORKER_MODEL: "vendor/model:latest",
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.equal(result.code, 7, `${result.stderr}\n${result.stdout}`);
     assert.doesNotMatch(result.stdout, /worker_process_error/);
@@ -1284,11 +1284,11 @@ test("long-lived worker launches command scripts through ComSpec on Windows", {
     assert.match(args, /"--model" "vendor\/model:latest"/);
     const rejected = await runWorker({
       ...process.env,
-      KXM_AGENT_NAME: "unsafe%PATH%",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: command,
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "unsafe%PATH%",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: command,
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.notEqual(rejected.code, 0);
     assert.match(rejected.stderr, /cannot be passed safely to a Windows command script/);
@@ -1298,8 +1298,8 @@ test("long-lived worker launches command scripts through ComSpec on Windows", {
 });
 
 test("long-lived worker falls back from an unresumable --continue start", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-fallback-"));
-  const stateDir = join(workdir, ".kxm", "state");
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-fallback-"));
+  const stateDir = join(workdir, ".kxmd", "state");
   const fixture = join(workdir, "unresumable.cjs");
   const failure = join(workdir, process.platform === "win32" ? "unresumable.cmd" : "unresumable.sh");
   try {
@@ -1311,7 +1311,7 @@ test("long-lived worker falls back from an unresumable --continue start", async 
       runId: "run_77777777777777777777777777777777",
       stageId: "implementation",
       pendingMessageIds: ["msg_88888888888888888888888888888888"],
-      artifactPointers: [".kxm/assets/implementation.md"],
+      artifactPointers: [".kxmd/assets/implementation.md"],
     }));
     writeFileSync(fixture, "process.stderr.write('invalid_request_error: missing_tool_'); setTimeout(() => { process.stderr.write('result for tool_use id'); process.exit(9); }, 10);\n");
     writeFileSync(failure, process.platform === "win32"
@@ -1320,11 +1320,11 @@ test("long-lived worker falls back from an unresumable --continue start", async 
     if (process.platform !== "win32") chmodSync(failure, 0o700);
     const result = await runWorker({
       ...process.env,
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: failure,
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: failure,
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.notEqual(result.code, 0);
     assert.match(result.stdout, /"event":"worker_continue_fallback"/);
@@ -1343,7 +1343,7 @@ test("long-lived worker falls back from an unresumable --continue start", async 
     assert.equal(envelope.runId, "run_77777777777777777777777777777777");
     assert.equal(envelope.stageId, "implementation");
     assert.deepEqual(envelope.pendingMessageIds, ["msg_88888888888888888888888888888888"]);
-    assert.deepEqual(envelope.artifactPointers, [".kxm/assets/implementation.md"]);
+    assert.deepEqual(envelope.artifactPointers, [".kxmd/assets/implementation.md"]);
     assert.doesNotMatch(JSON.stringify(envelope), /prompt|sk-|ghp_/);
   } finally {
     removeTempDir(workdir);
@@ -1351,7 +1351,7 @@ test("long-lived worker falls back from an unresumable --continue start", async 
 });
 
 test("long-lived worker does not treat unrelated auth failures as unresumable sessions", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-auth-"));
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-auth-"));
   const fixture = join(workdir, "auth-failure.cjs");
   const command = join(workdir, process.platform === "win32" ? "auth-failure.cmd" : "auth-failure.sh");
   try {
@@ -1361,11 +1361,11 @@ test("long-lived worker does not treat unrelated auth failures as unresumable se
       : `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "$@"\n`);
     if (process.platform !== "win32") chmodSync(command, 0o700);
     const result = await runWorker({
-      KXM_AGENT_NAME: "coordinator",
-      KXM_PROJECT: "product",
-      KXM_PI_COMMAND: command,
-      KXM_WORKER_MAX_RESTARTS: "0",
-      KXM_WORKDIR: workdir,
+      KXMD_AGENT_NAME: "coordinator",
+      KXMD_PROJECT: "product",
+      KXMD_PI_COMMAND: command,
+      KXMD_WORKER_MAX_RESTARTS: "0",
+      KXMD_WORKDIR: workdir,
     });
     assert.equal(result.code, 9);
     assert.doesNotMatch(result.stdout, /worker_continue_fallback/);
@@ -1375,11 +1375,11 @@ test("long-lived worker does not treat unrelated auth failures as unresumable se
   }
 });
 
-test("long-lived worker ignores stale RPC responses and confirms abort during active kxm_await", async () => {
-  const workdir = mkdtempSync(join(tmpdir(), "kxm-worker-drain-"));
+test("long-lived worker ignores stale RPC responses and confirms abort during active kxmd_await", async () => {
+  const workdir = mkdtempSync(join(tmpdir(), "kxmd-worker-drain-"));
   const rpc = join(workdir, "rpc.cjs");
   // Ordering is driven by the fixture, never by wall-clock timers: it announces the active
-  // kxm_await and a stale pre-request abort response, then asks the worker to stop through
+  // kxmd_await and a stale pre-request abort response, then asks the worker to stop through
   // its own operator control file, so the drain window never covers a cold start. On the
   // abort request it sends two stale responses in sequence, each only after the worker logged
   // ignoring the previous one, then confirms one event-loop turn later. The second round lands
@@ -1390,12 +1390,12 @@ test("long-lived worker ignores stale RPC responses and confirms abort during ac
     "const fs = require('node:fs'); const path = require('node:path');",
     "let input = ''; let confirmed = false;",
     "const stale = JSON.stringify({ id: 'stale-abort', type: 'response', command: 'abort', success: true }) + '\\n';",
-    "process.stdout.write(JSON.stringify({ type: 'tool_execution_start', toolName: 'kxm_await' }) + '\\n');",
+    "process.stdout.write(JSON.stringify({ type: 'tool_execution_start', toolName: 'kxmd_await' }) + '\\n');",
     "process.stdout.write(stale);",
-    "const stateDir = process.env.KXM_STATE_DIR;",
-    "const record = JSON.parse(fs.readFileSync(path.join(stateDir, 'worker-' + process.env.KXM_WORKER_IDENTITY_KEY + '.pid'), 'utf8'));",
+    "const stateDir = process.env.KXMD_STATE_DIR;",
+    "const record = JSON.parse(fs.readFileSync(path.join(stateDir, 'worker-' + process.env.KXMD_WORKER_IDENTITY_KEY + '.pid'), 'utf8'));",
     "fs.writeFileSync(path.join(stateDir, record.controlFile), JSON.stringify({ startedAt: record.startedAt, generation: record.generation }));",
-    "const structuredLog = path.join(process.env.KXM_LOGS_DIR, 'kxm-worker-' + process.env.KXM_WORKER_IDENTITY_KEY + '.jsonl');",
+    "const structuredLog = path.join(process.env.KXMD_LOGS_DIR, 'kxmd-worker-' + process.env.KXMD_WORKER_IDENTITY_KEY + '.jsonl');",
     "const confirm = (id) => { confirmed = true; process.stdout.write('CURRENT_ABORT_CONFIRMED\\n'); process.stdout.write(JSON.stringify({ id, type: 'response', command: 'abort', success: true }) + '\\n'); };",
     "const staleRound = (round, id) => {",
     "  const staleId = 'stale-drain-' + round;",
@@ -1430,18 +1430,18 @@ test("long-lived worker ignores stale RPC responses and confirms abort during ac
   );
   if (process.platform !== "win32") chmodSync(command, 0o755);
   try {
-    const child = spawn(process.execPath, ["scripts/kxm-worker.mjs"], {
+    const child = spawn(process.execPath, ["scripts/kxmd-worker.mjs"], {
       cwd: process.cwd(),
       env: isolatedWorkerEnv({
-        KXM_AGENT_NAME: "drainer",
-        KXM_PROJECT: "product",
-        KXM_PI_COMMAND: command,
-        KXM_WORKER_MAX_RESTARTS: "0",
-        KXM_WORKER_CONTINUE: "false",
-        KXM_WORKER_DRAIN_MS: "1000",
+        KXMD_AGENT_NAME: "drainer",
+        KXMD_PROJECT: "product",
+        KXMD_PI_COMMAND: command,
+        KXMD_WORKER_MAX_RESTARTS: "0",
+        KXMD_WORKER_CONTINUE: "false",
+        KXMD_WORKER_DRAIN_MS: "1000",
         // Hang backstop only: the stop must come from the fixture's control request.
-        KXM_WORKER_STOP_AFTER_MS: "20000",
-        KXM_WORKDIR: workdir,
+        KXMD_WORKER_STOP_AFTER_MS: "20000",
+        KXMD_WORKDIR: workdir,
       }),
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -1459,10 +1459,10 @@ test("long-lived worker ignores stale RPC responses and confirms abort during ac
     assert.match(stdout, /"event":"worker_abort_response_ignored"[^\n]*"responseId":"stale-drain-2"/);
     assert.ok(ignored < stdout.indexOf('"event":"worker_drain_confirmed"'), "only the current request id confirms the drain");
     assert.match(stdout, /"event":"worker_exited"[^\n]*"code":0,/, "the fixture confirmed before its stdin closed");
-    assert.doesNotMatch(stdout, /"toolName":"kxm_await"/);
+    assert.doesNotMatch(stdout, /"toolName":"kxmd_await"/);
     assert.doesNotMatch(stdout, /CURRENT_ABORT_CONFIRMED/);
     const agentLog = readFileSync(workerFile(workdir, "product", "drainer", "agent-log"), "utf8");
-    assert.match(agentLog, /"toolName":"kxm_await"/);
+    assert.match(agentLog, /"toolName":"kxmd_await"/);
     assert.match(agentLog, /CURRENT_ABORT_CONFIRMED/);
     assert.doesNotMatch(stdout, /"event":"worker_killed"/);
     assert.equal(existsSync(workerFile(workdir, "product", "drainer", "pid")), false);

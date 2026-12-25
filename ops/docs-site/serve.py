@@ -181,7 +181,7 @@ def bind(ip: str, port: int | None = None) -> ThreadingHTTPServer:
 def main() -> int:
     args = parse_args()
     if not SITE.is_dir():
-        print("site/ is missing. Run: kxm docs build", file=sys.stderr)
+        print("site/ is missing. Run: kxmd docs build", file=sys.stderr)
         return 1
     ip = discover_tailnet()
     if not ip:

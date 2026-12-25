@@ -1,5 +1,5 @@
 {
-  "schema": "kxm.assignment-result.v1",
+  "schema": "kxmd.assignment-result.v1",
   "projectId": "prj_01JPROJECT00000000000000000",
   "runId": "run_01JRUN00000000000000000000",
   "stepId": "implement",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mapCheckConclusion, watchGithubChecks } from "../../plugins/kxm/src/github-watch.ts";
+import { mapCheckConclusion, watchGithubChecks } from "../../plugins/kxmd/src/github-watch.ts";
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -84,7 +84,7 @@ test("each watcher invocation uses a new delivery generation for fail then re-wa
       });
     }
     if (url.includes("/signals/")) {
-      const deliveryId = new Headers(init?.headers).get("x-kxm-delivery-id") ?? "";
+      const deliveryId = new Headers(init?.headers).get("x-kxmd-delivery-id") ?? "";
       const body = String(init?.body ?? "");
       const previous = deliveries.get(deliveryId);
       if (previous !== undefined && previous !== body) return jsonResponse(409, { code: "workflow_signal_delivery_conflict" });
@@ -255,7 +255,7 @@ test("signal delivery retries transient hub failures with a stable delivery id",
       if (url.includes("/pulls/2")) return jsonResponse(200, { head: { sha: "def456" } });
       if (url.includes("/check-runs")) return jsonResponse(200, { check_runs: [{ name: "ci", status: "completed", conclusion: "success" }] });
       posts += 1;
-      deliveries.push(new Headers(init?.headers).get("x-kxm-delivery-id") ?? "");
+      deliveries.push(new Headers(init?.headers).get("x-kxmd-delivery-id") ?? "");
       return posts === 1 ? jsonResponse(503, {}) : jsonResponse(202, { duplicate: false });
     },
   });

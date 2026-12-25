@@ -3,14 +3,14 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { cmdRouteCheck } from "../../plugins/kxm/src/cli/project.ts";
-import { runCli, type CliIo } from "../../plugins/kxm/src/cli.ts";
-import type { HarnessStatus } from "../../plugins/kxm/src/harness.ts";
-import type { KxmOneShotSpawn } from "../../plugins/kxm/src/oneshot-producer.ts";
-import { ROUTE_CANARY_SCHEMA } from "../../plugins/kxm/src/route-canary.ts";
-import type { Runtime } from "../../plugins/kxm/src/cli/types.ts";
+import { cmdRouteCheck } from "../../plugins/kxmd/src/cli/project.ts";
+import { runCli, type CliIo } from "../../plugins/kxmd/src/cli.ts";
+import type { HarnessStatus } from "../../plugins/kxmd/src/harness.ts";
+import type { KxmdOneShotSpawn } from "../../plugins/kxmd/src/oneshot-producer.ts";
+import { ROUTE_CANARY_SCHEMA } from "../../plugins/kxmd/src/route-canary.ts";
+import type { Runtime } from "../../plugins/kxmd/src/cli/types.ts";
 
-const MODEL = `schema: kxm.model.v2
+const MODEL = `schema: kxmd.model.v2
 id: pi-canary-demo
 aliases:
   - canary-demo
@@ -35,9 +35,9 @@ function capture() {
 }
 
 function project(): string {
-  const root = mkdtempSync(join(tmpdir(), "kxm-route-canary-"));
-  mkdirSync(join(root, ".kxm", "models"), { recursive: true });
-  writeFileSync(join(root, ".kxm", "models", "pi-canary-demo.yaml"), MODEL, "utf8");
+  const root = mkdtempSync(join(tmpdir(), "kxmd-route-canary-"));
+  mkdirSync(join(root, ".kxmd", "models"), { recursive: true });
+  writeFileSync(join(root, ".kxmd", "models", "pi-canary-demo.yaml"), MODEL, "utf8");
   return root;
 }
 
@@ -50,11 +50,11 @@ function runtimeFor(root: string, json = true): { runtime: Pick<Runtime, "io" | 
       env: { PATH: process.env.PATH ?? "" },
       dirs: {
         workdir: root,
-        workspace: join(root, ".kxm"),
-        config: join(root, ".kxm", "config"),
-        logs: join(root, ".kxm", "logs"),
-        assets: join(root, ".kxm", "assets"),
-        state: join(root, ".kxm", "state"),
+        workspace: join(root, ".kxmd"),
+        config: join(root, ".kxmd", "config"),
+        logs: join(root, ".kxmd", "logs"),
+        assets: join(root, ".kxmd", "assets"),
+        state: join(root, ".kxmd", "state"),
       },
     },
     read: cap.read,
@@ -117,7 +117,7 @@ test("routes check help names the selector and dry-run is refused", async () => 
   const help = capture();
   const helpCode = await runCli(["routes", "check", "--help"], {}, help.io);
   assert.equal(helpCode, 0, help.read().stderr);
-  assert.match(help.read().stdout, /Usage: kxm routes check/);
+  assert.match(help.read().stdout, /Usage: kxmd routes check/);
   assert.match(help.read().stdout, /<selector>/);
 
   const root = project();
@@ -125,7 +125,7 @@ test("routes check help names the selector and dry-run is refused", async () => 
     const dry = capture();
     const code = await runCli(
       ["routes", "check", "openrouter/acme/canary-demo", "--dry-run", "--json"],
-      { PATH: process.env.PATH ?? "", KXM_WORKDIR: root },
+      { PATH: process.env.PATH ?? "", KXMD_WORKDIR: root },
       dry.io,
       root,
     );
@@ -147,7 +147,7 @@ test("an unknown selector exits 2 and writes no evidence", async () => {
     const code = await cmdRouteCheck(runtime, "missing/model");
     assert.equal(code, 2);
     const payload = parsePayload(read().stderr);
-    assert.equal(payload.schema, "kxm.cli-result.v1");
+    assert.equal(payload.schema, "kxmd.cli-result.v1");
     assert.equal(payload.ok, false);
     assert.equal(payload.command, "routes check");
     assert.equal(payload.error, "route_unresolved");
@@ -162,7 +162,7 @@ test("text-only output fails the canary even when the model says passed", async 
   try {
     let sawEditProfile = false;
     let nonce = "";
-    const spawnProcess: KxmOneShotSpawn = async (_command, args, options) => {
+    const spawnProcess: KxmdOneShotSpawn = async (_command, args, options) => {
       nonce = nonceFrom(args, options.input);
       sawEditProfile = args.includes("-a") && !args.includes("--no-tools");
       return { stdout: passedText(`created canary.txt with ${nonce}`), stderr: "", code: 0, started: true, observedChildExit: true };
@@ -194,7 +194,7 @@ test("a real file write with the nonce passes", async () => {
   const root = project();
   let scratch = "";
   try {
-    const spawnProcess: KxmOneShotSpawn = async (_command, args, options) => {
+    const spawnProcess: KxmdOneShotSpawn = async (_command, args, options) => {
       const nonce = nonceFrom(args, options.input);
       scratch = options.cwd ?? "";
       assert.notEqual(scratch, root);
@@ -231,7 +231,7 @@ test("a changed file with the wrong nonce fails", async () => {
   const root = project();
   try {
     let nonce = "";
-    const spawnProcess: KxmOneShotSpawn = async (_command, args, options) => {
+    const spawnProcess: KxmdOneShotSpawn = async (_command, args, options) => {
       nonce = nonceFrom(args, options.input);
       writeFileSync(join(options.cwd ?? "", "canary.txt"), "not-the-nonce\n", "utf8");
       return { stdout: passedText(`wrote ${nonce}`), stderr: "", code: 0, started: true, observedChildExit: true };

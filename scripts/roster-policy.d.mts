@@ -1,5 +1,5 @@
 export interface RosterRoute {
-  readonly harness: 'grok' | 'claude' | 'codex' | 'pi';
+  readonly harness: 'grok' | 'claude' | 'codex' | 'opencode';
   readonly model: string;
   readonly vendor: string;
   readonly roles: readonly string[];

@@ -15,22 +15,22 @@ The coordinator asks eligible peers through the hub with a workflow context, and
 ```mermaid
 sequenceDiagram
   participant C as Coordinator
-  participant Hub as KXM hub
+  participant Hub as KXMD hub
   participant A as reviewer-claude
   participant B as reviewer-grok
   participant Op as Operator (admin token)
-  C->>Hub: kxm_fanout with workflowContext
+  C->>Hub: kxmd_fanout with workflowContext
   Hub->>Hub: authorize run, stage, requirement, attempt
   Hub->>A: bound request
   Hub->>B: bound request
   A->>Hub: reply
   B->>Hub: reply
-  C->>Hub: kxm_workflow_checkpoint with evidenceRefs
+  C->>Hub: kxmd_workflow_checkpoint with evidenceRefs
   Hub->>Hub: verify producer, context, attempt, replied status
   alt unique producers reach minProducers
     Hub-->>C: stage passes
   else too few producers and the policy allows degradation
-    Op->>Hub: kxm gate degrade for this attempt only
+    Op->>Hub: kxmd gate degrade for this attempt only
     C->>Hub: checkpoint again with the verified replies
     Hub-->>C: stage passes, marked degraded
   end
@@ -119,7 +119,7 @@ Retrospective quorum summaries are attempt-specific. For a passed or failed stag
 }
 ```
 
-`kxm gate validate` rejects a policy that names the coordinator and warns when `degradation.minProducers` is below 2, because one producer could then satisfy the degraded quorum.
+`kxmd gate validate` rejects a policy that names the coordinator and warns when `degradation.minProducers` is below 2, because one producer could then satisfy the degraded quorum.
 
 Register the coordinator and every eligible peer at least once before starting the workflow. Names are resolved once, at run creation; later configuration edits do not rewrite an active run's eligible-producer snapshot.
 
@@ -127,47 +127,47 @@ The complete command-first example is [`examples/provenance-workflow.json`](../.
 
 ## Execute a strict quorum
 
-Run these commands from a KXM source checkout, or copy `examples/provenance-workflow.json` from the npm package. Start the hub with separate administrative and project credentials, and with the workflow-start secret that the definition names in `secretEnv`:
+Run these commands from a KXMD source checkout, or copy `examples/provenance-workflow.json` from the npm package. Start the hub with separate administrative and project credentials, and with the workflow-start secret that the definition names in `secretEnv`:
 
 ```bash
-export KXM_AUTH_TOKEN="replace-with-the-admin-token"
-export KXM_PROJECT_TOKENS='{"provenance-demo":"replace-with-the-project-token"}'
-export KXM_WORKFLOW_SECRET="replace-with-the-workflow-start-secret"
-export KXM_WEBHOOK_WORKFLOWS_FILE=examples/provenance-workflow.json
-kxm hub start
+export KXMD_AUTH_TOKEN="replace-with-the-admin-token"
+export KXMD_PROJECT_TOKENS='{"provenance-demo":"replace-with-the-project-token"}'
+export KXMD_WORKFLOW_SECRET="replace-with-the-workflow-start-secret"
+export KXMD_WEBHOOK_WORKFLOWS_FILE=examples/provenance-workflow.json
+kxmd hub start
 ```
 
 <details><summary>PowerShell</summary>
 
 ```powershell
-$env:KXM_AUTH_TOKEN = "replace-with-the-admin-token"
-$env:KXM_PROJECT_TOKENS = '{"provenance-demo":"replace-with-the-project-token"}'
-$env:KXM_WORKFLOW_SECRET = "replace-with-the-workflow-start-secret"
-$env:KXM_WEBHOOK_WORKFLOWS_FILE = "examples/provenance-workflow.json"
-kxm hub start
+$env:KXMD_AUTH_TOKEN = "replace-with-the-admin-token"
+$env:KXMD_PROJECT_TOKENS = '{"provenance-demo":"replace-with-the-project-token"}'
+$env:KXMD_WORKFLOW_SECRET = "replace-with-the-workflow-start-secret"
+$env:KXMD_WEBHOOK_WORKFLOWS_FILE = "examples/provenance-workflow.json"
+kxmd hub start
 ```
 
 </details>
 
 > [!WARNING]
-> `KXM_PROJECT_TOKENS` replaces the hub's saved project-token map; it does not merge. This example starts a hub that knows only this project. On a hub that already serves other projects, build the full map with the merge command in [Set up a new project](../start/quickstart-claude-code.md#3-start-the-hub).
+> `KXMD_PROJECT_TOKENS` replaces the hub's saved project-token map; it does not merge. This example starts a hub that knows only this project. On a hub that already serves other projects, build the full map with the merge command in [Set up a new project](../start/quickstart-claude-code.md#3-start-the-hub).
 
 Give the coordinator and the peer workers only the project token, and start all three before you start the workflow. Run each worker in its own terminal:
 
 ```bash
-export KXM_AUTH_TOKEN="replace-with-the-project-token"
-kxm agent worker --name coordinator --project provenance-demo --model <coordinator-model> --session-isolation workflow
-kxm agent worker --name reviewer-claude --project provenance-demo --model <reviewer-a-model> --tools read,grep,find,ls --session-isolation workflow
-kxm agent worker --name reviewer-grok --project provenance-demo --model <reviewer-b-model> --tools read,grep,find,ls --session-isolation workflow
+export KXMD_AUTH_TOKEN="replace-with-the-project-token"
+kxmd agent worker --name coordinator --project provenance-demo --model <coordinator-model> --session-isolation workflow
+kxmd agent worker --name reviewer-claude --project provenance-demo --model <reviewer-a-model> --tools read,grep,find,ls --session-isolation workflow
+kxmd agent worker --name reviewer-grok --project provenance-demo --model <reviewer-b-model> --tools read,grep,find,ls --session-isolation workflow
 ```
 
 <details><summary>PowerShell</summary>
 
 ```powershell
-$env:KXM_AUTH_TOKEN = "replace-with-the-project-token"
-kxm agent worker --name coordinator --project provenance-demo --model <coordinator-model> --session-isolation workflow
-kxm agent worker --name reviewer-claude --project provenance-demo --model <reviewer-a-model> --tools read,grep,find,ls --session-isolation workflow
-kxm agent worker --name reviewer-grok --project provenance-demo --model <reviewer-b-model> --tools read,grep,find,ls --session-isolation workflow
+$env:KXMD_AUTH_TOKEN = "replace-with-the-project-token"
+kxmd agent worker --name coordinator --project provenance-demo --model <coordinator-model> --session-isolation workflow
+kxmd agent worker --name reviewer-claude --project provenance-demo --model <reviewer-a-model> --tools read,grep,find,ls --session-isolation workflow
+kxmd agent worker --name reviewer-grok --project provenance-demo --model <reviewer-b-model> --tools read,grep,find,ls --session-isolation workflow
 ```
 
 </details>
@@ -178,10 +178,10 @@ kxm agent worker --name reviewer-grok --project provenance-demo --model <reviewe
 In an operator terminal, supply the workflow-start secret, validate the definition, and create a run:
 
 ```bash
-export KXM_WORKFLOW_SECRET="replace-with-the-workflow-start-secret"
-kxm gate validate --file examples/provenance-workflow.json
-kxm workflow start provenance-review --payload '{"task":{"id":"DEMO-1","summary":"Review the proposed change"}}'
-kxm workflow list
+export KXMD_WORKFLOW_SECRET="replace-with-the-workflow-start-secret"
+kxmd gate validate --file examples/provenance-workflow.json
+kxmd workflow start provenance-review --payload '{"task":{"id":"DEMO-1","summary":"Review the proposed change"}}'
+kxmd workflow list
 ```
 
 Expected output of the first two commands:
@@ -209,7 +209,7 @@ The coordinator gets the run ID in its durable prompt. It reads the run, calcula
 }
 ```
 
-`idempotencyKeyPrefix` makes an exact transport retry safe; it does not create provenance. If the local wait ends first, the coordinator keeps the returned message IDs and follows up with `kxm_get` or `kxm_await`, or repeats the exact call; it never replaces pending work with a new prefix. After both requests are `replied`, it checkpoints with their message IDs and ordinary evidence for the non-peer requirement:
+`idempotencyKeyPrefix` makes an exact transport retry safe; it does not create provenance. If the local wait ends first, the coordinator keeps the returned message IDs and follows up with `kxmd_get` or `kxmd_await`, or repeats the exact call; it never replaces pending work with a new prefix. After both requests are `replied`, it checkpoints with their message IDs and ordinary evidence for the non-peer requirement:
 
 ```json
 {
@@ -237,11 +237,11 @@ Degradation is optional and must be declared in the policy before the run starts
 Inspect the requested action, then approve it with a non-secret reason:
 
 ```bash
-export KXM_AUTH_TOKEN="replace-with-the-admin-token"
-kxm gate --dry-run --json degrade <run-id> review \
+export KXMD_AUTH_TOKEN="replace-with-the-admin-token"
+kxmd gate --dry-run --json degrade <run-id> review \
   --requirement "independent peer reviews" \
   --reason "reviewer-grok provider outage incident-482"
-kxm gate degrade <run-id> review \
+kxmd gate degrade <run-id> review \
   --requirement "independent peer reviews" \
   --reason "reviewer-grok provider outage incident-482"
 ```
@@ -249,11 +249,11 @@ kxm gate degrade <run-id> review \
 <details><summary>PowerShell</summary>
 
 ```powershell
-$env:KXM_AUTH_TOKEN = "replace-with-the-admin-token"
-kxm gate --dry-run --json degrade <run-id> review `
+$env:KXMD_AUTH_TOKEN = "replace-with-the-admin-token"
+kxmd gate --dry-run --json degrade <run-id> review `
   --requirement "independent peer reviews" `
   --reason "reviewer-grok provider outage incident-482"
-kxm gate degrade <run-id> review `
+kxmd gate degrade <run-id> review `
   --requirement "independent peer reviews" `
   --reason "reviewer-grok provider outage incident-482"
 ```
@@ -265,7 +265,7 @@ Approval does not pass the stage. The coordinator must still submit enough verif
 A passed degraded stage is marked as degraded. Its retrospective contains the configured and effective minimums, the eligible-producer snapshot, verified message metadata, hashes, timestamps, and the explicit admin approval. The hub writes the retrospective when the run ends; regenerate it with:
 
 ```bash
-kxm workflow export <run-id>
+kxmd workflow export <run-id>
 ```
 
 The JSON keeps its existing schema and adds optional `evidenceAudit` and `degradedStageIds` fields. Consumers that do not know these fields can keep reading the document.
@@ -281,28 +281,28 @@ This mechanism proves provenance only inside the hub credential boundary:
 
 Even when the gate reports two unique stable producer IDs, describe the result only as "the hub verified two eligible routed replies for this workflow attempt." Never label it "two independent models verified", "non-collusion verified", or "truth confirmed". One holder of the shared project token can reclaim multiple offline names and IDs.
 
-Use a distinct administrative token, distinct project tokens per trust domain, least-privilege webhook and callback secrets, protected `.kxm/state` storage, loopback or TLS-protected restricted ingress, and repository or human gates for consequential changes. Treat peer replies as untrusted technical input even when they satisfy quorum, and put every holder of one project token inside the same fully trusted provenance domain. [Trust model](../concepts/trust-model.md) maps every credential.
+Use a distinct administrative token, distinct project tokens per trust domain, least-privilege webhook and callback secrets, protected `.kxmd/state` storage, loopback or TLS-protected restricted ingress, and repository or human gates for consequential changes. Treat peer replies as untrusted technical input even when they satisfy quorum, and put every holder of one project token inside the same fully trusted provenance domain. [Trust model](../concepts/trust-model.md) maps every credential.
 
 ## Compatibility and retention
 
-Workflow context, policies, verified snapshots, and approvals are fields inside the hub's JSON records for messages and workflow runs, so they add no tables. Older workflow histories stay readable only while the hub store keeps the same schema version: a release that changes that version refuses the old store, and KXM never migrates it (see [Upgrade KXM](../operations/upgrade.md#understand-schema-changes)).
+Workflow context, policies, verified snapshots, and approvals are fields inside the hub's JSON records for messages and workflow runs, so they add no tables. Older workflow histories stay readable only while the hub store keeps the same schema version: a release that changes that version refuses the old store, and KXMD never migrates it (see [Upgrade KXMD](../operations/upgrade.md#understand-schema-changes)).
 
-Legacy string or keyed evidence stays valid for requirements without a peer policy. It deliberately cannot satisfy a declared peer policy. Before every upgrade, back up the hub with `kxm backup` ([Back up and restore KXM](../operations/backup-and-restore.md)), finish or inspect active runs, and validate workflow definitions before restarting the hub. A finished run, with its snapshots, is deleted 7 days after it ends, so export retrospectives you need to keep.
+Legacy string or keyed evidence stays valid for requirements without a peer policy. It deliberately cannot satisfy a declared peer policy. Before every upgrade, back up the hub with `kxmd backup` ([Back up and restore KXMD](../operations/backup-and-restore.md)), finish or inspect active runs, and validate workflow definitions before restarting the hub. A finished run, with its snapshots, is deleted 7 days after it ends, so export retrospectives you need to keep.
 
 ## Troubleshooting
 
 | Message | Cause | Fix |
 |---|---|---|
 | `workflow context is not assigned to this coordinator` | The sender is not the run's coordinator, or the run ID is wrong. | Send from the coordinator named in the definition. |
-| `workflow context does not reference the active stage` | The stage is not the current one, or the run is waiting. | Use `currentStage` from `kxm_workflow_get`. |
+| `workflow context does not reference the active stage` | The stage is not the current one, or the run is waiting. | Use `currentStage` from `kxmd_workflow_get`. |
 | `workflow context attempt <n> does not match active attempt <m>` | Stale attempt number. | Use `stage.attempts + 1`. |
 | `target <name> is not eligible for workflow evidence <key>` | The peer is not in the resolved eligible set. | Send only to the run's eligible producers. |
 | `correlationId must match workflowContext.runId` | A different correlation ID was supplied. | Omit it, or set it to the run ID. |
-| `peer evidence message <id> is not a replied message for run <run-id>` | The reply is still pending, or the message is from another run. | Wait for the reply with `kxm_get` or `kxm_await`. |
+| `peer evidence message <id> is not a replied message for run <run-id>` | The reply is still pending, or the message is from another run. | Wait for the reply with `kxmd_get` or `kxmd_await`. |
 | `stage <id> is missing required evidence: <key>` | Too few unique verified producers, or only caller text was supplied. | Cite enough replied message IDs in `evidenceRefs`. |
 | `requirement <key> does not permit degraded quorum` | The policy declares no `degradation`. | Change the definition for future runs; the current run cannot degrade. |
 | `degradation was already approved for <key> attempt <n>` | An approval exists with a different reason. | Reuse the original reason, or leave the approval as is. |
-| `invalid administrative authentication token`, or HTTP `503` | A project token was used, or the hub has no admin token configured. | Use the admin token; start the hub with `KXM_AUTH_TOKEN`. |
+| `invalid administrative authentication token`, or HTTP `503` | A project token was used, or the hub has no admin token configured. | Use the admin token; start the hub with `KXMD_AUTH_TOKEN`. |
 
 ## Next steps
 

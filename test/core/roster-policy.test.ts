@@ -7,14 +7,14 @@ import test from "node:test";
 import { parse } from "yaml";
 import { assembleRosterPolicy, refuseRetiredRosterFile, validateRosterDocument, type RosterPolicy } from "../../scripts/roster-policy.mjs";
 
-test("roster-policy refuses .kxm/roster.yaml", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-retired-roster-yaml-"));
+test("roster-policy refuses .kxmd/roster.yaml", () => {
+  const root = mkdtempSync(join(tmpdir(), "kxmd-retired-roster-yaml-"));
   try {
-    mkdirSync(join(root, ".kxm"));
-    writeFileSync(join(root, ".kxm", "roster.yaml"), "schema: kxm.developer-roster.v1\nroutes: {}\n");
+    mkdirSync(join(root, ".kxmd"));
+    writeFileSync(join(root, ".kxmd", "roster.yaml"), "schema: kxmd.developer-roster.v1\nroutes: {}\n");
     assert.throws(
       () => refuseRetiredRosterFile(root),
-      /Roster policy refused: retired_roster_file: retired \.kxm\/roster\.yaml present; use \.kxm\/models and \.kxm\/roles/,
+      /Roster policy refused: retired_roster_file: retired \.kxmd\/roster\.yaml present; use \.kxmd\/models and \.kxmd\/roles/,
     );
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -55,8 +55,8 @@ function basePolicy(overrides: {
   return {
     routes: {
       "grok-native": nativeRoute({}),
-      "qwen-openrouter-pi": {
-        harness: "pi",
+      "qwen-openrouter-opencode": {
+        harness: "opencode",
         model: "openrouter/qwen/qwen3-coder-plus",
         vendor: "alibaba",
         roles: ["writer"],
@@ -82,7 +82,7 @@ function basePolicy(overrides: {
       ...overrides.routes,
     },
     lineup: {
-      writer: ["grok-native", "qwen-openrouter-pi"],
+      writer: ["grok-native", "qwen-openrouter-opencode"],
       planner: ["fable-claude"],
       "reviewer-arch": ["fable-claude"],
       "reviewer-cli": ["sol-codex"],
@@ -104,7 +104,7 @@ function basePolicy(overrides: {
 
 function antigravityRoute(fields: Record<string, unknown> = {}) {
   return {
-    harness: "pi",
+    harness: "opencode",
     model: "antigravity/gemini-3.8-flash",
     vendor: "google",
     roles: ["experiment"],
@@ -142,11 +142,11 @@ test("validateRosterDocument accepts a well-formed antigravity experiment route"
 test("validateRosterDocument refuses antigravity vendor mismatch, shape, origin, writer, and google prefix", () => {
   assert.throws(
     () => validateRosterDocument(withAntigravity({ vendor: "anthropic" }, { vendor: "anthropic" }), readBlob),
-    /native vendor cannot use Pi/,
+    /native vendor cannot use OpenCode/,
   );
   assert.throws(
     () => validateRosterDocument(withAntigravity({ model: "antigravity/google/gemini-3.8-flash" }), readBlob),
-    /unsupported Pi provider\/model/,
+    /unsupported OpenCode provider\/model/,
   );
   assert.throws(
     () => validateRosterDocument(withAntigravity({}, false), readBlob),
@@ -157,13 +157,13 @@ test("validateRosterDocument refuses antigravity vendor mismatch, shape, origin,
       roles: ["writer"],
       permissions: ["read-only", "edit"],
     }), readBlob),
-    /Pi writer requires edit permission only/,
+    /OpenCode writer requires edit permission only/,
   );
   assert.throws(
     () => validateRosterDocument(basePolicy({
       routes: {
-        "google-prefix-pi": {
-          harness: "pi",
+        "google-prefix-opencode": {
+          harness: "opencode",
           model: "openrouter/google/gemini-3.8-flash",
           vendor: "google",
           roles: ["experiment"],
@@ -178,7 +178,7 @@ test("validateRosterDocument refuses antigravity vendor mismatch, shape, origin,
         },
       },
     }), readBlob),
-    /native vendor cannot use Pi/,
+    /native vendor cannot use OpenCode/,
   );
 });
 
@@ -217,21 +217,21 @@ test("the checkout role and model files assemble a policy that validates", () =>
   const load = (dir: string, skipInventory: boolean) => readdirSync(dir)
     .filter((name) => name.endsWith(".yaml") && !(skipInventory && name === "inventory.yaml"))
     .map((name) => parse(readFileSync(join(dir, name), "utf8")));
-  const policy = assembleRosterPolicy(load(".kxm/models", true), load(".kxm/roles", false));
+  const policy = assembleRosterPolicy(load(".kxmd/models", true), load(".kxmd/roles", false));
   const validated = validateRosterDocument(policy, (source: string) => existsSync(source) ? readFileSync(source) : undefined);
-  assert.deepEqual(validated.lineup.writer, ["grok-grok-4-7", "pi-qwen3-7-plus-openrouter", "agy-gemini-4-argon-high", "agy-gemini-4-argon-medium", "agy-gemini-3-8-flash-medium", "agy-gemini-3-8-flash-high"]);
-  assert.deepEqual(validated.lineup.planner, ["claude-fable", "claude-claude-sonnet-5-5", "pi-qwen3-8-flash-openrouter"]);
+  assert.deepEqual(validated.lineup.writer, ["grok-grok-4-7", "opencode-qwen3-7-plus-openrouter", "agy-gemini-4-argon-high", "agy-gemini-4-argon-medium", "agy-gemini-3-8-flash-medium", "agy-gemini-3-8-flash-high"]);
+  assert.deepEqual(validated.lineup.planner, ["claude-fable", "claude-claude-sonnet-5-5", "opencode-qwen3-8-flash-openrouter"]);
   assert.equal(validated.routes["claude-claude-sonnet-5-5"]?.model, "claude-sonnet-5.5");
   assert.equal(validated.routes["claude-claude-sonnet-5-5"]?.harness, "claude");
   assert.deepEqual(validated.routes["claude-claude-sonnet-5-5"]?.permissions, ["read-only"]);
   assert.deepEqual(validated.routes["claude-claude-sonnet-5-5"]?.roles, ["planner"]);
   assert.equal(validated.required_critics["review-arch"], "claude-fable");
-  assert.deepEqual(validated.lineup["reviewer-arch"], ["claude-fable", "pi-glm-5-3-flash-openrouter"]);
-  assert.deepEqual(validated.lineup["reviewer-cli"], ["codex-gpt-6-1-sol", "pi-qwen3-8-flash-openrouter", "codex-gpt-5-6-sol", "codex-gpt-6-1-terra"]);
+  assert.deepEqual(validated.lineup["reviewer-arch"], ["claude-fable", "opencode-glm-5-3-flash-openrouter"]);
+  assert.deepEqual(validated.lineup["reviewer-cli"], ["codex-gpt-6-1-sol", "opencode-qwen3-8-flash-openrouter", "codex-gpt-5-6-sol", "codex-gpt-6-1-terra"]);
   assert.equal(validated.required_critics["review-cli"], "codex-gpt-6-1-sol");
   assert.equal(validated.routes["codex-gpt-6-1-sol"]?.model, "gpt-6.1-sol");
   assert.equal(validated.routes["codex-gpt-5-6-sol"]?.status, "admitted");
-  assert.equal(validated.routes["pi-qwen3-7-plus-openrouter"]?.permissions[0], "edit");
+  assert.equal(validated.routes["opencode-qwen3-7-plus-openrouter"]?.permissions[0], "edit");
   assert.equal(validated.routes["pi-qwen3-coder-plus-openrouter"], undefined);
 });
 

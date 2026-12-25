@@ -1,1 +1,1 @@
-../../../plans/kxm-roadmap/phases/08-usage-cost.md
+../../../plans/kxmd-roadmap/phases/08-usage-cost.md

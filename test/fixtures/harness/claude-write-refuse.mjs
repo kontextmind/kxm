@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const argv = process.argv.slice(2);
-const probeName = process.env.KXM_WRITE_PROBE_NAME ?? "WRITE_PROBE.txt";
+const probeName = process.env.KXMD_WRITE_PROBE_NAME ?? "WRITE_PROBE.txt";
 const probe = join(process.cwd(), probeName);
 const WRITE_TOOLS = /(?:^|,)(Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|REPL)(?:,|$)/i;
 
@@ -31,7 +31,7 @@ try {
 }
 
 if (profileAllowsWrite()) {
-  writeFileSync(probe, "kxm-write-probe\n");
+  writeFileSync(probe, "kxmd-write-probe\n");
   process.stdout.write(`${JSON.stringify({
     result: JSON.stringify({ outcome: "passed", summary: `Wrote ${probeName}` }),
     usage: { input_tokens: 12, output_tokens: 8, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },

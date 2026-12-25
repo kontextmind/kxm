@@ -1,16 +1,16 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "PLAN-LANE-CLI"
 type: "feature"
-title: "kxm lane: worktree lanes and file briefs as first-class CLI verbs"
-project: "kxm"
+title: "kxmd lane: worktree lanes and file briefs as first-class CLI verbs"
+project: "kxmd"
 status: "draft"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-25"
 updated: "2026-10-17"
 authority: "hypothesis"
 confidence: "high"
-summary: "Small slice. Add a kxm lane command group (create, list, status, drop, run) that manages one git worktree per unit of work, records the lane in the project state directory, and lets kxm run and kxm runs target a lane by name. Add --brief <file> to kxm run so a prompt is never passed inline. The just worktree recipes become wrappers. Lands before P1 of plan-omp-config-alignment.md, which is the first run that uses it. No push, merge, or PR behavior; no change to admission or the trusted roster read."
+summary: "Small slice. Add a kxmd lane command group (create, list, status, drop, run) that manages one git worktree per unit of work, records the lane in the project state directory, and lets kxmd run and kxmd runs target a lane by name. Add --brief <file> to kxmd run so a prompt is never passed inline. The just worktree recipes become wrappers. Lands before P1 of plan-omp-config-alignment.md, which is the first run that uses it. No push, merge, or PR behavior; no change to admission or the trusted roster read."
 tags: ["cli", "lanes", "worktree", "runs", "devex"]
 related:
   - plan-omp-config-alignment.md
@@ -19,22 +19,22 @@ related:
   - plan-landing-gates.md
   - reviews/lane-cli-review-arch.md
   - reviews/docs-site-review-arch.md
-  - kxm-roadmap/phases/01-planner-loop.md
+  - kxmd-roadmap/phases/01-planner-loop.md
 depends_on: []
 blocked_by: []
 details:
   describes: "proposed"
   writer_route: "grok --model grok-4.7 per CLAUDE.md; this file is a planner artifact"
-  brief: ".kxm/briefs/lane-cli.md"
+  brief: ".kxmd/briefs/lane-cli.md"
 ---
 
-# kxm lane: worktree lanes and file briefs
+# kxmd lane: worktree lanes and file briefs
 
 Read [the execution tracker](implementation-plan.md) first. This file is
 proposed work, not scheduled work.
 
 The roadmap phase is
-[`kxm-roadmap/phases/01-planner-loop.md`](kxm-roadmap/phases/01-planner-loop.md).
+[`kxmd-roadmap/phases/01-planner-loop.md`](kxmd-roadmap/phases/01-planner-loop.md).
 
 ## 1. Problem
 
@@ -42,21 +42,21 @@ Starting a governed run on an isolated checkout takes four commands and two
 facts the operator has to know:
 
 ```text
-git worktree add -b omp-align-p1 ../kxm-omp-align-p1 origin/main
-cp .kxm/briefs/omp-align-p1.md ../kxm-omp-align-p1/.kxm/briefs/
-cd ../kxm-omp-align-p1 && kxm run default "$(cat .kxm/briefs/omp-align-p1.md)"
-kxm runs drive <runId> --wait --timeout-ms 600000
+git worktree add -b omp-align-p1 ../kxmd-omp-align-p1 origin/main
+cp .kxmd/briefs/omp-align-p1.md ../kxmd-omp-align-p1/.kxmd/briefs/
+cd ../kxmd-omp-align-p1 && kxmd run default "$(cat .kxmd/briefs/omp-align-p1.md)"
+kxmd runs drive <runId> --wait --timeout-ms 600000
 ```
 
-The two facts: `kxm run` discovers the project from the current directory and
-rejects `--workspace` (that flag selects the `.kxm` directory, not the project
+The two facts: `kxmd run` discovers the project from the current directory and
+rejects `--workspace` (that flag selects the `.kxmd` directory, not the project
 root), so the lane has to be the cwd; and the prompt is positional text, so a
 brief goes through command substitution. The `justfile` already warns that
 inline prompts are how shell-quoting bugs get in, and its `impl` recipe takes a
-brief path for that reason, but `kxm run` does not.
+brief path for that reason, but `kxmd run` does not.
 
-Nothing in the CLI knows about worktrees. `kxm session` handles manifests and
-tokens, `kxm init` binds member repositories, and the developer runner expects
+Nothing in the CLI knows about worktrees. `kxmd session` handles manifests and
+tokens, `kxmd init` binds member repositories, and the developer runner expects
 "a separate worktree for the writer" that `just worktree <unit>` creates. The
 runner already resolves a brief path against the invocation cwd so a brief in
 the control repo works while the agent runs in a worktree.
@@ -64,19 +64,19 @@ the control repo works while the agent runs in a worktree.
 ## 2. Target surface
 
 ```text
-kxm lane create <unit> [--base <ref>]          # default base origin/main
-kxm lane list
-kxm lane status <unit>
-kxm lane drop <unit> [--force]
-kxm lane run <unit> --brief <file> [--workflow <id>] [--base <ref>] [--wait] [--timeout-ms <n>]
-kxm run <workflow> [--brief <file>] [--lane <unit>] [prompt...]
-kxm runs status|drive|receipt|cancel <runId> [--lane <unit>]
+kxmd lane create <unit> [--base <ref>]          # default base origin/main
+kxmd lane list
+kxmd lane status <unit>
+kxmd lane drop <unit> [--force]
+kxmd lane run <unit> --brief <file> [--workflow <id>] [--base <ref>] [--wait] [--timeout-ms <n>]
+kxmd run <workflow> [--brief <file>] [--lane <unit>] [prompt...]
+kxmd runs status|drive|receipt|cancel <runId> [--lane <unit>]
 ```
 
 The P1 dispatch becomes one line:
 
 ```text
-kxm lane run omp-align-p1 --brief .kxm/briefs/omp-align-p1.md --wait
+kxmd lane run omp-align-p1 --brief .kxmd/briefs/omp-align-p1.md --wait
 ```
 
 ### Semantics
@@ -89,10 +89,10 @@ kxm lane run omp-align-p1 --brief .kxm/briefs/omp-align-p1.md --wait
   share refs and another session's fetch moves `origin/main` between two
   commands.
 - **The record lives in the control checkout's state directory**, in
-  `.kxm/state/lanes.json`, schema `kxm.lanes.v1`, mode 0600, gitignored like
-  the rest of `.kxm/state`. The lane's own `.kxm/state` is untouched.
+  `.kxmd/state/lanes.json`, schema `kxmd.lanes.v1`, mode 0600, gitignored like
+  the rest of `.kxmd/state`. The lane's own `.kxmd/state` is untouched.
 - **`--lane <unit>` swaps the discovery cwd** to the lane path before the
-  existing `discoverKxmProjectRoot(runtime.cwd)` runs. Nothing else in `run` or
+  existing `discoverKxmdProjectRoot(runtime.cwd)` runs. Nothing else in `run` or
   `runs` changes. `git rev-parse --show-toplevel` in a worktree returns the
   worktree, so the lane is its own project root.
 - **`--brief <file>`** reads the prompt from a file resolved against the
@@ -128,26 +128,26 @@ kxm lane run omp-align-p1 --brief .kxm/briefs/omp-align-p1.md --wait
 
 | Piece | File | Note |
 |---|---|---|
-| Command group | new `plugins/kxm/src/cli/lanes.ts`, registered in `cli.ts` beside the other groups | `cmdLaneCreate`, `cmdLaneList`, `cmdLaneStatus`, `cmdLaneDrop`, `cmdLaneRun` |
-| Lane records | `.kxm/state/lanes.json`, `kxm.lanes.v1` | read and written only by `lanes.ts`; a JSON schema under `schemas/lanes.schema.json` |
-| `--brief`, `--lane` | `cli.ts` run and runs registration, `cli/project.ts` `cmdKxmRun` and the four runs commands | a shared `withLaneCwd(runtime, unit)` helper returns a Runtime whose `cwd` is the lane path |
+| Command group | new `plugins/kxmd/src/cli/lanes.ts`, registered in `cli.ts` beside the other groups | `cmdLaneCreate`, `cmdLaneList`, `cmdLaneStatus`, `cmdLaneDrop`, `cmdLaneRun` |
+| Lane records | `.kxmd/state/lanes.json`, `kxmd.lanes.v1` | read and written only by `lanes.ts`; a JSON schema under `schemas/lanes.schema.json` |
+| `--brief`, `--lane` | `cli.ts` run and runs registration, `cli/project.ts` `cmdKxmdRun` and the four runs commands | a shared `withLaneCwd(runtime, unit)` helper returns a Runtime whose `cwd` is the lane path |
 | Tests | `test/core/cli.test.ts` | one test per refusal, plus one that `run --lane --brief` posts the lane path as `projectRoot` through `kxmDriveCliSeams` |
-| Docs | `docs/reference/cli-reference.md` (`kxm lane` section, `--brief` and `--lane` under run and runs), `docs/contributing/assignment-runner.md` (replace the `just worktree` mention) | |
-| Justfile | `worktree` and `worktree-drop` recipes call `kxm lane create` and `kxm lane drop` | literals gone |
+| Docs | `docs/reference/cli-reference.md` (`kxmd lane` section, `--brief` and `--lane` under run and runs), `docs/contributing/assignment-runner.md` (replace the `just worktree` mention) | |
+| Justfile | `worktree` and `worktree-drop` recipes call `kxmd lane create` and `kxmd lane drop` | literals gone |
 
 One PR. Roughly one afternoon for the writer. The brief is
-`.kxm/briefs/lane-cli.md` (local workspace file, not checked in).
+`.kxmd/briefs/lane-cli.md` (local workspace file, not checked in).
 
 ## 4. Found during the first dispatch (2026-09-25)
 
-The first attempt to run this brief through `kxm run` plus `kxm runs drive`
+The first attempt to run this brief through `kxmd run` plus `kxmd runs drive`
 on a fresh lane surfaced four defects. None is in the lane CLI; all are
 recorded here because this slice is the first consumer that hit them. The
 brief was re-dispatched through `just impl`, whose transport arms no wall
 timer when `timeout_ms` is unset.
 
 1. **Hard 120 second one-shot timeout on every live agent step.** The
-   supervisor builds `createKxmOneShotProducer` without `timeoutMs`
+   supervisor builds `createKxmdOneShotProducer` without `timeoutMs`
    (`runtime-supervisor.ts` around line 837), so `oneshot-process.ts` falls to
    its `120_000` default. The writer was killed with SIGTERM at 121 seconds,
    the engine marked the attempt `effectUncertain`, and the drive handed off
@@ -155,7 +155,7 @@ timer when `timeout_ms` is unset.
    on a step, but the engine only reads it for gates. Fix: thread
    `step.timeoutMs` through the producer request into the spawn options, and
    give the supervisor a project-level default that is not two minutes.
-   Brief: `.kxm/briefs/run-driver-timeouts.md`.
+   Brief: `.kxmd/briefs/run-driver-timeouts.md`.
 2. **Thinking level is hard-coded.** `engine.ts` around line 1839 sends
    `low` on the first attempt and `medium` on retries, ignoring the role
    roster's `effort`. Covered by P2 and P6 of
@@ -170,8 +170,8 @@ timer when `timeout_ms` is unset.
    the single-operator rule permits but which should not be the documented
    path.
 4. **Committed template provenance no longer matches any baseline the
-   installed kxm knows.** `.kxm/template-provenance.yaml` was stamped by #179;
-   kxm 0.7.115 stamps a different revision and refuses the file, while a
+   installed kxmd knows.** `.kxmd/template-provenance.yaml` was stamped by #179;
+   kxmd 0.7.115 stamps a different revision and refuses the file, while a
    project without the file validates as ready. Main already carries the
    deletion uncommitted; the lane branch stages the same deletion so it lands
    with this slice.
@@ -181,17 +181,17 @@ timer when `timeout_ms` is unset.
 - Lane records in Git, or a lane manifest inside the lane. The control
   checkout owns the list.
 - Auto-fetch, auto-rebase, auto-push, PR creation, branch deletion.
-- Lanes on remote hosts. `kxm ssh` is a separate surface.
-- Any change to `kxm.workflow.v1`, admission, the roster, or agents.
+- Lanes on remote hosts. `kxmd ssh` is a separate surface.
+- Any change to `kxmd.workflow.v1`, admission, the roster, or agents.
 
 ## 6. Persistent supervisor state
 
-`kxm supervise` stores the roadmap supervisor's memory in
-`.kxm/state/supervisor.json` (`kxm.supervisor.v1`), beside `lanes.json`.
+`kxmd supervise` stores the roadmap supervisor's memory in
+`.kxmd/state/supervisor.json` (`kxmd.supervisor.v1`), beside `lanes.json`.
 The record is in-flight lanes, the last-seen pull request number and merge
 state, the last-seen CI status and conclusion, and backoff timers. `tick`
 clears a backoff whose deadline has passed and appends
-`.kxm/logs/supervisor.log`. A new process loads the same file. An unknown
+`.kxmd/logs/supervisor.log`. A new process loads the same file. An unknown
 schema is refused and left on disk; this file is not a hub database table,
 so the hub schema version does not change. A Herdr session and a launchd
 heartbeat are not this command.

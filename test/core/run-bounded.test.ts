@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const script = fileURLToPath(new URL("../../scripts/run-bounded.mjs", import.meta.url));
 
 test("a timeout kills the grandchild sleeping in the child process group", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-run-bounded-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-run-bounded-"));
   const pidFile = join(dir, "grandchild.pid");
   const childSource = `
     import { spawn } from "node:child_process";

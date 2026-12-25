@@ -1,6 +1,6 @@
 # Continuous improvement
 
-KXM turns every run into structured evidence, ranks what keeps going wrong across runs, and proposes fixes that a person reviews and applies through Git. This page is for leads and workflow owners who want workflows to get more reliable and cheaper over time. It covers capture, ranked signals, retrospectives, coded-repeat candidates, and the safeguards that keep learning from turning into unreviewed policy.
+KXMD turns every run into structured evidence, ranks what keeps going wrong across runs, and proposes fixes that a person reviews and applies through Git. This page is for leads and workflow owners who want workflows to get more reliable and cheaper over time. It covers capture, ranked signals, retrospectives, coded-repeat candidates, and the safeguards that keep learning from turning into unreviewed policy.
 
 What sets this apart:
 
@@ -10,12 +10,12 @@ What sets this apart:
 
 ## Before you begin
 
-- The `kxm` CLI and a running [hub](../glossary.md#hub).
-- For journal capture: a hub workflow run started by a signed webhook or `kxm workflow start`. See [Webhook workflows](webhook-workflows.md).
-- For coded repeats: Runtime runs created with `kxm run` in a KXM project.
+- The `kxmd` CLI and a running [hub](../glossary.md#hub).
+- For journal capture: a hub workflow run started by a signed webhook or `kxmd workflow start`. See [Webhook workflows](webhook-workflows.md).
+- For coded repeats: Runtime runs created with `kxmd run` in a KXMD project.
 
 > [!IMPORTANT]
-> The journal loop covers hub webhook runs only. Runtime runs (`kxm run`) have no journal: `kxm_workflow_record` answers `workflow_not_found` for a Runtime run id. Runtime learning comes from `kxm improve`, which reads settled attempts instead.
+> The journal loop covers hub webhook runs only. Runtime runs (`kxmd run`) have no journal: `kxmd_workflow_record` answers `workflow_not_found` for a Runtime run id. Runtime learning comes from `kxmd improve`, which reads settled attempts instead.
 
 ## The learning loop
 
@@ -24,11 +24,11 @@ The flowchart shows the two loops and where a person decides.
 ```mermaid
 flowchart LR
   subgraph HUB["Hub workflow runs"]
-    REC[Journal entries<br/>from agents and the hub] --> SIG[Ranked signals<br/>kxm_improvement_report]
+    REC[Journal entries<br/>from agents and the hub] --> SIG[Ranked signals<br/>kxmd_improvement_report]
     REC --> RETRO[Retrospective<br/>per terminal run]
   end
   subgraph RT["Runtime runs"]
-    EVT[(Run event store<br/>settled attempts)] --> IMP[kxm improve report]
+    EVT[(Run event store<br/>settled attempts)] --> IMP[kxmd improve report]
     IMP --> CAND[Candidates<br/>with proposed diffs]
   end
   SIG --> REVIEW{Human review}
@@ -41,7 +41,7 @@ flowchart LR
 
 ## Capture: record journal entries
 
-Record entries while the run happens, not only at the end. Only the run's assigned coordinator can write its journal. Agents call `kxm_workflow_record`. The `kxm workflow record` CLI does the same from a shell; it connects as `KXM_AGENT_NAME` (default `cli-<pid>`), so it succeeds only under the coordinator's identity.
+Record entries while the run happens, not only at the end. Only the run's assigned coordinator can write its journal. Agents call `kxmd_workflow_record`. The `kxmd workflow record` CLI does the same from a shell; it connects as `KXMD_AGENT_NAME` (default `cli-<pid>`), so it succeeds only under the coordinator's identity.
 
 | Category | Record it when |
 |---|---|
@@ -61,7 +61,7 @@ Each entry has an area (`harness`, `gates`, `implementation`, `workflow`, `docum
 Pass `stageId` (`--stage-id` on the CLI) to bind an entry to a stage. The hub, never the caller, derives the attempt: the current attempt for an in-progress or waiting stage, the last attempt consumed for a finished stage, and none for a stage that has not run. When the stage declares an area, `area` may be omitted.
 
 ```bash
-kxm workflow record <run-id> lesson "A flaky test hid a race in the cache" \
+kxmd workflow record <run-id> lesson "A flaky test hid a race in the cache" \
   --stage-id verify --severity warning --evidence https://ci.example.com/run/42
 ```
 
@@ -71,9 +71,9 @@ kxm workflow record <run-id> lesson "A flaky test hid a race in the cache" \
 | `invalid_journal_relation` | The `stageId` or a related entry is not part of this run |
 | `journal_evidence_required` | A `lesson` or `skill-candidate` without evidence |
 | `workflow_forbidden` | The caller is not the run's coordinator |
-| `workflow_not_found` | The id is not a hub workflow run, for example a `kxm run` id |
+| `workflow_not_found` | The id is not a hub workflow run, for example a `kxmd run` id |
 
-### Entries KXM writes for you
+### Entries KXMD writes for you
 
 You do not need to record these; each is bound to its stage and attempt where one applies:
 
@@ -87,11 +87,11 @@ Never put secrets or unneeded prompt text in the journal. Cite durable reference
 
 ### Governed promotion of journal entries
 
-`skill-candidate`, `hypothesis` and `experiment` entries start `proposed`. A hub administrator decides them once, append-only, through `POST /v1/journal/<entry-id>/promotion` with `to` (`approved`, `rejected` or `quarantined`), at least one evidence reference and a reason. The decider is recorded as `kxm-admin` and can never be the entry's author, and a decided entry never reopens. This changes the entry's learning state only; it never changes a gate, a workflow or a permission. See [HTTP API](../reference/http-api.md).
+`skill-candidate`, `hypothesis` and `experiment` entries start `proposed`. A hub administrator decides them once, append-only, through `POST /v1/journal/<entry-id>/promotion` with `to` (`approved`, `rejected` or `quarantined`), at least one evidence reference and a reason. The decider is recorded as `kxmd-admin` and can never be the entry's author, and a decided entry never reopens. This changes the entry's learning state only; it never changes a gate, a workflow or a permission. See [HTTP API](../reference/http-api.md).
 
 ## Signals: rank what recurs across runs
 
-`kxm_improvement_report` answers for the agent's project with three fields: `reports`, per-area counts with each area's ten most severe errors, contradictions, lessons and skill candidates; `signals`, the top 20 recurring problems; and `entries`, the number of journal entries read. Review the top signals weekly.
+`kxmd_improvement_report` answers for the agent's project with three fields: `reports`, per-area counts with each area's ten most severe errors, contradictions, lessons and skill candidates; `signals`, the top 20 recurring problems; and `entries`, the number of journal entries read. Review the top signals weekly.
 
 Only errors, open contradictions (not yet answered by a related decision or lesson), lessons, and skill candidates still `proposed` count. Entries merge into one signal when they share a key, tried in this order:
 
@@ -119,11 +119,11 @@ Security signals (area `security`, or class `invalid_auth`, `invalid_identity` o
 
 ## Retrospectives: one run, reviewed
 
-When a hub run completes or fails, the hub writes a bounded retrospective to `.kxm/assets/retrospectives/<run-id>.json` and `<run-id>.md`. It writes them again when a journal entry arrives or a promotion is decided after the run ended. Regenerate one from the local store, or from an offline snapshot:
+When a hub run completes or fails, the hub writes a bounded retrospective to `.kxmd/assets/retrospectives/<run-id>.json` and `<run-id>.md`. It writes them again when a journal entry arrives or a promotion is decided after the run ended. Regenerate one from the local store, or from an offline snapshot:
 
 ```bash
-kxm workflow export <run-id>
-kxm workflow export <run-id> --input snapshot.json
+kxmd workflow export <run-id>
+kxmd workflow export <run-id> --input snapshot.json
 ```
 
 A retrospective holds the stage timeline, counts by category, area and class, open contradictions, decisions, and the last 500 redacted entries. Two fields drive review:
@@ -133,25 +133,25 @@ A retrospective holds the stage timeline, counts by category, area and class, op
 
 Runs with peer-evidence policies add a metadata-only `evidenceAudit`: configured and effective producer minimums, eligible producers, verified message and producer ids, request and reply hashes, and admin degradation approvals. It never copies message bodies, and its hashes are provenance, not proof that a peer was right. Every file stays `reviewDecision: "proposed"`; export never edits a workflow or weakens a gate.
 
-## Coded repeats (`kxm improve`)
+## Coded repeats (`kxmd improve`)
 
-`kxm improve` (the same as `kxm improve report`) finds Runtime agent steps that a script, test or workflow `gate` could do as well as a model. It proposes; it never applies.
+`kxmd improve` (the same as `kxmd improve report`) finds Runtime agent steps that a script, test or workflow `gate` could do as well as a model. It proposes; it never applies.
 
 ```bash
-kxm improve report --dry-run
+kxmd improve report --dry-run
 ```
 
-Expected output, in a directory that is not a KXM project:
+Expected output, in a directory that is not a KXMD project:
 
 ```text
 Sources:
-  telemetry /work/demo/.kxm/logs/telemetry.jsonl (exists=false, records=0, duplicatesDropped=0)
-Runtime store not read: no KXM project at /work/demo
+  telemetry /work/demo/.kxmd/logs/telemetry.jsonl (exists=false, records=0, duplicatesDropped=0)
+Runtime store not read: no KXMD project at /work/demo
 ```
 
 ### Sources
 
-Inside a KXM project the command reads the project's Runtime event store, `<state>/runtime/projects/<key>/run-events.db`, then `.kxm/logs/telemetry.jsonl`. The key comes from the checkout's real path, so each checkout and worktree has its own store. The store is opened read-only for one query; `kxm improve` never creates, writes or migrates it. A telemetry record whose `attemptId` the store already supplied is dropped. `--file <path>` reads only that file.
+Inside a KXMD project the command reads the project's Runtime event store, `<state>/runtime/projects/<key>/run-events.db`, then `.kxmd/logs/telemetry.jsonl`. The key comes from the checkout's real path, so each checkout and worktree has its own store. The store is opened read-only for one query; `kxmd improve` never creates, writes or migrates it. A telemetry record whose `attemptId` the store already supplied is dropped. `--file <path>` reads only that file.
 
 The output starts with a `sources` block: each source's path, whether it exists, and its `records`, `skippedInvalid`, `excludedSimulated`, `undecided` and `duplicatesDropped` counts. An unreadable store stops the command with `improve_source_unreadable` and exit 1.
 
@@ -173,24 +173,24 @@ A group that passes the rate but misses reports `excludedReason`: `writes-reposi
 
 ### Outputs and promotion readiness
 
-Each candidate is a `kxm.candidate.v1` JSON file plus a proposed diff under `.kxm/candidates/` (or `--out-dir`), and the report is saved under `.kxm/assets/improvements/`. `--dry-run` writes neither. The step and role names pick the template: a verify, gate, test, check or lint step proposes a `.kxm/gates.yaml` command; a plan, review or repro step proposes a governed skill; any other step proposes a `kind: gate` step that runs `scripts/<step>.mjs`, which you write. Diffs contain placeholder hunks.
+Each candidate is a `kxmd.candidate.v1` JSON file plus a proposed diff under `.kxmd/candidates/` (or `--out-dir`), and the report is saved under `.kxmd/assets/improvements/`. `--dry-run` writes neither. The step and role names pick the template: a verify, gate, test, check or lint step proposes a `.kxmd/gates.yaml` command; a plan, review or repro step proposes a governed skill; any other step proposes a `kind: gate` step that runs `scripts/<step>.mjs`, which you write. Diffs contain placeholder hunks.
 
 `promotion[]` reports readiness under `improvement.promotionPolicy` (see [Configuration file reference](../reference/config-reference.md)):
 
 | Policy | Ready for review when |
 |---|---|
 | `manual_pr` (default) | Always; you review and apply the diff in a PR |
-| `critic_quorum` | Two distinct critic receipts are cited; `kxm improve` cites none, so never |
+| `critic_quorum` | Two distinct critic receipts are cited; `kxmd improve` cites none, so never |
 | `auto_threshold` | Distinct runs, accepted share and mean recorded cost reach `improvement.autoThreshold`; a group with no recorded cost is never ready |
 
 No policy authorizes anything. Every policy ends at an operator PR, activation is a reviewed Git change for future runs, and telemetry cannot grant a tool or skip a gate.
 
-`kxm routing report` reads the same sources to compare verified completion, cost and rework per model route. Use it next to `kxm improve` when a repeat is also expensive. See [Harness routing](../reference/harness-routing.md).
+`kxmd routing report` reads the same sources to compare verified completion, cost and rework per model route. Use it next to `kxmd improve` when a repeat is also expensive. See [Harness routing](../reference/harness-routing.md).
 
 ## Review cadence
 
 - **Per run.** Read the retrospective. Group contributing causes, then name an owner and a measurable success condition for each proposed improvement.
-- **Weekly.** Call `kxm_improvement_report` and `kxm improve report`. Check that each merge groups entries that belong together, and pick a few items to trial.
+- **Weekly.** Call `kxmd_improvement_report` and `kxmd improve report`. Check that each merge groups entries that belong together, and pick a few items to trial.
 - **Per release.** For each chosen improvement:
   1. State the problem and link its evidence.
   2. Name what it changes: harness, gates, implementation guidance, workflow, docs or security policy.
@@ -214,9 +214,9 @@ No policy authorizes anything. Every policy ends at an operator PR, activation i
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `kxm_workflow_record` answers `workflow_not_found` | The id belongs to a `kxm run` Runtime run | Use `kxm improve` for Runtime learning |
-| `kxm improve` reads 0 records | Not inside a KXM project, no settled Runtime attempts, or only simulated drives | Check the `sources` block and `excludedSimulated` |
-| `kxm improve` exits 1 with `improve_source_unreadable` | The event store is locked or damaged | Retry, then inspect the path it names |
+| `kxmd_workflow_record` answers `workflow_not_found` | The id belongs to a `kxmd run` Runtime run | Use `kxmd improve` for Runtime learning |
+| `kxmd improve` reads 0 records | Not inside a KXMD project, no settled Runtime attempts, or only simulated drives | Check the `sources` block and `excludedSimulated` |
+| `kxmd improve` exits 1 with `improve_source_unreadable` | The event store is locked or damaged | Retry, then inspect the path it names |
 | A signal merges unrelated entries | They share a summary shape or a class | Add distinct `class:<name>` evidence |
 | A recurring problem vanished from signals | Its runs were purged after 7 days, or its entry was decided | Export lessons to Git before the window closes |
 

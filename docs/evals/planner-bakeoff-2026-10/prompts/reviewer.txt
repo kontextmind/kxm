@@ -1,6 +1,6 @@
 # Task packet
 
-Product: KXM. The CLI reviewer and the architecture reviewer are different roles and different providers from the writer.
+Product: KXMD. The CLI reviewer and the architecture reviewer are different roles and different providers from the writer.
 
 Request: Plan admission of Codex GPT-6.1 Sol as the reviewer-cli primary. The current primary is Codex GPT-5.6 Sol.
 
@@ -18,8 +18,8 @@ Facts:
 - Architecture review stays claude-fable, then a different-vendor Pi fallback. Do not move GPT-6.1 Sol onto reviewer-arch.
 - reviewer-cli effort for this role stays low. Writer and planner rosters do not change.
 - A route id is <harness>-<model-slug>. Dots become dashes.
-- Model file schema kxm.model.v2. Routes file .kxm/routes.yaml schema kxm.routes.v2. The selector for a native OpenAI model is openai/<model>. The model must exist in inventory before kxm routes admit will accept it.
-- .kxm/prices.yaml is dated and sha256-pinned. The loader refuses a hash mismatch. Alias the pro id on the price row rather than adding a second model.
+- Model file schema kxmd.model.v2. Routes file .kxmd/routes.yaml schema kxmd.routes.v2. The selector for a native OpenAI model is openai/<model>. The model must exist in inventory before kxmd routes admit will accept it.
+- .kxmd/prices.yaml is dated and sha256-pinned. The loader refuses a hash mismatch. Alias the pro id on the price row rather than adding a second model.
 - Pi fallback must stay a different vendor. GPT-5.6 Sol stays admitted as the last fallback, not deleted.
 - Same-change surfaces that name the CLI critic: AGENTS.md role table, docs/reference/harness-routing.md, docs/reference/config-reference.md, docs/reference/cli-reference.md, docs/contributing/assignment-runner.md, docs/contributing/harness-routing-internals.md, CHANGELOG.md, plans/implementation-plan.md Tracking, roster policy tests, and any harness-run script that hardcodes the critic model.
 - Two critics are required for acceptance on this runner. A single critic is triage only. Do not drop the architecture critic.

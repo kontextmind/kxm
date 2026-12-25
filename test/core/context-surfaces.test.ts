@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { afterEach, beforeEach } from "node:test";
-import { runCli as runCliImplementation, type CliIo } from "../../plugins/kxm/src/cli.ts";
-import piMeshExtension from "../../plugins/kxm/src/extension.ts";
+import { runCli as runCliImplementation, type CliIo } from "../../plugins/kxmd/src/cli.ts";
+import piMeshExtension from "../../plugins/kxmd/src/extension.ts";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { createTestMesh } from "../helpers.ts";
 import { isolateSessionEnvironment } from "../helpers/session-env.ts";
@@ -22,9 +22,9 @@ afterEach(async () => {
 });
 
 async function runCli(argv: string[], env: NodeJS.ProcessEnv, io: CliIo, cwd = process.cwd()): Promise<number> {
-  const isolatedLogs = mkdtempSync(join(tmpdir(), "kxm-cli-context-"));
+  const isolatedLogs = mkdtempSync(join(tmpdir(), "kxmd-cli-context-"));
   try {
-    return await runCliImplementation(argv, { KXM_LOGS_DIR: isolatedLogs, KXM_STATE_HOME: isolatedLogs, KXM_USER_CONFIG_DIR: isolatedLogs, ...env }, io, cwd);
+    return await runCliImplementation(argv, { KXMD_LOGS_DIR: isolatedLogs, KXMD_STATE_HOME: isolatedLogs, KXMD_USER_CONFIG_DIR: isolatedLogs, ...env }, io, cwd);
   } finally {
     rmSync(isolatedLogs, { recursive: true, force: true });
   }
@@ -44,7 +44,7 @@ function capture() {
   };
 }
 
-test("kxm context CLI commands call the hub context API with parity", async () => {
+test("kxmd context CLI commands call the hub context API with parity", async () => {
   const io = capture();
   const calls: Array<{ path: string; body: Record<string, unknown>; auth?: string | undefined }> = [];
   const ok = (payload: unknown) => new Response(JSON.stringify(payload), { status: 200 });
@@ -123,17 +123,17 @@ test("kxm context CLI commands call the hub context API with parity", async () =
   }), 1);
 });
 
-test("Pi extension kxm_* tools expose the context API with project isolation", async (context) => {
+test("Pi extension kxmd_* tools expose the context API with project isolation", async (context) => {
   const logs: Array<Record<string, unknown>> = [];
   const mesh = await createTestMesh(context, { logger: (entry) => logs.push(entry) });
-  const keys = ["KXM_SERVER_URL", "KXM_AUTH_TOKEN", "KXM_PROJECT", "KXM_AGENT_NAME", "KXM_STATE_DIR"] as const;
+  const keys = ["KXMD_SERVER_URL", "KXMD_AUTH_TOKEN", "KXMD_PROJECT", "KXMD_AGENT_NAME", "KXMD_STATE_DIR"] as const;
   const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
   Object.assign(process.env, {
-    KXM_SERVER_URL: mesh.address.url,
-    KXM_AUTH_TOKEN: mesh.token,
-    KXM_PROJECT: "test-project",
-    KXM_AGENT_NAME: "context-agent",
-    KXM_STATE_DIR: mkdtempSync(join(tmpdir(), "kxm-ext-state-")),
+    KXMD_SERVER_URL: mesh.address.url,
+    KXMD_AUTH_TOKEN: mesh.token,
+    KXMD_PROJECT: "test-project",
+    KXMD_AGENT_NAME: "context-agent",
+    KXMD_STATE_DIR: mkdtempSync(join(tmpdir(), "kxmd-ext-state-")),
   });
   context.after(() => {
     for (const key of keys) {
@@ -148,26 +148,26 @@ test("Pi extension kxm_* tools expose the context API with project isolation", a
   const ui = { setStatus() {}, notify() {} };
   await fake.emit("session_start", {}, { cwd: process.cwd(), model: { provider: "test", id: "model" }, ui });
 
-  for (const name of ["kxm_context", "kxm_recall", "kxm_state", "kxm_episode", "kxm_promote"]) {
+  for (const name of ["kxmd_context", "kxmd_recall", "kxmd_state", "kxmd_episode", "kxmd_promote"]) {
     assert.ok(fake.tools.has(name), `expected tool ${name} to be registered`);
   }
 
-  const packet = await fake.tools.get("kxm_context")!.execute("ctx", {
+  const packet = await fake.tools.get("kxmd_context")!.execute("ctx", {
     role: "planner",
     task: "plan the CI migration",
   }) as { details: { packet: { estimatedTokens: number }; audit: { request: { project: string } } } };
   assert.equal(packet.details.audit.request.project, "test-project");
 
-  const recall = await fake.tools.get("kxm_recall")!.execute("recall", { query: "anything" }) as { details: { items: unknown[] } };
+  const recall = await fake.tools.get("kxmd_recall")!.execute("recall", { query: "anything" }) as { details: { items: unknown[] } };
   assert.deepEqual(recall.details.items, []);
 
-  const state = await fake.tools.get("kxm_state")!.execute("state", { key: "ci.pipeline" }) as { details: { state: unknown } };
+  const state = await fake.tools.get("kxmd_state")!.execute("state", { key: "ci.pipeline" }) as { details: { state: unknown } };
   assert.equal(state.details.state, null);
 
-  const episodes = await fake.tools.get("kxm_episode")!.execute("episode", {}) as { details: { episodes: unknown[] } };
+  const episodes = await fake.tools.get("kxmd_episode")!.execute("episode", {}) as { details: { episodes: unknown[] } };
   assert.deepEqual(episodes.details.episodes, []);
 
-  const proposed = await fake.tools.get("kxm_promote")!.execute("promote", {
+  const proposed = await fake.tools.get("kxmd_promote")!.execute("promote", {
     key: "ci.pipeline",
     summary: "retry flaky gates",
     authority: "evidence",
@@ -177,7 +177,7 @@ test("Pi extension kxm_* tools expose the context API with project isolation", a
   assert.match(proposed.details.proposalId, /^ctx_/);
 
   // Recall ranks the proposed item and returns relevance, never summaries.
-  const flaky = await fake.tools.get("kxm_recall")!.execute("recall-flaky", { query: "flaky gates" }) as {
+  const flaky = await fake.tools.get("kxmd_recall")!.execute("recall-flaky", { query: "flaky gates" }) as {
     details: { items: Array<Record<string, unknown>> };
   };
   assert.ok(flaky.details.items.length >= 1);
@@ -215,7 +215,7 @@ function fakePi() {
     registerCommand() {},
     sendMessage() {},
     getSessionName() {
-      return "kxm-context-surface-test";
+      return "kxmd-context-surface-test";
     },
   } as unknown as ExtensionAPI;
   async function emit(name: string, ...args: unknown[]): Promise<void> {

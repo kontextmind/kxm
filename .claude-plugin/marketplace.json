@@ -1,19 +1,19 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
-  "name": "kxm",
-  "description": "KXM: headless multi-agent orchestration and live operator dashboard",
+  "name": "kxmd",
+  "description": "KXMD: headless multi-agent orchestration and live operator dashboard",
   "owner": {
     "name": "KontextMind",
     "url": "https://github.com/kontextmind"
   },
   "plugins": [
     {
-      "name": "kxm",
-      "source": "./plugins/kxm",
-      "description": "Durable workflows, peer agents, and kxm tui",
-      "version": "0.7.1",
+      "name": "kxmd",
+      "source": "./plugins/kxmd",
+      "description": "Durable workflows, peer agents, and kxmd tui",
+      "version": "0.7.231",
       "category": "development",
-      "tags": ["kxm", "multi-agent", "workflows", "mcp"]
+      "tags": ["kxmd", "multi-agent", "workflows", "mcp"]
     }
   ]
 }

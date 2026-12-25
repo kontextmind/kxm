@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "KB-BROWSER-006"
 type: "kb"
 title: "Why can I view a session but not control it?"
-project: "kxm"
+project: "kxmd"
 status: "accepted"
 owner: "@operator"
 created: "2026-09-14"

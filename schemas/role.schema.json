@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/role.schema.json",
-  "title": "KXM role",
-  "description": "Live kxm.role.v2 role. Specialty identity is separate from purpose. Roster order is configured preference, not a measured ranking.",
+  "$id": "https://schemas.kxmd.dev/role.schema.json",
+  "title": "KXMD role",
+  "description": "Live kxmd.role.v2 role. Specialty identity is separate from purpose. Roster order is configured preference, not a measured ranking.",
   "type": "object",
   "required": ["schema", "purpose", "permission", "description", "roster"],
   "additionalProperties": false,
   "properties": {
-    "schema": { "const": "kxm.role.v2" },
+    "schema": { "const": "kxmd.role.v2" },
     "id": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$",
@@ -96,7 +96,7 @@
           "properties": {
             "onError": {
               "type": "array",
-              "items": { "enum": ["rate_limit", "transport", "provider_unavailable", "context_overflow"] },
+              "items": { "enum": ["rate_limit", "transport", "provider_unavailable", "context_overflow", "quota_below_reserve"] },
               "uniqueItems": true,
               "default": []
             },

@@ -1,9 +1,9 @@
-# KXM configuration file reference
+# KXMD configuration file reference
 
-This page describes every file a KXM project or operator configures: where it
+This page describes every file a KXMD project or operator configures: where it
 lives, which parser reads it, every field that parser accepts, the error codes
 it reports, and which commands read or write it. It was written against the
-parsers in `plugins/kxm/src` and `scripts/`, and every example on
+parsers in `plugins/kxmd/src` and `scripts/`, and every example on
 this page was validated with the commands named next to it. Where a field is
 accepted but nothing acts on it yet, the tables say so.
 
@@ -22,55 +22,55 @@ Related pages:
 
 | File | Schema id | Purpose | Who writes it | Tracked in Git? |
 |---|---|---|---|---|
-| `.kxm/project.yaml` | `kxm.project.v1` | Project identity, repositories, defaults, run limits | You; `kxm init` creates it | Yes |
-| `.kxm/repo/repo.yaml` (in each repository) | `kxm.repository.v1` | Per-repository definition | You; `kxm init` creates the control one | Yes, in the repository it describes |
-| `.kxm/project/env.yaml`, `.kxm/repo/env.yaml` | `kxm.environment.v1` | Portable, non-secret environment | You | Yes |
-| `.kxm/agents/<id>.yaml` | `kxm.agent.v1` | Agent role and permission ceilings | You; `kxm init` creates two | Yes |
-| `.kxm/models/<id>.yaml` | `kxm.model.v2` | One model route (harness, vendor, status, permissions) | You; `kxm init` | Yes |
-| `.kxm/workflows/<id>.yaml` | `kxm.workflow.v1` | Ordered steps and typed transitions | You; `kxm init` creates `default` | Yes |
-| `.kxm/gates.yaml` | `kxm.gate-registry.v1` | The executable gate registry | You; `kxm init` creates it | Yes |
-| `.kxm/roles/<role>.yaml` | `kxm.role.v2` | Model rosters per role | You, `kxm role`, `kxm models` | Yes |
-| `.kxm/routes.yaml` | `kxm.routes.v2` | Admitted and disabled model routes | You, `kxm routes`, `kxm models` | Yes |
-| `.kxm/prices.yaml` | `kxm.prices.v1` | Dated, hash-pinned list prices | You | Yes |
-| `.kxm/models/inventory.yaml` | `kxm.model-inventory.v1` | Discovered model catalog | `kxm models inventory-refresh` only | Your choice (generated) |
-| `.kxm/config.yaml`, `~/.config/kxm/config.yaml` | `kxm.config.v1` | Personalization and hub auto-start | `kxm config set` | Project file: yes, unless ignored |
-| `.kxm/modes.yaml` | `kxm.modes.v1` | Modes for `kxm explain` | You | Yes |
-| `.kxm/template-provenance.yaml` | `kxm.template-provenance.v1` | Hashes of the built-in template | `kxm init` only | Yes |
-| `.kxm/tasks/<id>.yaml`, `.kxm/goals/<id>.yaml` | `kxm.task.v1`, `kxm.goal.v1` | Work records | `kxm task`, `kxm goal` | Your choice |
-| `.kxm/memory/*.md`, `.kxm/memory/candidates/*.md` | `kxm.memory.v1` | Project memory facts | You; `kxm memory note` writes candidates | Yes |
-| `.kxm/skills/`, `.kxm/candidates/` | `kxm.skill-candidate.v1`, `kxm.candidate.v1` | Governed skills and improvement candidates | `kxm skills`, `kxm improve` | Yes |
+| `.kxmd/project.yaml` | `kxmd.project.v1` | Project identity, repositories, defaults, run limits | You; `kxmd init` creates it | Yes |
+| `.kxmd/repo/repo.yaml` (in each repository) | `kxmd.repository.v1` | Per-repository definition | You; `kxmd init` creates the control one | Yes, in the repository it describes |
+| `.kxmd/project/env.yaml`, `.kxmd/repo/env.yaml` | `kxmd.environment.v1` | Portable, non-secret environment | You | Yes |
+| `.kxmd/agents/<id>.yaml` | `kxmd.agent.v1` | Agent role and permission ceilings | You; `kxmd init` creates two | Yes |
+| `.kxmd/models/<id>.yaml` | `kxmd.model.v2` | One model route (harness, vendor, status, permissions) | You; `kxmd init` | Yes |
+| `.kxmd/workflows/<id>.yaml` | `kxmd.workflow.v1` | Ordered steps and typed transitions | You; `kxmd init` creates `default` | Yes |
+| `.kxmd/gates.yaml` | `kxmd.gate-registry.v1` | The executable gate registry | You; `kxmd init` creates it | Yes |
+| `.kxmd/roles/<role>.yaml` | `kxmd.role.v2` | Model rosters per role | You, `kxmd role`, `kxmd models` | Yes |
+| `.kxmd/routes.yaml` | `kxmd.routes.v2` | Admitted and disabled model routes | You, `kxmd routes`, `kxmd models` | Yes |
+| `.kxmd/prices.yaml` | `kxmd.prices.v1` | Dated, hash-pinned list prices | You | Yes |
+| `.kxmd/models/inventory.yaml` | `kxmd.model-inventory.v1` | Discovered model catalog | `kxmd models inventory-refresh` only | Your choice (generated) |
+| `.kxmd/config.yaml`, `~/.config/kxmd/config.yaml` | `kxmd.config.v1` | Personalization and hub auto-start | `kxmd config set` | Project file: yes, unless ignored |
+| `.kxmd/modes.yaml` | `kxmd.modes.v1` | Modes for `kxmd explain` | You | Yes |
+| `.kxmd/template-provenance.yaml` | `kxmd.template-provenance.v1` | Hashes of the built-in template | `kxmd init` only | Yes |
+| `.kxmd/tasks/<id>.yaml`, `.kxmd/goals/<id>.yaml` | `kxmd.task.v1`, `kxmd.goal.v1` | Work records | `kxmd task`, `kxmd goal` | Your choice |
+| `.kxmd/memory/*.md`, `.kxmd/memory/candidates/*.md` | `kxmd.memory.v1` | Project memory facts | You; `kxmd memory note` writes candidates | Yes |
+| `.kxmd/skills/`, `.kxmd/candidates/` | `kxmd.skill-candidate.v1`, `kxmd.candidate.v1` | Governed skills and improvement candidates | `kxmd skills`, `kxmd improve` | Yes |
 | Webhook definitions (JSON file or variable) | none (JSON array) | Signed webhook workflows for the hub | You | Yes if stored in the repository, never with secrets |
 | Claude Code plugin `userConfig` | Claude plugin manifest | Hub URL, token, agent identity for Claude Code | Claude Code, per user | No |
-| `<state root>/update.yaml` | `kxm.update.v1` | Updater settings | You | No (host-local) |
+| `<state root>/update.yaml` | `kxmd.update.v1` | Updater settings | You | No (host-local) |
 
-The developer assignment runner reads `.kxm/roles/*.yaml` and `.kxm/models/*.yaml` at `refs/remotes/origin/main`.
+The developer assignment runner reads `.kxmd/roles/*.yaml` and `.kxmd/models/*.yaml` at `refs/remotes/origin/main`.
 
-`kxm init` does not write a `.gitignore`. See
+`kxmd init` does not write a `.gitignore`. See
 [Workspace layout](#workspace-layout-tracked-ignored-and-state) for the entries
 to add.
 
 ## How the files fit together
 
 ```text
-.kxm/project.yaml ── repositories[] ──> .kxm/repo/repo.yaml (+ env.yaml) in each repository
+.kxmd/project.yaml ── repositories[] ──> .kxmd/repo/repo.yaml (+ env.yaml) in each repository
    │ defaultWorkflow, defaultHarness, limits
    ▼
-.kxm/workflows/<id>.yaml ── coordinator ──> .kxm/agents/planner.yaml
+.kxmd/workflows/<id>.yaml ── coordinator ──> .kxmd/agents/planner.yaml
    │ steps[]
-   ├─ kind agent | moa | approval | wait ──> .kxm/agents/<id>.yaml
-   │                                           ├─ role ──> .kxm/roles/<role>.yaml
-   │                                           │              └─ roster[].route ──> .kxm/models/<route>.yaml
+   ├─ kind agent | moa | approval | wait ──> .kxmd/agents/<id>.yaml
+   │                                           ├─ role ──> .kxmd/roles/<role>.yaml
+   │                                           │              └─ roster[].route ──> .kxmd/models/<route>.yaml
    │                                           │                                    (harness, model, vendor, permissions)
    │                                           └─ tools, repositories, network: permission ceilings
-   └─ kind gate ──> .kxm/gates.yaml: command | artifacts-exist | reserved
+   └─ kind gate ──> .kxmd/gates.yaml: command | artifacts-exist | reserved
 
 Live dispatch admission (checked by the Runtime for every attempt):
-   agent.role ──> .kxm/roles/<role>.yaml roster ──> .kxm/models/<route>.yaml
-   .kxm/routes.yaml holds only the admitted and disabled lists
-   developer assignments (scripts/assignment-run.mjs) ──> .kxm/roles/*.yaml and .kxm/models/*.yaml
+   agent.role ──> .kxmd/roles/<role>.yaml roster ──> .kxmd/models/<route>.yaml
+   .kxmd/routes.yaml holds only the admitted and disabled lists
+   developer assignments (scripts/assignment-run.mjs) ──> .kxmd/roles/*.yaml and .kxmd/models/*.yaml
 
 Cost accounting:
-   producer token usage ──> .kxm/prices.yaml (dated today, hash verified) ──> list estimate
+   producer token usage ──> .kxmd/prices.yaml (dated today, hash verified) ──> list estimate
    workflow limits.maxModelCost ──> sums only attempts recorded with costBasis "metered"
 ```
 
@@ -78,18 +78,18 @@ Cost accounting:
 
 | Check | Files it covers | Where it runs |
 |---|---|---|
-| Project bundle load: restricted YAML, JSON Schema, cross-file semantics | `project.yaml`, every `repo.yaml` and `env.yaml`, `agents/`, `models/`, `workflows/`, `gates.yaml`, `template-provenance.yaml`, plus the `roles/writer.yaml` cross-check | `kxm init` (validate mode), `kxm run` and `kxm run --dry-run`, `kxm trust`, every Runtime request |
-| Retired agent routing fields | `harness` or `model` on `.kxm/agents/<id>.yaml` | Loader refuses the file with `retired_agent_routing_fields` (`routing resolves from role; remove model and harness`) |
-| Workflow compile | `workflows/` | `kxm run` when it creates a run |
-| Runtime acceptance | Workflow steps, gate definitions, the route selected from `agent.role`, `routes.yaml` (`admitted` and `disabled` only), `roles/` | `kxm runs drive` and live drives, per step |
-| Permission diff | The bundle only | `kxm trust diff`, `kxm trust check` |
-| Revisions pinned on every run | `configRevision` (the bundle), memory revision (`.kxm/memory` without `candidates/`, plus `.kxm/skills/promoted`), executor policy, tool policy (agent and step `tools` plus the gate registry) | `kxm run` |
+| Project bundle load: restricted YAML, JSON Schema, cross-file semantics | `project.yaml`, every `repo.yaml` and `env.yaml`, `agents/`, `models/`, `workflows/`, `gates.yaml`, `template-provenance.yaml`, plus the `roles/writer.yaml` cross-check | `kxmd init` (validate mode), `kxmd run` and `kxmd run --dry-run`, `kxmd trust`, every Runtime request |
+| Retired agent routing fields | `harness` or `model` on `.kxmd/agents/<id>.yaml` | Loader refuses the file with `retired_agent_routing_fields` (`routing resolves from role; remove model and harness`) |
+| Workflow compile | `workflows/` | `kxmd run` when it creates a run |
+| Runtime acceptance | Workflow steps, gate definitions, the route selected from `agent.role`, `routes.yaml` (`admitted` and `disabled` only), `roles/` | `kxmd runs drive` and live drives, per step |
+| Permission diff | The bundle only | `kxmd trust diff`, `kxmd trust check` |
+| Revisions pinned on every run | `configRevision` (the bundle), memory revision (`.kxmd/memory` without `candidates/`, plus `.kxmd/skills/promoted`), executor policy, tool policy (agent and step `tools` plus the gate registry) | `kxmd run` |
 
 Nothing validates `routes.yaml`, `roles/` (other than `writer.yaml`),
 `roles`, `the role files`, `prices.yaml`, `inventory.yaml`,
 `config.yaml`, `modes.yaml`, memory, tasks, goals, or webhook JSON during
-`kxm init`. Their own readers report problems when they run. None of them are
-part of `configRevision`, and `kxm trust check` does not see them: a change to
+`kxmd init`. Their own readers report problems when they run. None of them are
+part of `configRevision`, and `kxmd trust check` does not see them: a change to
 route admission or a role roster is not flagged as a permission expansion.
 
 ### Rules shared by the project bundle
@@ -103,7 +103,7 @@ These rules apply to the bundle files listed above.
   duplicate keys (`invalid_yaml`) are rejected; YAML warnings are errors
   (`yaml_warning`); the root must be a mapping (`root_not_object`). Other
   files on this page use the general YAML parser, which accepts anchors.
-- **Identity comes from the filename.** `.kxm/agents/reviewer.yaml` defines
+- **Identity comes from the filename.** `.kxmd/agents/reviewer.yaml` defines
   agent `reviewer`. Identifiers match `^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$`, are
   at most 64 characters, and cannot be a Windows device name such as `con` or
   `nul` (`resource_id_invalid`). The extension must be exactly `.yaml`; a
@@ -119,42 +119,42 @@ These rules apply to the bundle files listed above.
   errors at once; read them together.
 - **Issues** are reported as `file: code: message` with a phase of
   `discovery`, `parse`, `schema`, `path`, `reference`, or `semantic`.
-  `kxm init --json` returns them in `issues[]`.
-- **Legacy JSON is refused.** `.kxm/config/agents.json`,
-  `.kxm/config/gates.json`, or any `.kxm/config/workflows/*.json` makes the
+  `kxmd init --json` returns them in `issues[]`.
+- **Legacy JSON is refused.** `.kxmd/config/agents.json`,
+  `.kxmd/config/gates.json`, or any `.kxmd/config/workflows/*.json` makes the
   project unloadable (`legacy_state_unsupported`). If the bundle fails to load
-  for any reason while a hub database exists at `.kxm/state/kxm.db`, `kxm init`
+  for any reason while a hub database exists at `.kxmd/state/kxmd.db`, `kxmd init`
   reports mode `legacy` and adds `legacy_state_unsupported` to the real issues.
-- **Where commands look.** `kxm init`, `kxm run`, and `kxm trust` find the
-  project at the nearest Git root. `kxm routes`, `kxm role`, `kxm config`,
-  `kxm memory`, `kxm task`, `kxm goal`, and `kxm explain` use the current
-  directory (or `KXM_WORKDIR`). Run those from the project root; from a
-  subdirectory they read or create a stray `.kxm/` there.
-- **Commands rewrite whole files.** `kxm config set`, `kxm routes admit`, and
-  the `kxm role` commands write the file back through a YAML serializer, so
+- **Where commands look.** `kxmd init`, `kxmd run`, and `kxmd trust` find the
+  project at the nearest Git root. `kxmd routes`, `kxmd role`, `kxmd config`,
+  `kxmd memory`, `kxmd task`, `kxmd goal`, and `kxmd explain` use the current
+  directory (or `KXMD_WORKDIR`). Run those from the project root; from a
+  subdirectory they read or create a stray `.kxmd/` there.
+- **Commands rewrite whole files.** `kxmd config set`, `kxmd routes admit`, and
+  the `kxmd role` commands write the file back through a YAML serializer, so
   comments are dropped.
 
-## `.kxm/project.yaml` (`kxm.project.v1`)
+## `.kxmd/project.yaml` (`kxmd.project.v1`)
 
 The authoritative project definition. Its presence at the Git root is what
-makes a directory a KXM project. Parser: `loadKxmProject` in
-`plugins/kxm/src/project-config.ts`; schema: `schemas/project.schema.json`.
+makes a directory a KXMD project. Parser: `loadKxmdProject` in
+`plugins/kxmd/src/project-config.ts`; schema: `schemas/project.schema.json`.
 
 | Field | Type and allowed values | Required, default | What reads it |
 |---|---|---|---|
-| `schema` | `kxm.project.v1` | Required | Loader |
-| `id` | Opaque ID matching `^[a-z][a-z0-9]{1,15}_[A-Za-z0-9][A-Za-z0-9_-]{5,127}$` | Required | Loader, Runtime. `kxm init` generates `prj_` plus 32 hex characters; `--project-id` must start with `prj_`. See the note below |
+| `schema` | `kxmd.project.v1` | Required | Loader |
+| `id` | Opaque ID matching `^[a-z][a-z0-9]{1,15}_[A-Za-z0-9][A-Za-z0-9_-]{5,127}$` | Required | Loader, Runtime. `kxmd init` generates `prj_` plus 32 hex characters; `--project-id` must start with `prj_`. See the note below |
 | `name` | String, 1 to 120 characters | Required | Display only |
 | `description` | String, at most 2,000 characters | Optional | Display only |
-| `defaultWorkflow` | Identifier | Optional, `default` | Loader only: the named workflow must exist (`default_workflow_unknown`). `kxm run` always takes an explicit workflow. |
+| `defaultWorkflow` | Identifier | Optional, `default` | Loader only: the named workflow must exist (`default_workflow_unknown`). `kxmd run` always takes an explicit workflow. |
 | `defaultExecutor` | `local`, `ssh`, or `exe-dev` | Optional | Loader (`executor_unknown`); recorded in the run's executor-policy revision |
 | `defaultHarness` | `pi`, `claude`, `codex`, `grok`, `agy`, `kimi`, or `deepseek` | Optional, `pi` | Loader (`harness_unknown`); project default harness. An agent file does not set `harness`; that field is `retired_agent_routing_fields`. |
 | `repositories` | Array of 1 to 64 entries | Required | Loader, Runtime |
 | `repositories[].id` | Identifier | Required | Must be unique after case folding (`repository_id_collision`) |
 | `repositories[].role` | `control` or `member` | Required | Exactly one `control` (`control_repository_count`) |
 | `repositories[].required` | Boolean | Optional, `true` | A missing optional member is skipped |
-| `repositories[].remoteIdentity` | String, at most 2,048 characters | Optional | Not read by any code path yet; diffed by `kxm trust` |
-| `repositories[].defaultBranch` | String, at most 255 characters | Optional | Not read by any code path yet; diffed by `kxm trust` |
+| `repositories[].remoteIdentity` | String, at most 2,048 characters | Optional | Not read by any code path yet; diffed by `kxmd trust` |
+| `repositories[].defaultBranch` | String, at most 255 characters | Optional | Not read by any code path yet; diffed by `kxmd trust` |
 | `repositories[].pathHint` | Portable forward-slash relative path | Optional | The control repository must use `.`; a member path must stay inside the project root |
 | `workspace.dirtySnapshot.untracked` | `bounded`, `tracked-only`, or `ask` | Optional | Not read by any code path yet; diffed as snapshot policy |
 | `workspace.dirtySnapshot.maxUntrackedFileBytes` | Integer, 1 to 1,073,741,824 | Required when `untracked: bounded` | Not read by any code path yet |
@@ -173,16 +173,16 @@ same home runtime. A foreign clone with the same id is refused with
 `project_home_conflict`. A registered root whose directory is gone is replaced
 when a new root for that id registers.
 
-Example (validated with `kxm init --json`, including a nested member checkout
+Example (validated with `kxmd init --json`, including a nested member checkout
 at `repositories/api`):
 
 ```yaml
-# .kxm/project.yaml — one per control repository.
-schema: kxm.project.v1
+# .kxmd/project.yaml — one per control repository.
+schema: kxmd.project.v1
 id: prj_01JEXAMPLE0000000000000000   # opaque, stable; never reuse across projects
 name: Payments Platform
 description: Control project with one optional member repository.
-defaultWorkflow: review               # must name a file in .kxm/workflows/
+defaultWorkflow: review               # must name a file in .kxmd/workflows/
 defaultExecutor: local                # local | ssh | exe-dev
 defaultHarness: pi                    # pi | claude | codex | grok | agy | kimi | deepseek
 repositories:
@@ -219,7 +219,7 @@ limits:
 ### Repository binding rules and error codes
 
 The loader resolves each repository to a directory: the project root for the
-control repository, a host-local binding from `kxm init --repository
+control repository, a host-local binding from `kxmd init --repository
 <id>=<absolute path>` when one exists, or `pathHint` otherwise.
 
 | Code | Meaning |
@@ -239,34 +239,34 @@ control repository, a host-local binding from `kxm init --repository
 | `repository_binding_id_invalid`, `repository_binding_unknown`, `repository_binding_not_absolute` | A `--repository` binding names an invalid or undeclared ID, or a relative path |
 | `default_workflow_unknown`, `executor_unknown`, `harness_unknown` | A default names something that does not exist or is not registered |
 
-`kxm trust` can only diff a member that is a Git submodule (gitlink) at
+`kxmd trust` can only diff a member that is a Git submodule (gitlink) at
 `pathHint` or a host-local binding. A nested, ignored member checkout makes
-`kxm trust` fail with `trust_scope_unsupported`.
+`kxmd trust` fail with `trust_scope_unsupported`.
 
-Commands: `kxm init` creates, validates, repairs, and binds; `kxm run`,
-`kxm trust diff|check`, `kxm tenant status`, and every Runtime request load it.
+Commands: `kxmd init` creates, validates, repairs, and binds; `kxmd run`,
+`kxmd trust diff|check`, `kxmd tenant status`, and every Runtime request load it.
 
-## `.kxm/repo/repo.yaml` (`kxm.repository.v1`)
+## `.kxmd/repo/repo.yaml` (`kxmd.repository.v1`)
 
 One file per bound repository, stored in that repository: the control
-repository's is `<project root>/.kxm/repo/repo.yaml`, and a member's is
-`<member checkout>/.kxm/repo/repo.yaml`. Issues for it are reported under the
-logical path `.kxm/repositories/<id>/repo.yaml`. It is required for every
+repository's is `<project root>/.kxmd/repo/repo.yaml`, and a member's is
+`<member checkout>/.kxmd/repo/repo.yaml`. Issues for it are reported under the
+logical path `.kxmd/repositories/<id>/repo.yaml`. It is required for every
 required or explicitly bound repository (`repository_definition_missing`).
 
 | Field | Type and allowed values | Required, default | What reads it |
 |---|---|---|---|
-| `schema` | `kxm.repository.v1` | Required | Loader |
+| `schema` | `kxmd.repository.v1` | Required | Loader |
 | `projectId` | Opaque ID | Required | Must equal `project.yaml` `id` (`repository_project_mismatch`) |
 | `repositoryId` | Identifier | Required | Must be declared in `project.yaml` (`repository_definition_unknown`) and match the binding it was found under (`repository_binding_identity_mismatch`) |
 | `description` | String, at most 2,000 characters | Optional | Display only |
-| `ecosystems` | Unique identifiers, at most 16 | Optional | Not read by any code path yet; diffed by `kxm trust` |
-| `classification` | `public`, `internal`, or `sensitive` | Optional | Not read by any code path yet; diffed by `kxm trust` |
-| `defaultAccess` | `none`, `read`, or `write` | Optional | Not read by any code path yet; diffed by `kxm trust`. Agent access ceilings come from agent files. |
+| `ecosystems` | Unique identifiers, at most 16 | Optional | Not read by any code path yet; diffed by `kxmd trust` |
+| `classification` | `public`, `internal`, or `sensitive` | Optional | Not read by any code path yet; diffed by `kxmd trust` |
+| `defaultAccess` | `none`, `read`, or `write` | Optional | Not read by any code path yet; diffed by `kxmd trust`. Agent access ceilings come from agent files. |
 
 ```yaml
-# .kxm/repo/repo.yaml — lives in the repository it describes.
-schema: kxm.repository.v1
+# .kxmd/repo/repo.yaml — lives in the repository it describes.
+schema: kxmd.repository.v1
 projectId: prj_01JEXAMPLE0000000000000000   # must equal project.yaml id
 repositoryId: control                      # must match the project.yaml repositories[].id
 description: Authoritative project configuration and application code.
@@ -278,17 +278,17 @@ defaultAccess: write                       # none | read | write
 
 Commands: the same as `project.yaml`.
 
-## Environment files (`kxm.environment.v1`)
+## Environment files (`kxmd.environment.v1`)
 
 Portable, non-secret environment declarations. The project file is
-`.kxm/project/env.yaml`. Any bound repository, the control repository
-included, may also carry `.kxm/repo/env.yaml`, which requires a valid
+`.kxmd/project/env.yaml`. Any bound repository, the control repository
+included, may also carry `.kxmd/repo/env.yaml`, which requires a valid
 `repo.yaml` in the same repository
 (`repository_environment_without_definition`).
 
 | Field | Type and allowed values | Required, default | Notes |
 |---|---|---|---|
-| `schema` | `kxm.environment.v1` | Required | |
+| `schema` | `kxmd.environment.v1` | Required | |
 | `values` | Map of name to string (at most 4,096 characters), number, or boolean; at most 256 entries | Optional | Names match `^[A-Z_][A-Z0-9_]*$` and may not contain `SECRET`, `TOKEN`, `PASSWORD`, `PASSWD`, `PRIVATE_KEY`, `API_KEY`, `CREDENTIAL`, `DATABASE_URL`, or `CONNECTION_STRING` (`schema_not`) |
 | `secrets[].name` | Environment name | Required per entry | Unique (`secret_name_duplicate`); may not also appear in `values` (`environment_name_conflict`) |
 | `secrets[].ref` | Identifier | Required per entry | A secret reference resolved outside Git |
@@ -300,11 +300,11 @@ A value that looks like a credential (a private-key header, a `ghp_` or
 JWT) is rejected with `probable_secret_value`.
 
 No Runtime path applies these values to a process yet. They are validated,
-pinned in `configRevision`, and diffed by `kxm trust` (values redacted).
+pinned in `configRevision`, and diffed by `kxmd trust` (values redacted).
 
 ```yaml
-# .kxm/project/env.yaml — portable, non-secret environment for the project.
-schema: kxm.environment.v1
+# .kxmd/project/env.yaml — portable, non-secret environment for the project.
+schema: kxmd.environment.v1
 values:
   CI: false
   NODE_OPTIONS: --max-old-space-size=4096
@@ -317,22 +317,22 @@ path:
     - tools/bin
 ```
 
-## `.kxm/agents/<id>.yaml` (`kxm.agent.v1`)
+## `.kxmd/agents/<id>.yaml` (`kxmd.agent.v1`)
 
 One file per agent; the filename is the agent ID that workflow steps
 reference. Schema: `schemas/agent.schema.json`; semantic checks in
-`validateBundle` in `plugins/kxm/src/project-config.ts`.
+`validateBundle` in `plugins/kxmd/src/project-config.ts`.
 
 An agent does not name a harness or a model. Routing starts at the agent's
-`role`, continues through `.kxm/roles/<role>.yaml`, and uses the selected
-`.kxm/models/<route>.yaml`. `harness` and `model` on an agent file fail load
+`role`, continues through `.kxmd/roles/<role>.yaml`, and uses the selected
+`.kxmd/models/<route>.yaml`. `harness` and `model` on an agent file fail load
 with `retired_agent_routing_fields`.
 
 | Field | Type and allowed values | Required, default | What reads it |
 |---|---|---|---|
-| `schema` | `kxm.agent.v1` | Required | Loader |
-| `purpose` | String, 1 to 2,000 characters | Required | Display; neutral in `kxm trust` |
-| `role` | Identifier | Optional | Loader: `.kxm/roles/<role>.yaml`, then the selected `.kxm/models/<route>.yaml` |
+| `schema` | `kxmd.agent.v1` | Required | Loader |
+| `purpose` | String, 1 to 2,000 characters | Required | Display; neutral in `kxmd trust` |
+| `role` | Identifier | Optional | Loader: `.kxmd/roles/<role>.yaml`, then the selected `.kxmd/models/<route>.yaml` |
 | `effort` | `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, or `max` | Optional | Recorded on the agent. Dispatch effort comes from the attempt, not this field. |
 | `skills` | Unique identifiers, at most 64 | Optional | Skill names granted to the agent |
 | `instructions` | String, at most 16,000 characters | Optional | Not read by any code path yet. Step `instructions` are what reach the prompt. |
@@ -344,13 +344,13 @@ with `retired_agent_routing_fields`.
 | `secrets[].ref` | Identifier | Required per entry | Loader: steps may only request refs granted here |
 | `secrets[].as` | Environment name, `^[A-Z_][A-Z0-9_]*$` | Optional | Not read by any code path yet |
 | `secrets[].required` | Boolean | Optional, `true` | Not read by any code path yet |
-| `network` | `none`, `provider-only`, `restricted`, or `host` (ranked in that order) | Optional | Not enforced yet; `kxm trust` reports a move up the ranking as an expansion |
-| `resultSchema` | String, at most 512 characters | Optional | Not read by any code path yet; diffed by `kxm trust` |
+| `network` | `none`, `provider-only`, `restricted`, or `host` (ranked in that order) | Optional | Not enforced yet; `kxmd trust` reports a move up the ranking as an expansion |
+| `resultSchema` | String, at most 512 characters | Optional | Not read by any code path yet; diffed by `kxmd trust` |
 | `session.reuse` | `compatible-run-scope` | Optional | Not read by any code path yet |
 | `session.maxIdleMs` | Integer, 0 to 31,536,000,000 | Optional | Not read by any code path yet |
 
 Tool presets are names checked against a registered list, then mapped onto
-the harness one-shot profiles in `plugins/kxm/src/harness.ts`. `coordinator`
+the harness one-shot profiles in `plugins/kxmd/src/harness.ts`. `coordinator`
 and `read-only` use the read-only argument set (`READ_ONLY_ONESHOT_ARGS`).
 `workspace-writer` and `tests-writer` use the audited writer set
 (`WRITER_ONESHOT_ARGS`), which exists only for `pi` (`-a` with extensions,
@@ -371,15 +371,15 @@ still hands off on a harness with no audited writer set; see
 [Steps the Runtime does not execute yet](#steps-the-runtime-does-not-execute-yet).
 
 `tools.allow` and `tools.deny` apply to the MCP surface through
-`enforceToolPolicy` in `plugins/kxm/src/commands.ts`.
+`enforceToolPolicy` in `plugins/kxmd/src/commands.ts`.
 
-Example (the shape `kxm init` writes for `writer`):
+Example (the shape `kxmd init` writes for `writer`):
 
 ```yaml
-# .kxm/agents/writer.yaml. The filename is the agent id, and it matches role.
-schema: kxm.agent.v1
+# .kxmd/agents/writer.yaml. The filename is the agent id, and it matches role.
+schema: kxmd.agent.v1
 purpose: Implement the approved change within the declared repository scope.
-role: writer                      # .kxm/roles/writer.yaml -> .kxm/models/<route>.yaml
+role: writer                      # .kxmd/roles/writer.yaml -> .kxmd/models/<route>.yaml
 aliases: [implementer]            # deprecated id; still resolves, with a warning
 tools:
   preset: workspace-writer        # coordinator | read-only | workspace-writer | tests-writer
@@ -393,29 +393,29 @@ secrets:
     as: NPM_TOKEN                 # environment variable name inside the attempt
     required: false
 network: provider-only            # none | provider-only | restricted | host
-resultSchema: kxm.assignment-result.v1
+resultSchema: kxmd.assignment-result.v1
 ```
 
-`kxm init` creates `planner` (`role: planner`, alias `coordinator`) and `writer`
+`kxmd init` creates `planner` (`role: planner`, alias `coordinator`) and `writer`
 (`role: writer`, alias `implementer`) without `harness` or `model`, and admits
 `anthropic/fable`, `xai/grok-4.7`, and the vision route
-`openrouter/z-ai/glm-5.3-flash` in `.kxm/routes.yaml`. The model files are
+`openrouter/z-ai/glm-5.3-flash` in `.kxmd/routes.yaml`. The model files are
 `claude-fable` and `grok-grok-4-7`. The vision route has no model file and is
-not a roster entry. An interactive `kxm init` can add
+not a roster entry. An interactive `kxmd init` can add
 workflow-guide agents for reviewed pairs whose harness is authenticated, and
 admits their selectors too, but skips Google guide candidates because the
-Runtime cannot reach the `antigravity` Pi provider yet. `kxm run` and the
-Runtime read the agents. `kxm trust` diffs them.
+Runtime cannot reach the `antigravity` Pi provider yet. `kxmd run` and the
+Runtime read the agents. `kxmd trust` diffs them.
 
 Error codes: `retired_agent_routing_fields`, `executor_unknown`,
 `tool_preset_unknown`, `tool_preset_exceeds_role`, `tool_policy_contradiction`, `repository_unknown`, and
 the path codes under
 [Rules shared by the project bundle](#rules-shared-by-the-project-bundle).
 
-## `.kxm/models/<id>.yaml` (`kxm.model.v2`)
+## `.kxmd/models/<id>.yaml` (`kxmd.model.v2`)
 
 One model route. The filename is the route id (`inventory.yaml` in the same
-directory is the generated catalog and is skipped). `kxm config` validation
+directory is the generated catalog and is skipped). `kxmd config` validation
 checks the file against `schemas/model.schema.json`. `origin` is required when
 `harness` is `pi` and optional otherwise. When `origin` is present, `source`
 is a project-relative evidence file and `sha256` is the SHA-256 of that file's
@@ -423,7 +423,7 @@ bytes.
 
 | Field | Type and allowed values | Required, default | What reads it |
 |---|---|---|---|
-| `schema` | `kxm.model.v2` | Required | Loader |
+| `schema` | `kxmd.model.v2` | Required | Loader |
 | `id` | `<harness>-<model-slug>[-<provider>]`, 1 to 64 characters | Optional; the filename is the id | Loader. This repository's workforce lint requires the pattern |
 | `aliases` | Deprecated route ids, at most 16 | Optional | Still resolve to this file; a warning names the canonical id |
 | `harness` | Identifier, 1 to 64 characters | Required | Developer ceilings and dispatch membership |
@@ -441,7 +441,7 @@ bytes.
 | `limits.timeoutMs` | Integer, 0 to 31,536,000,000 | Optional | Recorded on the route |
 
 ```yaml
-schema: kxm.model.v2
+schema: kxmd.model.v2
 id: grok-grok-4-7          # <harness>-<model-slug>; "." in the model id is "-"
 aliases: [grok-native]     # deprecated id; still resolves, with a warning
 harness: grok
@@ -455,20 +455,20 @@ origin:
   sha256: 321c821ed6dbce7b2e98309fdc29387671577049619b6979c685a7ba60c63337
 ```
 
-Commands: `kxm init`, `kxm run`, and `kxm trust` load these files. `kxm role modify --add-route` refuses a route id that has no file here (exit 1). Dispatch membership for a role reads `harness`, `model`, and `vendor`. The developer assignment runner reads `.kxm/roles/*.yaml` and `.kxm/models/*.yaml` at `refs/remotes/origin/main`.
+Commands: `kxmd init`, `kxmd run`, and `kxmd trust` load these files. `kxmd role modify --add-route` refuses a route id that has no file here (exit 1). Dispatch membership for a role reads `harness`, `model`, and `vendor`. The developer assignment runner reads `.kxmd/roles/*.yaml` and `.kxmd/models/*.yaml` at `refs/remotes/origin/main`.
 
-## `.kxm/workflows/<id>.yaml` (`kxm.workflow.v1`)
+## `.kxmd/workflows/<id>.yaml` (`kxmd.workflow.v1`)
 
 An ordered list of steps with typed transitions. The filename is the workflow
-ID used by `kxm run <workflow>`. Three layers check it:
+ID used by `kxmd run <workflow>`. Three layers check it:
 
 1. The loader (`schemas/workflow.schema.json` plus `validateWorkflow` in
-   `plugins/kxm/src/project-config.ts`) on every project load.
-2. The compiler (`compileKxmWorkflow` in `plugins/kxm/src/engine-compile.ts`)
-   when the first `kxm runs drive` starts the run. It pins the compiled plan
-   on the run then, not when `kxm run` creates it, and it refuses the run
+   `plugins/kxmd/src/project-config.ts`) on every project load.
+2. The compiler (`compileKxmdWorkflow` in `plugins/kxmd/src/engine-compile.ts`)
+   when the first `kxmd runs drive` starts the run. It pins the compiled plan
+   on the run then, not when `kxmd run` creates it, and it refuses the run
    (`run_revision_drift`) if the configuration changed in between.
-3. Runtime acceptance (`plugins/kxm/src/engine.ts`) before each step executes.
+3. Runtime acceptance (`plugins/kxmd/src/engine.ts`) before each step executes.
    A step the current Runtime cannot execute hands the run off instead of
    running it.
 
@@ -476,8 +476,8 @@ ID used by `kxm run <workflow>`. Three layers check it:
 
 | Field | Type and allowed values | Required, default | Notes |
 |---|---|---|---|
-| `schema` | `kxm.workflow.v1` | Required | |
-| `description` | String, at most 4,000 characters | Optional | Prose; neutral in `kxm trust` |
+| `schema` | `kxmd.workflow.v1` | Required | |
+| `description` | String, at most 4,000 characters | Optional | Prose; neutral in `kxmd trust` |
 | `outputStyle` | `terse` or `default` | Optional | Length guidance for every one-shot agent step in the run. When set, it overrides each role. When omitted, the role's `outputStyle` applies, and a role that also omits it uses `terse`. Pinned on the compiled plan |
 | `coordinator` | Agent ID | Optional, `coordinator` | Must exist (`coordinator_unknown`); pinned on the compiled plan. See the note on approval and wait steps below. |
 | `limits.maxTransitions` | Integer, 1 to 1,000 | Required once any back-edge exists (`workflow_cycle_unbounded`) | Run-wide transition budget; defaults to the number of steps. Exceeding it fails the run with `budget_transitions`. |
@@ -503,7 +503,7 @@ Duration budgets use the wall clock. `maxRunDurationMs` counts from the time the
 | `description` | String, at most 2,000 characters | Optional | Prose |
 | `instructions` | String, at most 16,000 characters | Optional | Prepended to the generated prompt for the step |
 | `agent` | Agent ID | Required for `agent` and `moa` | `agent_unknown`. When `assignments.allowedAgents` is set, it must include this agent (`primary_agent_ineligible`). |
-| `gate` | Gate ID from `.kxm/gates.yaml` | Required for `gate` | `gate_unknown`; `gate_registry_missing` when there is no `gates.yaml` |
+| `gate` | Gate ID from `.kxmd/gates.yaml` | Required for `gate` | `gate_unknown`; `gate_registry_missing` when there is no `gates.yaml` |
 | `expect` | `pass` or `fail` | Optional, `pass`; gate steps only | `gate_expect_invalid` on other kinds |
 | `signal` | Identifier | Required for `wait` | Compiled and diffed; the Runtime does not match signals to wait steps yet |
 | `model` | Model selector | Optional | Intersected with each allowed agent's own model ceiling; an empty intersection is `model_selector_incompatible`. Live route resolution ignores it. The Runtime refuses it on gate steps. |
@@ -595,7 +595,7 @@ Graph rules checked by the loader:
   produces (such as `failed`) and also leaves an outcome it does produce
   undeclared (`gate_outcome_impossible`); the message names the outcomes to
   declare. An extra outcome next to every produced one is accepted, which is
-  why the `verify` step `kxm init` writes, with `failed` beside
+  why the `verify` step `kxmd init` writes, with `failed` beside
   `implementation-failure`, still loads.
 
 Outcomes the Runtime produces:
@@ -610,8 +610,8 @@ Outcomes the Runtime produces:
 Declare `passed` and `implementation-failure` on every `expect: pass` gate
 step, and `passed` and `repro-missing` on every `expect: fail` gate step. A
 gate step that routes a failure on `failed` instead of `implementation-failure`
-is refused when the project loads (`gate_outcome_impossible`), so `kxm init`,
-`kxm run`, and `kxm run --dry-run` report it before a run exists. Without that
+is refused when the project loads (`gate_outcome_impossible`), so `kxmd init`,
+`kxmd run`, and `kxmd run --dry-run` report it before a run exists. Without that
 check, a failing gate attempt could not settle: the Runtime records the
 produced outcome, finds no transition for it, hands the run off with
 `attempt_unsettled`, leaves it `running`, and holds later gate steps in the
@@ -630,10 +630,10 @@ falls back to it.
 
 Validation accepts more than the Runtime executes. When a drive reaches one of
 these, the run is handed off (`step_unsupported`, `gate_unsupported`, or
-`limit_unsupported`) instead of executing, and `kxm runs drive` reports
+`limit_unsupported`) instead of executing, and `kxmd runs drive` reports
 `run_handoff_required`:
 
-- `limits.maxAgentTimeMs` in the workflow or project. The current `kxm init`
+- `limits.maxAgentTimeMs` in the workflow or project. The current `kxmd init`
   template leaves it out; older templates set it on `default`.
 - `tools`, `secrets`, or `safeSpeculation: true` on any step.
 - `join.strategy` other than `all` or `all-settled`, `join.minimumPassed` with
@@ -644,7 +644,7 @@ these, the run is handed off (`step_unsupported`, `gate_unsupported`, or
 - A live (non-simulated) step with `write` access to any repository when its
   agent's harness has no audited writer profile (only `pi` and `grok` have
   one), when `assignments.maximum` is above 1, when the project's
-  `limits.maxConcurrentRuns` is above 1, or when `.kxm/roles/writer.yaml` does not
+  `limits.maxConcurrentRuns` is above 1, or when `.kxmd/roles/writer.yaml` does not
   admit that route with `edit` permission. The checkout witness can attribute a
   change only to one writer at a time.
 - Gate steps with `assignments.allowedAgents`, any assignment count or
@@ -671,7 +671,7 @@ or `unknown` (`budget_unmetered_attempts`).
 
 #### Handoff reasons
 
-A handoff stops the drive without failing the run; `kxm runs drive` prints
+A handoff stops the drive without failing the run; `kxmd runs drive` prints
 the reason, field, and detail. The Runtime uses these reasons:
 
 | Reason | Meaning |
@@ -684,8 +684,8 @@ the reason, field, and detail. The Runtime uses these reasons:
 | `cancel_pending_foreign` | Cancellation is pending in another process |
 | `gate_uncertain_blocked` | The run is `blocked_uncertain` and waits for an external signal or an operator |
 
-Example (validated with `kxm init --json` and compiled with
-`compileKxmWorkflow`). Besides the `writer` and `reviewer-arch` agents and
+Example (validated with `kxmd init --json` and compiled with
+`compileKxmdWorkflow`). Besides the `writer` and `reviewer-arch` agents and
 the `critic-claude` profile shown above, it needs a `planner` agent (the
 workflow coordinator; `coordinator` still resolves as an alias), a
 `reviewer-cli` agent, and a second profile tagged `critic`, `critic-sol`
@@ -694,8 +694,8 @@ The two providers among the `critic` candidates satisfy
 `distinctBy: [provider]` with `target: 2`.
 
 ```yaml
-# .kxm/workflows/review.yaml — the filename is the workflow id.
-schema: kxm.workflow.v1
+# .kxmd/workflows/review.yaml — the filename is the workflow id.
+schema: kxmd.workflow.v1
 description: Plan, implement, review with two critics, verify, approve, and wait for CI.
 coordinator: planner               # agent id; omitted value falls back to "coordinator", an alias of planner
 limits:
@@ -786,7 +786,7 @@ steps:
 
   - id: verify
     kind: gate
-    gate: test                      # key in .kxm/gates.yaml
+    gate: test                      # key in .kxmd/gates.yaml
     expect: pass                    # pass | fail (gate steps only)
     maxAttempts: 2
     repositories:
@@ -833,38 +833,38 @@ This example validates, but a live drive would be handed off at `writer`
 it as a field reference; the
 [worked example](#worked-example-a-minimal-two-step-project) is one that runs.
 
-Commands: `kxm init` validates; `kxm run <id> [prompt]` creates a run
-(`--dry-run` only loads the bundle); the first `kxm runs drive <runId>`
+Commands: `kxmd init` validates; `kxmd run <id> [prompt]` creates a run
+(`--dry-run` only loads the bundle); the first `kxmd runs drive <runId>`
 compiles and pins the plan, then drives it live, or without models with
-`--simulated`; `kxm runs status|list|cancel`; `kxm trust` diffs.
-`kxm workflow add <id> --template <name>` writes a built-in template
+`--simulated`; `kxmd runs status|list|cancel`; `kxmd trust` diffs.
+`kxmd workflow add <id> --template <name>` writes a built-in template
 (`implement-and-verify`, `dual-critic-review`, or `spec-and-plan`), and
-`kxm workflow add <id>` a one-step scaffold, under `.kxm/workflows/` (or
-`~/.config/kxm/workflows/` with `--scope global`, which the loader never
-reads). Both are valid `kxm.workflow.v1` definitions that use only what
-`kxm init` creates: the `planner` and `writer` agents (`coordinator` and `implementer` remain aliases), the `control`
+`kxmd workflow add <id>` a one-step scaffold, under `.kxmd/workflows/` (or
+`~/.config/kxmd/workflows/` with `--scope global`, which the loader never
+reads). Both are valid `kxmd.workflow.v1` definitions that use only what
+`kxmd init` creates: the `planner` and `writer` agents (`coordinator` and `implementer` remain aliases), the `control`
 repository, and the `test` gate. The templates route gate failures on
 `implementation-failure`. A local add is checked by the project loader first:
 if the project would not load with the new file, it is refused with
 `workflow_invalid` and nothing is written. Review the new file with
-`kxm trust check` before committing it.
+`kxmd trust check` before committing it.
 
-## `.kxm/gates.yaml` (`kxm.gate-registry.v1`)
+## `.kxmd/gates.yaml` (`kxmd.gate-registry.v1`)
 
 The only place a gate ID becomes executable. A workflow gate step names a key
 of `gates`. Schema: `schemas/gate-registry.schema.json`; the executable check is
-in `validateBundle`; execution is in `plugins/kxm/src/engine-command.ts` and
-`plugins/kxm/src/engine-artifacts.ts`.
+in `validateBundle`; execution is in `plugins/kxmd/src/engine-command.ts` and
+`plugins/kxmd/src/engine-artifacts.ts`.
 
 | Field | Type and allowed values | Required, default | Notes |
 |---|---|---|---|
-| `schema` | `kxm.gate-registry.v1` | Required | |
+| `schema` | `kxmd.gate-registry.v1` | Required | |
 | `gates` | Map of gate ID (identifier) to a definition, 1 to 64 entries | Required | |
 | `gates.<id>.kind` | `command`, `artifacts-exist`, or `reserved` | Required | Each kind accepts only its own fields |
 | `argv` (`command`) | 1 to 64 strings, each 1 to 4,096 characters, no NUL | Required | `argv[0]` must be a bare executable name or an absolute POSIX path (`gate_executable_invalid`). No shell is involved. |
 | `timeoutMs` (`command`) | Integer, 1 to 2,147,483,647 | Required | The process is stopped when it expires |
 | `cwd` (`command`) | `control` | Optional | The command always runs in the control repository root |
-| `paths` (`artifacts-exist`) | 1 to 64 unique portable relative paths, not `.` | Required | Relative to `<control root>/.kxm/assets`; each must be a non-empty regular file that does not escape that directory |
+| `paths` (`artifacts-exist`) | 1 to 64 unique portable relative paths, not `.` | Required | Relative to `<control root>/.kxmd/assets`; each must be a non-empty regular file that does not escape that directory |
 | (`reserved`) | no other fields | | Declared but never executed; a step that reaches it is handed off with `gate_unsupported` |
 
 A command gate runs `argv` with the Runtime supervisor's environment. Its exit
@@ -882,8 +882,8 @@ group, then `SIGKILL` after 2 seconds. A process that escapes the group can
 outlive the gate, so the seatbelt and the group are cleanup, not a sandbox.
 
 ```yaml
-# .kxm/gates.yaml — the only place a gate id becomes executable.
-schema: kxm.gate-registry.v1
+# .kxmd/gates.yaml — the only place a gate id becomes executable.
+schema: kxmd.gate-registry.v1
 gates:
   test:
     kind: command
@@ -892,7 +892,7 @@ gates:
     cwd: control             # optional; the only accepted value
   release-notes:
     kind: artifacts-exist
-    paths:                   # relative to <control root>/.kxm/assets
+    paths:                   # relative to <control root>/.kxmd/assets
       - release/NOTES.md
   scm-delivery:
     kind: reserved           # declared but never executed
@@ -902,48 +902,48 @@ Error codes: `gate_executable_invalid`; `schema_oneOf` with the per-branch
 `schema_*` errors for a malformed definition; in workflows, `gate_unknown` and
 `gate_registry_missing`.
 
-Commands: `kxm init` creates a `test` gate (`npm test`, one hour); the loader
-validates it; the Runtime executes it; `kxm trust` diffs it, reporting a
+Commands: `kxmd init` creates a `test` gate (`npm test`, one hour); the loader
+validates it; the Runtime executes it; `kxmd trust` diffs it, reporting a
 `timeoutMs` change as a budget change. The gate registry is part of the tool
-policy revision pinned on each run. `kxm gate artifacts-exist --path <file>` is a
-separate CLI check against the workspace assets directory (`KXM_ASSETS_DIR`),
+policy revision pinned on each run. `kxmd gate artifacts-exist --path <file>` is a
+separate CLI check against the workspace assets directory (`KXMD_ASSETS_DIR`),
 not this registry.
 
-## `.kxm/roles/<role>.yaml` (`kxm.role.v2`)
+## `.kxmd/roles/<role>.yaml` (`kxmd.role.v2`)
 
-One role. The filename is the role id. `kxm config` validation checks the file
+One role. The filename is the role id. `kxmd config` validation checks the file
 against `schemas/role.schema.json`.
 
 `listRoleBindings` reads `roster[].route`. An agent binds `role`, and dispatch
 resolves harness, model, and effort from that role's roster and the matching
-`.kxm/models/<route-id>.yaml` (`model`, `vendor/model`, or `harness/model`).
-`kxm role` reads and writes these files. A file without
-`schema: kxm.role.v2` is skipped by `kxm role`. A local file overrides a
+`.kxmd/models/<route-id>.yaml` (`model`, `vendor/model`, or `harness/model`).
+`kxmd role` reads and writes these files. A file without
+`schema: kxmd.role.v2` is skipped by `kxmd role`. A local file overrides a
 global one with the same id.
 
 | Field | Type | Required, default | What reads it |
 |---|---|---|---|
-| `schema` | `kxm.role.v2` | Required | Loader and `kxm role` |
+| `schema` | `kxmd.role.v2` | Required | Loader and `kxmd role` |
 | `purpose` | `writer`, `planner`, `reviewer-arch`, `reviewer-cli`, or `experiment` | Required | Developer ceilings |
 | `permission` | `edit` or `read-only` | Required | Must be granted by every roster route |
-| `description` | String, 1 to 2,000 characters | Required | `kxm role` |
+| `description` | String, 1 to 2,000 characters | Required | `kxmd role` |
 | `outputStyle` | `terse` or `default` | Optional; omitted means `terse` | One-shot length guidance. `default` leaves the JSON outcome suffix unchanged. A workflow `outputStyle` overrides this for that run |
-| `roster[].route` | Kebab route id, 1 to 64 characters | Required per entry | Must name `.kxm/models/<route>.yaml` |
-| `id` | Identifier | Optional; the filename | `kxm role` |
+| `roster[].route` | Kebab route id, 1 to 64 characters | Required per entry | Must name `.kxmd/models/<route>.yaml` |
+| `id` | Identifier | Optional; the filename | `kxmd role` |
 | `extends` | Identifier of another role in the same project | Optional | Refused when the chain cycles |
 | `roster[].effort` | `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, or `max` | Optional | Must be inside the harness ceiling when set |
 | `roster[].mode` | `headless`, `interactive`, or `either` | Optional | Recorded on the entry |
 | `policy.fallback.onError` | Unique `rate_limit`, `transport`, `provider_unavailable`, `context_overflow` | Optional; empty or absent means no walk | The attempt runner, only for a listed class |
 | `policy.fallback.maxSwitches` | Integer, at least 0 | Optional; 1 when `onError` is non-empty and this field is omitted | The attempt runner. `0` allows no switch |
 | `policy.fallback.revert` | `next_run` or `never` | Optional; `next_run` | `next_run` starts the next run on the first entry. `never` keeps the route that succeeded for later steps in the same run |
-| `skills`, `tools`, `produces`, `consumes` | See `schemas/role.schema.json` | Optional | `kxm role` |
+| `skills`, `tools`, `produces`, `consumes` | See `schemas/role.schema.json` | Optional | `kxmd role` |
 | `policy.vendorIndependenceRequired`, `policy.maxTransitions`, `policy.requiresGateVerification` | Boolean, or a positive integer for `maxTransitions` | Optional | Recorded on the role |
 
-Roster order is preference. `kxm role list` shows the first route as the
+Roster order is preference. `kxmd role list` shows the first route as the
 primary. The Runtime checks membership. Harness, model, and effort resolve
-from the agent's `role` roster and that route's `.kxm/models/<route-id>.yaml`,
+from the agent's `role` roster and that route's `.kxmd/models/<route-id>.yaml`,
 never from the agent file. The developer assignment runner reads
-`.kxm/roles/*.yaml` and `.kxm/models/*.yaml` at `refs/remotes/origin/main`.
+`.kxmd/roles/*.yaml` and `.kxmd/models/*.yaml` at `refs/remotes/origin/main`.
 
 When `policy.fallback.onError` lists a failure class, a failed attempt of that
 class continues on the next admitted route before it settles. The chain is the
@@ -959,7 +959,7 @@ unhosted model, a gate failure, tool policy, and admission errors never walk.
 A role with an empty or absent `onError` list fails on the first route.
 
 ```yaml
-schema: kxm.role.v2
+schema: kxmd.role.v2
 id: writer
 purpose: writer
 permission: edit
@@ -972,25 +972,25 @@ roster:
     effort: medium
 ```
 
-`kxm role add --route <route-id>` writes the roster. Repeat the option; the first id is primary. `kxm role modify <role> --add-route <route-id>` appends a route that already
+`kxmd role add --route <route-id>` writes the roster. Repeat the option; the first id is primary. `kxmd role modify <role> --add-route <route-id>` appends a route that already
 has a model file. `--remove-route <route-id>` drops one. Validated with
-`kxm config` and `kxm role list --json`.
+`kxmd config` and `kxmd role list --json`.
 
-`kxm models` does not write a v1 roster entry (a model id with an enabled flag). Its `r` and `x` keys call `setRouteState`, which appends `{route}` only when a `kxm.model.v2` file matches the inventory id. A selector with no matching model file is the `unknown route` path: the role file is left unchanged.
+`kxmd models` does not write a v1 roster entry (a model id with an enabled flag). Its `r` and `x` keys call `setRouteState`, which appends `{route}` only when a `kxmd.model.v2` file matches the inventory id. A selector with no matching model file is the `unknown route` path: the role file is left unchanged.
 
-Commands: `kxm role list|get|add|remove|modify` (`--scope global|local`, and `add --route`, `modify --add-route`, `modify --remove-route`);
+Commands: `kxmd role list|get|add|remove|modify` (`--scope global|local`, and `add --route`, `modify --add-route`, `modify --remove-route`);
 the Runtime reads rosters on every live attempt.
 
-## `.kxm/routes.yaml` (`kxm.routes.v2`)
+## `.kxmd/routes.yaml` (`kxmd.routes.v2`)
 
 The route admission list the Runtime checks before every live attempt.
-Parser: `loadRoutePolicy` in `plugins/kxm/src/routes.ts` (general YAML parser;
+Parser: `loadRoutePolicy` in `plugins/kxmd/src/routes.ts` (general YAML parser;
 unknown keys are ignored).
 
 | Field | Type | Required, default | What reads it |
 |---|---|---|---|
-| `schema` | `kxm.routes.v2` | Required | Anything else fails with `invalid .kxm/routes.yaml` |
-| `admitted` | Array of route strings | Required | Runtime route check; `kxm routes list`, `kxm routes count`; `kxm models` |
+| `schema` | `kxmd.routes.v2` | Required | Anything else fails with `invalid .kxmd/routes.yaml` |
+| `admitted` | Array of route strings | Required | Runtime route check; `kxmd routes list`, `kxmd routes count`; `kxmd models` |
 | `disabled` | Array of route strings | Optional, `[]` | Runtime: a disabled route is refused even if admitted |
 | `updatedAt` | ISO timestamp string | Optional | Rewritten by every CLI change |
 
@@ -999,11 +999,11 @@ A route string is derived from the selected model file's `vendor` and
 `openrouter/qwen/qwen3.7-plus`. When the file is missing, nothing is
 admitted and every live attempt is refused (`producer_route_unsupported`, or
 `producer_route_not_admitted` from the live producer). A leftover
-`.kxm/producers.yaml` makes every reader fail with `retired
-.kxm/producers.yaml present; use .kxm/routes.yaml (kxm.routes.v2)`.
+`.kxmd/producers.yaml` makes every reader fail with `retired
+.kxmd/producers.yaml present; use .kxmd/routes.yaml (kxmd.routes.v2)`.
 
-`kxm routes admit|disable --model <id>` only accepts an ID that appears in
-`.kxm/models/inventory.yaml`; otherwise it exits 2 with
+`kxmd routes admit|disable --model <id>` only accepts an ID that appears in
+`.kxmd/models/inventory.yaml`; otherwise it exits 2 with
 `model_selection_required`. Inventory IDs come in several shapes (bare
 `grok-4.6` from `grok models`, `vendor/model` from OpenRouter,
 `provider/model` from `pi --list-models`), so a route such as
@@ -1011,7 +1011,7 @@ admitted and every live attempt is refused (`producer_route_unsupported`, or
 added by editing the file.
 
 ```yaml
-schema: kxm.routes.v2
+schema: kxmd.routes.v2
 updatedAt: '2026-09-23T00:00:00.000Z'
 admitted:
   - anthropic/fable
@@ -1022,19 +1022,19 @@ admitted:
 disabled: []
 ```
 
-Validated with `kxm routes list --json` and `kxm routes count --json`. `policy` has `admitted` and `disabled`. Membership comes from `.kxm/roles/*.yaml`, not from this file.
+Validated with `kxmd routes list --json` and `kxmd routes count --json`. `policy` has `admitted` and `disabled`. Membership comes from `.kxmd/roles/*.yaml`, not from this file.
 
-Commands: `kxm routes list|count|admit|disable` (`--dry-run` supported for
-changes), `kxm models` (interactive), the Runtime, and the live producer.
-Route changes are not part of `configRevision` and `kxm trust check` does not
+Commands: `kxmd routes list|count|admit|disable` (`--dry-run` supported for
+changes), `kxmd models` (interactive), the Runtime, and the live producer.
+Route changes are not part of `configRevision` and `kxmd trust check` does not
 report them; review them in the pull request diff.
 
 ## Developer assignment policy
 
-The developer roster for `scripts/assignment-run.mjs` (`kxm assign`; see
-[Assignment runner](../contributing/assignment-runner.md)). It applies to the KXM
+The developer roster for `scripts/assignment-run.mjs` (`kxmd assign`; see
+[Assignment runner](../contributing/assignment-runner.md)). It applies to the KXMD
 source repository itself: the loader in `scripts/roster-policy.mjs` reads
-`.kxm/roles/*.yaml` and `.kxm/models/*.yaml` committed at `HEAD` of the
+`.kxmd/roles/*.yaml` and `.kxmd/models/*.yaml` committed at `HEAD` of the
 repository that contains the script, and refuses unless the worktree is clean,
 `HEAD` is an ancestor of `origin/main`, and each working file is byte-identical
 to the committed one. It has no dispatch authority in the project Runtime.
@@ -1042,7 +1042,7 @@ The assembled object has `routes`, `lineup`, `required_critics`, and `model_orig
 
 | Field | Type and allowed values | Notes |
 |---|---|---|
-| source files | `.kxm/roles/*.yaml` (`kxm.role.v2`), `.kxm/models/*.yaml` (`kxm.model.v2`) | The loader assembles the object below from these files |
+| source files | `.kxmd/roles/*.yaml` (`kxmd.role.v2`), `.kxmd/models/*.yaml` (`kxmd.model.v2`) | The loader assembles the object below from these files |
 | `routes.<id>` | Route ID matching `^[a-z0-9]+(?:-[a-z0-9]+)*$` | At least one route |
 | `routes.<id>.harness` | `grok`, `agy`, `claude`, `codex`, or `pi` | Other harnesses are refused (`unsupported harness`) |
 | `routes.<id>.model` | Token without whitespace | Native harnesses: a bare model ID. Pi: `openrouter/<vendor>/<model>`, `nous-portal/<vendor>/<model>`, or `antigravity/gemini-<id>` |
@@ -1059,10 +1059,10 @@ Other refusals, all prefixed `Roster policy refused:`: `native vendor cannot
 use Pi` (a Pi route to anthropic, openai, xai, moonshot, google, or deepseek),
 `native route vendor/model mismatch`, `Pi writer requires edit permission
 only`, `Pi critic/planner cannot edit`, `writer and critics must have
-independent vendors`, and `retired .kxm/roster.json present`.
+independent vendors`, and `retired .kxmd/roster.json present`.
 
 ```yaml
-# Assembled by scripts/roster-policy.mjs from .kxm/roles/*.yaml and .kxm/models/*.yaml.
+# Assembled by scripts/roster-policy.mjs from .kxmd/roles/*.yaml and .kxmd/models/*.yaml.
 # Route ids are <harness>-<model-slug>[-<provider>]. The first critic in each
 # lineup is the required critic. Later entries are read-only fallbacks.
 routes:
@@ -1141,16 +1141,16 @@ reading evidence from this repository's history. The lineup order is not a
 selection order: the assignment manifest names the harness and model, and the
 runner checks that the pair is admitted in the lineup.
 
-## `.kxm/prices.yaml` (`kxm.prices.v1`)
+## `.kxmd/prices.yaml` (`kxmd.prices.v1`)
 
 A dated, hash-pinned snapshot of list prices in USD per million tokens.
-Parser: `parsePriceCatalog` in `plugins/kxm/src/prices.ts`; cost math in
-`plugins/kxm/src/price-calc.ts`. The loader looks for `<root>/.kxm/prices.yaml`,
+Parser: `parsePriceCatalog` in `plugins/kxmd/src/prices.ts`; cost math in
+`plugins/kxmd/src/price-calc.ts`. The loader looks for `<root>/.kxmd/prices.yaml`,
 then `<root>/prices.yaml`.
 
 | Field | Type and allowed values | Required, default | Notes |
 |---|---|---|---|
-| `schema` | `kxm.prices.v1` | Required | |
+| `schema` | `kxmd.prices.v1` | Required | |
 | `date` | `YYYY-MM-DD`, a real calendar date | Required | Compared with today's UTC date; see below |
 | `sha256` | 64 lowercase hex characters, optionally prefixed `sha256:` | Required | Must equal the canonical digest (`price catalog hash mismatch`) |
 | `currency` | `USD` | Optional, `USD` | Any other value is refused |
@@ -1190,10 +1190,10 @@ root and paste the output into `sha256`:
 node --disable-warning=ExperimentalWarning --experimental-strip-types --input-type=module -e '
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
-import { hashPriceCatalog } from "./plugins/kxm/src/prices.ts";
+import { hashPriceCatalog } from "./plugins/kxmd/src/prices.ts";
 const { sha256, ...body } = parse(readFileSync(process.argv[1], "utf8"));
 console.log(hashPriceCatalog(body));
-' /path/to/project/.kxm/prices.yaml
+' /path/to/project/.kxmd/prices.yaml
 ```
 
 ### Cost basis and staleness
@@ -1221,8 +1221,8 @@ console.log(hashPriceCatalog(body));
 Example (validated by `parsePriceCatalog`; the rates are illustrative):
 
 ```yaml
-# .kxm/prices.yaml — dated list-price snapshot, USD per million tokens.
-schema: kxm.prices.v1
+# .kxmd/prices.yaml — dated list-price snapshot, USD per million tokens.
+schema: kxmd.prices.v1
 date: "2026-09-23"                 # UTC calendar date of the snapshot
 sha256: 628004d20c0487e0196fcdea53235d085282929260ba479258a8a6999a4dff6e
 currency: USD                      # only USD is accepted
@@ -1254,30 +1254,30 @@ models:
 Commands: the one-shot producer, which the Runtime uses for every harness,
 reads it on every attempt and ignores a catalog not dated today (the package's
 long-lived Pi producer also reads it, but nothing in the Runtime calls that
-producer today); `kxm explain` reports `catalogStatus` (`verified`, `stale`,
-`corrupt`, or `missing`); `kxm routing report --list-prices [--prices <file>]`
-reads it (default `<workspace>/prices.yaml`, normally `.kxm/prices.yaml`) and
+producer today); `kxmd explain` reports `catalogStatus` (`verified`, `stale`,
+`corrupt`, or `missing`); `kxmd routing report --list-prices [--prices <file>]`
+reads it (default `<workspace>/prices.yaml`, normally `.kxmd/prices.yaml`) and
 ignores a bad file. The report skips the freshness check, so it prices with a
 catalog of any date, including one the producers treat as stale.
 
-## `.kxm/models/inventory.yaml` (`kxm.model-inventory.v1`)
+## `.kxmd/models/inventory.yaml` (`kxmd.model-inventory.v1`)
 
 A generated catalog of models the machine can see, with public list prices.
-Never hand-edit it: `kxm models inventory-refresh` (alias `refresh`) rewrites
-the whole file. No parser validates it; `kxm routes admit|disable` and the
-interactive `kxm models` screen read only `models[].id`.
+Never hand-edit it: `kxmd models inventory-refresh` (alias `refresh`) rewrites
+the whole file. No parser validates it; `kxmd routes admit|disable` and the
+interactive `kxmd models` screen read only `models[].id`.
 
 The refresh runs `pi --list-models`, `grok models`, and `agy models`, and
 fetches `https://openrouter.ai/api/v1/models` (override with
-`KXM_OPENROUTER_MODELS_URL`, authenticated with `OPENROUTER_API_KEY` when set)
+`KXMD_OPENROUTER_MODELS_URL`, authenticated with `OPENROUTER_API_KEY` when set)
 and `https://inference-api.nousresearch.com/v1/models` (override with
-`KXM_NOUS_MODELS_URL`, `NOUS_API_KEY`). It makes network requests, writes the
+`KXMD_NOUS_MODELS_URL`, `NOUS_API_KEY`). It makes network requests, writes the
 file even when a source fails, and exits 1 if any source failed.
 `--dry-run` writes nothing.
 
 | Field | Contents |
 |---|---|
-| `schema` | `kxm.model-inventory.v1` |
+| `schema` | `kxmd.model-inventory.v1` |
 | `fetchedAt` | ISO timestamp of the refresh |
 | `currency` | `USD` |
 | `sources.<name>` | `url` (a command line or URL), `ok`, and `error` on failure, for `pi`, `grok`, `agy`, `openrouter`, and `nous` |
@@ -1291,21 +1291,21 @@ file even when a source fails, and exits 1 if any source failed.
 | `models[].missingUpstream` | `true` when the weekly refresh kept a row that OpenRouter no longer lists because a route or roster still names it |
 
 The inventory is discovery data, not admission. Admitting a route is a
-separate, reviewed change to `.kxm/routes.yaml`.
+separate, reviewed change to `.kxmd/routes.yaml`.
 
 ### Weekly OpenRouter refresh
 
 `.github/workflows/refresh-models.yml` runs every Monday at 13:00 UTC and on
 `workflow_dispatch`. It fetches `https://openrouter.ai/api/v1/models` and
 updates the OpenRouter `standard` rates in this inventory, plus the matching
-single-tier rows in `.kxm/prices.yaml`. Nous `discount` rates and the `pi`,
-`grok`, and `agy` source blocks stay as the last `kxm models inventory-refresh`
+single-tier rows in `.kxmd/prices.yaml`. Nous `discount` rates and the `pi`,
+`grok`, and `agy` source blocks stay as the last `kxmd models inventory-refresh`
 left them. Output is sorted by model id. `prices.yaml` `date` and the
 inventory `fetchedAt` (midnight UTC of that date) change only when the catalog
 content changes, so an unchanged week does not open a pull request.
 
-A model named by `.kxm/routes.yaml` (`admitted` or `disabled`) or by a roster
-entry in `.kxm/roles/*.yaml` is not deleted when it leaves OpenRouter. The
+A model named by `.kxmd/routes.yaml` (`admitted` or `disabled`) or by a roster
+entry in `.kxmd/roles/*.yaml` is not deleted when it leaves OpenRouter. The
 refresh keeps the previous inventory row, sets `missingUpstream: true`, and
 the workflow's `model-catalog-guard` check fails. The pull request lists that
 model, and any referenced model whose input or output rate moved by more than
@@ -1323,60 +1323,60 @@ node --disable-warning=ExperimentalWarning --experimental-strip-types scripts/re
 `--dry-run` prints the summary and writes nothing. Exit 2 means a referenced
 model would be kept after leaving the catalog. The workflow pushes a non-empty
 diff to `automation/model-refresh` and opens or updates one pull request with
-a GitHub App installation token (`KXM_REFRESH_APP_ID` and
-`KXM_REFRESH_APP_PRIVATE_KEY`). The App is installed on `kontextmind/kxm`
+a GitHub App installation token (`KXMD_REFRESH_APP_ID` and
+`KXMD_REFRESH_APP_PRIVATE_KEY`). The App is installed on `kontextmind/kxmd`
 only, with Contents read and write and Pull requests read and write. A missing
 secret fails the job and names both secrets. Setup is in
 [Refresh model prices and inventory](../contributing/development.md#refresh-model-prices-and-inventory).
 `GITHUB_TOKEN` posts the `model-catalog-guard` status and dispatches `ci.yml`
 on that branch. `ci.yml` does not run on a push to `automation/model-refresh`.
 
-## Personalization settings (`kxm.config.v1`)
+## Personalization settings (`kxmd.config.v1`)
 
 Personal and workflow preferences, merged in three layers: built-in defaults
-in `plugins/kxm/src/config.ts`, then the user file
-`$KXM_USER_CONFIG_DIR/config.yaml` (default `~/.config/kxm/config.yaml`), then
-the project file `.kxm/config.yaml` in the current directory. Later layers win
+in `plugins/kxmd/src/config.ts`, then the user file
+`$KXMD_USER_CONFIG_DIR/config.yaml` (default `~/.config/kxmd/config.yaml`), then
+the project file `.kxmd/config.yaml` in the current directory. Later layers win
 key by key; arrays are replaced, not merged. The files need no `schema` key.
 `hub.autoStart` and the `improvement.*` keys fall back to their defaults field
 by field (see the table). `hub.mode`, `hub.local`, `hub.cloud`, and
 `hub.projects` are validated: a literal token is refused with
 `hub_config_invalid`, and a mode other than `local` or `cloud` is refused. A
-file that is not valid YAML makes every `kxm config` command fail. `kxm improve`
+file that is not valid YAML makes every `kxmd config` command fail. `kxmd improve`
 loads the project file from its project root (the current directory's Git root
-when it holds `.kxm/project.yaml`) rather than from the current directory.
+when it holds `.kxmd/project.yaml`) rather than from the current directory.
 
 The keys that change behavior are the `hub` section below and the
-`improvement.*` keys that shape the report `kxm improve` prints. Hub URL, mode,
-project id, and key reference live here rather than in `.kxm/project.yaml`
+`improvement.*` keys that shape the report `kxmd improve` prints. Hub URL, mode,
+project id, and key reference live here rather than in `.kxmd/project.yaml`
 because `hub.autoStart` was already this file's hub setting, and
 `project.yaml` stays the stable hashed project id. The **Read by** column lists
-every reader found in `plugins/kxm/src`, `scripts/`, and `packages/`; the
-`kxm config` commands themselves are not counted.
+every reader found in `plugins/kxmd/src`, `scripts/`, and `packages/`; the
+`kxmd config` commands themselves are not counted.
 
 | Key | Type and allowed values | Default | Read by |
 |---|---|---|---|
-| `hub.autoStart` | `background` or `off`; any other value falls back to `background` | `background` | The Pi extension on load (`plugins/kxm/src/extension.ts`, `hub-autostart.ts`) |
-| `hub.mode` | `local` or `cloud`. Any other value is `hub_config_invalid`. Unset means local unless a cloud binding exists | unset | Every hub client (`hub-identity.ts`): CLI, Pi extension, MCP server, dash, and `kxm agent worker` |
-| `hub.local`, `hub.cloud` | `url` (http or https, no userinfo, query, or fragment), `project` (one line, no spaces), and `key` | unset | The same clients, for the active mode. `project` defaults to the `.kxm/project.yaml` id when omitted |
+| `hub.autoStart` | `background` or `off`; any other value falls back to `background` | `background` | The Pi extension on load (`plugins/kxmd/src/extension.ts`, `hub-autostart.ts`) |
+| `hub.mode` | `local` or `cloud`. Any other value is `hub_config_invalid`. Unset means local unless a cloud binding exists | unset | Every hub client (`hub-identity.ts`): CLI, Pi extension, MCP server, dash, and `kxmd agent worker` |
+| `hub.local`, `hub.cloud` | `url` (http or https, no userinfo, query, or fragment), `project` (one line, no spaces), and `key` | unset | The same clients, for the active mode. `project` defaults to the `.kxmd/project.yaml` id when omitted |
 | `hub.local.key`, `hub.cloud.key`, `hub.projects.<id>` | `op` is `op://vault/item/field`. `env` is an environment variable name. A string, or a field named like a token, is refused | unset | Clients resolve the active mode's key at use time. The hub process resolves `hub.projects` in memory (`server.ts`). Neither writes the resolved token |
 | `user.name`, `user.email` | String | none | Not read by any code path yet |
 | `user.preferredHarness`, `user.preferredModel` | String | none | Not read by any code path yet |
 | `user.preferredCritics` | Array of strings | `[reviewer-arch, reviewer-cli]` | Not read by any code path yet |
 | `user.theme` | `dark`, `light`, or `minimal` | `dark` | Not read by any code path yet |
-| `user.tokenBudget` | Number | `16000` | Not read by any code path yet (`kxm context get --budget` takes its own value) |
+| `user.tokenBudget` | Number | `16000` | Not read by any code path yet (`kxmd context get --budget` takes its own value) |
 | `defaults.project`, `defaults.model` | String | none | Not read by any code path yet |
 | `defaults.workflow` | String | `software-engineering/feature-implementation` | Not read by any code path yet |
-| `defaults.harness` | String | `pi` | Not read by any code path yet; the harness default that takes effect is `defaultHarness` in `.kxm/project.yaml` |
+| `defaults.harness` | String | `pi` | Not read by any code path yet; the harness default that takes effect is `defaultHarness` in `.kxmd/project.yaml` |
 | `dash.defaultScreen` | `agents`, `tasks`, `workflows`, `plans`, `inbox`, `procs`, or `spend` | `agents` | Not read by any code path yet |
 | `dash.refreshIntervalMs` | Number | `1000` | Not read by any code path yet |
 | `dash.autoOpen` | Boolean | `false` | Not read by any code path yet |
 | `sync.defaultTracker` | `github`, `jira`, or `none` | `none` | Not read by any code path yet |
 | `sync.github.owner`, `.repo`, `.syncLabels`, `.autoComment` | String or boolean | none | Not read by any code path yet |
 | `sync.jira.host`, `.projectKey`, `.issueType`, `.autoTransition` | String or boolean | none | Not read by any code path yet |
-| `improvement.promotionPolicy` | `manual_pr`, `critic_quorum`, or `auto_threshold`; any other value falls back to `manual_pr` | `manual_pr` | `kxm improve` (`cmdImprove` in `plugins/kxm/src/cli/system.ts`, then `evaluatePromotionPolicy` in `improve.ts`): selects the review-readiness rule reported per candidate. No value authorizes or activates anything |
-| `improvement.telemetryHalfLifeDays` | Number greater than 0 and at most 3650; otherwise `14` | `14` | `kxm improve`: the half-life of each record's weight in `weightedRecurrence`, which orders report rows and never decides candidacy |
-| `improvement.autoThreshold.minRuns`, `.minPassRate`, `.minCostSavings` | `minRuns` an integer from 1 to 1,000,000, `minPassRate` from 0 to 1, `minCostSavings` at least 0; otherwise the default | `10`, `0.95`, `0.5` | `kxm improve`, only under `auto_threshold` (see below) |
+| `improvement.promotionPolicy` | `manual_pr`, `critic_quorum`, or `auto_threshold`; any other value falls back to `manual_pr` | `manual_pr` | `kxmd improve` (`cmdImprove` in `plugins/kxmd/src/cli/system.ts`, then `evaluatePromotionPolicy` in `improve.ts`): selects the review-readiness rule reported per candidate. No value authorizes or activates anything |
+| `improvement.telemetryHalfLifeDays` | Number greater than 0 and at most 3650; otherwise `14` | `14` | `kxmd improve`: the half-life of each record's weight in `weightedRecurrence`, which orders report rows and never decides candidacy |
+| `improvement.autoThreshold.minRuns`, `.minPassRate`, `.minCostSavings` | `minRuns` an integer from 1 to 1,000,000, `minPassRate` from 0 to 1, `minCostSavings` at least 0; otherwise the default | `10`, `0.95`, `0.5` | `kxmd improve`, only under `auto_threshold` (see below) |
 | `routing.shadowExecution.enabled` | Boolean | `false` | Not read by any code path yet |
 | `routing.shadowExecution.sampleRate` | Number | `0.05` | Not read by any code path yet |
 | `routing.shadowExecution.candidateModels` | Array of strings | `[]` | Not read by any code path yet |
@@ -1396,14 +1396,14 @@ route, gate, role, or workflow-definition files.
 
 Under `auto_threshold`, `minRuns`, `minPassRate` and `minCostSavings` are the
 distinct runs, the accepted share, and the mean recorded cost per attempt a
-candidate needs before `kxm improve` reports it ready for review. A group with
+candidate needs before `kxmd improve` reports it ready for review. A group with
 no recorded cost is never ready.
 
 ```yaml
-# .kxm/config.yaml (project scope) or ~/.config/kxm/config.yaml (user scope).
+# .kxmd/config.yaml (project scope) or ~/.config/kxmd/config.yaml (user scope).
 # The project file wins. Key fields are references, never tokens.
 # --token-command is not a config field. It lives only in the machine-wide
-# hub-binding.cloud.json written by `kxm hub bind --cloud`.
+# hub-binding.cloud.json written by `kxmd hub bind --cloud`.
 hub:
   autoStart: background        # background | off
   mode: local                  # local | cloud
@@ -1411,8 +1411,8 @@ hub:
     url: http://127.0.0.1:7331
     project: prj_example
     key:
-      op: op://Private/kxm/local-project-token
-      env: KXM_LOCAL_PROJECT_TOKEN
+      op: op://Private/kxmd/local-project-token
+      env: KXMD_LOCAL_PROJECT_TOKEN
   cloud:
     # Clients use an SSH forward. https://hub.kxmd.dev is an Authentik login page.
     url: http://127.0.0.1:17331
@@ -1422,8 +1422,8 @@ hub:
       env: KXMD_HUB_TOKEN
   projects:
     prj_example:
-      op: op://Private/kxm/local-project-token
-      env: KXM_LOCAL_PROJECT_TOKEN
+      op: op://Private/kxmd/local-project-token
+      env: KXMD_LOCAL_PROJECT_TOKEN
 improvement:
   promotionPolicy: manual_pr   # manual_pr | critic_quorum | auto_threshold (readiness only)
   telemetryHalfLifeDays: 14
@@ -1442,69 +1442,69 @@ telemetry:
   anonymize: true
 ```
 
-Validated with `kxm config list --json` and `kxm config get`.
+Validated with `kxmd config list --json` and `kxmd config get`.
 
 Commands:
 
-- `kxm config get <key>` prints one merged value. Top-level sections other
-  than the ones in the table are dropped, so `kxm config get no.such.key`
-  prints `(undefined)` even after `kxm config set` wrote it.
-- `kxm config set <key> <value> [--scope user|project]` writes one file
+- `kxmd config get <key>` prints one merged value. Top-level sections other
+  than the ones in the table are dropped, so `kxmd config get no.such.key`
+  prints `(undefined)` even after `kxmd config set` wrote it.
+- `kxmd config set <key> <value> [--scope user|project]` writes one file
   (project by default). The value is parsed as JSON when it can be (`true`,
   `5`, `["a"]`), otherwise stored as a string. Keys are not validated.
-- `kxm config list` prints `user`, `defaults`, `dash`, `sync`, and
+- `kxmd config list` prints `user`, `defaults`, `dash`, `sync`, and
   `loadedFrom`; `--json` prints every section. An empty `loadedFrom` means no
   file was found.
-- `kxm config edit --scope project|user` opens the owner-validated terminal
+- `kxmd config edit --scope project|user` opens the owner-validated terminal
   editor. Project scope shows Base → User → Project; user scope shows Base →
   User so a project override cannot mask the edit. Clear deletes that scope's
   leaf and re-reads the inherited value. Non-TTY and `--dry-run` calls print one
   plain frame without writing. Invalid scope and `--json` are refused.
 
-There is no standalone `kxm config unset` command. The editor's clear action
+There is no standalone `kxmd config unset` command. The editor's clear action
 deletes its supported key from the selected scope; for other keys, delete the
 key from the file. Setting `null` stores `null` and does not mean inherit.
 
 ### Configuration layers
 
-Preferences resolve through three file layers, and environment variables configure the processes beside them without overriding any `kxm.config.v1` key.
+Preferences resolve through three file layers, and environment variables configure the processes beside them without overriding any `kxmd.config.v1` key.
 
 ```mermaid
 flowchart LR
-  D["Built-in defaults<br/>config.ts"] -->|"overridden by"| U["User layer<br/>~/.config/kxm/config.yaml"]
-  U -->|"overridden by"| P["Project layer<br/>.kxm/config.yaml"]
-  P --> V["Merged view<br/>kxm config list"]
-  CU["kxm config set --scope user"] -->|writes| U
-  CP["kxm config set<br/>(project scope, the default)"] -->|writes| P
-  E["Environment variables<br/>KXM_*"] -.->|"KXM_USER_CONFIG_DIR moves it"| U
+  D["Built-in defaults<br/>config.ts"] -->|"overridden by"| U["User layer<br/>~/.config/kxmd/config.yaml"]
+  U -->|"overridden by"| P["Project layer<br/>.kxmd/config.yaml"]
+  P --> V["Merged view<br/>kxmd config list"]
+  CU["kxmd config set --scope user"] -->|writes| U
+  CP["kxmd config set<br/>(project scope, the default)"] -->|writes| P
+  E["Environment variables<br/>KXMD_*"] -.->|"KXMD_USER_CONFIG_DIR moves it"| U
   E -->|"configure; never override these keys"| S["Hub, agent, worker<br/>and Runtime processes"]
-  HB["kxm hub start<br/>kxm hub bind"] -->|"persist credentials and URL"| S
+  HB["kxmd hub start<br/>kxmd hub bind"] -->|"persist credentials and URL"| S
 ```
 
-Values that `kxm hub start` and `kxm hub bind` persist on the machine (`hub-env.json` and `hub-binding.json` under the [state root](#state-outside-the-project)) apply only when the matching variable, such as `KXM_AUTH_TOKEN` or `KXM_SERVER_URL`, is unset. [Environment variables and limits](configuration.md#where-settings-come-from) lists every variable.
+Values that `kxmd hub start` and `kxmd hub bind` persist on the machine (`hub-env.json` and `hub-binding.json` under the [state root](#state-outside-the-project)) apply only when the matching variable, such as `KXMD_AUTH_TOKEN` or `KXMD_SERVER_URL`, is unset. [Environment variables and limits](configuration.md#where-settings-come-from) lists every variable.
 
-## `.kxm/modes.yaml` (`kxm.modes.v1`)
+## `.kxmd/modes.yaml` (`kxmd.modes.v1`)
 
-Modes for `kxm explain`, which estimates the prompt footprint and token cost of
+Modes for `kxmd explain`, which estimates the prompt footprint and token cost of
 a mode before you run it. Parsed with the general YAML parser; a file that fails
-to parse, lacks `schema: kxm.modes.v1`, or lacks `majorModes` is silently
+to parse, lacks `schema: kxmd.modes.v1`, or lacks `majorModes` is silently
 replaced by the built-in modes (`coder`, `planner`, `auditor`, `browser` and
 domains `git`, `k8s`, `database`, `browser`). Your modes and domains are merged
 over the built-in ones by name.
 
 | Field | Type | Notes |
 |---|---|---|
-| `schema` | `kxm.modes.v1` | Required |
+| `schema` | `kxmd.modes.v1` | Required |
 | `majorModes.<name>.baseTools` | Array of strings | Required per mode |
 | `majorModes.<name>.description` | String | |
 | `majorModes.<name>.contextFiles` | Array of repository-relative paths | Counted into the footprint |
 | `majorModes.<name>.thinkingLevel` | `low`, `medium`, `high`, or `xhigh` | |
-| `majorModes.<name>.model` | String | Default model for the estimate; `kxm explain --model` overrides it |
+| `majorModes.<name>.model` | String | Default model for the estimate; `kxmd explain --model` overrides it |
 | `domains.<name>.tools` | Array of strings | Required per domain |
 | `domains.<name>.description`, `.contextFiles`, `.promptSnippet` | String, array, string | |
 
 ```yaml
-schema: kxm.modes.v1
+schema: kxmd.modes.v1
 majorModes:
   reviewer:
     description: Read-only review of a diff
@@ -1520,23 +1520,23 @@ domains:
     promptSnippet: Amounts are integer cents; never use floats.
 ```
 
-Validated with `kxm explain --mode reviewer --domains payments,git --json`.
+Validated with `kxmd explain --mode reviewer --domains payments,git --json`.
 
-## `.kxm/template-provenance.yaml` (`kxm.template-provenance.v1`)
+## `.kxmd/template-provenance.yaml` (`kxmd.template-provenance.v1`)
 
-Written only by `kxm init`. It records exact-byte hashes and authority hashes
-of the files the built-in template created, so later `kxm init` runs can apply
+Written only by `kxmd init`. It records exact-byte hashes and authority hashes
+of the files the built-in template created, so later `kxmd init` runs can apply
 conflict-free template updates. Never edit it. Deleting it keeps the project
 valid but makes template repair planning-only.
 
 | Field | Type | Notes |
 |---|---|---|
-| `schema` | `kxm.template-provenance.v1` | |
+| `schema` | `kxmd.template-provenance.v1` | |
 | `templateId` | `builtin-minimal` | |
 | `templateRevision` | `sha256:<hex>` | Hash of the canonical `files` list |
 | `inputs.projectId` | Opaque ID | Must equal `project.yaml` `id` (`template_provenance_project_mismatch`) |
 | `inputs.projectName` | String, 1 to 120 characters, one line | The name used when the template was rendered |
-| `files[].path` | `.kxm/...` portable path | Strict code-unit order (`template_provenance_order_invalid`), unique after case folding (`template_provenance_path_collision`), never the provenance file itself (`template_provenance_path_invalid`) |
+| `files[].path` | `.kxmd/...` portable path | Strict code-unit order (`template_provenance_order_invalid`), unique after case folding (`template_provenance_path_collision`), never the provenance file itself (`template_provenance_path_invalid`) |
 | `files[].sha256` | `sha256:<hex>` | Exact bytes as written |
 | `files[].authoritySha256` | `sha256:<hex>` | Canonical JSON with prose fields removed: project `name`, repository `description`, agent `purpose`, workflow `description` |
 | `files[].bytes` | Integer, 1 to 262,144 | Total at most 8 MiB (`template_provenance_bounds_exceeded`) |
@@ -1546,33 +1546,33 @@ The whole file must equal what one of the built-in template variants (`v1`,
 `template_provenance_revision_invalid`. It must be a regular file under
 regular directories (`resource_not_file`, `resource_parent_symlink`).
 
-Commands: `kxm init` creates it last in a create transaction and reads it in
-validate and repair modes. The transaction directory `.kxm-init-transaction/`
+Commands: `kxmd init` creates it last in a create transaction and reads it in
+validate and repair modes. The transaction directory `.kxmd-init-transaction/`
 at the Git root holds interrupted create or repair state; do not commit it.
 
-## Tasks and goals (`kxm.task.v1`, `kxm.goal.v1`)
+## Tasks and goals (`kxmd.task.v1`, `kxmd.goal.v1`)
 
-Work records under `.kxm/tasks/<id>.yaml` and `.kxm/goals/<id>.yaml`, parsed
-with the general YAML parser by `plugins/kxm/src/task-manager.ts`. A file that
+Work records under `.kxmd/tasks/<id>.yaml` and `.kxmd/goals/<id>.yaml`, parsed
+with the general YAML parser by `plugins/kxmd/src/task-manager.ts`. A file that
 does not parse or lacks the right `schema` is skipped silently. The commands
 create them; editing by hand is supported.
 
 | Task field | Type and allowed values | Notes |
 |---|---|---|
-| `schema` | `kxm.task.v1` | |
+| `schema` | `kxmd.task.v1` | |
 | `id` | `task_` plus 12 hex characters | Also the filename |
 | `goalId` | Goal ID | Optional; not checked |
-| `title`, `objective` | String | `kxm task run` passes `objective` as the run prompt |
+| `title`, `objective` | String | `kxmd task run` passes `objective` as the run prompt |
 | `acceptanceCriteria` | `[{id, description, required}]` | No command writes it; edit by hand |
 | `status` | `todo`, `in_progress`, `blocked`, `in_review`, or `done` | |
-| `assignedWorkflow` | Workflow ID | Not checked at creation; `kxm task run` uses it, or `default` |
+| `assignedWorkflow` | Workflow ID | Not checked at creation; `kxmd task run` uses it, or `default` |
 | `workflowRunId` | Run ID | Optional |
 | `trackerSync` | `{tracker, issueKey, syncStatus, lastSyncedAt}` | `tracker` is `github`, `jira`, `gitlab`, or `none`; `syncStatus` is `synced`, `pending`, or `failed` |
 | `createdAt`, `updatedAt` | ISO timestamps | |
 
 | Goal field | Type and allowed values | Notes |
 |---|---|---|
-| `schema` | `kxm.goal.v1` | |
+| `schema` | `kxmd.goal.v1` | |
 | `id` | `goal_` plus 12 hex characters | Also the filename |
 | `title` | String | |
 | `area` | String | Default `software-engineering` |
@@ -1582,7 +1582,7 @@ create them; editing by hand is supported.
 | `createdAt`, `updatedAt` | ISO timestamps | |
 
 ```yaml
-schema: kxm.task.v1
+schema: kxmd.task.v1
 id: task_5644e7e51277
 title: Add refund endpoint
 objective: Expose POST /refunds with idempotency keys
@@ -1597,31 +1597,31 @@ createdAt: 2026-09-23T14:02:04.574Z
 updatedAt: 2026-09-23T14:02:04.574Z
 ```
 
-Written by `kxm task create "Add refund endpoint" --objective "…" --workflow
+Written by `kxmd task create "Add refund endpoint" --objective "…" --workflow
 review --tracker github --issue 42`.
 
-Commands: `kxm goal create|list`; `kxm task create|list|get|run|sync`.
-`kxm task run` calls `kxm run <assignedWorkflow or default> <objective>` and
-sets `status: in_progress` on success. `kxm task sync` marks the record
+Commands: `kxmd goal create|list`; `kxmd task create|list|get|run|sync`.
+`kxmd task run` calls `kxmd run <assignedWorkflow or default> <objective>` and
+sets `status: in_progress` on success. `kxmd task sync` marks the record
 `synced` locally; it makes no tracker API call.
 
-## Memory records (`kxm.memory.v1`)
+## Memory records (`kxmd.memory.v1`)
 
 Harness-agnostic project memory as Markdown files with YAML front matter.
-Parser: `parseMemoryRecord` in `plugins/kxm/src/memory.ts`.
+Parser: `parseMemoryRecord` in `plugins/kxmd/src/memory.ts`.
 
-- `.kxm/memory/*.md` (top level only) are authored facts. Only
-  `lifecycle: active` facts appear in `kxm memory brief` and in the projection
-  that `kxm memory sync` writes into whichever of `AGENTS.md`, `CLAUDE.md`, and
+- `.kxmd/memory/*.md` (top level only) are authored facts. Only
+  `lifecycle: active` facts appear in `kxmd memory brief` and in the projection
+  that `kxmd memory sync` writes into whichever of `AGENTS.md`, `CLAUDE.md`, and
   `GEMINI.md` already exist; it never creates them.
-- `.kxm/memory/candidates/*.md` are candidates written by `kxm memory note`.
-  Promote one by moving it into `.kxm/memory/` in a reviewed change.
-- Every file under `.kxm/memory/` except `candidates/` is hashed into the
+- `.kxmd/memory/candidates/*.md` are candidates written by `kxmd memory note`.
+  Promote one by moving it into `.kxmd/memory/` in a reviewed change.
+- Every file under `.kxmd/memory/` except `candidates/` is hashed into the
   memory revision pinned on each run.
 
 | Field | Type and allowed values | Required |
 |---|---|---|
-| `schema` | `kxm.memory.v1` | Yes |
+| `schema` | `kxmd.memory.v1` | Yes |
 | `id` | Identifier starting with a letter, with single `-` or `_` between letter and digit runs; case-insensitive | Yes |
 | `scope` | `agent`, `project`, `run`, or `operator` | Yes |
 | `kind` | Non-empty string, for example `decision`, `architecture`, `convention`, `policy`, `learning` | Yes |
@@ -1636,13 +1636,13 @@ Parser: `parseMemoryRecord` in `plugins/kxm/src/memory.ts`.
 Front matter may not contain control-plane fields: `permissions`, `tools`,
 `allow`, `deny`, `grants`, `approval`, `policy`, `scopes`, `credentials`,
 `secrets`, `token`, `apiKey`, or `password`. The text after the front matter is
-the body. One malformed authored file makes `kxm memory brief` and
-`kxm memory sync` fail. The Claude Code plugin's session-start hook still
+the body. One malformed authored file makes `kxmd memory brief` and
+`kxmd memory sync` fail. The Claude Code plugin's session-start hook still
 runs; it leaves out the memory brief and keeps the status sections.
 
 ```markdown
 ---
-schema: kxm.memory.v1
+schema: kxmd.memory.v1
 id: gate-before-review
 scope: project              # agent | project | run | operator
 kind: convention
@@ -1661,67 +1661,67 @@ evidenceRefs:
 Critics reviewed several diffs that later failed `npm test`. Gating first saves a review round.
 ```
 
-Validated with `kxm memory brief --json`.
+Validated with `kxmd memory brief --json`.
 
 ## Skills and improvement candidates
 
 Both directories are written by commands, not configured by hand.
 
-- `.kxm/skills/` holds the governed skill lifecycle:
+- `.kxmd/skills/` holds the governed skill lifecycle:
   `candidates/<id>/`, `promoted/<id>/`, `quarantineds/<id>/` (the directory name
   the code uses for the `quarantined` state), and
   `rejected/<id>/`, each with `SKILL.md` and `metadata.json`
-  (`kxm.skill-candidate.v1`), plus `history/<id>.jsonl`. Written by
-  `kxm skills create|evaluate|promote|reject`; `kxm skills verify` detects
-  out-of-band edits to promoted skills. `kxm skills audit` reads a skill
+  (`kxmd.skill-candidate.v1`), plus `history/<id>.jsonl`. Written by
+  `kxmd skills create|evaluate|promote|reject`; `kxmd skills verify` detects
+  out-of-band edits to promoted skills. `kxmd skills audit` reads a skill
   directory for unreferenced files, executables, hooks, suspicious patterns,
   and a missing commit pin. See
   [Review a third-party skill or plugin](../contributing/third-party-skills.md). Promoted skills are hashed into the
   memory revision pinned on each run. See [Skills](../guides/governed-skills.md).
-- `.kxm/candidates/` holds improvement candidates (`<id>.json`,
-  `kxm.candidate.v1`, with a proposed diff file) written by `kxm improve`
+- `.kxmd/candidates/` holds improvement candidates (`<id>.json`,
+  `kxmd.candidate.v1`, with a proposed diff file) written by `kxmd improve`
   (`--out-dir` relocates them; `--dry-run` writes none). The report itself goes to
   `<workspace>/assets/improvements/`. A candidate is a proposal: its diff has
   placeholder hunks, nothing applies it, and its promotion readiness never
-  authorizes. See [Continuous improvement](../guides/continuous-improvement.md#coded-repeats-kxm-improve).
+  authorizes. See [Continuous improvement](../guides/continuous-improvement.md#coded-repeats-kxmd-improve).
 
 ## Webhook workflow definitions
 
 The hub's signed-webhook workflows are a JSON array, not YAML and not a
-`kxm.workflow.v1` file. Supply it through exactly one of
-`KXM_WEBHOOK_WORKFLOWS` (inline JSON) or `KXM_WEBHOOK_WORKFLOWS_FILE` (a path).
-Parser: `parseWorkflowDefinitions` in `plugins/kxm/src/workflow.ts`; the hub
-reads it at startup (`plugins/kxm/src/server.ts`).
+`kxmd.workflow.v1` file. Supply it through exactly one of
+`KXMD_WEBHOOK_WORKFLOWS` (inline JSON) or `KXMD_WEBHOOK_WORKFLOWS_FILE` (a path).
+Parser: `parseWorkflowDefinitions` in `plugins/kxmd/src/workflow.ts`; the hub
+reads it at startup (`plugins/kxmd/src/server.ts`).
 
-Do not store the file under `.kxm/config/workflows/`: any `*.json` there is
+Do not store the file under `.kxmd/config/workflows/`: any `*.json` there is
 treated as legacy configuration and makes the whole project unloadable
-(`legacy_state_unsupported`). Do not point it at `.kxm/workflows/*.yaml`
-either; those are `kxm.workflow.v1` files and fail to parse as JSON. A path
-such as `.kxm/assets/webhooks/workflows.json` works.
+(`legacy_state_unsupported`). Do not point it at `.kxmd/workflows/*.yaml`
+either; those are `kxmd.workflow.v1` files and fail to parse as JSON. A path
+such as `.kxmd/assets/webhooks/workflows.json` works.
 
 [Workflow definitions](workflow-definitions.md#webhook-workflow-definitions)
 documents every definition, stage and evidence-policy field, the transition
 rules, the limits, and a validated example. Check a file with
-`kxm gate validate --file <path>` (exit 2 when no source or both variables are
-set); the hub loads it on `kxm hub start`, and `kxm workflow start`,
-`kxm gate signal` and `kxm gate github watch` resolve each definition's secret
+`kxmd gate validate --file <path>` (exit 2 when no source or both variables are
+set); the hub loads it on `kxmd hub start`, and `kxmd workflow start`,
+`kxmd gate signal` and `kxmd gate github watch` resolve each definition's secret
 variables. See [Webhook workflows](../guides/webhook-workflows.md) for a
 walk-through.
 
 ## Claude Code plugin settings
 
-The Claude Code plugin manifest `plugins/kxm/.claude-plugin/plugin.json`
+The Claude Code plugin manifest `plugins/kxmd/.claude-plugin/plugin.json`
 declares `userConfig` fields that Claude Code asks each user for. The plugin's
-`.mcp.json` passes them to the KXM MCP server as environment variables.
+`.mcp.json` passes them to the KXMD MCP server as environment variables.
 
 | `userConfig` field | Environment variable | Required, default | Notes |
 |---|---|---|---|
-| `server_url` | `KXM_SERVER_URL` | Required, `http://127.0.0.1:7331` | The MCP server also falls back to that URL when empty |
-| `auth_token` | `KXM_AUTH_TOKEN` | Optional; marked sensitive | Use the project token, never the admin token. See below for the fallback |
-| `agent_name` | `KXM_AGENT_NAME` | Required, `claude` | When empty, `claude-<pid>`. If another live session already holds the name, the server registers once more as `<name>-<pid>` |
-| `agent_purpose` | `KXM_AGENT_PURPOSE` | Required, `Claude Code implementation and review agent` | |
-| `project` | `KXM_PROJECT` | Optional | When empty, the `name` in `package.json` at the project directory, else the directory name |
-| (not a user field) | `KXM_PROJECT_DIR` | Set from `${CLAUDE_PROJECT_DIR}` | Used to derive the default project |
+| `server_url` | `KXMD_SERVER_URL` | Required, `http://127.0.0.1:7331` | The MCP server also falls back to that URL when empty |
+| `auth_token` | `KXMD_AUTH_TOKEN` | Optional; marked sensitive | Use the project token, never the admin token. See below for the fallback |
+| `agent_name` | `KXMD_AGENT_NAME` | Required, `claude` | When empty, `claude-<pid>`. If another live session already holds the name, the server registers once more as `<name>-<pid>` |
+| `agent_purpose` | `KXMD_AGENT_PURPOSE` | Required, `Claude Code implementation and review agent` | |
+| `project` | `KXMD_PROJECT` | Optional | When empty, the `name` in `package.json` at the project directory, else the directory name |
+| (not a user field) | `KXMD_PROJECT_DIR` | Set from `${CLAUDE_PROJECT_DIR}` | Used to derive the default project |
 
 When `auth_token` is empty, the MCP server uses only this project's saved
 project token from the hub credential file (`hub-env.json`) and never falls
@@ -1730,99 +1730,99 @@ the fix.
 
 The manifest also registers one `SessionStart` hook,
 `node ${CLAUDE_PLUGIN_ROOT}/dist/claude-hook.js session-start`, with a 5-second
-timeout. It runs only inside a KXM project, reads this project's state only,
+timeout. It runs only inside a KXMD project, reads this project's state only,
 never mints a token or writes a file, and always exits 0. See the
-[plugin README](../../plugins/kxm/README.md) for what it adds to the session.
+[plugin README](../../plugins/kxmd/README.md) for what it adds to the session.
 
-## Updater settings (`kxm.update.v1`)
+## Updater settings (`kxmd.update.v1`)
 
 `update.yaml` under the user state root (see the next section) controls
-`kxm update`. A project `.kxm/update.yaml` is ignored with a warning. Parser:
-`loadKxmUpdateConfig` in `plugins/kxm/src/kxm-update-config.ts`.
+`kxmd update`. A project `.kxmd/update.yaml` is ignored with a warning. Parser:
+`loadKxmdUpdateConfig` in `plugins/kxmd/src/kxmd-update-config.ts`.
 
 | Field | Type and allowed values | Required, default |
 |---|---|---|
-| `schema` | `kxm.update.v1` | Required |
+| `schema` | `kxmd.update.v1` | Required |
 | `auto` | Boolean | Required |
 | `source` | `github` or `npm` | Optional, `npm` |
 
 Unknown fields are refused (`update.yaml unknown field <name>`).
 
 ```yaml
-schema: kxm.update.v1
+schema: kxmd.update.v1
 auto: false        # required boolean
 source: npm        # npm (default) | github
 ```
 
 ## Workspace layout: tracked, ignored, and state
 
-Everything under `.kxm/` at the project root falls into one of three groups.
-`kxm init` writes none of the ignore rules, so add them yourself.
+Everything under `.kxmd/` at the project root falls into one of three groups.
+`kxmd init` writes none of the ignore rules, so add them yourself.
 
 | Path | Group | Written by |
 |---|---|---|
-| `project.yaml`, `repo/`, `project/env.yaml`, `agents/`, `models/*.yaml` (except `inventory.yaml`), `workflows/`, `gates.yaml`, `template-provenance.yaml` | Tracked configuration (the bundle) | You and `kxm init` |
+| `project.yaml`, `repo/`, `project/env.yaml`, `agents/`, `models/*.yaml` (except `inventory.yaml`), `workflows/`, `gates.yaml`, `template-provenance.yaml` | Tracked configuration (the bundle) | You and `kxmd init` |
 | `roles/`, `routes.yaml`, `prices.yaml`, `modes.yaml`, `the role files` | Tracked configuration outside the bundle | You and their commands |
-| `config.yaml` | Tracked if the project wants shared preferences; otherwise ignore it | `kxm config set` |
+| `config.yaml` | Tracked if the project wants shared preferences; otherwise ignore it | `kxmd config set` |
 | `memory/`, `skills/`, `candidates/`, `goals/` | Tracked durable records | Their commands |
-| `knowledge/` | Tracked authored wiki. `knowledge/wiki/` is the compiled view from `kxm context wiki-compile --out` | Maintainers, and `kxm context wiki-compile` for `wiki/` |
-| `models/inventory.yaml` | Generated; track it if you want a reviewed snapshot | `kxm models inventory-refresh` |
-| `assets/` | Tracked intentionally; `assets/generated/` is ignored | Workflows, `kxm improve`, `kxm session start` |
-| `tasks/` | Ignored in the KXM repository; your choice | `kxm task` |
+| `knowledge/` | Tracked authored wiki. `knowledge/wiki/` is the compiled view from `kxmd context wiki-compile --out` | Maintainers, and `kxmd context wiki-compile` for `wiki/` |
+| `models/inventory.yaml` | Generated; track it if you want a reviewed snapshot | `kxmd models inventory-refresh` |
+| `assets/` | Tracked intentionally; `assets/generated/` is ignored | Workflows, `kxmd improve`, `kxmd session start` |
+| `tasks/` | Ignored in the KXMD repository; your choice | `kxmd task` |
 | `logs/` | Ignored runtime logs | The hub and workers |
-| `state/` | Ignored restart state: the hub database `kxm.db`, Pi sessions, worker manifests | The hub and workers |
-| `run/` | Ignored sockets (`run/ssh-sockets/`) | `kxm ssh` |
-| `backups/` | Ignored; each `backup-<time>/` holds copies of the hub database, this project's Runtime event store and prompt sidecar (every project's, and the registry, with `--all-projects`), and `manifest.json` | `kxm backup` (without `--out`) |
+| `state/` | Ignored restart state: the hub database `kxmd.db`, Pi sessions, worker manifests | The hub and workers |
+| `run/` | Ignored sockets (`run/ssh-sockets/`) | `kxmd ssh` |
+| `backups/` | Ignored; each `backup-<time>/` holds copies of the hub database, this project's Runtime event store and prompt sidecar (every project's, and the registry, with `--all-projects`), and `manifest.json` | `kxmd backup` (without `--out`) |
 | `config/` | Legacy: its JSON files make the project unloadable | Nothing current |
-| `.kxm-init-transaction/` (sibling of `.kxm/` at the Git root) | Ignored; interrupted `kxm init` state | `kxm init` |
+| `.kxmd-init-transaction/` (sibling of `.kxmd/` at the Git root) | Ignored; interrupted `kxmd init` state | `kxmd init` |
 
-Recommended ignore rules for a project, based on the ones the KXM repository uses plus `.kxm/backups/`:
+Recommended ignore rules for a project, based on the ones the KXMD repository uses plus `.kxmd/backups/`:
 
 ```text
-.kxm/logs/*
-.kxm/state/*
-.kxm/tasks/
-.kxm/run/
-.kxm/backups/
-.kxm/assets/generated/
-.kxm-init-transaction/
+.kxmd/logs/*
+.kxmd/state/*
+.kxmd/tasks/
+.kxmd/run/
+.kxmd/backups/
+.kxmd/assets/generated/
+.kxmd-init-transaction/
 *.db
 *.db-shm
 *.db-wal
 ```
 
-`KXM_WORKSPACE_DIR`, `KXM_LOGS_DIR`, `KXM_ASSETS_DIR`, `KXM_STATE_DIR`, and
+`KXMD_WORKSPACE_DIR`, `KXMD_LOGS_DIR`, `KXMD_ASSETS_DIR`, `KXMD_STATE_DIR`, and
 related variables move `logs/`, `assets/`, and `state/`. They do not move the
-configuration files, which always live under `<project root>/.kxm/`. See
+configuration files, which always live under `<project root>/.kxmd/`. See
 [Workspace directories](configuration.md#workspace-directories) and
 [Backup and restore](../operations/backup-and-restore.md).
 
 ### State outside the project
 
-The **user state root** is `KXM_STATE_HOME` when set (it must be absolute;
+The **user state root** is `KXMD_STATE_HOME` when set (it must be absolute;
 a relative value fails with `local_state_root_not_absolute`). Otherwise it is
-`~/Library/Application Support/KXM` on macOS, `%LOCALAPPDATA%\KXM` on Windows,
-and `$XDG_STATE_HOME/kxm` (default `~/.local/state/kxm`) on Linux.
+`~/Library/Application Support/KXMD` on macOS, `%LOCALAPPDATA%\KXMD` on Windows,
+and `$XDG_STATE_HOME/kxmd` (default `~/.local/state/kxmd`) on Linux.
 
 | Path under the state root | Contents |
 |---|---|
 | `runtime/registry.db` | Runtime registry: projects, their control roots, and the supervisor claim |
 | `runtime/projects/<key>/run-events.db` | Event-sourced runs for one project; `<key>` is the first 24 hex characters of the SHA-256 of the canonical project root path |
-| `runtime/supervisor.token`, `runtime/logs/kxm-runtime.jsonl` | Supervisor credential and log |
-| `projects/<hash>/repository-bindings.json` | Host-local member bindings from `kxm init --repository` (`kxm.local-repository-bindings.v1`) |
+| `runtime/supervisor.token`, `runtime/logs/kxmd-runtime.jsonl` | Supervisor credential and log |
+| `projects/<hash>/repository-bindings.json` | Host-local member bindings from `kxmd init --repository` (`kxmd.local-repository-bindings.v1`) |
 | `hub-env.json`, `hub-binding.json` | Persisted hub credentials and the machine's hub binding |
 | `update.yaml` | Updater settings |
 
-The **user configuration directory** is `KXM_USER_CONFIG_DIR`, default
-`~/.config/kxm`. It holds `config.yaml`, global `roles/` and `workflows/`,
+The **user configuration directory** is `KXMD_USER_CONFIG_DIR`, default
+`~/.config/kxmd`. It holds `config.yaml`, global `roles/` and `workflows/`,
 `session.token`, and shell completion scripts. Global
-workflows are listed by `kxm workflow definitions` but never loaded by
-`kxm run`.
+workflows are listed by `kxmd workflow definitions` but never loaded by
+`kxmd run`.
 
 ## Worked example: a minimal two-step project
 
 A project with one agent step and one command gate. Every file below passed
-`kxm init --json`, `kxm run --dry-run`, `kxm trust check`, and a simulated
+`kxmd init --json`, `kxmd run --dry-run`, `kxmd trust check`, and a simulated
 drive that finished `completed`.
 
 Directory layout (inside a Git repository):
@@ -1830,7 +1830,7 @@ Directory layout (inside a Git repository):
 ```text
 .
 ├── package.json
-└── .kxm/
+└── .kxmd/
     ├── project.yaml
     ├── repo/repo.yaml
     ├── agents/planner.yaml
@@ -1840,10 +1840,10 @@ Directory layout (inside a Git repository):
     └── workflows/default.yaml
 ```
 
-`.kxm/project.yaml`:
+`.kxmd/project.yaml`:
 
 ```yaml
-schema: kxm.project.v1
+schema: kxmd.project.v1
 id: prj_01JMINIMAL000000000000000
 name: Minimal Example
 defaultWorkflow: default
@@ -1856,19 +1856,19 @@ repositories:
     pathHint: .
 ```
 
-`.kxm/repo/repo.yaml`:
+`.kxmd/repo/repo.yaml`:
 
 ```yaml
-schema: kxm.repository.v1
+schema: kxmd.repository.v1
 projectId: prj_01JMINIMAL000000000000000
 repositoryId: control
 defaultAccess: write
 ```
 
-`.kxm/agents/planner.yaml` (every workflow needs its coordinator agent):
+`.kxmd/agents/planner.yaml` (every workflow needs its coordinator agent):
 
 ```yaml
-schema: kxm.agent.v1
+schema: kxmd.agent.v1
 purpose: Coordinate the pinned workflow.
 role: planner
 aliases: [coordinator]
@@ -1878,13 +1878,13 @@ defaultRepositoryAccess: read
 repositories:
   control: read
 network: provider-only
-resultSchema: kxm.assignment-result.v1
+resultSchema: kxmd.assignment-result.v1
 ```
 
-`.kxm/agents/writer.yaml`:
+`.kxmd/agents/writer.yaml`:
 
 ```yaml
-schema: kxm.agent.v1
+schema: kxmd.agent.v1
 purpose: Implement the requested change in the control repository.
 role: writer
 aliases: [implementer]
@@ -1894,13 +1894,13 @@ defaultRepositoryAccess: none
 repositories:
   control: write
 network: provider-only
-resultSchema: kxm.assignment-result.v1
+resultSchema: kxmd.assignment-result.v1
 ```
 
-`.kxm/gates.yaml`:
+`.kxmd/gates.yaml`:
 
 ```yaml
-schema: kxm.gate-registry.v1
+schema: kxmd.gate-registry.v1
 gates:
   test:
     kind: command
@@ -1908,10 +1908,10 @@ gates:
     timeoutMs: 600000
 ```
 
-`.kxm/workflows/default.yaml`:
+`.kxmd/workflows/default.yaml`:
 
 ```yaml
-schema: kxm.workflow.v1
+schema: kxmd.workflow.v1
 description: Implement a change, then run the test suite.
 coordinator: planner
 limits:
@@ -1951,10 +1951,10 @@ steps:
         maxTransitions: 2
 ```
 
-`.kxm/routes.yaml` (needed only for live drives):
+`.kxmd/routes.yaml` (needed only for live drives):
 
 ```yaml
-schema: kxm.routes.v2
+schema: kxmd.routes.v2
 updatedAt: '2026-09-23T00:00:00.000Z'
 admitted:
   - xai/grok-4.6
@@ -1974,18 +1974,18 @@ Why each piece is there:
   without a writable repository.
 - The workflow omits `limits.maxAgentTimeMs`; with it, the Runtime refuses to
   drive the run.
-- `kxm init` writes `.kxm/roles/writer.yaml`. The role file is the writer
+- `kxmd init` writes `.kxmd/roles/writer.yaml`. The role file is the writer
   roster. An agent model is not checked against it.
 
 Validate and run it:
 
 ```bash
-kxm init --json                              # "action": "validated", "issues": []
-kxm run default "Add a health endpoint" --dry-run --json
-git add .kxm package.json && git commit -m "Add KXM project"
-kxm trust check                              # exit 0: no permission expansion
-kxm run default "Add a health endpoint"      # starts the Runtime and prints a run ID
-kxm runs drive <runId> --simulated --wait    # model-free drive; runs npm test for real
+kxmd init --json                              # "action": "validated", "issues": []
+kxmd run default "Add a health endpoint" --dry-run --json
+git add .kxmd package.json && git commit -m "Add KXMD project"
+kxmd trust check                              # exit 0: no permission expansion
+kxmd run default "Add a health endpoint"      # starts the Runtime and prints a run ID
+kxmd runs drive <runId> --simulated --wait    # model-free drive; runs npm test for real
 ```
 
 The simulated drive records `passed` for the agent step, runs `npm test` in the
@@ -1994,12 +1994,12 @@ the run returns to `writer` and fails with `budget_step_attempts` once
 `writer` has used its two attempts. A live drive of this workflow is refused
 today, because the `writer` step has write access (see
 [Steps the Runtime does not execute yet](#steps-the-runtime-does-not-execute-yet)).
-Stop the Runtime afterwards with `kxm runtime stop`.
+Stop the Runtime afterwards with `kxmd runtime stop`.
 
-In a project that `kxm init` created,
-`kxm workflow add <id> --template implement-and-verify` writes a workflow of the
-same shape (without the `requiredEvidence` entries), and `kxm run` prints the
-matching `kxm runs drive <runId> --simulated --wait` command for each run it
+In a project that `kxmd init` created,
+`kxmd workflow add <id> --template implement-and-verify` writes a workflow of the
+same shape (without the `requiredEvidence` entries), and `kxmd run` prints the
+matching `kxmd runs drive <runId> --simulated --wait` command for each run it
 creates.
 
 ## Related

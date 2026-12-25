@@ -14,50 +14,50 @@ import {
 import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const MARKER_START = "<!-- kxm:codex:commands:start -->";
-const MARKER_END = "<!-- kxm:codex:commands:end -->";
+const MARKER_START = "<!-- kxmd:codex:commands:start -->";
+const MARKER_END = "<!-- kxmd:codex:commands:end -->";
 const SKILL_NAME = /^[a-z][a-z0-9-]*[a-z0-9]$/u;
 const COMMAND_NAME = /^[a-z][a-z0-9-]*$/u;
-const MANIFEST_REL = "plugins/kxm/skill-suite.json";
+const MANIFEST_REL = "plugins/kxmd/skill-suite.json";
 
 export const CODEX_COMMANDS_BLOCK = `${MARKER_START}
-## KXM agent commands
+## KXMD agent commands
 
-The \`kxm\` CLI is the unified agent surface for peer collaboration and workflow stages. Every command supports \`--json\`.
+The \`kxmd\` CLI is the unified agent surface for peer collaboration and workflow stages. Every command supports \`--json\`.
 
-### Peer messaging (\`kxm peer <verb> --json\`)
-
-| Command | Purpose | Key options |
-|---|---|---|
-| \`kxm peer list\` | List online peer agents and purposes | \`--json\` |
-| \`kxm peer send [target] [content]\` | Send a focused request to a peer | \`--target\`, \`--content\`, \`--delivery <steer\\|followUp\\|nextTurn>\`, \`--correlation-id\`, \`--idempotency-key\`, \`--workflow-context <json>\`, \`--ttl-ms\`, \`--allow-offline\` |
-| \`kxm peer get [messageId]\` | Check request status without blocking | \`--message-id\` |
-| \`kxm peer await [messageId]\` | Wait for reply (capped at 60 seconds) | \`--message-id\`, \`--timeout-ms\` (max 60000) |
-| \`kxm peer cancel [messageId]\` | Cancel a queued or delivered request | \`--message-id\` |
-| \`kxm peer fanout\` | Send same request to 1–3 peers | \`--targets <t1,t2>\`, \`--content\`, \`--timeout-ms\`, \`--workflow-context <json>\` |
-| \`kxm peer inbox\` | List inbound requests awaiting a reply | \`--json\` |
-| \`kxm peer reply [messageId] [content]\` | Reply to an inbound request | \`--message-id\`, \`--content\` |
-
-### Workflow lifecycle (\`kxm workflow <verb> --json\`)
+### Peer messaging (\`kxmd peer <verb> --json\`)
 
 | Command | Purpose | Key options |
 |---|---|---|
-| \`kxm workflow checkpoint [runId] [stageId] [status] [summary]\` | Record stage result with verified evidence | \`--run-id\`, \`--stage-id\`, \`--status <passed\\|warning\\|failed>\`, \`--summary\`, \`--evidence <json>\`, \`--evidence-refs <json>\` |
-| \`kxm workflow record [runId] [category] [area] [summary]\` | Record journal knowledge in one of ten categories; area is optional with \`--stage-id\` | \`--run-id\`, \`--category <plan\\|decision\\|contradiction\\|error\\|lesson\\|observation\\|hypothesis\\|experiment\\|state-change\\|skill-candidate>\`, \`--stage-id\`, \`--area\`, \`--severity <info\\|warning\\|error>\`, \`--details\`, \`--evidence <items...>\` |
-| \`kxm workflow wait [runId] [stageId] [signalKey] [summary]\` | Pause stage until an external signed signal arrives | \`--run-id\`, \`--stage-id\`, \`--signal-key\`, \`--summary\`, \`--evidence <json>\`, \`--evidence-refs <json>\`, \`--timeout-ms\` |
-| \`kxm workflow signal <runId> <signalKey> <status> <summary>\` | Resume or unblock a waiting stage or KXM run | \`[evidence...]\`, \`--delivery-id\` |
-| \`kxm workflow list\` | List local workflow runs | \`--json\` |
-| \`kxm workflow get <runId>\` | Get stages and journal for a run | \`--json\` |
+| \`kxmd peer list\` | List online peer agents and purposes | \`--json\` |
+| \`kxmd peer send [target] [content]\` | Send a focused request to a peer | \`--target\`, \`--content\`, \`--delivery <steer\\|followUp\\|nextTurn>\`, \`--correlation-id\`, \`--idempotency-key\`, \`--workflow-context <json>\`, \`--ttl-ms\`, \`--allow-offline\` |
+| \`kxmd peer get [messageId]\` | Check request status without blocking | \`--message-id\` |
+| \`kxmd peer await [messageId]\` | Wait for reply (capped at 60 seconds) | \`--message-id\`, \`--timeout-ms\` (max 60000) |
+| \`kxmd peer cancel [messageId]\` | Cancel a queued or delivered request | \`--message-id\` |
+| \`kxmd peer fanout\` | Send same request to 1–3 peers | \`--targets <t1,t2>\`, \`--content\`, \`--timeout-ms\`, \`--workflow-context <json>\` |
+| \`kxmd peer inbox\` | List inbound requests awaiting a reply | \`--json\` |
+| \`kxmd peer reply [messageId] [content]\` | Reply to an inbound request | \`--message-id\`, \`--content\` |
 
-### Context operating system (\`kxm context <verb> --json\`)
+### Workflow lifecycle (\`kxmd workflow <verb> --json\`)
 
 | Command | Purpose | Key options |
 |---|---|---|
-| \`kxm context get <project>\` | Assemble role-aware context packet | \`--role\`, \`--task\`, \`--run\`, \`--stage\`, \`--budget\` |
-| \`kxm context recall <project>\` | Search durable context metadata | \`--query\`, \`--kinds\`, \`--limit\` |
-| \`kxm context state <project> <key>\` | Query authoritative temporal state | \`--as-of <timestamp>\` |
-| \`kxm context episode <project>\` | Query workflow learning episodes | \`--run\` |
-| \`kxm context promote <project> <proposalId>\` | Promote an approved state proposal (control plane) | required \`--evidence <refs>\` |
+| \`kxmd workflow checkpoint [runId] [stageId] [status] [summary]\` | Record stage result with verified evidence | \`--run-id\`, \`--stage-id\`, \`--status <passed\\|warning\\|failed>\`, \`--summary\`, \`--evidence <json>\`, \`--evidence-refs <json>\` |
+| \`kxmd workflow record [runId] [category] [area] [summary]\` | Record journal knowledge in one of ten categories; area is optional with \`--stage-id\` | \`--run-id\`, \`--category <plan\\|decision\\|contradiction\\|error\\|lesson\\|observation\\|hypothesis\\|experiment\\|state-change\\|skill-candidate>\`, \`--stage-id\`, \`--area\`, \`--severity <info\\|warning\\|error>\`, \`--details\`, \`--evidence <items...>\` |
+| \`kxmd workflow wait [runId] [stageId] [signalKey] [summary]\` | Pause stage until an external signed signal arrives | \`--run-id\`, \`--stage-id\`, \`--signal-key\`, \`--summary\`, \`--evidence <json>\`, \`--evidence-refs <json>\`, \`--timeout-ms\` |
+| \`kxmd workflow signal <runId> <signalKey> <status> <summary>\` | Resume or unblock a waiting stage or KXMD run | \`[evidence...]\`, \`--delivery-id\` |
+| \`kxmd workflow list\` | List local workflow runs | \`--json\` |
+| \`kxmd workflow get <runId>\` | Get stages and journal for a run | \`--json\` |
+
+### Context operating system (\`kxmd context <verb> --json\`)
+
+| Command | Purpose | Key options |
+|---|---|---|
+| \`kxmd context get <project>\` | Assemble role-aware context packet | \`--role\`, \`--task\`, \`--run\`, \`--stage\`, \`--budget\` |
+| \`kxmd context recall <project>\` | Search durable context metadata | \`--query\`, \`--kinds\`, \`--limit\` |
+| \`kxmd context state <project> <key>\` | Query authoritative temporal state | \`--as-of <timestamp>\` |
+| \`kxmd context episode <project>\` | Query workflow learning episodes | \`--run\` |
+| \`kxmd context promote <project> <proposalId>\` | Promote an approved state proposal (control plane) | required \`--evidence <refs>\` |
 ${MARKER_END}`;
 
 function refuse(message) {
@@ -210,7 +210,7 @@ function listFilesRecursive(dir, relativeBase = "") {
 }
 
 function ownedSkillDir(root, skillName) {
-  return assertRegularContainedPath(root, `plugins/kxm/skills/${skillName}`, { directory: true });
+  return assertRegularContainedPath(root, `plugins/kxmd/skills/${skillName}`, { directory: true });
 }
 
 /**

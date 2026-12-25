@@ -1,11 +1,11 @@
 ---
-schema: "kxm.doc.v1"
-id: "RES-KXM-MEMORY-STUDIO-FORKS"
+schema: "kxmd.doc.v1"
+id: "RES-KXMD-MEMORY-STUDIO-FORKS"
 type: "research"
-title: "KXM memory, Studio and coordinator inbox architecture"
-project: "kxm"
+title: "KXMD memory, Studio and coordinator inbox architecture"
+project: "kxmd"
 status: "draft"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-14"
 updated: "2026-10-17"
 authority: "hypothesis"
@@ -14,8 +14,8 @@ summary: "Seven additional fork reviews supply memory, Studio and coordinator-in
 tags: ["memory", "studio", "architecture", "inbox", "workflows"]
 related:
   - implementation-plan.md
-  - plan-unified-kxm-milestones.md
-  - research-kxm-harness-strategy.md
+  - plan-unified-kxmd-milestones.md
+  - research-kxmd-harness-strategy.md
   - research-runtime-language-choices.md
   - research-a2a-cross-host.md
 depends_on: []
@@ -25,11 +25,11 @@ details:
   research_status: "source_review_experiments_proposed"
 ---
 
-# KXM memory, Studio and coordinator inbox architecture
+# KXMD memory, Studio and coordinator inbox architecture
 
 ## Recommendation
 
-**Build a KXM Studio over the existing Runtime, shared memory and communication
+**Build a KXMD Studio over the existing Runtime, shared memory and communication
 services. Give persistent coordinator identities their own internal inboxes;
 add email and SMS through optional transport adapters.** Keep the identity,
 message history and reviewed knowledge independent of whichever model, harness
@@ -38,12 +38,12 @@ or machine executes the next task.
 The seven new forks increase review coverage from 29 to 36. Their most useful
 contributions are retrieval and provenance design, task and inbox interaction,
 schema-based editing, and explicit communication lifecycles. They reinforce
-the earlier [harness strategy](research-kxm-harness-strategy.md): KXM should own
+the earlier [harness strategy](research-kxmd-harness-strategy.md): KXMD should own
 the workflow experience while native engines retain their sessions and
 authentication. No reviewed repository justifies replacing the current Runtime
 or merging several independently authoritative schedulers.
 
-The [unified plan](plan-unified-kxm-milestones.md) owns the single proposed
+The [unified plan](plan-unified-kxmd-milestones.md) owns the single proposed
 M0–M9 scope and sequence. The [implementation plan](implementation-plan.md) alone
 records decisions, execution status, accountable owners and phase-gate acceptance.
 This packet retains architecture and source evidence; it does not
@@ -55,7 +55,7 @@ provision addresses, phone numbers, services, native workers or a public Studio.
 
 The strongest memory reference in this batch: hierarchical retrieval, progressive
 detail tiers, extraction stages and a Studio view showing what a session added,
-changed or deleted. Adapt those behind KXM's existing arbiter and reviewed memory.
+changed or deleted. Adapt those behind KXMD's existing arbiter and reviewed memory.
 Explicitly map project/agent sharing; peer score penalties are not isolation.
 Its AGPL server and mixed Python/C++/Rust runtime make wholesale adoption a
 separate decision. **Primary packets: M5/M7, supported by M1/M6/M9.**
@@ -67,7 +67,7 @@ Useful implemented retrieval and projection mechanisms coexist with weaker
 durability paths: hybrid writes are not atomic, some guard behavior permits
 mutation when a guard is absent, and the coordinator inbox reference is
 explicitly non-durable. Adapt scoped lexical/vector retrieval, backup/recovery
-checks and addressable coordinator contracts. Keep KXM's reviewed authority and
+checks and addressable coordinator contracts. Keep KXMD's reviewed authority and
 transactional admission. **Primary packets: M5/M6, with M3/M7 inbox work.**
 [Detailed review and pinned sources](reviews/memory-studio-forks/ruflo.md).
 
@@ -76,9 +76,9 @@ transactional admission. **Primary packets: M5/M6, with M3/M7 inbox work.**
 Its taskboard, continuation controls and capability workshop are concrete Studio
 references. The task ledger has real persistence and deduplication, but model
 selection can fail and continue with a default; task completion relies on weaker
-turn/timestamp correlation than KXM needs. The board's inspected action union
+turn/timestamp correlation than KXMD needs. The board's inspected action union
 does not include execution cancel. Adapt interaction patterns with exact native
-targets and real KXM receipts. Defer its separate scheduler and full-control
+targets and real KXMD receipts. Defer its separate scheduler and full-control
 remote pairing model. **Primary packets: M2/M3/M7, with M0/M1/M6 foundations.**
 [Detailed review and pinned sources](reviews/memory-studio-forks/dsh-web.md).
 
@@ -88,7 +88,7 @@ Yao provides substantial server-side task, robot workflow, workspace, inbox and
 messaging implementations, including a real Twilio SMS path. It is useful for
 durable question/answer UX and notices tied to affected work. Its model-generated
 result enrichment can default missing status to completed, and some persistence
-or stream failures are softened; retain KXM's stronger outcome contracts.
+or stream failures are softened; retain KXMD's stronger outcome contracts.
 The complete client is built separately, and the license is modified Apache
 with additional conditions. **Primary packets: M2/M3/M7/M8; adapt patterns in TS.**
 [Detailed review and pinned sources](reviews/memory-studio-forks/yao.md).
@@ -99,7 +99,7 @@ The relevant contribution is editor architecture: shared schemas, explicit forms
 serialized autosaves, visible save failures, last-valid previews and coordinated
 exports. Its normal full-document autosave lacks the revision check present in
 its separate patch route, and public visibility is not an approved immutable
-release. Use mandatory revision checks and KXM's draft/review/activation boundary.
+release. Use mandatory revision checks and KXMD's draft/review/activation boundary.
 It supplies no agent orchestration or memory engine. **Primary packets: M6/M7,
 supported by M0/M1/M9.**
 [Detailed review and pinned sources](reviews/memory-studio-forks/reactive-resume.md).
@@ -126,16 +126,16 @@ or Google Voice pending/manual in the inspected registry; phone support does
 not imply the same SMS support. **Primary packets: M3/M5/M7/M8.**
 [Detailed review and pinned sources](reviews/memory-studio-forks/agenticmail.md).
 
-## Current KXM baseline and immediate implications
+## Current KXMD baseline and immediate implications
 
-This batch compares against KXM **02aaed31**, rather than the previous **5ff9f64**.
+This batch compares against KXMD **02aaed31**, rather than the previous **5ff9f64**.
 The new Phase 11 A1 slice has accepted async bounded probes, termination
 escalation after child close, conservative descendant settlement, bounded and
 redacted v2 process evidence, and supervisor rejection handling. Do not reopen
 those as untouched defects. Live Claude write-refusal evidence, broader HTTP
 lifetime decoupling and some price-catalog coverage remain open; Phase 11 is
 not passed. Earlier reports retain their original observation revision.
-[Current Tracking](https://github.com/kontextmind/kxm/blob/02aaed31fd6160a78378c677ab27d4119f039621/plans/implementation-plan.md#L917-L956).
+[Current Tracking](https://github.com/kontextmind/kxmd/blob/02aaed31fd6160a78378c677ab27d4119f039621/plans/implementation-plan.md#L917-L956).
 
 The relevant memory and Studio code was not changed by that slice:
 
@@ -144,34 +144,34 @@ The relevant memory and Studio code was not changed by that slice:
   existing foundations. However, memory body content still bypasses the summary
   redaction path. Fix persistence and existing records before bringing email or
   document bodies into the memory explorer.
-  [Memory write path](https://github.com/kontextmind/kxm/blob/02aaed31fd6160a78378c677ab27d4119f039621/plugins/kxm/src/memory.ts#L239-L280).
+  [Memory write path](https://github.com/kontextmind/kxmd/blob/02aaed31fd6160a78378c677ab27d4119f039621/plugins/kxmd/src/memory.ts#L239-L280).
 - **Studio is currently an early shell.** Its CLI launch provides a workflow
   plan but no live state provider or mutation callback. The server reports
   success even without a callback. It polls every three seconds, and parts of
   its HTML rendering interpolate labels. A richer visual design needs real
   command/state wiring, safe text rendering and truthful statuses first.
-  [CLI wiring](https://github.com/kontextmind/kxm/blob/02aaed31fd6160a78378c677ab27d4119f039621/plugins/kxm/src/cli/tasks.ts#L281-L327),
-  [mutation fallback](https://github.com/kontextmind/kxm/blob/02aaed31fd6160a78378c677ab27d4119f039621/plugins/kxm/src/studio-layout.ts#L410-L430),
-  [rendering and polling](https://github.com/kontextmind/kxm/blob/02aaed31fd6160a78378c677ab27d4119f039621/plugins/kxm/src/studio-layout.ts#L792-L874).
+  [CLI wiring](https://github.com/kontextmind/kxmd/blob/02aaed31fd6160a78378c677ab27d4119f039621/plugins/kxmd/src/cli/tasks.ts#L281-L327),
+  [mutation fallback](https://github.com/kontextmind/kxmd/blob/02aaed31fd6160a78378c677ab27d4119f039621/plugins/kxmd/src/studio-layout.ts#L410-L430),
+  [rendering and polling](https://github.com/kontextmind/kxmd/blob/02aaed31fd6160a78378c677ab27d4119f039621/plugins/kxmd/src/studio-layout.ts#L792-L874).
 - **Durable event and command primitives already exist.** Run acceptance checks
   workflow/prompt identity and commits its event and command record in a
   transaction. Supervisor event reads support an `after` sequence with a page
   limit. The older hub also has authenticated operations snapshots and live
   SSE. Integrate these deliberately; do not assume that the operations SSE is
   already a complete, durable vNext run stream.
-  [Run acceptance](https://github.com/kontextmind/kxm/blob/02aaed31fd6160a78378c677ab27d4119f039621/plugins/kxm/src/vnext-runtime.ts#L354-L440),
-  [event paging](https://github.com/kontextmind/kxm/blob/02aaed31fd6160a78378c677ab27d4119f039621/plugins/kxm/src/vnext-runtime-supervisor.ts#L525-L537),
-  [operations SSE](https://github.com/kontextmind/kxm/blob/02aaed31fd6160a78378c677ab27d4119f039621/plugins/kxm/src/hub.ts#L1395-L1427).
+  [Run acceptance](https://github.com/kontextmind/kxmd/blob/02aaed31fd6160a78378c677ab27d4119f039621/plugins/kxmd/src/vnext-runtime.ts#L354-L440),
+  [event paging](https://github.com/kontextmind/kxmd/blob/02aaed31fd6160a78378c677ab27d4119f039621/plugins/kxmd/src/vnext-runtime-supervisor.ts#L525-L537),
+  [operations SSE](https://github.com/kontextmind/kxmd/blob/02aaed31fd6160a78378c677ab27d4119f039621/plugins/kxmd/src/hub.ts#L1395-L1427).
 
 ## Target architecture
 
 ```mermaid
 flowchart TD
-    S[Studio: projects, runs, inbox, memory] --> A[Shared KXM queries and commands]
+    S[Studio: projects, runs, inbox, memory] --> A[Shared KXMD queries and commands]
     C[CLI, Pi and native harness adapters] --> A
     I[Email and SMS ingress adapters] --> D[Durable inbox and identity bindings]
     D --> A
-    A --> R[KXM Runtime: policy, tasks, attempts, effects]
+    A --> R[KXMD Runtime: policy, tasks, attempts, effects]
     R --> N[Admitted native harness sessions]
     R --> M[Reviewed memory and source artifacts]
     M --> X[Rebuildable search indexes and context tiers]
@@ -197,7 +197,7 @@ reviewed gap exists:
 | Coordinator | Persistent role and permissions; survives model replacement or pause. |
 | Channel binding | Internal address, email alias or phone route owned by that coordinator and project. |
 | Conversation | Related messages, with explicit cross-channel links; never inferred solely from a subject or sender. |
-| Task/run/attempt | Work accepted by KXM, with evidence and settlement. |
+| Task/run/attempt | Work accepted by KXMD, with evidence and settlement. |
 | Native session/turn | Harness-specific execution target on a known host and working directory. |
 
 Do not create one phone number per temporary subagent. Begin with a primary
@@ -214,7 +214,7 @@ Maintain three kinds of data with different authority:
 1. **Evidence:** messages, source documents, artifacts and observed run events.
    Keep source identity, revision/hash, scope and acquisition metadata.
 2. **Candidates and reviewed knowledge:** proposed summaries, corrections,
-   skills and decisions. Activation follows KXM's existing review path and
+   skills and decisions. Activation follows KXMD's existing review path and
    applies to future runs; a retrieval score cannot grant authority.
 3. **Derived representations:** lexical/vector indexes, short abstracts, larger
    summaries and cached context packets. They can be rebuilt and invalidated
@@ -224,9 +224,9 @@ Use one retrieval request across CLI, MCP and Studio: caller/project/role,
 query, permitted scopes, pinned memory revision and budget. Return source IDs,
 selected detail tier, provenance, inclusion reason, omissions and index health.
 Search should filter authorized scope before ranking and before fetching bodies.
-KXM's existing arbiter already provides deterministic ordering, contradiction
+KXMD's existing arbiter already provides deterministic ordering, contradiction
 priority and a budget floor; extend it rather than replacing those contracts.
-[Current arbiter](https://github.com/kontextmind/kxm/blob/02aaed31fd6160a78378c677ab27d4119f039621/plugins/kxm/src/arbiter.ts#L120-L213).
+[Current arbiter](https://github.com/kontextmind/kxmd/blob/02aaed31fd6160a78378c677ab27d4119f039621/plugins/kxmd/src/arbiter.ts#L120-L213).
 
 Start with metadata/summary/full-source tiers and a lexical baseline. Evaluate
 hierarchy and embeddings against the same query set before making them default.
@@ -245,7 +245,7 @@ or remains in Git/backups; a deleted search row alone is not complete erasure.
 ### Studio information architecture
 
 The first useful Studio should answer what is happening, what needs attention,
-and what evidence supports it. Navigation should reflect KXM's actual objects:
+and what evidence supports it. Navigation should reflect KXMD's actual objects:
 
 | View | Questions it answers | Mutations through shared commands |
 |---|---|---|
@@ -272,7 +272,7 @@ Extract the embedded HTML from `studio-layout.ts` into build-time assets and a
 thin serving adapter as the UI grows. Prefer typed feature modules for queries,
 commands and projections under existing owners; do not reorganize the entire
 repository before the first working vertical slice. Ship static assets in the
-KXM package without launching a development server or package installer on use.
+KXMD package without launching a development server or package installer on use.
 
 ### Live streams and cross-harness handoffs
 
@@ -306,7 +306,7 @@ flowchart LR
     V --> P[Persist envelope and source; deduplicate]
     P --> Q[Inbox: unassigned, queued or paused]
     Q --> W[Wake policy and budget]
-    W --> K[KXM accepts task or exact-session input]
+    W --> K[KXMD accepts task or exact-session input]
     K --> D[Draft response]
     D --> A[Standing send policy or exact approval]
     A --> O[Durable outbound intent]
@@ -329,12 +329,12 @@ visible explanation when a wake is skipped, delayed or blocked by missing auth.
 The Runtime owns wake admission and scheduling. Timers or SSE callbacks merely
 notify it that durable work may be ready. Where ingress storage and Runtime
 storage differ, commit the message and a dispatch intent together, then retry
-that intent with the same strict command identity until KXM acknowledges it.
+that intent with the same strict command identity until KXMD acknowledges it.
 Do not claim a transaction spans SQLite, a remote mailbox and a native harness.
 Pausing a coordinator must block both new starts and existing-session resumes.
 
 Internal agent communication can use the Runtime directly. It should not need
-an SMTP round trip or paid SMS to coordinate two KXM workers. Email and SMS
+an SMTP round trip or paid SMS to coordinate two KXMD workers. Email and SMS
 are transport adapters for outside communication and operator reachability.
 
 ### Reply authority and reliable delivery
@@ -359,15 +359,15 @@ callbacks can arrive late or out of order, so settlement must be monotonic and
 retain original provider observations. A provider accepted response is not
 proof of recipient delivery or reading.
 
-Communication needs its own reviewed outbox/receipt schema. KXM's current gate
+Communication needs its own reviewed outbox/receipt schema. KXMD's current gate
 effect verifier specifically validates gate attempt/evidence rows; do not insert
 mail events into that namespace or interpret it as a generic send service.
 Preserve the same uncertainty discipline and Runtime ownership.
-[Gate evidence contract](https://github.com/kontextmind/kxm/blob/02aaed31fd6160a78378c677ab27d4119f039621/plugins/kxm/src/vnext-engine-evidence.ts#L35-L84).
+[Gate evidence contract](https://github.com/kontextmind/kxmd/blob/02aaed31fd6160a78378c677ab27d4119f039621/plugins/kxmd/src/vnext-engine-evidence.ts#L35-L84).
 
 ### Scope boundary
 
-The [unified sequence and M8 scope](plan-unified-kxm-milestones.md) place internal
+The [unified sequence and M8 scope](plan-unified-kxmd-milestones.md) place internal
 intake before optional external email/SMS. This packet defines transport and
 authorization contracts, not a separate implementation sequence. SMS notification
 and inbound routing remain distinct capabilities; receiving text does not grant
@@ -376,7 +376,7 @@ deployment require separate workload and operational evidence before selection.
 
 ## Runtime language and distribution implications
 
-Keep TypeScript for KXM's contracts, Runtime adapters, communication providers
+Keep TypeScript for KXMD's contracts, Runtime adapters, communication providers
 and Studio. Neither HTTP streaming, email routing nor a web editor requires a
 language migration. Python becomes useful where an evaluated parser or memory
 component adds capability; uv can manage its pinned environment. Rust is a
@@ -388,11 +388,11 @@ rollback and removal. Regular task execution must not download code or mutate
 harness installations. Review actual component licenses before source reuse;
 architectural inspiration and dependency redistribution are different choices.
 Keep the existing [L1–L6 trials](research-runtime-language-choices.md) and qualify
-the actual KXM tarball and optional assets under M9.
+the actual KXMD tarball and optional assets under M9.
 
 ## Decision evidence for the unified plan
 
-The [unified M0–M9 plan](plan-unified-kxm-milestones.md) incorporates these
+The [unified M0–M9 plan](plan-unified-kxmd-milestones.md) incorporates these
 requirements into its milestone sections and defines the first product slice.
 This report retains technical fixtures and measurements, not an additional
 milestone/owner table or delivery sequence. [Tracking](implementation-plan.md)
@@ -441,14 +441,14 @@ external email/SMS is unnecessary to prove its contracts.
 
 No performance or cost improvement is claimed from this source review. Compare
 the same workload and preserve unknown/estimated usage rather than attributing
-marketing benchmark numbers to KXM.
+marketing benchmark numbers to KXMD.
 
 ## Research provenance and limitations
 
 Each fork has a separate report with pinned implementation references and
-current KXM landing points. The [source register](evidence/memory-studio-forks.json)
+current KXMD landing points. The [source register](evidence/memory-studio-forks.json)
 records fork/upstream identity and revisions; the complete
-[36-fork register](evidence/unified-kxm-forks.json) preserves older comparisons.
+[36-fork register](evidence/unified-kxmd-forks.json) preserves older comparisons.
 Selected files and tests were inspected, not executed. No third-party runtime,
 new extension, mail service or cloud resource was installed for this review.
 

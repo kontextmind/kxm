@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "RES-GUIDE-QWEN-PI"
 type: "research"
 title: "Research: guided setup Pi Qwen origin"
-project: "kxm"
+project: "kxmd"
 status: "approved"
 owner: "@operator"
 created: "2026-09-26"

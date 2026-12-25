@@ -1,5 +1,5 @@
 {
-  "schema": "kxm.vision-witness.v1",
+  "schema": "kxmd.vision-witness.v1",
   "route": "openrouter/z-ai/glm-5.3-flash",
   "witness": "Set OPENROUTER_API_KEY and have pi on PATH, then run: node --disable-warning=ExperimentalWarning --experimental-strip-types --test --test-force-exit test/core/vision-accuracy.test.ts",
   "cases": [

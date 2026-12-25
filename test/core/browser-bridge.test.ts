@@ -12,9 +12,9 @@ import {
   createRelayServer,
   getOrCreateBrowserBridgeToken,
   resolveBrowserExtensionDir,
-} from "../../plugins/kxm/src/browser-bridge.ts";
-import { isToolAllowed } from "../../plugins/kxm/src/commands.ts";
-import { runCli, type CliIo } from "../../plugins/kxm/src/cli.ts";
+} from "../../plugins/kxmd/src/browser-bridge.ts";
+import { isToolAllowed } from "../../plugins/kxmd/src/commands.ts";
+import { runCli, type CliIo } from "../../plugins/kxmd/src/cli.ts";
 import { isolatedMcpEnv } from "../helpers/mcp-spawn.ts";
 
 function getFreePort(): Promise<number> {
@@ -43,7 +43,7 @@ function connectRawWs(
   return new Promise((resolveConn, rejectConn) => {
     import("node:net").then(({ connect }) => {
       const sock = connect(port, "127.0.0.1");
-      const wsKey = Buffer.from("kxm-test-websocket-key").toString("base64");
+      const wsKey = Buffer.from("kxmd-test-websocket-key").toString("base64");
       let settled = false;
       let buf = Buffer.alloc(0);
       let msgHandler: ((text: string) => void) | undefined;
@@ -144,10 +144,10 @@ function connectRawWs(
 }
 
 test("getOrCreateBrowserBridgeToken writes 0600 secret and reuses it", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-bb-token-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-bb-token-"));
   try {
     const tokenPath = join(dir, "sub", "bridge.token");
-    const env = { KXM_BROWSER_BRIDGE_TOKEN_PATH: tokenPath };
+    const env = { KXMD_BROWSER_BRIDGE_TOKEN_PATH: tokenPath };
     const first = getOrCreateBrowserBridgeToken(env);
     const second = getOrCreateBrowserBridgeToken(env);
     assert.equal(first, second);
@@ -170,7 +170,7 @@ test("resolveBrowserExtensionDir points to the MV3 manifest", () => {
 
 test("relay rejects bad tokens, webpage origins, and browser origins on mcp role", async (context) => {
   const port = await getFreePort();
-  const dir = mkdtempSync(join(tmpdir(), "kxm-bb-security-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-bb-security-"));
   context.after(() => rmSync(dir, { recursive: true, force: true }));
   const token = "a".repeat(64);
   const relay = await createRelayServer({
@@ -205,13 +205,13 @@ test("relay rejects bad tokens, webpage origins, and browser origins on mcp role
 
 test("leader/follower sharing routes calls across multiple MCP clients", async (context) => {
   const port = await getFreePort();
-  const dir = mkdtempSync(join(tmpdir(), "kxm-bb-leader-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-bb-leader-"));
   context.after(() => rmSync(dir, { recursive: true, force: true }));
   const token = "c".repeat(64);
   const env = {
-    KXM_BROWSER_BRIDGE_PORT: String(port),
-    KXM_BROWSER_BRIDGE_TOKEN: token,
-    KXM_USER_CONFIG_DIR: dir,
+    KXMD_BROWSER_BRIDGE_PORT: String(port),
+    KXMD_BROWSER_BRIDGE_TOKEN: token,
+    KXMD_USER_CONFIG_DIR: dir,
   };
 
   const leader = await createBrowserBridgeClient(env);
@@ -246,18 +246,18 @@ test("leader/follower sharing routes calls across multiple MCP clients", async (
   assert.deepEqual(res, { via: "eval", echo: { expression: "1+1" } });
 });
 
-test("dist/mcp-server.js executes all 10 kxm_browser_* tools without a hub and returns native MCP image for screenshot", async (context) => {
+test("dist/mcp-server.js executes all 10 kxmd_browser_* tools without a hub and returns native MCP image for screenshot", async (context) => {
   const port = await getFreePort();
   const token = "d".repeat(64);
   const isolated = isolatedMcpEnv({
     extra: {
-      KXM_BROWSER_BRIDGE_PORT: String(port),
-      KXM_BROWSER_BRIDGE_TOKEN: token,
+      KXMD_BROWSER_BRIDGE_PORT: String(port),
+      KXMD_BROWSER_BRIDGE_TOKEN: token,
     },
   });
   context.after(isolated.cleanup);
 
-  const child = spawn(process.execPath, [resolve("plugins/kxm/dist/mcp-server.js")], {
+  const child = spawn(process.execPath, [resolve("plugins/kxmd/dist/mcp-server.js")], {
     cwd: isolated.cwd,
     env: isolated.env,
     stdio: ["pipe", "pipe", "pipe"],
@@ -287,8 +287,8 @@ test("dist/mcp-server.js executes all 10 kxm_browser_* tools without a hub and r
   });
   child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
 
-  // Calling kxm_browser_status starts the relay lazily, even with no hub and no extension yet.
-  const initialStatus = await rpc("tools/call", { name: "kxm_browser_status", arguments: {} });
+  // Calling kxmd_browser_status starts the relay lazily, even with no hub and no extension yet.
+  const initialStatus = await rpc("tools/call", { name: "kxmd_browser_status", arguments: {} });
   const statusParsed = JSON.parse(((initialStatus.result as any).content[0].text) as string);
   assert.equal(statusParsed.mode, "leader");
   assert.equal(statusParsed.port, port);
@@ -318,14 +318,14 @@ test("dist/mcp-server.js executes all 10 kxm_browser_* tools without a hub and r
     ext.sendText?.(JSON.stringify({ type: "response", id: msg.id, ok: true, result }));
   });
 
-  const liveStatus = await rpc("tools/call", { name: "kxm_browser_status", arguments: {} });
+  const liveStatus = await rpc("tools/call", { name: "kxmd_browser_status", arguments: {} });
   const liveStatusJson = JSON.parse(((liveStatus.result as any).content[0].text) as string);
   assert.equal(liveStatusJson.extensionConnected, true);
   assert.equal(liveStatusJson.attachedTabs[0].tabId, 7);
 
   const shotPath = join(isolated.cwd, "shots", "page.png");
   const shotRes = await rpc("tools/call", {
-    name: "kxm_browser_screenshot",
+    name: "kxmd_browser_screenshot",
     arguments: { tabId: 7, savePath: shotPath },
   });
   const content = (shotRes.result as any).content as Array<{ type: string; data?: string; mimeType?: string; text?: string }>;
@@ -336,15 +336,15 @@ test("dist/mcp-server.js executes all 10 kxm_browser_* tools without a hub and r
   assert.equal(shotMeta.savedPath, shotPath);
   assert.equal(readFileSync(shotPath).toString("base64"), pngBase64);
 
-  await rpc("tools/call", { name: "kxm_browser_tabs", arguments: { action: "list" } });
-  await rpc("tools/call", { name: "kxm_browser_navigate", arguments: { url: "https://example.com" } });
-  await rpc("tools/call", { name: "kxm_browser_snapshot", arguments: {} });
-  await rpc("tools/call", { name: "kxm_browser_interact", arguments: { action: "click", selector: "#go" } });
-  await rpc("tools/call", { name: "kxm_browser_eval", arguments: { expression: "40 + 2" } });
-  await rpc("tools/call", { name: "kxm_browser_console", arguments: { level: "error" } });
-  await rpc("tools/call", { name: "kxm_browser_network", arguments: { onlyFailed: true } });
-  await rpc("tools/call", { name: "kxm_browser_network", arguments: { requestId: "req-1" } });
-  await rpc("tools/call", { name: "kxm_browser_cdp", arguments: { method: "DOM.getDocument" } });
+  await rpc("tools/call", { name: "kxmd_browser_tabs", arguments: { action: "list" } });
+  await rpc("tools/call", { name: "kxmd_browser_navigate", arguments: { url: "https://example.com" } });
+  await rpc("tools/call", { name: "kxmd_browser_snapshot", arguments: {} });
+  await rpc("tools/call", { name: "kxmd_browser_interact", arguments: { action: "click", selector: "#go" } });
+  await rpc("tools/call", { name: "kxmd_browser_eval", arguments: { expression: "40 + 2" } });
+  await rpc("tools/call", { name: "kxmd_browser_console", arguments: { level: "error" } });
+  await rpc("tools/call", { name: "kxmd_browser_network", arguments: { onlyFailed: true } });
+  await rpc("tools/call", { name: "kxmd_browser_network", arguments: { requestId: "req-1" } });
+  await rpc("tools/call", { name: "kxmd_browser_cdp", arguments: { method: "DOM.getDocument" } });
 
   assert.deepEqual(seenActions, [
     "status",
@@ -362,22 +362,22 @@ test("dist/mcp-server.js executes all 10 kxm_browser_* tools without a hub and r
 });
 
 test("read-only tool policy allows browser inspection tools and blocks mutating browser tools", () => {
-  assert.equal(isToolAllowed("kxm_browser_status", { preset: "read-only" }), true);
-  assert.equal(isToolAllowed("kxm_browser_snapshot", { preset: "read-only" }), true);
-  assert.equal(isToolAllowed("kxm_browser_screenshot", { preset: "read-only" }), true);
-  assert.equal(isToolAllowed("kxm_browser_console", { preset: "read-only" }), true);
-  assert.equal(isToolAllowed("kxm_browser_network", { preset: "read-only" }), true);
+  assert.equal(isToolAllowed("kxmd_browser_status", { preset: "read-only" }), true);
+  assert.equal(isToolAllowed("kxmd_browser_snapshot", { preset: "read-only" }), true);
+  assert.equal(isToolAllowed("kxmd_browser_screenshot", { preset: "read-only" }), true);
+  assert.equal(isToolAllowed("kxmd_browser_console", { preset: "read-only" }), true);
+  assert.equal(isToolAllowed("kxmd_browser_network", { preset: "read-only" }), true);
 
-  assert.equal(isToolAllowed("kxm_browser_tabs", { preset: "read-only" }), false);
-  assert.equal(isToolAllowed("kxm_browser_navigate", { preset: "read-only" }), false);
-  assert.equal(isToolAllowed("kxm_browser_interact", { preset: "read-only" }), false);
-  assert.equal(isToolAllowed("kxm_browser_eval", { preset: "read-only" }), false);
-  assert.equal(isToolAllowed("kxm_browser_cdp", { preset: "read-only" }), false);
+  assert.equal(isToolAllowed("kxmd_browser_tabs", { preset: "read-only" }), false);
+  assert.equal(isToolAllowed("kxmd_browser_navigate", { preset: "read-only" }), false);
+  assert.equal(isToolAllowed("kxmd_browser_interact", { preset: "read-only" }), false);
+  assert.equal(isToolAllowed("kxmd_browser_eval", { preset: "read-only" }), false);
+  assert.equal(isToolAllowed("kxmd_browser_cdp", { preset: "read-only" }), false);
 });
 
 test("/pair auto-pairs first extension ID (TOFU), rejects web origins, and rejects mismatched extension IDs", async (context) => {
   const port = await getFreePort();
-  const dir = mkdtempSync(join(tmpdir(), "kxm-bb-pair-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-bb-pair-"));
   context.after(() => rmSync(dir, { recursive: true, force: true }));
   const token = "e".repeat(64);
   const extIdPath = join(dir, "browser-bridge.extension-id");
@@ -397,7 +397,7 @@ test("/pair auto-pairs first extension ID (TOFU), rejects web origins, and rejec
     method: "POST",
     headers: {
       Origin: "https://evil.example",
-      "X-Kxm-Extension-Id": firstId,
+      "X-Kxmd-Extension-Id": firstId,
     },
   });
   assert.equal(evilRes.status, 403);
@@ -408,7 +408,7 @@ test("/pair auto-pairs first extension ID (TOFU), rejects web origins, and rejec
     method: "POST",
     headers: {
       Origin: `chrome-extension://${firstId}`,
-      "X-Kxm-Extension-Id": firstId,
+      "X-Kxmd-Extension-Id": firstId,
     },
   });
   assert.equal(okRes.status, 200);
@@ -425,7 +425,7 @@ test("/pair auto-pairs first extension ID (TOFU), rejects web origins, and rejec
     method: "POST",
     headers: {
       Origin: `chrome-extension://${firstId}`,
-      "X-Kxm-Extension-Id": firstId,
+      "X-Kxmd-Extension-Id": firstId,
     },
   });
   assert.equal(rePairRes.status, 200);
@@ -435,7 +435,7 @@ test("/pair auto-pairs first extension ID (TOFU), rejects web origins, and rejec
     method: "POST",
     headers: {
       Origin: `chrome-extension://${secondId}`,
-      "X-Kxm-Extension-Id": secondId,
+      "X-Kxmd-Extension-Id": secondId,
     },
   });
   assert.equal(otherPairRes.status, 403);
@@ -456,15 +456,15 @@ function captureCli(): CliIo & { read: () => { stdout: string; stderr: string } 
   };
 }
 
-test("kxm browser-bridge token prints the 64-hex secret and does not redact it", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-bb-cli-"));
+test("kxmd browser-bridge token prints the 64-hex secret and does not redact it", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-bb-cli-"));
   try {
     const secret = "ab".repeat(32);
     const env = {
-      KXM_USER_CONFIG_DIR: dir,
-      KXM_STATE_HOME: dir,
-      KXM_LOGS_DIR: dir,
-      KXM_BROWSER_BRIDGE_TOKEN: secret,
+      KXMD_USER_CONFIG_DIR: dir,
+      KXMD_STATE_HOME: dir,
+      KXMD_LOGS_DIR: dir,
+      KXMD_BROWSER_BRIDGE_TOKEN: secret,
     };
     const io = captureCli();
     const exit = await runCli(["browser-bridge", "token"], env, io);
@@ -476,19 +476,19 @@ test("kxm browser-bridge token prints the 64-hex secret and does not redact it",
     const jsonExit = await runCli(["browser-bridge", "token", "--json"], env, jsonIo);
     assert.equal(jsonExit, 0);
     const parsed = JSON.parse(jsonIo.read().stdout) as { schema: string; ok: boolean; command: string; token: string; tokenPath: string };
-    assert.equal(parsed.schema, "kxm.cli-result.v1");
+    assert.equal(parsed.schema, "kxmd.cli-result.v1");
     assert.equal(parsed.ok, true);
     assert.equal(parsed.command, "browser-bridge.token");
     assert.equal(parsed.token, secret);
     assert.match(parsed.tokenPath, /browser-bridge\.token$/);
 
-    const pathDir = mkdtempSync(join(tmpdir(), "kxm-bb-cli-path-"));
+    const pathDir = mkdtempSync(join(tmpdir(), "kxmd-bb-cli-path-"));
     try {
       const pathIo = captureCli();
       const pathExit = await runCli(["browser-bridge", "token", "--path"], {
-        KXM_USER_CONFIG_DIR: pathDir,
-        KXM_STATE_HOME: pathDir,
-        KXM_LOGS_DIR: pathDir,
+        KXMD_USER_CONFIG_DIR: pathDir,
+        KXMD_STATE_HOME: pathDir,
+        KXMD_LOGS_DIR: pathDir,
       }, pathIo);
       assert.equal(pathExit, 0);
       assert.equal(existsSync(join(pathDir, "browser-bridge.token")), false);
@@ -497,13 +497,13 @@ test("kxm browser-bridge token prints the 64-hex secret and does not redact it",
       rmSync(pathDir, { recursive: true, force: true });
     }
 
-    const dryDir = mkdtempSync(join(tmpdir(), "kxm-bb-cli-dry-"));
+    const dryDir = mkdtempSync(join(tmpdir(), "kxmd-bb-cli-dry-"));
     try {
       const dryIo = captureCli();
       const dryExit = await runCli(["browser-bridge", "token", "--dry-run", "--json"], {
-        KXM_USER_CONFIG_DIR: dryDir,
-        KXM_STATE_HOME: dryDir,
-        KXM_LOGS_DIR: dryDir,
+        KXMD_USER_CONFIG_DIR: dryDir,
+        KXMD_STATE_HOME: dryDir,
+        KXMD_LOGS_DIR: dryDir,
       }, dryIo);
       assert.equal(dryExit, 2);
       const dry = JSON.parse(dryIo.read().stderr) as { ok: boolean; error: string };

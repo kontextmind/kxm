@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "ADR-0001"
 type: "adr"
 title: "ADR-<nnnn>: <decision title>"
-project: "kxm"
+project: "kxmd"
 status: "proposed" # proposed | accepted | superseded | deprecated | rejected
 owner: "@owner"
 created: "2026-09-08"

@@ -6,7 +6,7 @@
  * Node target. That keeps CI on one toolchain and makes a built package
  * reproducible from the committed sources.
  *
- * Usage: node scripts/build-package.mjs packages/core/kxm-tui
+ * Usage: node scripts/build-package.mjs packages/core/kxmd-tui
  */
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

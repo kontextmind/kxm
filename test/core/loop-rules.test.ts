@@ -6,13 +6,13 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
-import { KxmConfigError, loadKxmProject } from "../../plugins/kxm/src/project-config.ts";
+import { KxmdConfigError, loadKxmdProject } from "../../plugins/kxmd/src/project-config.ts";
 import {
   DEFAULT_HARNESS,
   type HarnessCommandResult,
   eligibleHarnesses,
   probeHarnesses,
-} from "../../plugins/kxm/src/harness.ts";
+} from "../../plugins/kxmd/src/harness.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -37,18 +37,18 @@ function targetsOf(step: WorkflowStep): string[] {
 
 // Rule 1: A harness cannot declare a model it does not host
 test("agent validation refuses harness and model as retired routing fields", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-harness-unhosted-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-harness-unhosted-"));
   try {
     cpSync(join(repoRoot, "examples/project"), root, { recursive: true });
     makeGitRoot(root);
     makeGitRoot(join(root, "repositories", "api"));
     makeGitRoot(join(root, "repositories", "web"));
-    const agentFile = join(root, ".kxm", "agents", "critic-2.yaml");
+    const agentFile = join(root, ".kxmd", "agents", "critic-2.yaml");
     writeFileSync(agentFile, `${readFileSync(agentFile, "utf8").trimEnd()}\nharness: claude\nmodel:\n  profile: critic-grok\n`);
     assert.throws(
-      () => loadKxmProject(root),
+      () => loadKxmdProject(root),
       (error: unknown) => {
-        assert(error instanceof KxmConfigError, `expected KxmConfigError, received ${String(error)}`);
+        assert(error instanceof KxmdConfigError, `expected KxmdConfigError, received ${String(error)}`);
         return error.issues.some((i) => i.code === "retired_agent_routing_fields");
       },
     );
@@ -74,19 +74,17 @@ test("eligibility selection over an inventory returns only authenticated harness
         stderr: "",
       },
       "gemini --version": { ok: true, code: 0, stdout: "gemini 0.1\n", stderr: "" },
-      "deepseek --version": { ok: true, code: 0, stdout: "deepseek 0.1\n", stderr: "" },
     }),
   });
 
   const kimiStatus = inventory.harnesses.find((h) => h.id === "kimi");
   const geminiStatus = inventory.harnesses.find((h) => h.id === "gemini");
-  const deepseekStatus = inventory.harnesses.find((h) => h.id === "deepseek");
 
   // Official CLI command probe authenticates kimi
   assert.equal(kimiStatus?.authenticated, true);
-  // Gemini and deepseek report unknown
+  // Removed legacy harnesses are absent from the catalog
   assert.equal(geminiStatus, undefined);
-  assert.equal(deepseekStatus?.authenticated, null);
+  assert.equal(inventory.harnesses.find((h) => h.id === "deepseek"), undefined);
 
   // Eligibility returns only authenticated harnesses
   const eligible = eligibleHarnesses(inventory);
@@ -95,27 +93,27 @@ test("eligibility selection over an inventory returns only authenticated harness
   // Unknown and null are never eligible; fails closed on empty set
   const emptyInventory = {
     defaultHarness: DEFAULT_HARNESS as typeof DEFAULT_HARNESS,
-    harnesses: [geminiStatus!, deepseekStatus!],
+    harnesses: [],
   };
   assert.throws(() => eligibleHarnesses(emptyInventory), /no_authenticated_harness/);
 });
 
 // Rule 3: verify precedes ready in this repository's own quick workflow (and workflow validation enforces it)
 test("workflow validation enforces that verify precedes ready", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-workflow-verify-ready-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-workflow-verify-ready-"));
   try {
     cpSync(join(repoRoot, "examples/project"), root, { recursive: true });
     makeGitRoot(root);
     makeGitRoot(join(root, "repositories", "api"));
     makeGitRoot(join(root, "repositories", "web"));
-    const workflowFile = join(root, ".kxm", "workflows", "default.yaml");
+    const workflowFile = join(root, ".kxmd", "workflows", "default.yaml");
     // Modify default.yaml so implement points directly to ready, bypassing verify
     const content = readFileSync(workflowFile, "utf8").replace("passed: verify", "passed: ready");
     writeFileSync(workflowFile, content);
     assert.throws(
-      () => loadKxmProject(root),
+      () => loadKxmdProject(root),
       (error: unknown) => {
-        assert(error instanceof KxmConfigError, `expected KxmConfigError, received ${String(error)}`);
+        assert(error instanceof KxmdConfigError, `expected KxmdConfigError, received ${String(error)}`);
         return error.issues.some((i) => i.code === "verify_must_precede_ready");
       },
     );
@@ -125,7 +123,7 @@ test("workflow validation enforces that verify precedes ready", () => {
 });
 
 test("default.yaml declared graph routes ready only through verify", () => {
-  const workflow = parse(readFileSync(join(repoRoot, "examples/project/.kxm/workflows/default.yaml"), "utf8")) as {
+  const workflow = parse(readFileSync(join(repoRoot, "examples/project/.kxmd/workflows/default.yaml"), "utf8")) as {
     steps: WorkflowStep[];
   };
   const steps = workflow.steps;

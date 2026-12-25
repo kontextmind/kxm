@@ -1,0 +1,12 @@
+schema: kxmd.agent.v1
+purpose: CLI and verification critic for the approved workflow change.
+role: reviewer-cli
+aliases:
+  - critic-cli
+tools:
+  preset: read-only
+defaultRepositoryAccess: read
+repositories:
+  control: read
+network: provider-only
+resultSchema: kxmd.assignment-result.v1

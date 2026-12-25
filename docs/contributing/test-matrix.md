@@ -1,13 +1,13 @@
 # Test matrix
 
-This matrix maps each KXM behavior to the automated test that proves it. Use it
+This matrix maps each KXMD behavior to the automated test that proves it. Use it
 to find where a behavior is covered before you change it, and add a row in the
 same pull request when you add a behavior. Test files are under `test/core/`
 unless a row names another path.
 
 Run the whole commit gate with `npm run verify`. What CI runs on a pull request,
 on `main` and nightly is described in [CI and release](ci-and-release.md); how
-to run one file is in [Develop KXM](development.md#run-one-file-or-one-test).
+to run one file is in [Develop KXMD](development.md#run-one-file-or-one-test).
 
 ## Hub and messaging
 
@@ -44,7 +44,7 @@ to run one file is in [Develop KXM](development.md#run-one-file-or-one-test).
 | Quorum parser boundaries, and a secret-free definition hash that survives credential rotation | `workflow-quorum.test.ts`, `workflow-definition-hash.test.ts` |
 | Durable workflow and journal recovery; atomic transition commit and rollback | `store.test.ts` |
 | Plans, decisions, contradictions, errors, lessons and improvement reports | `hub-api.test.ts`, `workflow.test.ts` |
-| All ten journal categories and `stageId` through `kxm_workflow_record`, with stage provenance end to end | `journal-evolution.test.ts` ("kxm_workflow_record binds stage provenance and the stage's area end to end, and hub-authored entries carry it too") |
+| All ten journal categories and `stageId` through `kxmd_workflow_record`, with stage provenance end to end | `journal-evolution.test.ts` ("kxmd_workflow_record binds stage provenance and the stage's area end to end, and hub-authored entries carry it too") |
 | Ranked, redacted cross-run signals; retrospectives refreshed by late entries and promotions | `journal-evolution.test.ts`, `workflow.test.ts`, `retrospective.test.ts` |
 | Retrospective export: snapshots, metadata-only provenance audit, body allowlist, degradation records | `retrospective.test.ts` |
 | Typed back-edges, transition budgets, bypass protection and restart recovery | `workflow-transitions.test.ts` |
@@ -61,14 +61,14 @@ to run one file is in [Develop KXM](development.md#run-one-file-or-one-test).
 | Routing records carry `workflowId`, `askSha256`, `objectiveSha256` and `stepWrites`, and settle only `blocked` or `failed` | `route-admission.test.ts` |
 | Dispatch context: only committed, pinned memory and hash-verified promoted skills reach an agent; the rest is a `dispatch_context_*` gap | `engine.test.ts` ("dispatch context: agents receive only committed, pinned memory and verified skills; anything else is withheld with a gap and the step still completes") |
 | Run creation reports no execution and concrete live prerequisites; task refusal leaves task/Runtime unchanged; project harness default is honored | `cli.test.ts`, `engine.test.ts`, `harness.test.ts` |
-| `kxm workflow add --template` writes workflows that validate and plan; an impossible gate outcome is refused | `cli-experience.test.ts` ("workflow add templates validate and plan a run, and a gate outcome the step can never produce is refused") |
+| `kxmd workflow add --template` writes workflows that validate and plan; an impossible gate outcome is refused | `cli-experience.test.ts` ("workflow add templates validate and plan a run, and a gate outcome the step can never produce is refused") |
 | Flat workflow IDs and schema/compiler validation precede mutations; imported/picked local/global dry runs write nothing | `role-and-workflow-manager.test.ts`, `cli-experience.test.ts` |
 | Claude-only suggestions honor detected/authenticated routes, require audited writer profiles, refuse existing unchecked definitions, and quote shell arguments literally | `suggest.test.ts`, `cli-experience.test.ts` |
 | Explicit local YAML validates with runner schema/transitions; webhook environment sources retain JSON/secret checks | `gate-validation.test.ts` |
-| `kxm workflow add` writes a local workflow only where the loader reads it and only if the project still loads; outside a project it refuses | `role-and-workflow-manager.test.ts` ("workflow add writes only what the project loader accepts, at the project root, and loadKxmProject still loads") |
-| `kxm workflow add --pick <global-id>` copies the global definition into the project, not the scaffold, and the loader check refuses one that does not fit | `role-and-workflow-manager.test.ts` ("workflow add --pick <global-id> copies that global definition into the project, and refuses one the project loader rejects") |
-| `kxm role add --pick <global-id>` copies the global role into the project, not an empty role, with `--description`, `--skills` and `--route` applied over it | `role-and-workflow-manager.test.ts` ("role add --pick <global-id> copies that global role into the project, with --description, --skills and --route applied over it") |
-| `kxm role add` writes a local role only at the project root and only if the project still loads, so a `writer` roster without the implementer's model is refused; outside a project it refuses | `role-and-workflow-manager.test.ts` ("role add writes a local role only at the project root, and only if the project loader accepts it") |
+| `kxmd workflow add` writes a local workflow only where the loader reads it and only if the project still loads; outside a project it refuses | `role-and-workflow-manager.test.ts` ("workflow add writes only what the project loader accepts, at the project root, and loadKxmdProject still loads") |
+| `kxmd workflow add --pick <global-id>` copies the global definition into the project, not the scaffold, and the loader check refuses one that does not fit | `role-and-workflow-manager.test.ts` ("workflow add --pick <global-id> copies that global definition into the project, and refuses one the project loader rejects") |
+| `kxmd role add --pick <global-id>` copies the global role into the project, not an empty role, with `--description`, `--skills` and `--route` applied over it | `role-and-workflow-manager.test.ts` ("role add --pick <global-id> copies that global role into the project, with --description, --skills and --route applied over it") |
+| `kxmd role add` writes a local role only at the project root and only if the project still loads, so a `writer` roster without the implementer's model is refused; outside a project it refuses | `role-and-workflow-manager.test.ts` ("role add writes a local role only at the project root, and only if the project loader accepts it") |
 | `default.yaml` and the 13-step `fix.yaml` compile deterministically; back edges need budgets | `engine-compile.test.ts` |
 | Artifact gate: non-empty regular files pass; missing, empty, non-file and escaping paths fail | `artifacts-exist.test.ts` |
 | Vision gate: strict verdicts, admitted routes only, unreadable images fail closed | `vision-gate.test.ts` |
@@ -82,9 +82,9 @@ to run one file is in [Develop KXM](development.md#run-one-file-or-one-test).
 | Recall ranks by phrase, then relevance; hub logs carry sizes, not task or query text | `context-surfaces.test.ts`, `arbiter.test.ts` |
 | An agent's state proposal is peer origin, decided by its credential, and capped at evidence | `context-authority.test.ts` ("a state proposal takes its origin from the verified credential, so an agent is peer and capped at evidence") |
 | Promotion needs the configured admin token with no loopback bypass; proposed items never reach a packet | `e5-memory-floor.test.ts` |
-| `kxm memory`: candidates, marker-delimited sync blocks, and one brief across CLI, Pi and the Claude hook | `e5b-harness-agnostic-memory.test.ts` |
-| `kxm improve report` reads Runtime-settled attempts, drops simulated and duplicate ones, and flags only same-ask repeats | `improve.test.ts` ("kxm improve report resolves Runtime-settled attempts from the event log and flags only same-ask cross-run repeats"), `cli.test.ts`, `cli-experience.test.ts`, `commands-policy.test.ts` |
-| A registered lane's attempt appears in `kxm improve report` and `kxm routing report` run from the primary checkout; a duplicate still drops and `--file` stays isolated | `improve.test.ts` ("kxm improve report and kxm routing report from the primary include an attempt recorded only in a registered lane") |
+| `kxmd memory`: candidates, marker-delimited sync blocks, and one brief across CLI, Pi and the Claude hook | `e5b-harness-agnostic-memory.test.ts` |
+| `kxmd improve report` reads Runtime-settled attempts, drops simulated and duplicate ones, and flags only same-ask repeats | `improve.test.ts` ("kxmd improve report resolves Runtime-settled attempts from the event log and flags only same-ask cross-run repeats"), `cli.test.ts`, `cli-experience.test.ts`, `commands-policy.test.ts` |
+| A registered lane's attempt appears in `kxmd improve report` and `kxmd routing report` run from the primary checkout; a duplicate still drops and `--file` stays isolated | `improve.test.ts` ("kxmd improve report and kxmd routing report from the primary include an attempt recorded only in a registered lane") |
 | Improvement candidates exclude write steps; promotion readiness never authorizes | `improve.test.ts` |
 | Telemetry classification and JSONL recovery | `telemetry.test.ts`, `cli.test.ts` |
 
@@ -100,7 +100,7 @@ The context suites in detail:
 | `journal-evolution.test.ts` | Journal categories, evidence requirements, governed promotion, stage provenance |
 | `wiki.test.ts` | Wiki compilation determinism, lifecycle preservation, contradiction visibility, lint |
 | `skills.test.ts` | Skill candidate lifecycle, quarantine, immutability, CLI |
-| `routing.test.ts` | Behavioral hash, record parsing, comparisons, `kxm routing report` |
+| `routing.test.ts` | Behavioral hash, record parsing, comparisons, `kxmd routing report` |
 | `improve.test.ts` | Routing-record sources, registered lane stores, event-log outcomes, same-ask candidacy, candidate files, promotion readiness |
 
 ## Claude Code plugin and MCP
@@ -109,7 +109,7 @@ The context suites in detail:
 |---|---|
 | MCP tool catalog, outbound and inbound tools, and channel delivery | `mcp.test.ts` |
 | The MCP server never registers with the persisted admin token | `mcp.test.ts` ("MCP server never registers with the persisted admin token") |
-| Expired disk tokens and invalid `KXM_SESSION_TOKEN` values produce errors that name the user's fix | `mcp.test.ts` |
+| Expired disk tokens and invalid `KXMD_SESSION_TOKEN` values produce errors that name the user's fix | `mcp.test.ts` |
 | MCP tools, Pi tools and CLI verbs match `AGENT_COMMANDS` exactly, plus the hook-only tools | `commands-drift.test.ts` |
 | The plugin README tool table lists every tool the MCP server publishes | `claude-plugin-docs.test.ts` |
 | `SessionStart` hook: silent outside a project, project-scoped, under 1,500 characters, never prints a session token | `claude-plugin-hooks.test.ts` |
@@ -142,17 +142,17 @@ The context suites in detail:
 | Session manifests, fail-closed rosters, worker and result envelopes, hub-owned envelope fields | `session.test.ts`, `cli.test.ts`, `envelope.test.ts`, `envelope-contract.test.ts` |
 | Metadata-only dashboard: ops mode, presence-only fallback, observer filtering, keys, body-free local projection | `tui.test.ts`, `hub-api.test.ts` |
 | Restricted loader, deterministic bundle hash, init classification, atomic creation, three-way repair, crash resumption | `project-config.test.ts`, `cli.test.ts`, `package-install.test.ts` |
-| Legacy `.kxm/config` JSON is refused with `legacy_state_unsupported`; `kxm migrate` is unknown; older stores are refused | `project-config.test.ts`, `cli.test.ts`, `e6-backup-restore-migrations.test.ts` |
-| `kxm backup` and `kxm restore` round-trip the hub store and Runtime stores seeded under `.kxm/runtime/`; a project backup under `KXM_STATE_HOME` holds only its own event store and sidecar, and its restore leaves another project and the registry alone; `--all-projects` holds and restores every project and the registry, and restore refuses it without the flag; restore refuses while the supervisor or a hub is live, `--dry-run` included; tampered, newer or incomplete (`complete: false`) backups are refused | `e6-backup-restore-migrations.test.ts` |
+| Legacy `.kxmd/config` JSON is refused with `legacy_state_unsupported`; `kxmd migrate` is unknown; older stores are refused | `project-config.test.ts`, `cli.test.ts`, `e6-backup-restore-migrations.test.ts` |
+| `kxmd backup` and `kxmd restore` round-trip the hub store and Runtime stores seeded under `.kxmd/runtime/`; a project backup under `KXMD_STATE_HOME` holds only its own event store and sidecar, and its restore leaves another project and the registry alone; `--all-projects` holds and restores every project and the registry, and restore refuses it without the flag; restore refuses while the supervisor or a hub is live, `--dry-run` included; tampered, newer or incomplete (`complete: false`) backups are refused | `e6-backup-restore-migrations.test.ts` |
 | Permission-diff trust: authority lattice, prose neutrality, Git base shadowing, CLI diff and check | `permission.test.ts`, `cli.test.ts`, `contracts.test.ts`, `package-install.test.ts` |
-| KXM schemas, restricted YAML fixtures, cross-resource semantics and sync-safe rejection | `contracts.test.ts`, `restricted-yaml.test.ts` |
+| KXMD schemas, restricted YAML fixtures, cross-resource semantics and sync-safe rejection | `contracts.test.ts`, `restricted-yaml.test.ts` |
 | Harness detection, auth and dispatch for the built-in catalog, including Windows launch rules | `harness.test.ts` |
-| `kxm update`: `update.yaml` validation, npm default / GitHub override, local checkout install, install-kind detection, `kxm-<v>.tgz` asset selection | `kxm-update.test.ts`, `kxm-update-cli.test.ts`, `kxm-install-kind.test.ts` |
+| `kxmd update`: `update.yaml` validation, npm default / GitHub override, local checkout install, install-kind detection, `kxmd-<v>.tgz` asset selection | `kxmd-update.test.ts`, `kxmd-update-cli.test.ts`, `kxmd-install-kind.test.ts` |
 
-The round trip seeds its Runtime stores in a project-local `.kxm/runtime/`
+The round trip seeds its Runtime stores in a project-local `.kxmd/runtime/`
 layout that the Runtime never writes. Separate tests seed two projects' event
 stores, their prompt sidecars and a shared registry under a temporary
-`KXM_STATE_HOME`, at the paths the Runtime derives, and check each scope and
+`KXMD_STATE_HOME`, at the paths the Runtime derives, and check each scope and
 that a partial manifest is refused. The supervisor-liveness test fakes a live
 supervisor with a fresh registry record naming the test's own PID; no test backs
 up or restores stores a running supervisor wrote.
@@ -164,10 +164,10 @@ up or restores stores a running supervisor wrote.
 | The packed CLI and hub run from a clean local install and an isolated global `--omit=peer` install | `package-install.test.ts` |
 | Generated bundles and skill mirrors exist, are tracked and match the staged copy; mirror emit refuses symlinks | `generated-artifacts.test.ts`, `scripts/check-generated.mjs` |
 | Every version surface matches; the bumper writes each workspace manifest and patches the lockfile by key | `scripts/check-versions.mjs`, `version-surfaces.test.ts` |
-| Release packs `kxm-<v>.tgz`, uploads to a draft fail-closed, proves the digest and never clobbers | `kxm-release-github.test.ts`, `ci-contract.test.ts` |
-| npm publish requires a published release and a matching asset digest | `kxm-publish-npm.test.ts` |
+| Release packs `kxmd-<v>.tgz`, uploads to a draft fail-closed, proves the digest and never clobbers | `kxmd-release-github.test.ts`, `ci-contract.test.ts` |
+| npm publish requires a published release and a matching asset digest | `kxmd-publish-npm.test.ts` |
 | CI required jobs are unconditional; runner selector, coverage floors and release triggers are pinned | `ci-contract.test.ts` |
-| Playwright CDP defaults to Obscura; `KXM_BROWSER=steel` uses the Steel session URL | `browser.test.ts` |
+| Playwright CDP defaults to Obscura; `KXMD_BROWSER=steel` uses the Steel session URL | `browser.test.ts` |
 | Obscura Playwright smoke loads a local page over CDP | `test/e2e/obscura-smoke.spec.ts` via `npm run e2e` (not `node --test`) |
 | Skill suite: manifest shape, one owner per command, strict YAML frontmatter, no legacy names, mirror parity | `skill-suite.test.ts` ("every bundled SKILL.md frontmatter parses as strict YAML") |
 | Third-party skill audit: clean and malicious fixtures, allow markers, suite skills have no remaining high findings | `skill-audit.test.ts` |
@@ -202,7 +202,7 @@ skip the real-`just` checks, with a visible reason, when it is absent.
 | `test:coverage:core` (pushes to `main`, releases) | 91% | 80% | 92% |
 | `test:coverage:complete` (nightly) | 93% | 80% | 93% |
 
-Coverage measures `plugins/kxm/src/**/*.ts` and `packages/core/*/src/**/*.ts`,
+Coverage measures `plugins/kxmd/src/**/*.ts` and `packages/core/*/src/**/*.ts`,
 excluding the spawned entry points `server.ts`, `mcp-server.ts` and
 `runtime-supervisor.ts`. The generated MCP runtime is exercised as a child
 process, and the packed CLI and hub run from a clean consumer install. The
@@ -219,6 +219,6 @@ end-to-end tests.
 
 ## Related
 
-- [Develop KXM](development.md): test conventions and the commit gate
+- [Develop KXMD](development.md): test conventions and the commit gate
 - [CI and release](ci-and-release.md): which suites run where
-- [Write KXM documentation](writing-docs.md): doc gates and pinned paths
+- [Write KXMD documentation](writing-docs.md): doc gates and pinned paths

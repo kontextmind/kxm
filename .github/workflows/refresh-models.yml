@@ -1,10 +1,10 @@
 name: Refresh models
 
 # Monday 13:00 UTC, plus manual runs. Refreshes OpenRouter list prices into
-# .kxm/prices.yaml and the OpenRouter slice of .kxm/models/inventory.yaml.
+# .kxmd/prices.yaml and the OpenRouter slice of .kxmd/models/inventory.yaml.
 # A non-empty diff is pushed to automation/model-refresh and opened as one PR.
 # Pull requests are created with a GitHub App installation token
-# (repository secrets KXM_REFRESH_APP_ID and KXM_REFRESH_APP_PRIVATE_KEY).
+# (repository secrets KXMD_REFRESH_APP_ID and KXMD_REFRESH_APP_PRIVATE_KEY).
 # The repository GITHUB_TOKEN is not permitted to create pull requests, and
 # this workflow does not change that Actions setting. GITHUB_TOKEN still posts
 # the model-catalog-guard status and dispatches ci.yml. ci.yml runs on pull
@@ -72,24 +72,24 @@ jobs:
         id: catalog
         if: steps.refresh.outputs.code == '0' || steps.refresh.outputs.code == '2'
         env:
-          KXM_REFRESH_APP_ID: ${{ secrets.KXM_REFRESH_APP_ID }}
-          KXM_REFRESH_APP_PRIVATE_KEY: ${{ secrets.KXM_REFRESH_APP_PRIVATE_KEY }}
+          KXMD_REFRESH_APP_ID: ${{ secrets.KXMD_REFRESH_APP_ID }}
+          KXMD_REFRESH_APP_PRIVATE_KEY: ${{ secrets.KXMD_REFRESH_APP_PRIVATE_KEY }}
         shell: bash
         run: |
           set -euo pipefail
           missing=()
-          if [ -z "${KXM_REFRESH_APP_ID}" ]; then
-            missing+=("KXM_REFRESH_APP_ID")
+          if [ -z "${KXMD_REFRESH_APP_ID}" ]; then
+            missing+=("KXMD_REFRESH_APP_ID")
           fi
-          if [ -z "${KXM_REFRESH_APP_PRIVATE_KEY}" ]; then
-            missing+=("KXM_REFRESH_APP_PRIVATE_KEY")
+          if [ -z "${KXMD_REFRESH_APP_PRIVATE_KEY}" ]; then
+            missing+=("KXMD_REFRESH_APP_PRIVATE_KEY")
           fi
           if [ "${#missing[@]}" -gt 0 ]; then
             echo "Cannot open the model-refresh pull request. Missing repository secret(s): ${missing[*]}." >&2
-            echo "This workflow needs both KXM_REFRESH_APP_ID (the GitHub App id) and KXM_REFRESH_APP_PRIVATE_KEY (the App PEM private key). Install the app on kontextmind/kxm only, with contents read/write and pull requests read/write. Do not change the repository Actions setting that blocks GITHUB_TOKEN from creating pull requests. Setup: docs/contributing/development.md#refresh-model-prices-and-inventory" >&2
+            echo "This workflow needs both KXMD_REFRESH_APP_ID (the GitHub App id) and KXMD_REFRESH_APP_PRIVATE_KEY (the App PEM private key). Install the app on kontextmind/kxmd only, with contents read/write and pull requests read/write. Do not change the repository Actions setting that blocks GITHUB_TOKEN from creating pull requests. Setup: docs/contributing/development.md#refresh-model-prices-and-inventory" >&2
             exit 1
           fi
-          if git diff --quiet -- .kxm/prices.yaml .kxm/models/inventory.yaml; then
+          if git diff --quiet -- .kxmd/prices.yaml .kxmd/models/inventory.yaml; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -100,9 +100,9 @@ jobs:
         if: steps.catalog.outputs.changed == 'true'
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ secrets.KXM_REFRESH_APP_ID }}
-          private-key: ${{ secrets.KXM_REFRESH_APP_PRIVATE_KEY }}
-          repositories: kxm
+          app-id: ${{ secrets.KXMD_REFRESH_APP_ID }}
+          private-key: ${{ secrets.KXMD_REFRESH_APP_PRIVATE_KEY }}
+          repositories: kxmd
           permission-contents: write
           permission-pull-requests: write
 
@@ -116,12 +116,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git add -- .kxm/prices.yaml .kxm/models/inventory.yaml
+          git add -- .kxmd/prices.yaml .kxmd/models/inventory.yaml
           if git diff --cached --quiet; then
             echo "Model catalog matches main."
             exit 0
           fi
-          git config user.name "kxm-catalog[bot]"
+          git config user.name "kxmd-catalog[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           branch=automation/model-refresh
           git checkout -B "$branch"
@@ -148,13 +148,13 @@ jobs:
             Authorization: `Bearer ${bearer}`,
             Accept: "application/vnd.github+json",
             "Content-Type": "application/json",
-            "User-Agent": "kxm-model-refresh",
+            "User-Agent": "kxmd-model-refresh",
             "X-GitHub-Api-Version": "2022-11-28",
           });
           const body = [
             summary,
             "",
-            "The workflow keeps a model that `.kxm/routes.yaml` or a roster still names when OpenRouter drops it, and marks that inventory row `missingUpstream: true`. The `model-catalog-guard` check fails until a human removes the reference or restores the model.",
+            "The workflow keeps a model that `.kxmd/routes.yaml` or a roster still names when OpenRouter drops it, and marks that inventory row `missingUpstream: true`. The `model-catalog-guard` check fails until a human removes the reference or restores the model.",
             "",
             "Run the same refresh locally with `node --disable-warning=ExperimentalWarning --experimental-strip-types scripts/refresh-model-catalog.mjs --dry-run`.",
           ].join("\n");
@@ -197,5 +197,5 @@ jobs:
       - name: Fail when a referenced model disappeared
         if: steps.refresh.outputs.guard == 'true'
         run: |
-          echo "A model referenced by .kxm/routes.yaml or a roster left the OpenRouter catalog. The previous row was kept. See the pull request body." >&2
+          echo "A model referenced by .kxmd/routes.yaml or a roster left the OpenRouter catalog. The previous row was kept. See the pull request body." >&2
           exit 1

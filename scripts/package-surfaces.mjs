@@ -1,7 +1,7 @@
 /**
- * The single source of truth for "which directories are KXM packages".
+ * The single source of truth for "which directories are KXMD packages".
  *
- * `scripts/check-versions.mjs` (the gate) and `scripts/kxm-bump-version.mjs`
+ * `scripts/check-versions.mjs` (the gate) and `scripts/kxmd-bump-version.mjs`
  * (the release writer) must agree exactly, or a release bumps some surfaces and
  * not others: the 0.7.41 release job failed because a workspace manifest existed
  * for the checker but not for the bumper. Both now import this scan.

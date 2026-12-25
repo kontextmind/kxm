@@ -1,4 +1,4 @@
-schema: kxm.workflow.v1
+schema: kxmd.workflow.v1
 description: Synthetic agent-only rework loop for the D2 engine proof.
 coordinator: coordinator
 limits:

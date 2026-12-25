@@ -3,8 +3,8 @@ import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { consumeWorkerRecoveryEnvelope, recoveryEnvelopePath } from "../../plugins/kxm/src/recovery.ts";
-import { HubHttpError, type HubClient } from "../../plugins/kxm/src/client.ts";
+import { consumeWorkerRecoveryEnvelope, recoveryEnvelopePath } from "../../plugins/kxmd/src/recovery.ts";
+import { HubHttpError, type HubClient } from "../../plugins/kxmd/src/client.ts";
 
 test("recovery envelope is journaled without prompt bodies and then deleted", async () => {
   const directory = mkdtempSync(join(tmpdir(), "pi-mesh-recovery-"));
@@ -26,7 +26,7 @@ test("recovery envelope is journaled without prompt bodies and then deleted", as
     runId: "run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     stageId: "research",
     pendingMessageIds: ["msg_11111111111111111111111111111111"],
-    artifactPointers: [".kxm/assets/reproduction.md"],
+    artifactPointers: [".kxmd/assets/reproduction.md"],
   }));
   const recovered = await consumeWorkerRecoveryEnvelope(fake, directory, "coordinator");
   assert.equal(recovered?.runId, "run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
@@ -41,7 +41,7 @@ test("recovery envelope is journaled without prompt bodies and then deleted", as
       severity: "error",
       summary: "Worker recovered with unresumable_session",
       evidence: [
-        "tool:kxm_await",
+        "tool:kxmd_await",
         "class:unresumable_session",
         "operation:await",
         "code:unresumable_session",
@@ -50,7 +50,7 @@ test("recovery envelope is journaled without prompt bodies and then deleted", as
         "reason:unresumable_session",
         "stage:research",
         "message:msg_11111111111111111111111111111111",
-        "artifact:.kxm/assets/reproduction.md",
+        "artifact:.kxmd/assets/reproduction.md",
       ],
     },
   });

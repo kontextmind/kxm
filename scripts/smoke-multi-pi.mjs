@@ -9,16 +9,16 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const hubScript = join(root, "scripts", "kxm-hub.mjs");
-const workerScript = join(root, "scripts", "kxm-worker.mjs");
-const extensionPath = join(root, "plugins", "kxm", "src", "extension.ts");
+const hubScript = join(root, "scripts", "kxmd-hub.mjs");
+const workerScript = join(root, "scripts", "kxmd-worker.mjs");
+const extensionPath = join(root, "plugins", "kxmd", "src", "extension.ts");
 const DEFAULT_TIMEOUT_MS = 120_000;
 const MAX_CAPTURE_CHARS = 32_768;
 
 export function parseSmokeModels(value) {
   const models = [...new Set(String(value ?? "").split(",").map((item) => item.trim()).filter(Boolean))];
   if (models.some((model) => !/^[A-Za-z0-9._:/-]{1,160}$/.test(model))) {
-    throw new Error("KXM_SMOKE_MODELS contains an invalid model ID");
+    throw new Error("KXMD_SMOKE_MODELS contains an invalid model ID");
   }
   return models;
 }
@@ -62,7 +62,7 @@ function runCommand(command, args, options = {}) {
 }
 
 function resolvePiCommand() {
-  const configured = process.env.KXM_SMOKE_PI_COMMAND?.trim();
+  const configured = process.env.KXMD_SMOKE_PI_COMMAND?.trim();
   if (configured) return configured;
   const locator = runCommand(process.platform === "win32" ? "where.exe" : "which", ["pi"]);
   if (locator.status !== 0) return undefined;
@@ -140,8 +140,8 @@ async function api(baseUrl, path, options = {}) {
       "content-type": "application/json",
       authorization: `Bearer ${options.authToken}`,
       ...(options.identity ? {
-        "x-kxm-agent-id": options.identity.agent.id,
-        "x-kxm-agent-key": options.identity.agentKey,
+        "x-kxmd-agent-id": options.identity.agent.id,
+        "x-kxmd-agent-key": options.identity.agentKey,
       } : {}),
       ...(options.headers ?? {}),
     },
@@ -285,8 +285,8 @@ async function stopRecord(processRecord, stateDir, role, name, project) {
 }
 
 export async function runRealSmoke(options = {}) {
-  const models = options.models ?? parseSmokeModels(process.env.KXM_SMOKE_MODELS);
-  if (models.length < 2) throw new Error("KXM_SMOKE_MODELS must name at least two distinct models");
+  const models = options.models ?? parseSmokeModels(process.env.KXMD_SMOKE_MODELS);
+  if (models.length < 2) throw new Error("KXMD_SMOKE_MODELS must name at least two distinct models");
   const piCommand = options.piCommand ?? resolvePiCommand();
   if (!piCommand) return { ok: true, skipped: true, reason: "real Pi binary unavailable" };
   const probe = runCommand(piCommand, ["--version"]);
@@ -296,12 +296,12 @@ export async function runRealSmoke(options = {}) {
     return { ok: true, skipped: true, reason: "model credentials unavailable", unavailableModels };
   }
 
-  const timeoutMs = Number(process.env.KXM_SMOKE_TIMEOUT_MS ?? DEFAULT_TIMEOUT_MS);
+  const timeoutMs = Number(process.env.KXMD_SMOKE_TIMEOUT_MS ?? DEFAULT_TIMEOUT_MS);
   if (!Number.isInteger(timeoutMs) || timeoutMs < 30_000 || timeoutMs > 600_000) {
-    throw new Error("KXM_SMOKE_TIMEOUT_MS must be an integer from 30000 to 600000");
+    throw new Error("KXMD_SMOKE_TIMEOUT_MS must be an integer from 30000 to 600000");
   }
   const tempRoot = mkdtempSync(join(tmpdir(), "pi-mesh-real-smoke-"));
-  const workspaceDir = join(tempRoot, ".kxm");
+  const workspaceDir = join(tempRoot, ".kxmd");
   const stateDir = join(workspaceDir, "state");
   const logsDir = join(workspaceDir, "logs");
   const assetsDir = join(workspaceDir, "assets");
@@ -318,7 +318,7 @@ export async function runRealSmoke(options = {}) {
     source: "generic",
     project,
     target: "smoke-operator",
-    secretEnv: "KXM_SMOKE_WEBHOOK_SECRET",
+    secretEnv: "KXMD_SMOKE_WEBHOOK_SECRET",
     event: "smoke.requested",
     delivery: "followUp",
     promptTemplate: "Run isolated smoke {{runId}}",
@@ -326,20 +326,20 @@ export async function runRealSmoke(options = {}) {
   }];
   const commonEnv = {
     ...process.env,
-    KXM_HOST: "127.0.0.1",
-    KXM_PORT: String(port),
-    KXM_SERVER_URL: baseUrl,
-    KXM_AUTH_TOKEN: authToken,
-    KXM_PROJECT: project,
-    KXM_WORKDIR: tempRoot,
-    KXM_WORKSPACE_DIR: workspaceDir,
-    KXM_CONFIG_DIR: join(workspaceDir, "config"),
-    KXM_LOGS_DIR: logsDir,
-    KXM_ASSETS_DIR: assetsDir,
-    KXM_STATE_DIR: stateDir,
-    KXM_DATA_PATH: join(stateDir, "kxm.db"),
-    KXM_WEBHOOK_WORKFLOWS: JSON.stringify(workflow),
-    KXM_SMOKE_WEBHOOK_SECRET: webhookSecret,
+    KXMD_HOST: "127.0.0.1",
+    KXMD_PORT: String(port),
+    KXMD_SERVER_URL: baseUrl,
+    KXMD_AUTH_TOKEN: authToken,
+    KXMD_PROJECT: project,
+    KXMD_WORKDIR: tempRoot,
+    KXMD_WORKSPACE_DIR: workspaceDir,
+    KXMD_CONFIG_DIR: join(workspaceDir, "config"),
+    KXMD_LOGS_DIR: logsDir,
+    KXMD_ASSETS_DIR: assetsDir,
+    KXMD_STATE_DIR: stateDir,
+    KXMD_DATA_PATH: join(stateDir, "kxmd.db"),
+    KXMD_WEBHOOK_WORKFLOWS: JSON.stringify(workflow),
+    KXMD_SMOKE_WEBHOOK_SECRET: webhookSecret,
   };
   const processes = { hub: undefined, workers: new Map() };
   let stage = "start";
@@ -353,13 +353,13 @@ export async function runRealSmoke(options = {}) {
       const name = workerNames[index];
       const record = spawnNode(workerScript, {
         ...commonEnv,
-        KXM_AGENT_NAME: name,
-        KXM_AGENT_PURPOSE: "real Pi smoke peer",
-        KXM_WORKER_MODEL: models[index],
-        KXM_PI_COMMAND: shim,
-        KXM_WORKER_DRAIN_MS: "10000",
-        KXM_WORKER_MAX_RESTARTS: "2",
-        KXM_WORKER_SESSION_ISOLATION: "workflow",
+        KXMD_AGENT_NAME: name,
+        KXMD_AGENT_PURPOSE: "real Pi smoke peer",
+        KXMD_WORKER_MODEL: models[index],
+        KXMD_PI_COMMAND: shim,
+        KXMD_WORKER_DRAIN_MS: "10000",
+        KXMD_WORKER_MAX_RESTARTS: "2",
+        KXMD_WORKER_SESSION_ISOLATION: "workflow",
       }, name);
       processes.workers.set(name, record);
       return record;
@@ -423,14 +423,14 @@ export async function runRealSmoke(options = {}) {
         stage = "workflow-journal-checkpoint";
         const resumedOperator = values["durable-restart-resume"];
         const payload = JSON.stringify({ event: "smoke.requested" });
-        // KXM webhook contract (workflowWebhookSignedMaterial in plugins/kxm/src/workflow.ts).
+        // KXMD webhook contract (workflowWebhookSignedMaterial in plugins/kxmd/src/workflow.ts).
         const deliveryId = `smoke-${randomUUID()}`;
         const timestamp = String(Math.floor(Date.now() / 1_000));
-        const signedMaterial = ["kxm-webhook-v1", "start", timestamp, deliveryId, "real-pi-smoke", "", ""].join("\n") + "\n" + payload;
+        const signedMaterial = ["kxmd-webhook-v1", "start", timestamp, deliveryId, "real-pi-smoke", "", ""].join("\n") + "\n" + payload;
         const started = await api(baseUrl, "/v1/webhooks/real-pi-smoke", {
           method: "POST",
           authToken,
-          headers: { "x-kxm-delivery-id": deliveryId, "x-kxm-timestamp": timestamp, "x-kxm-signature": `sha256=${createHmac("sha256", webhookSecret).update(signedMaterial).digest("hex")}` },
+          headers: { "x-kxmd-delivery-id": deliveryId, "x-kxmd-timestamp": timestamp, "x-kxmd-signature": `sha256=${createHmac("sha256", webhookSecret).update(signedMaterial).digest("hex")}` },
           body: payload,
         });
         await api(baseUrl, `/v1/workflows/${encodeURIComponent(started.run.id)}/journal`, {
@@ -467,9 +467,9 @@ export async function runRealSmoke(options = {}) {
 }
 
 async function main() {
-  const enabled = process.env.KXM_SMOKE === "1" || process.argv.includes("--real-pi");
+  const enabled = process.env.KXMD_SMOKE === "1" || process.argv.includes("--real-pi");
   if (!enabled) {
-    writeOutcome({ ok: true, skipped: true, reason: "KXM_SMOKE is not 1" });
+    writeOutcome({ ok: true, skipped: true, reason: "KXMD_SMOKE is not 1" });
     return;
   }
   try {

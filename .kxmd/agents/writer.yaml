@@ -1,0 +1,12 @@
+schema: kxmd.agent.v1
+purpose: Implement the approved change within the declared repository scope.
+role: writer
+aliases:
+  - implementer
+tools:
+  preset: workspace-writer
+defaultRepositoryAccess: none
+repositories:
+  control: write
+network: provider-only
+resultSchema: kxmd.assignment-result.v1

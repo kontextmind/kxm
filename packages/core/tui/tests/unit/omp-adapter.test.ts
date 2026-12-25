@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createKxmTuiOmpOverlay } from "../../src/adapters/omp.ts";
-import { createKxmTuiRegistry } from "../../src/services/registry.ts";
-import { createPlainKxmTuiTheme } from "../../src/tui/theme.ts";
+import { createKxmdTuiOmpOverlay } from "../../src/adapters/omp.ts";
+import { createKxmdTuiRegistry } from "../../src/services/registry.ts";
+import { createPlainKxmdTuiTheme } from "../../src/tui/theme.ts";
 import { referenceSurface } from "../helpers/surface.ts";
 
 test("OMP overlay adapter: toggles collapse, auto-dispatch, history, and runs optimizer/export", async () => {
-  const registry = createKxmTuiRegistry();
+  const registry = createKxmdTuiRegistry();
   registry.register({
-    source: "kxm/test",
+    source: "kxmd/test",
     listSections: () => referenceSurface(),
     handlers: {},
   });
@@ -24,10 +24,10 @@ test("OMP overlay adapter: toggles collapse, auto-dispatch, history, and runs op
   let optimizerCalled = false;
   let exportFormat: string | undefined;
 
-  const overlay = createKxmTuiOmpOverlay({
+  const overlay = createKxmdTuiOmpOverlay({
     registry,
     tui: mockTui,
-    theme: createPlainKxmTuiTheme() as any,
+    theme: createPlainKxmdTuiTheme() as any,
     title: "Plan & Task Overlay",
     goal: "Implement Auth PKCE",
     autoDispatch: false,
@@ -54,7 +54,7 @@ test("OMP overlay adapter: toggles collapse, auto-dispatch, history, and runs op
   assert.equal(overlay.getMode(), "collapsed");
   const collapsedLines = overlay.render(100);
   assert.equal(collapsedLines.length, 1);
-  assert.match(collapsedLines[0]!, /\[KXM\] Goal: Implement Auth PKCE/);
+  assert.match(collapsedLines[0]!, /\[KXMD\] Goal: Implement Auth PKCE/);
   assert.match(collapsedLines[0]!, /\[STEP MODE\]/);
 
   // Expand back via Enter

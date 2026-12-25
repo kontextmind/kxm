@@ -136,7 +136,7 @@ function importGraph(_files: readonly string[]): Map<string, ModuleEdge[]> {
 
 function isScanned(file: string): boolean {
   return file.startsWith(PACKAGES_ROOT + sep)
-    || file.startsWith(resolve("plugins/kxm/src") + sep)
+    || file.startsWith(resolve("plugins/kxmd/src") + sep)
     || file.startsWith(resolve("test") + sep);
 }
 
@@ -227,7 +227,7 @@ test("packages: layer imports respect the documented boundaries", () => {
 });
 
 test("packages: consumers import by name, never by path into internals", () => {
-  const consumers = [...listSources(resolve("plugins/kxm/src")), ...listSources(resolve("test/core")), ...listSources(resolve("test/simulations"))];
+  const consumers = [...listSources(resolve("plugins/kxmd/src")), ...listSources(resolve("test/core")), ...listSources(resolve("test/simulations"))];
   const edges = importGraph([...consumers, ...packages.flatMap((dir) => listSources(join(dir, "src")))]);
   for (const consumer of consumers) {
     if (basename(consumer) === "package-layers.test.ts") continue;
@@ -240,5 +240,5 @@ test("packages: consumers import by name, never by path into internals", () => {
   }
   const tui = packages.find((dir) => dir.endsWith("tui"));
   assert.ok(tui !== undefined, "the terminal kit must exist under packages/");
-  assert.ok(readFileSync(join(tui, "src", "tui", "theme.ts"), "utf8").includes("SGR"), "the shared palette must stay in the kit that kxm dash reads");
+  assert.ok(readFileSync(join(tui, "src", "tui", "theme.ts"), "utf8").includes("SGR"), "the shared palette must stay in the kit that kxmd dash reads");
 });

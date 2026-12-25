@@ -8,11 +8,11 @@ import {
   formatClaudeWorkflowHistory,
 } from "../../src/adapters/claude.ts";
 import {
-  createKxmTuiPiOverlay,
+  createKxmdTuiPiOverlay,
   renderPiWorkflowWidget,
 } from "../../src/adapters/pi.ts";
-import { createKxmTuiRegistry } from "../../src/services/registry.ts";
-import { createPlainKxmTuiTheme } from "../../src/tui/theme.ts";
+import { createKxmdTuiRegistry } from "../../src/services/registry.ts";
+import { createPlainKxmdTuiTheme } from "../../src/tui/theme.ts";
 import { referenceSurface } from "../helpers/surface.ts";
 
 test("Claude Code Adapter: formats terminal HUD, upcoming queue, optimizer, and budget", () => {
@@ -33,7 +33,7 @@ test("Claude Code Adapter: formats terminal HUD, upcoming queue, optimizer, and 
     autoDispatch: true,
   });
 
-  assert.match(hudBoxed, /KXM TASK HUD/);
+  assert.match(hudBoxed, /KXMD TASK HUD/);
   assert.match(hudBoxed, /Goal: OAuth PKCE Refactor/);
   assert.match(hudBoxed, /Stage 2\/3: Implementation/);
   assert.match(hudBoxed, /\[██████░░░░\] 60%/);
@@ -49,7 +49,7 @@ test("Claude Code Adapter: formats terminal HUD, upcoming queue, optimizer, and 
     totalTasks: 5,
     autoDispatch: false,
   }, true);
-  assert.match(hudCompact, /\[KXM \[STEP\]\] OAuth PKCE Refactor/);
+  assert.match(hudCompact, /\[KXMD \[STEP\]\] OAuth PKCE Refactor/);
 
   // 2. Upcoming Queue
   const queueFormatted = formatClaudeUpcomingQueue([
@@ -78,7 +78,7 @@ test("Claude Code Adapter: formats terminal HUD, upcoming queue, optimizer, and 
       maxAttempts: 3,
     },
   ]);
-  assert.match(queueFormatted, /### KXM Upcoming Task Queue:/);
+  assert.match(queueFormatted, /### KXMD Upcoming Task Queue:/);
   assert.match(queueFormatted, /1\. \[PENDING\] \*\*Unit tests\*\* \(`task_4`\)/);
   assert.match(queueFormatted, /Requires: task_3/);
   assert.match(queueFormatted, /2\. \[PENDING\] \*\*API Docs\*\* \(`task_5`\)/);
@@ -101,7 +101,7 @@ test("Claude Code Adapter: formats terminal HUD, upcoming queue, optimizer, and 
     totalProjectedTimeSavingsSeconds: 30,
     totalProjectedCostSavingsPercent: 25,
   });
-  assert.match(optReport, /### KXM Plan Optimizer Proposals:/);
+  assert.match(optReport, /### KXMD Plan Optimizer Proposals:/);
   assert.match(optReport, /Total Projected Savings: -30s execution time, -25% token cost/);
   assert.match(optReport, /⚡ \*\*Fanout Tests & Docs\*\*/);
 
@@ -139,22 +139,22 @@ test("Claude Code Adapter: formats terminal HUD, upcoming queue, optimizer, and 
       status: "passed",
     },
   ]);
-  assert.match(historyMd, /# KXM Workflow Retrospective: run_123/);
+  assert.match(historyMd, /# KXMD Workflow Retrospective: run_123/);
   assert.match(historyMd, /Init task/);
 });
 
 test("Pi Adapter: creates overlay and formats Pi widget lines", () => {
-  const registry = createKxmTuiRegistry();
+  const registry = createKxmdTuiRegistry();
   registry.register({
-    source: "kxm/pi-test",
+    source: "kxmd/pi-test",
     listSections: () => referenceSurface(),
     handlers: {},
   });
 
-  const overlay = createKxmTuiPiOverlay({
+  const overlay = createKxmdTuiPiOverlay({
     registry,
     tui: { requestRender: () => {} },
-    theme: createPlainKxmTuiTheme() as any,
+    theme: createPlainKxmdTuiTheme() as any,
     title: "Pi Plan Overlay",
     goal: "Refactor Auth",
     autoDispatch: true,
@@ -173,7 +173,7 @@ test("Pi Adapter: creates overlay and formats Pi widget lines", () => {
   });
 
   assert.equal(widgetLines.length, 2);
-  assert.match(widgetLines[0]!, /\[KXM\] Goal: Refactor Auth ── Stage: Implementation/);
+  assert.match(widgetLines[0]!, /\[KXMD\] Goal: Refactor Auth ── Stage: Implementation/);
   assert.match(widgetLines[0]!, /65%/);
   assert.match(widgetLines[0]!, /\[AUTO\]/);
   assert.match(widgetLines[1]!, /Active: task_3 \(Validate tokens\)/);

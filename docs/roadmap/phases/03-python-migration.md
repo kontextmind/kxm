@@ -1,1 +1,1 @@
-../../../plans/kxm-roadmap/phases/03-python-migration.md
+../../../plans/kxmd-roadmap/phases/03-python-migration.md

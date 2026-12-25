@@ -8,40 +8,40 @@ import { fileURLToPath } from "node:url";
 import { removeTempDir, waitFor } from "../helpers.ts";
 import { makeGitRoot } from "../helpers/git-root.ts";
 import { committedProject } from "../helpers/project.ts";
-import { initializeKxmProject } from "../../plugins/kxm/src/init.ts";
+import { initializeKxmdProject } from "../../plugins/kxmd/src/init.ts";
 import {
-  KxmRunEventStore,
-  KxmRuntimeRegistry,
-  KXM_EVENT_STORE_SCHEMA_VERSION,
-  KXM_EVENT_STORE_TABLE_NAMES,
-  KXM_REGISTRY_SCHEMA_VERSION,
-  newKxmCommandId,
+  KxmdRunEventStore,
+  KxmdRuntimeRegistry,
+  KXMD_EVENT_STORE_SCHEMA_VERSION,
+  KXMD_EVENT_STORE_TABLE_NAMES,
+  KXMD_REGISTRY_SCHEMA_VERSION,
+  newKxmdCommandId,
   projectRuntimeKey,
-  kxmRuntimePaths,
-} from "../../plugins/kxm/src/runtime-store.ts";
+  kxmdRuntimePaths,
+} from "../../plugins/kxmd/src/runtime-store.ts";
 import {
-  acceptKxmRun,
-  cancelKxmRun,
-  closeKxmRuntimeContext,
-  openKxmRuntimeContext,
-  readKxmRunStatus,
-  rebuildKxmRunProjection,
-  kxmPolicyRevisions,
-  kxmRunRevisionDrift,
-} from "../../plugins/kxm/src/runtime-service.ts";
+  acceptKxmdRun,
+  cancelKxmdRun,
+  closeKxmdRuntimeContext,
+  openKxmdRuntimeContext,
+  readKxmdRunStatus,
+  rebuildKxmdRunProjection,
+  kxmdPolicyRevisions,
+  kxmdRunRevisionDrift,
+} from "../../plugins/kxmd/src/runtime-service.ts";
 import {
-  ensureKxmSupervisor,
-  readKxmSupervisorToken,
-  startKxmRuntimeSupervisor,
-  kxmRuntimeRequest,
-  kxmSupervisorStatus,
-  kxmSupervisorTokenFile,
-  syncKxmOutbox,
-} from "../../plugins/kxm/src/runtime-supervisor.ts";
-import { loadKxmProject, KxmConfigError, syncEventSchemaErrors } from "../../plugins/kxm/src/project-config.ts";
-import { createMeshHub } from "../../plugins/kxm/src/hub.ts";
-import { HubHttpError, RuntimeHubClient } from "../../plugins/kxm/src/client.ts";
-import { deriveKxmSyncEvent, KXM_DEFAULT_SYNC_POLICY_REVISION, type KxmSyncEvent } from "../../plugins/kxm/src/sync-transform.ts";
+  ensureKxmdSupervisor,
+  readKxmdSupervisorToken,
+  startKxmdRuntimeSupervisor,
+  kxmdRuntimeRequest,
+  kxmdSupervisorStatus,
+  kxmdSupervisorTokenFile,
+  syncKxmdOutbox,
+} from "../../plugins/kxmd/src/runtime-supervisor.ts";
+import { loadKxmdProject, KxmdConfigError, syncEventSchemaErrors } from "../../plugins/kxmd/src/project-config.ts";
+import { createMeshHub } from "../../plugins/kxmd/src/hub.ts";
+import { HubHttpError, RuntimeHubClient } from "../../plugins/kxmd/src/client.ts";
+import { deriveKxmdSyncEvent, KXMD_DEFAULT_SYNC_POLICY_REVISION, type KxmdSyncEvent } from "../../plugins/kxmd/src/sync-transform.ts";
 
 function cleanup(...paths: string[]): void {
   removeTempDir(...paths);
@@ -49,7 +49,7 @@ function cleanup(...paths: string[]): void {
 
 for (const kind of ["registry", "events"] as const) {
   test(`concurrent first-open initializes the ${kind} database once`, { timeout: 25_000 }, async () => {
-    const directory = mkdtempSync(join(tmpdir(), "kxm-runtime-first-open-"));
+    const directory = mkdtempSync(join(tmpdir(), "kxmd-runtime-first-open-"));
     const databasePath = join(directory, "state.db");
     const fixture = fileURLToPath(new URL("../fixtures/runtime/concurrent-first-open.ts", import.meta.url));
     const env = { ...process.env };
@@ -80,12 +80,12 @@ for (const kind of ["registry", "events"] as const) {
       const database = new DatabaseSync(databasePath);
       try {
         const version = database.prepare("PRAGMA user_version").get() as { user_version: number };
-        assert.equal(version.user_version, kind === "registry" ? KXM_REGISTRY_SCHEMA_VERSION : KXM_EVENT_STORE_SCHEMA_VERSION);
+        assert.equal(version.user_version, kind === "registry" ? KXMD_REGISTRY_SCHEMA_VERSION : KXMD_EVENT_STORE_SCHEMA_VERSION);
         // `sqlite_sequence` is SQLite's own bookkeeping for the outbox AUTOINCREMENT, not a store table.
         const tables = database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as Array<{ name: string }>;
         assert.deepEqual(tables.map(({ name }) => name), kind === "registry"
           ? ["projects", "supervisor"]
-          : [...KXM_EVENT_STORE_TABLE_NAMES]);
+          : [...KXMD_EVENT_STORE_TABLE_NAMES]);
       } finally {
         database.close();
       }
@@ -100,19 +100,19 @@ for (const kind of ["registry", "events"] as const) {
 }
 
 test("run acceptance is immutable, idempotent, and pins revisions", () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-accept-");
+  const { root, stateRoot } = committedProject("kxmd-runtime-accept-");
   try {
-    const bundle = loadKxmProject(root);
-    const revisions = kxmPolicyRevisions(bundle);
+    const bundle = loadKxmdProject(root);
+    const revisions = kxmdPolicyRevisions(bundle);
     assert.match(revisions.configRevision, /^sha256:[a-f0-9]{64}$/);
     assert.match(revisions.memoryRevision, /^ctxrev_[a-f0-9]{64}$/);
     assert.match(revisions.executorPolicyRevision, /^sha256:[a-f0-9]{64}$/);
     assert.match(revisions.toolPolicyRevision, /^sha256:[a-f0-9]{64}$/);
 
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: "rtm_01JTEST000000000000000000" });
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: "rtm_01JTEST000000000000000000" });
     try {
-      const commandId = newKxmCommandId();
-      const first = acceptKxmRun(context, bundle, { commandId, workflowId: "default", prompt: "fix the bug" });
+      const commandId = newKxmdCommandId();
+      const first = acceptKxmdRun(context, bundle, { commandId, workflowId: "default", prompt: "fix the bug" });
       assert.equal(first.idempotent, false);
       assert.match(first.run.runId, /^run_[a-f0-9]{32}$/);
       assert.equal(first.run.homeRuntimeId, context.homeRuntimeId);
@@ -124,30 +124,30 @@ test("run acceptance is immutable, idempotent, and pins revisions", () => {
       assert.match(payload.promptHash, /^sha256:/);
       assert.equal(payload.workflowId, "default");
       assert.deepEqual(payload.repositoryIds, ["control"]);
-      assert.equal(first.event.schema, "kxm.run-event.v1");
+      assert.equal(first.event.schema, "kxmd.run-event.v1");
       assert.equal(first.event.memoryRevision, revisions.memoryRevision);
       assert.equal(first.run.memoryRevision, revisions.memoryRevision);
       assert(!JSON.stringify(first.event.payload).includes("fix the bug"), "prompt content is never stored");
       assert(!JSON.stringify(context.eventStore.events(first.run.runId, 0, 10)).includes("fix the bug"), "prompt content is never stored");
 
-      const second = acceptKxmRun(context, bundle, { commandId, workflowId: "default", prompt: "fix the bug" });
+      const second = acceptKxmdRun(context, bundle, { commandId, workflowId: "default", prompt: "fix the bug" });
       assert.equal(second.idempotent, true, "repeated commandId returns the prior acceptance");
       assert.equal(second.run.runId, first.run.runId);
       assert.equal(context.eventStore.events(first.run.runId, 0, 10).length, 1, "no duplicate semantic events");
 
       // Home runtime is immutable across contexts.
-      const reopened = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: "rtm_01JTEST000000000000000000" });
+      const reopened = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: "rtm_01JTEST000000000000000000" });
       try {
         assert.equal(reopened.homeRuntimeId, context.homeRuntimeId);
       } finally {
-        closeKxmRuntimeContext(reopened);
+        closeKxmdRuntimeContext(reopened);
       }
 
-      const drift = kxmRunRevisionDrift(first.run, bundle);
+      const drift = kxmdRunRevisionDrift(first.run, bundle);
       assert.equal(drift.configDrift, false);
       assert.equal(drift.pinnedRevision, bundle.configRevision);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     cleanup(root, stateRoot);
@@ -155,13 +155,13 @@ test("run acceptance is immutable, idempotent, and pins revisions", () => {
 });
 
 test("event sequence integrity and projection rebuild equivalence", () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-projection-");
+  const { root, stateRoot } = committedProject("kxmd-runtime-projection-");
   try {
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: "rtm_01JTEST000000000000000000" });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: "rtm_01JTEST000000000000000000" });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "work" });
-      const cancelled = cancelKxmRun(context, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "work" });
+      const cancelled = cancelKxmdRun(context, accepted.run.runId);
       assert.equal(cancelled.idempotent, false);
       assert.equal(cancelled.events.length, 2);
       assert.equal(cancelled.events[0]!.eventType, "run.cancel_requested");
@@ -172,26 +172,26 @@ test("event sequence integrity and projection rebuild equivalence", () => {
 
       const events = context.eventStore.events(accepted.run.runId, 0, 100);
       assert.equal(events.length, 3);
-      assert.equal(readKxmRunStatus(context, accepted.run), "cancelled");
-      const rebuilt = rebuildKxmRunProjection(context, accepted.run.runId);
+      assert.equal(readKxmdRunStatus(context, accepted.run), "cancelled");
+      const rebuilt = rebuildKxmdRunProjection(context, accepted.run.runId);
       assert.equal(rebuilt.status, "cancelled", "projection rebuild matches incremental state");
       assert.equal(rebuilt.runId, accepted.run.runId);
 
       // Terminal runs ignore further cancels (idempotent).
-      const again = cancelKxmRun(context, accepted.run.runId);
+      const again = cancelKxmdRun(context, accepted.run.runId);
       assert.equal(again.idempotent, true);
       assert.equal(context.eventStore.events(accepted.run.runId, 0, 100).length, 3, "terminal runs append nothing");
 
       // Idempotent cancel command returns prior result without appending.
-      const commandId = newKxmCommandId();
-      const run2 = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "second" });
-      const cancelFirst = cancelKxmRun(context, run2.run.runId, { commandId });
-      const cancelSecond = cancelKxmRun(context, run2.run.runId, { commandId });
+      const commandId = newKxmdCommandId();
+      const run2 = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "second" });
+      const cancelFirst = cancelKxmdRun(context, run2.run.runId, { commandId });
+      const cancelSecond = cancelKxmdRun(context, run2.run.runId, { commandId });
       assert.equal(cancelSecond.idempotent, true);
       assert.equal(context.eventStore.events(run2.run.runId, 0, 100).length, 3);
       void cancelFirst;
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     cleanup(root, stateRoot);
@@ -199,12 +199,12 @@ test("event sequence integrity and projection rebuild equivalence", () => {
 });
 
 test("registry supervisor claim, takeover, and project home immutability", () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-registry-");
+  const { root, stateRoot } = committedProject("kxmd-runtime-registry-");
   try {
-    const paths = kxmRuntimePaths({ stateRoot });
+    const paths = kxmdRuntimePaths({ stateRoot });
     assert.equal(paths.registryDb, join(stateRoot, "runtime", "registry.db"));
     assert.equal(projectRuntimeKey(root), projectRuntimeKey(root));
-    const registry = new KxmRuntimeRegistry(paths.registryDb);
+    const registry = new KxmdRuntimeRegistry(paths.registryDb);
     try {
       const now = new Date().toISOString();
       const first = registry.claimSupervisor({ runtimeId: "rtm_one", pid: 111, port: 5001, tokenHash: "sha256:a", now });
@@ -222,7 +222,7 @@ test("registry supervisor claim, takeover, and project home immutability", () =>
       registry.markStopped(222, now);
       assert.equal(registry.supervisor()!.state, "stopped");
 
-      const bundle = loadKxmProject(root);
+      const bundle = loadKxmdProject(root);
       const projectId = String(bundle.project.value.id);
       const registration = registry.registerProject({ projectId, projectRoot: root, homeRuntimeId: "rtm_one", now });
       assert.equal(registration.homeRuntimeId, "rtm_one");
@@ -241,12 +241,12 @@ test("registry supervisor claim, takeover, and project home immutability", () =>
 });
 
 test("supervisor lifecycle: start, API, auth, runs, graceful stop", async () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-supervisor-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = committedProject("kxmd-runtime-supervisor-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
     assert(supervisor.port > 0);
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
 
     const health = await fetch(`http://127.0.0.1:${supervisor.port}/healthz`);
@@ -256,7 +256,7 @@ test("supervisor lifecycle: start, API, auth, runs, graceful stop", async () => 
     const unauthorized = await fetch(`http://127.0.0.1:${supervisor.port}/v1/projects/prj_x/runs?projectRoot=${encodeURIComponent(root)}`);
     assert.equal(unauthorized.status, 401);
 
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "default",
       prompt: "offline work",
@@ -264,45 +264,45 @@ test("supervisor lifecycle: start, API, auth, runs, graceful stop", async () => 
     const run = acceptance.run as { runId: string; status: string };
     assert.equal(run.status, "created");
 
-    const status = await kxmRuntimeRequest(handle, "GET", `/v1/runs/${run.runId}?projectRoot=${encodeURIComponent(root)}`);
+    const status = await kxmdRuntimeRequest(handle, "GET", `/v1/runs/${run.runId}?projectRoot=${encodeURIComponent(root)}`);
     assert.equal((status.run as { status: string }).status, "created");
 
-    const events = await kxmRuntimeRequest(handle, "GET", `/v1/runs/${run.runId}/events?projectRoot=${encodeURIComponent(root)}`);
+    const events = await kxmdRuntimeRequest(handle, "GET", `/v1/runs/${run.runId}/events?projectRoot=${encodeURIComponent(root)}`);
     assert.equal((events.events as unknown[]).length, 1);
 
-    const wait = await kxmRuntimeRequest(handle, "POST", `/v1/runs/${run.runId}/wait?projectRoot=${encodeURIComponent(root)}`, {
+    const wait = await kxmdRuntimeRequest(handle, "POST", `/v1/runs/${run.runId}/wait?projectRoot=${encodeURIComponent(root)}`, {
       stageId: "stage-1",
       signalKey: "sig-1",
     }) as { ok: boolean; waiting: boolean };
     assert.equal(wait.ok, true);
     assert.equal(wait.waiting, true);
 
-    const signal = await kxmRuntimeRequest(handle, "POST", `/v1/runs/${run.runId}/signal?projectRoot=${encodeURIComponent(root)}`, {
+    const signal = await kxmdRuntimeRequest(handle, "POST", `/v1/runs/${run.runId}/signal?projectRoot=${encodeURIComponent(root)}`, {
       signalKey: "sig-1",
       status: "passed",
       summary: "signal complete",
     }) as { ok: boolean; unblocked: boolean };
     assert.equal(signal.ok, true);
 
-    const cancel = await kxmRuntimeRequest(handle, "POST", `/v1/runs/${run.runId}/cancel?projectRoot=${encodeURIComponent(root)}`, {});
+    const cancel = await kxmdRuntimeRequest(handle, "POST", `/v1/runs/${run.runId}/cancel?projectRoot=${encodeURIComponent(root)}`, {});
     assert.equal((cancel.run as { status: string }).status, "cancelled");
 
     // Dead dispatch endpoint is braked and returns 404
     await assert.rejects(
-      () => kxmRuntimeRequest(handle, "POST", `/v1/runs/${run.runId}/dispatch?projectRoot=${encodeURIComponent(root)}`, {}),
+      () => kxmdRuntimeRequest(handle, "POST", `/v1/runs/${run.runId}/dispatch?projectRoot=${encodeURIComponent(root)}`, {}),
       /not found|404/i,
     );
 
-    const list = await kxmRuntimeRequest(handle, "GET", `/v1/projects/prj_01JRUNTIMETEST0000000000/runs?projectRoot=${encodeURIComponent(root)}`);
+    const list = await kxmdRuntimeRequest(handle, "GET", `/v1/projects/prj_01JRUNTIMETEST0000000000/runs?projectRoot=${encodeURIComponent(root)}`);
     assert.equal((list.runs as unknown[]).length, 1);
 
-    const statusCheck = kxmSupervisorStatus(kxmRuntimePaths({ stateRoot }));
+    const statusCheck = kxmdSupervisorStatus(kxmdRuntimePaths({ stateRoot }));
     assert.equal(statusCheck.running, true);
     assert.equal(statusCheck.runtimeId, supervisor.runtimeId);
 
     await supervisor.stop();
     supervisor = undefined;
-    const stopped = kxmSupervisorStatus(kxmRuntimePaths({ stateRoot }));
+    const stopped = kxmdSupervisorStatus(kxmdRuntimePaths({ stateRoot }));
     assert.equal(stopped.running, false);
   } finally {
     if (supervisor) await supervisor.stop();
@@ -311,10 +311,10 @@ test("supervisor lifecycle: start, API, auth, runs, graceful stop", async () => 
 });
 
 test("takeover races and pid-guarded singleton updates", () => {
-  const { stateRoot } = committedProject("kxm-runtime-race-");
+  const { stateRoot } = committedProject("kxmd-runtime-race-");
   try {
-    const paths = kxmRuntimePaths({ stateRoot });
-    const registry = new KxmRuntimeRegistry(paths.registryDb);
+    const paths = kxmdRuntimePaths({ stateRoot });
+    const registry = new KxmdRuntimeRegistry(paths.registryDb);
     try {
       const now = new Date().toISOString();
       registry.claimSupervisor({ runtimeId: "rtm_one", pid: 111, port: 5001, tokenHash: "sha256:a", now });
@@ -353,40 +353,40 @@ test("takeover races and pid-guarded singleton updates", () => {
 });
 
 test("newer schema versions fail closed; command conflicts and status validation", () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-schema-");
+  const { root, stateRoot } = committedProject("kxmd-runtime-schema-");
   try {
-    const paths = kxmRuntimePaths({ stateRoot });
-    const registry = new KxmRuntimeRegistry(paths.registryDb);
+    const paths = kxmdRuntimePaths({ stateRoot });
+    const registry = new KxmdRuntimeRegistry(paths.registryDb);
     registry.close();
     const bump = new DatabaseSync(paths.registryDb);
     bump.exec("PRAGMA user_version = 99");
     bump.close();
-    assert.throws(() => new KxmRuntimeRegistry(paths.registryDb), /newer than this runtime supports/);
+    assert.throws(() => new KxmdRuntimeRegistry(paths.registryDb), /newer than this runtime supports/);
     const restore = new DatabaseSync(paths.registryDb);
     restore.exec("PRAGMA user_version = 1");
     restore.close();
 
     // Command conflicts: kind, runId, and request mismatches fail closed.
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: "rtm_01JTEST000000000000000000" });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: "rtm_01JTEST000000000000000000" });
     try {
-      const acceptCommand = newKxmCommandId();
-      acceptKxmRun(context, bundle, { commandId: acceptCommand, workflowId: "default", prompt: "one" });
+      const acceptCommand = newKxmdCommandId();
+      acceptKxmdRun(context, bundle, { commandId: acceptCommand, workflowId: "default", prompt: "one" });
       assert.throws(
-        () => acceptKxmRun(context, bundle, { commandId: acceptCommand, workflowId: "default", prompt: "different" }),
+        () => acceptKxmdRun(context, bundle, { commandId: acceptCommand, workflowId: "default", prompt: "different" }),
         /run_command_conflict/,
       );
       assert.throws(
-        () => cancelKxmRun(context, "run_00000000000000000000000000000000", { commandId: acceptCommand }),
+        () => cancelKxmdRun(context, "run_00000000000000000000000000000000", { commandId: acceptCommand }),
         /run_command_conflict/,
       );
-      const run2 = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "two" });
-      const cancelCommand = newKxmCommandId();
-      cancelKxmRun(context, run2.run.runId, { commandId: cancelCommand });
-      const third = cancelKxmRun(context, run2.run.runId, { commandId: cancelCommand });
+      const run2 = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "two" });
+      const cancelCommand = newKxmdCommandId();
+      cancelKxmdRun(context, run2.run.runId, { commandId: cancelCommand });
+      const third = cancelKxmdRun(context, run2.run.runId, { commandId: cancelCommand });
       assert.equal(third.idempotent, true, "repeated cancel command is idempotent, not a conflict");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     cleanup(root, stateRoot);
@@ -394,41 +394,41 @@ test("newer schema versions fail closed; command conflicts and status validation
 });
 
 test("supervisor API misuse: relative roots, oversized and non-object bodies, unknown paths", async () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-apimisuse-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = committedProject("kxmd-runtime-apimisuse-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
 
     const relative = await fetch(`http://127.0.0.1:${supervisor.port}/v1/runs`, {
       method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json", connection: "close" },
       body: JSON.stringify({ projectRoot: "relative/path", workflowId: "default", prompt: "x" }),
     });
     assert.equal(relative.status, 400);
 
     const arrayBody = await fetch(`http://127.0.0.1:${supervisor.port}/v1/runs`, {
       method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json", connection: "close" },
       body: "[]",
     });
     assert.equal(arrayBody.status, 400);
 
     const oversized = await fetch(`http://127.0.0.1:${supervisor.port}/v1/runs`, {
       method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json", connection: "close" },
       body: JSON.stringify({ projectRoot: root, workflowId: "default", prompt: "x".repeat(200_000) }),
     });
     assert.equal(oversized.status, 400);
 
     const unknownPath = await fetch(`http://127.0.0.1:${supervisor.port}/v1/nope`, {
-      headers: { authorization: `Bearer ${token}` },
+      headers: { authorization: `Bearer ${token}`, connection: "close" },
     });
     assert.equal(unknownPath.status, 404);
 
     const wrongMethod = await fetch(`http://127.0.0.1:${supervisor.port}/v1/runs`, {
       method: "PUT",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json", connection: "close" },
       body: "{}",
     });
     assert.equal(wrongMethod.status, 404);
@@ -442,20 +442,19 @@ test("supervisor API misuse: relative roots, oversized and non-object bodies, un
 });
 
 test("token rotation: a pre-restart token cannot reach the restarted supervisor", async () => {
-  const { stateRoot } = committedProject("kxm-runtime-rotation-");
-  const paths = kxmRuntimePaths({ stateRoot });
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { stateRoot } = committedProject("kxmd-runtime-rotation-");
+  const paths = kxmdRuntimePaths({ stateRoot });
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const oldToken = readKxmSupervisorToken(paths)!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const oldToken = readKxmdSupervisorToken(paths)!;
     const health = await fetch(`http://127.0.0.1:${supervisor.port}/healthz`);
     assert.equal(health.ok, true);
     await supervisor.stop();
-    await new Promise((resolveWait) => setTimeout(resolveWait, 300));
 
-    const second = await startKxmRuntimeSupervisor({ stateRoot });
+    const second = await startKxmdRuntimeSupervisor({ stateRoot });
     try {
-      const newToken = readKxmSupervisorToken(paths)!;
+      const newToken = readKxmdSupervisorToken(paths)!;
       assert.notEqual(newToken, oldToken, "restart rotates the token");
       const stale = await fetch(`http://127.0.0.1:${second.port}/v1/projects/prj_x/runs?projectRoot=${encodeURIComponent("C:\\")}`, {
         headers: { authorization: `Bearer ${oldToken}` },
@@ -475,11 +474,11 @@ test("token rotation: a pre-restart token cannot reach the restarted supervisor"
   }
 });
 
-test("post-takeover ensureKxmSupervisor reuses the live supervisor (healthz reports the inherited id)", async () => {
-  const { stateRoot } = committedProject("kxm-runtime-posttakeover-");
-  const paths = kxmRuntimePaths({ stateRoot });
-  const script = join(process.cwd(), "scripts", "kxm-runtime-supervisor.mjs");
-  const env = { ...process.env, KXM_STATE_HOME: stateRoot };
+test("post-takeover ensureKxmdSupervisor reuses the live supervisor (healthz reports the inherited id)", async () => {
+  const { stateRoot } = committedProject("kxmd-runtime-posttakeover-");
+  const paths = kxmdRuntimePaths({ stateRoot });
+  const script = join(process.cwd(), "scripts", "kxmd-runtime-supervisor.mjs");
+  const env = { ...process.env, KXMD_STATE_HOME: stateRoot };
   const first = spawnChild(script, env);
   let second: ReturnType<typeof spawnChild> | undefined;
   try {
@@ -488,9 +487,9 @@ test("post-takeover ensureKxmSupervisor reuses the live supervisor (healthz repo
     await new Promise((resolveWait) => setTimeout(resolveWait, 400));
     second = spawnChild(script, env);
     await waitForSupervisor(paths);
-    // The restarted supervisor must be reused by ensureKxmSupervisor via the
+    // The restarted supervisor must be reused by ensureKxmdSupervisor via the
     // healthz proof (which now reports the inherited logical runtime id).
-    const handle = await ensureKxmSupervisor({ stateRoot });
+    const handle = await ensureKxmdSupervisor({ stateRoot });
     assert.equal(handle.started, false, "the restarted supervisor is reused, not re-spawned");
     assert(handle.token.length >= 32);
   } finally {
@@ -502,26 +501,26 @@ test("post-takeover ensureKxmSupervisor reuses the live supervisor (healthz repo
 });
 
 test("supervisor.error is cleared on start and a loser cannot overwrite the winner's token", async () => {
-  const { stateRoot } = committedProject("kxm-runtime-errorfile-");
-  const paths = kxmRuntimePaths({ stateRoot });
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { stateRoot } = committedProject("kxmd-runtime-errorfile-");
+  const paths = kxmdRuntimePaths({ stateRoot });
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
     const { writeFileSync, mkdirSync } = await import("node:fs");
     mkdirSync(paths.runtimeDir, { recursive: true, mode: 0o700 });
     writeFileSync(join(paths.runtimeDir, "supervisor.error"), "stale failure\n", "utf8");
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const winnerToken = readKxmSupervisorToken(paths)!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const winnerToken = readKxmdSupervisorToken(paths)!;
 
     // A second in-process supervisor loses the claim: it must not overwrite
     // the winner's token file, and its conflict is not recorded as an error.
     const { lstatSync, readFileSync } = await import("node:fs");
-    const mtimeBefore = lstatSync(kxmSupervisorTokenFile(paths)).mtimeMs;
+    const mtimeBefore = lstatSync(kxmdSupervisorTokenFile(paths)).mtimeMs;
     await assert.rejects(
-      startKxmRuntimeSupervisor({ stateRoot }),
+      startKxmdRuntimeSupervisor({ stateRoot }),
       /runtime supervisor is already managed/,
     );
-    assert.equal(readKxmSupervisorToken(paths), winnerToken, "the loser's token never replaces the winner's");
-    assert.equal(lstatSync(kxmSupervisorTokenFile(paths)).mtimeMs, mtimeBefore, "token file untouched by the loser");
+    assert.equal(readKxmdSupervisorToken(paths), winnerToken, "the loser's token never replaces the winner's");
+    assert.equal(lstatSync(kxmdSupervisorTokenFile(paths)).mtimeMs, mtimeBefore, "token file untouched by the loser");
     const { existsSync } = await import("node:fs");
     assert.equal(existsSync(join(paths.runtimeDir, "supervisor.error")), false, "a conflict is not recorded as a startup error");
 
@@ -534,17 +533,17 @@ test("supervisor.error is cleared on start and a loser cannot overwrite the winn
 });
 
 test("a superseded supervisor exits when its heartbeat no longer owns the singleton", async () => {
-  const { stateRoot } = committedProject("kxm-runtime-superseded-");
-  const paths = kxmRuntimePaths({ stateRoot });
-  const script = join(process.cwd(), "scripts", "kxm-runtime-supervisor.mjs");
-  const env = { ...process.env, KXM_STATE_HOME: stateRoot };
+  const { stateRoot } = committedProject("kxmd-runtime-superseded-");
+  const paths = kxmdRuntimePaths({ stateRoot });
+  const script = join(process.cwd(), "scripts", "kxmd-runtime-supervisor.mjs");
+  const env = { ...process.env, KXMD_STATE_HOME: stateRoot };
   const child = spawnChild(script, env);
   try {
     const status = await waitForSupervisor(paths);
     const childPid = status.pid as number;
     // A competitor takes over the singleton; the child's next heartbeat
     // updates 0 rows and it must shut itself down instead of lingering.
-    const registry = new KxmRuntimeRegistry(paths.registryDb);
+    const registry = new KxmdRuntimeRegistry(paths.registryDb);
     try {
       registry.takeoverSupervisor({
         runtimeId: "rtm_competitor",
@@ -581,10 +580,10 @@ function processAliveCheck(pid: number): boolean {
 }
 
 test("crash recovery: SIGKILL then restart yields identical projected state", async () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-recovery-");
-  const paths = kxmRuntimePaths({ stateRoot });
-  const script = join(process.cwd(), "scripts", "kxm-runtime-supervisor.mjs");
-  const env = { ...process.env, KXM_STATE_HOME: stateRoot };
+  const { root, stateRoot } = committedProject("kxmd-runtime-recovery-");
+  const paths = kxmdRuntimePaths({ stateRoot });
+  const script = join(process.cwd(), "scripts", "kxmd-runtime-supervisor.mjs");
+  const env = { ...process.env, KXMD_STATE_HOME: stateRoot };
   let first: ChildProcess | undefined;
   let second: ChildProcess | undefined;
   try {
@@ -593,7 +592,7 @@ test("crash recovery: SIGKILL then restart yields identical projected state", as
     const token = await waitForToken(paths);
     const firstStatus = await waitForSupervisor(paths);
     const firstHandle = { runtimeId: firstStatus.runtimeId as string, port: firstStatus.port as number, token, started: true };
-    const acceptance = await kxmRuntimeRequest(firstHandle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(firstHandle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "default",
       prompt: "durable",
@@ -603,7 +602,7 @@ test("crash recovery: SIGKILL then restart yields identical projected state", as
     // SIGKILL the supervisor: registry still claims the dead pid.
     first?.kill("SIGKILL");
     await new Promise((resolveWait) => setTimeout(resolveWait, 300));
-    const dead = kxmSupervisorStatus(paths);
+    const dead = kxmdSupervisorStatus(paths);
     assert.equal(dead.running, false, "the killed supervisor reports dead");
 
     // A new supervisor takes over (same logical runtime id) and serves
@@ -614,10 +613,10 @@ test("crash recovery: SIGKILL then restart yields identical projected state", as
     assert.equal(secondStatus.runtimeId, firstStatus.runtimeId, "the logical runtime identity survives takeover");
     assert.notEqual(secondStatus.pid, firstStatus.pid, "the process is new");
     const secondHandle = { runtimeId: secondStatus.runtimeId as string, port: secondStatus.port as number, token: secondToken, started: true };
-    const recovered = await kxmRuntimeRequest(secondHandle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
+    const recovered = await kxmdRuntimeRequest(secondHandle, "GET", `/v1/runs/${runId}?projectRoot=${encodeURIComponent(root)}`);
     assert.equal((recovered.run as { runId: string }).runId, runId);
     assert.equal((recovered.run as { status: string }).status, "created");
-    const events = await kxmRuntimeRequest(secondHandle, "GET", `/v1/runs/${runId}/events?projectRoot=${encodeURIComponent(root)}`);
+    const events = await kxmdRuntimeRequest(secondHandle, "GET", `/v1/runs/${runId}/events?projectRoot=${encodeURIComponent(root)}`);
     assert.equal((events.events as unknown[]).length, 1, "the creation event survived the crash");
   } finally {
     // TerminateProcess is asynchronous on Windows: wait for both children to
@@ -655,50 +654,50 @@ function spawnChild(script: string, env: NodeJS.ProcessEnv): ChildProcess {
 /** The supervisor claims the registry before it publishes its token, so a
  * takeover briefly leaves the previous token on disk. Pass `previous` to
  * wait for the rotated one. */
-async function waitForToken(paths: ReturnType<typeof kxmRuntimePaths>, previous?: string): Promise<string> {
+async function waitForToken(paths: ReturnType<typeof kxmdRuntimePaths>, previous?: string): Promise<string> {
   const deadline = Date.now() + 10_000;
   while (Date.now() < deadline) {
-    const token = readKxmSupervisorToken(paths);
+    const token = readKxmdSupervisorToken(paths);
     if (token && token !== previous) return token;
     await new Promise((resolveWait) => setTimeout(resolveWait, 100));
   }
   throw new Error("supervisor token did not appear in time");
 }
 
-async function waitForSupervisor(paths: ReturnType<typeof kxmRuntimePaths>): Promise<{ runtimeId?: string; pid?: number; port?: number }> {
+async function waitForSupervisor(paths: ReturnType<typeof kxmdRuntimePaths>): Promise<{ runtimeId?: string; pid?: number; port?: number }> {
   const deadline = Date.now() + 10_000;
   while (Date.now() < deadline) {
-    const status = kxmSupervisorStatus(paths);
+    const status = kxmdSupervisorStatus(paths);
     if (status.running && status.port) return status;
     await new Promise((resolveWait) => setTimeout(resolveWait, 100));
   }
   throw new Error("supervisor did not become ready in time");
 }
 
-test("ensureKxmSupervisor auto-starts a detached supervisor and reuses it", async () => {
-  const { stateRoot } = committedProject("kxm-runtime-autostart-");
-  const paths = kxmRuntimePaths({ stateRoot });
-  let handle: Awaited<ReturnType<typeof ensureKxmSupervisor>> | undefined;
+test("ensureKxmdSupervisor auto-starts a detached supervisor and reuses it", async () => {
+  const { stateRoot } = committedProject("kxmd-runtime-autostart-");
+  const paths = kxmdRuntimePaths({ stateRoot });
+  let handle: Awaited<ReturnType<typeof ensureKxmdSupervisor>> | undefined;
   try {
-    handle = await ensureKxmSupervisor({ stateRoot });
+    handle = await ensureKxmdSupervisor({ stateRoot });
     assert(handle.port > 0);
     assert.equal(handle.started, true);
-    const again = await ensureKxmSupervisor({ stateRoot });
+    const again = await ensureKxmdSupervisor({ stateRoot });
     assert.equal(again.started, false, "the live supervisor is reused");
     assert.equal(again.port, handle.port);
-    const status = kxmSupervisorStatus(paths);
+    const status = kxmdSupervisorStatus(paths);
     assert.equal(status.running, true);
-    await kxmRuntimeRequest(handle, "POST", "/v1/shutdown", {});
+    await kxmdRuntimeRequest(handle, "POST", "/v1/shutdown", {});
     const deadline = Date.now() + 5_000;
-    let stopped = kxmSupervisorStatus(paths);
+    let stopped = kxmdSupervisorStatus(paths);
     while (stopped.running && Date.now() < deadline) {
       await new Promise((resolveWait) => setTimeout(resolveWait, 100));
-      stopped = kxmSupervisorStatus(paths);
+      stopped = kxmdSupervisorStatus(paths);
     }
     assert.equal(stopped.running, false, "supervisor stopped cleanly before cleanup");
   } finally {
     if (handle) {
-      try { await kxmRuntimeRequest(handle, "POST", "/v1/shutdown", {}); } catch { /* already stopped */ }
+      try { await kxmdRuntimeRequest(handle, "POST", "/v1/shutdown", {}); } catch { /* already stopped */ }
       await new Promise((resolveWait) => setTimeout(resolveWait, 400));
     }
     cleanup(stateRoot);
@@ -706,7 +705,7 @@ test("ensureKxmSupervisor auto-starts a detached supervisor and reuses it", asyn
 });
 
 test("runtime store rejects database file and sidecars that are symbolic links", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-runtime-symlink-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-runtime-symlink-"));
   try {
     const target = join(dir, "target.db");
     const linkDb = join(dir, "link.db");
@@ -718,8 +717,8 @@ test("runtime store rejects database file and sidecars that are symbolic links",
       throw error;
     }
     assert.throws(
-      () => new KxmRuntimeRegistry(linkDb),
-      (err: unknown) => err instanceof KxmConfigError && err.issues[0]?.code === "runtime_path_invalid" && err.message.includes("must be a regular file, not a link"),
+      () => new KxmdRuntimeRegistry(linkDb),
+      (err: unknown) => err instanceof KxmdConfigError && err.issues[0]?.code === "runtime_path_invalid" && err.message.includes("must be a regular file, not a link"),
     );
 
     for (const suffix of ["-wal", "-shm"]) {
@@ -729,8 +728,8 @@ test("runtime store rejects database file and sidecars that are symbolic links",
       writeFileSync(sidecarTarget, "");
       symlinkSync(sidecarTarget, sidecar);
       assert.throws(
-        () => new KxmRuntimeRegistry(realDb),
-        (err: unknown) => err instanceof KxmConfigError && err.issues[0]?.code === "runtime_path_invalid" && err.message.includes("sidecar must not be a link"),
+        () => new KxmdRuntimeRegistry(realDb),
+        (err: unknown) => err instanceof KxmdConfigError && err.issues[0]?.code === "runtime_path_invalid" && err.message.includes("sidecar must not be a link"),
       );
     }
   } finally {
@@ -739,12 +738,12 @@ test("runtime store rejects database file and sidecars that are symbolic links",
 });
 
 test("supervisor token reader rejects token file if it is a symbolic link", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-supervisor-token-symlink-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-supervisor-token-symlink-"));
   try {
-    const paths = kxmRuntimePaths({ stateRoot: dir });
+    const paths = kxmdRuntimePaths({ stateRoot: dir });
     const target = join(dir, "real-token");
     writeFileSync(target, "a".repeat(32));
-    const tokenFile = kxmSupervisorTokenFile(paths);
+    const tokenFile = kxmdSupervisorTokenFile(paths);
     mkdirSync(dirname(tokenFile), { recursive: true });
     try {
       symlinkSync(target, tokenFile);
@@ -753,8 +752,8 @@ test("supervisor token reader rejects token file if it is a symbolic link", () =
       throw error;
     }
     assert.throws(
-      () => readKxmSupervisorToken(paths),
-      (err: unknown) => err instanceof KxmConfigError && err.issues[0]?.code === "runtime_path_invalid" && err.message.includes("supervisor token file must be a regular file, not a link"),
+      () => readKxmdSupervisorToken(paths),
+      (err: unknown) => err instanceof KxmdConfigError && err.issues[0]?.code === "runtime_path_invalid" && err.message.includes("supervisor token file must be a regular file, not a link"),
     );
   } finally {
     cleanup(dir);
@@ -762,7 +761,7 @@ test("supervisor token reader rejects token file if it is a symbolic link", () =
 });
 
 test("outbox rows are sync-safe and the hub accepts each project-run-sequence exactly once", async () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-outbox-");
+  const { root, stateRoot } = committedProject("kxmd-runtime-outbox-");
   const secret = "s3cr3t-registered-value-7781";
   const entries: Array<Record<string, unknown>> = [];
   let clock = Date.now();
@@ -775,19 +774,19 @@ test("outbox rows are sync-safe and the hub accepts each project-run-sequence ex
     prior.exec("PRAGMA user_version = 5");
     prior.close();
     assert.throws(
-      () => new KxmRunEventStore(outdated),
-      new RegExp(`runtime_schema_outdated[\\s\\S]*is schema version 5; this build requires ${KXM_EVENT_STORE_SCHEMA_VERSION}`),
+      () => new KxmdRunEventStore(outdated),
+      new RegExp(`runtime_schema_outdated[\\s\\S]*is schema version 5; this build requires ${KXMD_EVENT_STORE_SCHEMA_VERSION}`),
     );
-    assert.equal(KXM_EVENT_STORE_SCHEMA_VERSION, 7);
-    assert(KXM_EVENT_STORE_TABLE_NAMES.includes("outbox"));
+    assert.equal(KXMD_EVENT_STORE_SCHEMA_VERSION, 7);
+    assert(KXMD_EVENT_STORE_TABLE_NAMES.includes("outbox"));
 
-    const bundle = loadKxmProject(root);
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: "rtm_01JTEST000000000000000000" });
+    const bundle = loadKxmdProject(root);
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: "rtm_01JTEST000000000000000000" });
     try {
       context.eventStore.syncRedactor.register(secret);
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "private prompt body do-not-sync" });
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "private prompt body do-not-sync" });
       const runId = accepted.run.runId;
-      cancelKxmRun(context, runId, { reason: `operator stop ${secret} at /Users/operator/.ssh/id_ed25519 token=abc123` });
+      cancelKxmdRun(context, runId, { reason: `operator stop ${secret} at /Users/operator/.ssh/id_ed25519 token=abc123` });
 
       // Every committed event has exactly one outbox row, and the row is the
       // derived sync object — never the local event.
@@ -797,31 +796,31 @@ test("outbox rows are sync-safe and the hub accepts each project-run-sequence ex
       assert.equal(rows.length, 3);
       for (const [index, row] of rows.entries()) {
         const local = events[index]!;
-        const sync = JSON.parse(row.syncEvent) as KxmSyncEvent;
-        assert.equal(syncEventSchemaErrors(sync), undefined, `row ${row.sequence} must validate kxm.sync-event.v1`);
-        assert.equal(sync.schema, "kxm.sync-event.v1");
+        const sync = JSON.parse(row.syncEvent) as KxmdSyncEvent;
+        assert.equal(syncEventSchemaErrors(sync), undefined, `row ${row.sequence} must validate kxmd.sync-event.v1`);
+        assert.equal(sync.schema, "kxmd.sync-event.v1");
         assert.equal(sync.sourceEventId, local.eventId);
         assert.equal(sync.sequence, local.sequence);
         assert.equal(sync.homeRuntimeId, context.homeRuntimeId);
-        assert.equal(sync.syncPolicyRevision, KXM_DEFAULT_SYNC_POLICY_REVISION, "the transform records its policy revision");
+        assert.equal(sync.syncPolicyRevision, KXMD_DEFAULT_SYNC_POLICY_REVISION, "the transform records its policy revision");
         assert.equal(row.ackedAt, undefined);
         assert.doesNotMatch(row.syncEvent, /private prompt body/);
         assert.doesNotMatch(row.syncEvent, new RegExp(secret));
         assert.doesNotMatch(row.syncEvent, /\/Users\/operator|id_ed25519|abc123/);
         assert.equal("monotonicNs" in sync, false, "host clock internals stay local");
       }
-      const created = JSON.parse(rows[0]!.syncEvent) as KxmSyncEvent;
+      const created = JSON.parse(rows[0]!.syncEvent) as KxmdSyncEvent;
       assert.deepEqual(
         created.redaction.fieldsOmitted.filter((field) => ["executorIds", "executors", "repositoryIds", "repositories"].includes(field)).sort(),
         Object.keys(events[0]!.payload).filter((field) => ["executorIds", "executors", "repositoryIds", "repositories"].includes(field)).sort(),
         "fields outside the allowlist are named, never carried",
       );
-      const cancelSync = JSON.parse(rows[1]!.syncEvent) as KxmSyncEvent;
+      const cancelSync = JSON.parse(rows[1]!.syncEvent) as KxmdSyncEvent;
       assert.match(String(cancelSync.payload.reason), /\[redacted\]/);
       assert(cancelSync.redaction.valuesReplaced >= 3, "registered value, credential shape and path are all counted");
 
       // A prompt, a receipt URL or any unknown key never survives the transform.
-      const crafted = deriveKxmSyncEvent({
+      const crafted = deriveKxmdSyncEvent({
         ...events[0]!,
         payload: {
           ...events[0]!.payload,
@@ -840,7 +839,7 @@ test("outbox rows are sync-safe and the hub accepts each project-run-sequence ex
       assert.equal(presence.presence, "online");
       assert.equal(presence.host, "box-b");
 
-      const pushed = await syncKxmOutbox(context.eventStore, client);
+      const pushed = await syncKxmdOutbox(context.eventStore, client);
       assert.deepEqual(pushed, { pushed: 3, acked: 3, refused: 0, refusals: [], unconfirmed: 0, blocked: false });
       assert.deepEqual(context.eventStore.pendingOutbox(), [], "acknowledged rows advance the cursor");
       assert(context.eventStore.outboxForRun(runId).every((row) => row.ackedAt !== undefined));
@@ -852,7 +851,7 @@ test("outbox rows are sync-safe and the hub accepts each project-run-sequence ex
       assert.equal(entries.some((entry) => entry.event === "security_alert"), false, "an exact replay is not an alert");
 
       // Different bytes under a used sequence are refused and alerted.
-      const altered = JSON.parse(rows[1]!.syncEvent) as KxmSyncEvent;
+      const altered = JSON.parse(rows[1]!.syncEvent) as KxmdSyncEvent;
       altered.payload.reason = "rewritten after the fact";
       const conflict = await client.pushSyncEvents([altered]);
       assert.deepEqual(conflict.results, [{ projectId: altered.projectId, runId, sequence: 2, outcome: "conflict", code: "sync_sequence_reused" }]);
@@ -861,7 +860,7 @@ test("outbox rows are sync-safe and the hub accepts each project-run-sequence ex
       assert.equal(alert.sequence, 2);
 
       // A schema escape field is rejected before it is stored.
-      const escaped = { ...(JSON.parse(rows[2]!.syncEvent) as KxmSyncEvent), sequence: 9 };
+      const escaped = { ...(JSON.parse(rows[2]!.syncEvent) as KxmdSyncEvent), sequence: 9 };
       (escaped.payload as Record<string, unknown>).rawLogs = ["secret output"];
       const invalid = await client.pushSyncEvents([escaped]);
       assert.equal(invalid.results[0]!.outcome, "rejected");
@@ -873,7 +872,7 @@ test("outbox rows are sync-safe and the hub accepts each project-run-sequence ex
       assert.equal(mismatch.results[0]!.code, "sync_runtime_mismatch");
 
       // A gap stays pending: sequence 5 is held, the cursor stays at 3.
-      const ahead = { ...(JSON.parse(rows[2]!.syncEvent) as KxmSyncEvent), sequence: 5, sourceEventId: "evt_0000000000000000000000000000ahead" };
+      const ahead = { ...(JSON.parse(rows[2]!.syncEvent) as KxmdSyncEvent), sequence: 5, sourceEventId: "evt_0000000000000000000000000000ahead" };
       const gap = await client.pushSyncEvents([ahead]);
       assert.equal(gap.results[0]!.outcome, "accepted");
       assert.deepEqual(gap.cursors, [{ projectId: created.projectId, runId, cursor: 3 }]);
@@ -914,7 +913,7 @@ test("outbox rows are sync-safe and the hub accepts each project-run-sequence ex
       assert.equal(orphan!.orphaned, true);
       assert.equal(orphan!.lastSequence, 3);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     await hub.close();
@@ -923,17 +922,17 @@ test("outbox rows are sync-safe and the hub accepts each project-run-sequence ex
 });
 
 test("a hub that durably refuses a row takes it out of the pending queue and says why", async () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-refusal-");
+  const { root, stateRoot } = committedProject("kxmd-runtime-refusal-");
   const alerts: Array<Record<string, unknown>> = [];
   const authToken = "refusal-test-token";
   const hub = createMeshHub({ port: 0, authToken, rateLimit: false, logger: (entry) => alerts.push(entry as unknown as Record<string, unknown>) });
-  const bundle = loadKxmProject(root);
-  const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: "rtm_01JREFUSE00000000000000" });
+  const bundle = loadKxmdProject(root);
+  const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: "rtm_01JREFUSE00000000000000" });
   try {
     const { url } = await hub.start();
     const accept = (prompt: string): string => {
-      const runId = acceptKxmRun(context, bundle, { workflowId: "default", prompt }).run.runId;
-      cancelKxmRun(context, runId, { reason: prompt });
+      const runId = acceptKxmdRun(context, bundle, { workflowId: "default", prompt }).run.runId;
+      cancelKxmdRun(context, runId, { reason: prompt });
       return runId;
     };
 
@@ -942,8 +941,8 @@ test("a hub that durably refuses a row takes it out of the pending queue and say
     // that project id is refused by the pin — which is why the label on the wire
     // has to be the one the sync events carry.
     const mislabeledRun = accept("run claimed under the wrong label");
-    const mislabeled = new RuntimeHubClient({ serverUrl: url, project: "@kontextmind/kxm", authToken, runtimeId: context.homeRuntimeId });
-    const claimed = await syncKxmOutbox(context.eventStore, mislabeled);
+    const mislabeled = new RuntimeHubClient({ serverUrl: url, project: "@kontextmind/kxmd", authToken, runtimeId: context.homeRuntimeId });
+    const claimed = await syncKxmdOutbox(context.eventStore, mislabeled);
     assert.equal(claimed.acked, context.eventStore.outboxForRun(mislabeledRun).length);
     assert.equal(context.eventStore.pendingOutbox().length, 0, "a claimed run acks normally");
 
@@ -952,7 +951,7 @@ test("a hub that durably refuses a row takes it out of the pending queue and say
     const refusedRun = accept("run the hub will not take");
     const correct = new RuntimeHubClient({ serverUrl: url, project: context.projectId, authToken, runtimeId: context.homeRuntimeId });
     const rows = context.eventStore.outboxForRun(refusedRun).length;
-    const pass = await syncKxmOutbox(context.eventStore, correct);
+    const pass = await syncKxmdOutbox(context.eventStore, correct);
     assert.equal(pass.blocked, false, "a refusal is an answer, not a transport failure");
     assert.equal(pass.pushed, rows);
     assert.equal(pass.acked, 0);
@@ -980,7 +979,7 @@ test("a hub that durably refuses a row takes it out of the pending queue and say
     // re-pushed every ten seconds forever and every pass was a security alert.
     const alertsSoFar = alerts.filter((entry) => entry.event === "security_alert").length;
     assert(alertsSoFar > 0, "the hub did raise the refusals");
-    const quiet = await syncKxmOutbox(context.eventStore, correct);
+    const quiet = await syncKxmdOutbox(context.eventStore, correct);
     assert.deepEqual(quiet, { pushed: 0, acked: 0, refused: 0, refusals: [], unconfirmed: 0, blocked: false });
     assert.equal(alerts.filter((entry) => entry.event === "security_alert").length, alertsSoFar, "a refused row is not re-pushed");
 
@@ -991,18 +990,18 @@ test("a hub that durably refuses a row takes it out of the pending queue and say
       "a revived row starts with a fresh attempt budget");
   } finally {
     await hub.close();
-    closeKxmRuntimeContext(context);
+    closeKxmdRuntimeContext(context);
     cleanup(root, stateRoot);
   }
 });
 
 test("one row the hub cannot carry is refused on its own instead of parking the queue behind it", async () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-oversize-");
-  const bundle = loadKxmProject(root);
-  const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: "rtm_01JOVERSIZE00000000000" });
+  const { root, stateRoot } = committedProject("kxmd-runtime-oversize-");
+  const bundle = loadKxmdProject(root);
+  const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: "rtm_01JOVERSIZE00000000000" });
   try {
-    const runId = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "oversize probe" }).run.runId;
-    cancelKxmRun(context, runId, { reason: "done" });
+    const runId = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "oversize probe" }).run.runId;
+    cancelKxmdRun(context, runId, { reason: "done" });
     const rows = context.eventStore.outboxForRun(runId);
     assert.equal(rows.length, 3);
 
@@ -1010,7 +1009,7 @@ test("one row the hub cannot carry is refused on its own instead of parking the 
     const alwaysTooBig: typeof stub.pushSyncEvents = async (events) => {
       calls += 1;
       if (events.length > 1) throw new HubHttpError(413, "a sync batch holds at most 1 events", "sync_batch_too_large");
-      const event = events[0] as KxmSyncEvent;
+      const event = events[0] as KxmdSyncEvent;
       if (event.sequence === 2) throw new HubHttpError(413, "request body is too large", "payload_too_large");
       return {
         results: [{ projectId: event.projectId, runId: event.runId, sequence: event.sequence, outcome: "accepted" as const }],
@@ -1019,36 +1018,36 @@ test("one row the hub cannot carry is refused on its own instead of parking the 
     };
     const stub = { pushSyncEvents: alwaysTooBig } as unknown as RuntimeHubClient;
 
-    const pass = await syncKxmOutbox(context.eventStore, stub, { batchSize: 8 });
+    const pass = await syncKxmdOutbox(context.eventStore, stub, { batchSize: 8 });
     assert.equal(pass.blocked, false, "an oversized row is an answer, not a dead hub");
     assert.equal(pass.acked, 2, "the rows behind it go through");
     assert.deepEqual(pass.refusals, [{ runId, sequence: 2, code: "sync_row_too_large" }]);
     assert.deepEqual(context.eventStore.pendingOutbox().map((row) => row.sequence), [], "the queue drains past the row that cannot be carried");
     assert(calls >= 4, "the batch was isolated row by row");
   } finally {
-    closeKxmRuntimeContext(context);
+    closeKxmdRuntimeContext(context);
     cleanup(root, stateRoot);
   }
 });
 
 test("the supervisor sync tick pushes under the identity its own sync events carry", async () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-tick-");
+  const { root, stateRoot } = committedProject("kxmd-runtime-tick-");
   const authToken = "tick-test-token";
   const hub = createMeshHub({ port: 0, authToken, rateLimit: false });
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
     const { url } = await hub.start();
-    supervisor = await startKxmRuntimeSupervisor({
+    supervisor = await startKxmdRuntimeSupervisor({
       stateRoot,
-      env: { KXM_SERVER_URL: url, KXM_AUTH_TOKEN: authToken, KXM_RUNTIME_SYNC_INTERVAL_MS: "250" },
+      env: { KXMD_SERVER_URL: url, KXMD_AUTH_TOKEN: authToken, KXMD_RUNTIME_SYNC_INTERVAL_MS: "250" },
     });
     const handle = {
       runtimeId: supervisor.runtimeId,
       port: supervisor.port,
-      token: readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!,
+      token: readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!,
       started: true,
     };
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "default",
       prompt: "driven by the tick",
@@ -1057,7 +1056,7 @@ test("the supervisor sync tick pushes under the identity its own sync events car
 
     type SyncStatus = { state: string; outbox: { pending: number; acked: number; refused: number }; hubUrl?: string; lastError?: string };
     const syncStatus = async (): Promise<SyncStatus[]> => {
-      const response = await kxmRuntimeRequest(handle, "GET", "/v1/sync/status");
+      const response = await kxmdRuntimeRequest(handle, "GET", "/v1/sync/status");
       return response.projects as unknown as SyncStatus[];
     };
     await waitFor(async () => ((await syncStatus())[0]?.outbox.acked ?? 0) > 0, 10_000);
@@ -1081,7 +1080,7 @@ test("the supervisor sync tick pushes under the identity its own sync events car
     assert.equal(home.orphaned, false, "its presence lease is live under the same label");
     assert((home.runs as Array<Record<string, unknown>>).some((run) => run.runId === runId));
 
-    const logged = readFileSync(join(kxmRuntimePaths({ stateRoot }).runtimeDir, "logs", "kxm-runtime.jsonl"), "utf8");
+    const logged = readFileSync(join(kxmdRuntimePaths({ stateRoot }).runtimeDir, "logs", "kxmd-runtime.jsonl"), "utf8");
     assert.match(logged, /"event":"runtime_sync_state"/);
     assert.match(logged, /"state":"ok"/);
   } finally {
@@ -1092,25 +1091,25 @@ test("the supervisor sync tick pushes under the identity its own sync events car
 });
 
 test("a project whose store the build refuses is reported as unreadable, never as empty", async () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-refused-store-");
-  const paths = kxmRuntimePaths({ stateRoot });
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = committedProject("kxmd-runtime-refused-store-");
+  const paths = kxmdRuntimePaths({ stateRoot });
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot, env: { KXM_RUNTIME_SYNC_INTERVAL_MS: "250" } });
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot, env: { KXMD_RUNTIME_SYNC_INTERVAL_MS: "250" } });
     const handle = {
       runtimeId: supervisor.runtimeId,
       port: supervisor.port,
-      token: readKxmSupervisorToken(paths)!,
+      token: readKxmdSupervisorToken(paths)!,
       started: true,
     };
-    await kxmRuntimeRequest(handle, "POST", "/v1/runs", { projectRoot: root, workflowId: "default", prompt: "opens the store" });
+    await kxmdRuntimeRequest(handle, "POST", "/v1/runs", { projectRoot: root, workflowId: "default", prompt: "opens the store" });
     // Match on the project id, never on a temp path: the supervisor canonicalises
     // roots through realpath, so a string comparison against a raw mkdtemp path
     // vacuously misses on macOS (/var -> /private/var) and the assertions below
     // would then prove nothing.
     type SyncEntry = { projectId: string; state: string; storeReadable?: boolean; lastError?: string; outbox: { pending: number; acked: number; refused: number } };
     const syncEntriesFor = async (target: typeof handle): Promise<SyncEntry[]> => {
-      const response = await kxmRuntimeRequest(target, "GET", "/v1/sync/status");
+      const response = await kxmdRuntimeRequest(target, "GET", "/v1/sync/status");
       return response.projects as unknown as SyncEntry[];
     };
     await waitFor(async () => (await syncEntriesFor(handle)).some((entry) => entry.projectId === "prj_01JRUNTIMETEST0000000000"), 10_000);
@@ -1124,8 +1123,8 @@ test("a project whose store the build refuses is reported as unreadable, never a
     stamped.exec("PRAGMA user_version = 6");
     stamped.close();
 
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot, env: { KXM_RUNTIME_SYNC_INTERVAL_MS: "250" } });
-    const restarted = { runtimeId: supervisor.runtimeId, port: supervisor.port, token: readKxmSupervisorToken(paths)!, started: true };
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot, env: { KXMD_RUNTIME_SYNC_INTERVAL_MS: "250" } });
+    const restarted = { runtimeId: supervisor.runtimeId, port: supervisor.port, token: readKxmdSupervisorToken(paths)!, started: true };
     const refusedEntry = async (): Promise<SyncEntry | undefined> =>
       (await syncEntriesFor(restarted)).find((entry) => entry.projectId === "prj_01JRUNTIMETEST0000000000");
     await waitFor(async () => (await refusedEntry())?.storeReadable === false, 10_000);
@@ -1138,13 +1137,13 @@ test("a project whose store the build refuses is reported as unreadable, never a
     assert.equal(refused.outbox.pending, 0);
     assert.equal(refused.outbox.acked, 0);
 
-    const logged = readFileSync(join(paths.runtimeDir, "logs", "kxm-runtime.jsonl"), "utf8");
+    const logged = readFileSync(join(paths.runtimeDir, "logs", "kxmd-runtime.jsonl"), "utf8");
     assert.match(logged, /"event":"runtime_sync_context_unavailable"/);
     assert.match(logged, /runtime_schema_outdated/, "the log names the reason, not just the failure");
     // Retried every tick, stated once: a repeated refusal must not become noise.
     const refusals = logged.split('"runtime_sync_context_unavailable"').length - 1;
     await new Promise((resolveWait) => setTimeout(resolveWait, 1_200));
-    const after = readFileSync(join(paths.runtimeDir, "logs", "kxm-runtime.jsonl"), "utf8");
+    const after = readFileSync(join(paths.runtimeDir, "logs", "kxmd-runtime.jsonl"), "utf8");
     assert.equal(after.split('"runtime_sync_context_unavailable"').length - 1, refusals,
       "the same refusal is logged once, not once per tick");
   } finally {
@@ -1154,21 +1153,21 @@ test("a project whose store the build refuses is reported as unreadable, never a
 });
 
 test("a hub this Runtime cannot reach is reported by the sync status, not swallowed", async () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-blocked-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = committedProject("kxmd-runtime-blocked-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    supervisor = await startKxmRuntimeSupervisor({
+    supervisor = await startKxmdRuntimeSupervisor({
       stateRoot,
       // A port nothing listens on: the honest version of "supervisor runs clean".
-      env: { KXM_SERVER_URL: "http://127.0.0.1:1", KXM_AUTH_TOKEN: "blocked-test-token", KXM_RUNTIME_SYNC_INTERVAL_MS: "250" },
+      env: { KXMD_SERVER_URL: "http://127.0.0.1:1", KXMD_AUTH_TOKEN: "blocked-test-token", KXMD_RUNTIME_SYNC_INTERVAL_MS: "250" },
     });
     const handle = {
       runtimeId: supervisor.runtimeId,
       port: supervisor.port,
-      token: readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!,
+      token: readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!,
       started: true,
     };
-    const acceptance = await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    const acceptance = await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "default",
       prompt: "no hub to talk to",
@@ -1176,10 +1175,10 @@ test("a hub this Runtime cannot reach is reported by the sync status, not swallo
     const runId = (acceptance.run as { runId: string }).runId;
 
     type SyncStatus = { state: string; lastError?: string; nextAttemptAt?: string; consecutiveFailures?: number; outbox: { pending: number } };
-    await waitFor(async () => (await kxmRuntimeRequest(handle, "GET", "/v1/sync/status")).projects !== undefined, 10_000);
+    await waitFor(async () => (await kxmdRuntimeRequest(handle, "GET", "/v1/sync/status")).projects !== undefined, 10_000);
     let status: SyncStatus | undefined;
     await waitFor(async () => {
-      status = ((await kxmRuntimeRequest(handle, "GET", "/v1/sync/status")).projects as unknown as SyncStatus[])[0];
+      status = ((await kxmdRuntimeRequest(handle, "GET", "/v1/sync/status")).projects as unknown as SyncStatus[])[0];
       return status?.state === "blocked";
     }, 10_000);
     const blocked = status as SyncStatus;
@@ -1190,12 +1189,12 @@ test("a hub this Runtime cannot reach is reported by the sync status, not swallo
 
     // Nothing pending silently: the stalled state is in the supervisor's log too.
     await waitFor(() => {
-      const logged = readFileSync(join(kxmRuntimePaths({ stateRoot }).runtimeDir, "logs", "kxm-runtime.jsonl"), "utf8");
+      const logged = readFileSync(join(kxmdRuntimePaths({ stateRoot }).runtimeDir, "logs", "kxmd-runtime.jsonl"), "utf8");
       return /"event":"runtime_sync_stalled"/.test(logged) && logged.includes(runId) === false && /"state":"blocked"/.test(logged);
     }, 5_000);
 
     // The revive endpoint is reachable and honest about an empty refusal set.
-    const retried = await kxmRuntimeRequest(handle, "POST", "/v1/sync/retry", { projectRoot: root });
+    const retried = await kxmdRuntimeRequest(handle, "POST", "/v1/sync/retry", { projectRoot: root });
     assert.equal(retried.retried, 0);
   } finally {
     if (supervisor) await supervisor.stop();
@@ -1237,12 +1236,12 @@ function writeRegistrySchemaV1(
 }
 
 test("a worktree of a registered repository is admitted as a lane and a schema 1 row is kept", () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-lane-");
+  const { root, stateRoot } = committedProject("kxmd-runtime-lane-");
   const worktree = join(dirname(root), `${basename(root)}-lane`);
   const registeredAt = "2026-09-01T00:00:00.000Z";
   try {
-    const paths = kxmRuntimePaths({ stateRoot });
-    const projectId = String(loadKxmProject(root).project.value.id);
+    const paths = kxmdRuntimePaths({ stateRoot });
+    const projectId = String(loadKxmdProject(root).project.value.id);
     writeRegistrySchemaV1(paths.registryDb, {
       projectId,
       projectRoot: resolve(root),
@@ -1250,7 +1249,7 @@ test("a worktree of a registered repository is admitted as a lane and a schema 1
       homeRuntimeId: "rtm_one",
       registeredAt,
     });
-    const registry = new KxmRuntimeRegistry(paths.registryDb);
+    const registry = new KxmdRuntimeRegistry(paths.registryDb);
     try {
       const home = registry.projectByRoot(root);
       assert.ok(home);
@@ -1263,7 +1262,7 @@ test("a worktree of a registered repository is admitted as a lane and a schema 1
       const version = new DatabaseSync(paths.registryDb, { readOnly: true });
       try {
         const stamp = version.prepare("PRAGMA user_version").get() as { user_version: number };
-        assert.equal(stamp.user_version, KXM_REGISTRY_SCHEMA_VERSION);
+        assert.equal(stamp.user_version, KXMD_REGISTRY_SCHEMA_VERSION);
       } finally {
         version.close();
       }
@@ -1290,20 +1289,20 @@ test("a worktree of a registered repository is admitted as a lane and a schema 1
 });
 
 test("a foreign clone with the same project id is refused while its directory exists", () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-foreign-");
-  const foreign = mkdtempSync(join(tmpdir(), "kxm-runtime-foreign-clone-"));
+  const { root, stateRoot } = committedProject("kxmd-runtime-foreign-");
+  const foreign = mkdtempSync(join(tmpdir(), "kxmd-runtime-foreign-clone-"));
   try {
-    const projectId = String(loadKxmProject(root).project.value.id);
+    const projectId = String(loadKxmdProject(root).project.value.id);
     makeGitRoot(foreign);
-    initializeKxmProject(foreign, { projectId, projectName: "Foreign" });
-    const registry = new KxmRuntimeRegistry(kxmRuntimePaths({ stateRoot }).registryDb);
+    initializeKxmdProject(foreign, { projectId, projectName: "Foreign" });
+    const registry = new KxmdRuntimeRegistry(kxmdRuntimePaths({ stateRoot }).registryDb);
     try {
       const now = "2026-09-26T00:00:00.000Z";
       registry.registerProject({ projectId, projectRoot: root, homeRuntimeId: "rtm_one", now });
       assert.throws(
         () => registry.registerProject({ projectId, projectRoot: foreign, homeRuntimeId: "rtm_one", now }),
         (error: unknown) => {
-          assert.ok(error instanceof KxmConfigError);
+          assert.ok(error instanceof KxmdConfigError);
           assert.equal(error.issues[0]?.code, "project_home_conflict");
           return true;
         },
@@ -1319,13 +1318,13 @@ test("a foreign clone with the same project id is refused while its directory ex
 });
 
 test("unregister refuses runtime_project_busy while a run is unsettled", async () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-busy-");
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  const { root, stateRoot } = committedProject("kxmd-runtime-busy-");
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
-    await kxmRuntimeRequest(handle, "POST", "/v1/runs", {
+    await kxmdRuntimeRequest(handle, "POST", "/v1/runs", {
       projectRoot: root,
       workflowId: "default",
       prompt: "still open",
@@ -1338,15 +1337,15 @@ test("unregister refuses runtime_project_busy while a run is unsettled", async (
     assert.equal(refused.status, 409);
     const body = await refused.json() as { error?: string };
     assert.equal(body.error, "runtime_project_busy");
-    const still = new KxmRuntimeRegistry(kxmRuntimePaths({ stateRoot }).registryDb);
+    const still = new KxmdRuntimeRegistry(kxmdRuntimePaths({ stateRoot }).registryDb);
     try {
       assert.ok(still.projectByRoot(root));
     } finally {
       still.close();
     }
-    const forced = await kxmRuntimeRequest(handle, "POST", "/v1/projects/unregister", { projectRoot: root, force: true });
+    const forced = await kxmdRuntimeRequest(handle, "POST", "/v1/projects/unregister", { projectRoot: root, force: true });
     assert.equal(forced.unregistered, true);
-    const after = new KxmRuntimeRegistry(kxmRuntimePaths({ stateRoot }).registryDb);
+    const after = new KxmdRuntimeRegistry(kxmdRuntimePaths({ stateRoot }).registryDb);
     try {
       assert.equal(after.projectByRoot(root), undefined);
     } finally {
@@ -1359,21 +1358,21 @@ test("unregister refuses runtime_project_busy while a run is unsettled", async (
 });
 
 test("unregister refuses runtime_project_has_lanes while the home root still has a lane", async () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-homelanes-");
+  const { root, stateRoot } = committedProject("kxmd-runtime-homelanes-");
   const worktree = join(dirname(root), `${basename(root)}-lane`);
-  let supervisor: Awaited<ReturnType<typeof startKxmRuntimeSupervisor>> | undefined;
+  let supervisor: Awaited<ReturnType<typeof startKxmdRuntimeSupervisor>> | undefined;
   try {
     const added = spawnSync("git", ["-C", root, "worktree", "add", "-b", "lane-b", worktree, "HEAD"], { encoding: "utf8", windowsHide: true });
     assert.equal(added.status, 0, added.stderr);
-    const projectId = String(loadKxmProject(root).project.value.id);
-    const registry = new KxmRuntimeRegistry(kxmRuntimePaths({ stateRoot }).registryDb);
+    const projectId = String(loadKxmdProject(root).project.value.id);
+    const registry = new KxmdRuntimeRegistry(kxmdRuntimePaths({ stateRoot }).registryDb);
     const now = "2026-09-26T00:00:00.000Z";
     registry.registerProject({ projectId, projectRoot: root, homeRuntimeId: "rtm_fixed", now });
     registry.registerProject({ projectId, projectRoot: worktree, homeRuntimeId: "rtm_fixed", now });
     assert.ok(registry.homeLaneCount(root) > 0);
     registry.close();
-    supervisor = await startKxmRuntimeSupervisor({ stateRoot });
-    const token = readKxmSupervisorToken(kxmRuntimePaths({ stateRoot }))!;
+    supervisor = await startKxmdRuntimeSupervisor({ stateRoot });
+    const token = readKxmdSupervisorToken(kxmdRuntimePaths({ stateRoot }))!;
     const handle = { runtimeId: supervisor.runtimeId, port: supervisor.port, token, started: true };
     const refused = await fetch(`http://127.0.0.1:${supervisor.port}/v1/projects/unregister`, {
       method: "POST",
@@ -1383,16 +1382,16 @@ test("unregister refuses runtime_project_has_lanes while the home root still has
     assert.equal(refused.status, 409);
     const body = await refused.json() as { error?: string };
     assert.equal(body.error, "runtime_project_has_lanes");
-    const still = new KxmRuntimeRegistry(kxmRuntimePaths({ stateRoot }).registryDb);
+    const still = new KxmdRuntimeRegistry(kxmdRuntimePaths({ stateRoot }).registryDb);
     try {
       assert.ok(still.projectByRoot(root));
       assert.ok(still.projectByRoot(worktree)?.laneOf);
     } finally {
       still.close();
     }
-    const forced = await kxmRuntimeRequest(handle, "POST", "/v1/projects/unregister", { projectRoot: resolve(root), force: true });
+    const forced = await kxmdRuntimeRequest(handle, "POST", "/v1/projects/unregister", { projectRoot: resolve(root), force: true });
     assert.equal(forced.unregistered, true);
-    const after = new KxmRuntimeRegistry(kxmRuntimePaths({ stateRoot }).registryDb);
+    const after = new KxmdRuntimeRegistry(kxmdRuntimePaths({ stateRoot }).registryDb);
     try {
       assert.equal(after.projectByRoot(root), undefined);
       assert.equal(after.projectByRoot(worktree)?.laneOf, undefined);
@@ -1407,11 +1406,11 @@ test("unregister refuses runtime_project_has_lanes while the home root still has
 });
 
 test("a registered root whose directory is gone is replaced and logs one event", () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-dead-");
-  const replacement = mkdtempSync(join(tmpdir(), "kxm-runtime-dead-next-"));
+  const { root, stateRoot } = committedProject("kxmd-runtime-dead-");
+  const replacement = mkdtempSync(join(tmpdir(), "kxmd-runtime-dead-next-"));
   try {
-    const projectId = String(loadKxmProject(root).project.value.id);
-    const registry = new KxmRuntimeRegistry(kxmRuntimePaths({ stateRoot }).registryDb);
+    const projectId = String(loadKxmdProject(root).project.value.id);
+    const registry = new KxmdRuntimeRegistry(kxmdRuntimePaths({ stateRoot }).registryDb);
     try {
       const now = "2026-09-26T00:00:00.000Z";
       const original = registry.registerProject({ projectId, projectRoot: root, homeRuntimeId: "rtm_one", now });
@@ -1444,13 +1443,13 @@ test("a registered root whose directory is gone is replaced and logs one event",
 });
 
 test("a primary checkout takes the home row from a lane that registered first", () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-promote-");
+  const { root, stateRoot } = committedProject("kxmd-runtime-promote-");
   const worktree = join(dirname(root), `${basename(root)}-lane`);
   try {
     const added = spawnSync("git", ["-C", root, "worktree", "add", "-b", "lane-b", worktree, "HEAD"], { encoding: "utf8", windowsHide: true });
     assert.equal(added.status, 0, added.stderr);
-    const projectId = String(loadKxmProject(root).project.value.id);
-    const registry = new KxmRuntimeRegistry(kxmRuntimePaths({ stateRoot }).registryDb);
+    const projectId = String(loadKxmdProject(root).project.value.id);
+    const registry = new KxmdRuntimeRegistry(kxmdRuntimePaths({ stateRoot }).registryDb);
     try {
       const now = "2026-09-26T00:00:00.000Z";
       const events: Array<Record<string, unknown>> = [];
@@ -1488,11 +1487,11 @@ test("a primary checkout takes the home row from a lane that registered first", 
 });
 
 test("a dead row whose home runtime differs is refused and left in place", () => {
-  const { root, stateRoot } = committedProject("kxm-runtime-dead-home-");
-  const replacement = mkdtempSync(join(tmpdir(), "kxm-runtime-dead-home-next-"));
+  const { root, stateRoot } = committedProject("kxmd-runtime-dead-home-");
+  const replacement = mkdtempSync(join(tmpdir(), "kxmd-runtime-dead-home-next-"));
   try {
-    const projectId = String(loadKxmProject(root).project.value.id);
-    const registry = new KxmRuntimeRegistry(kxmRuntimePaths({ stateRoot }).registryDb);
+    const projectId = String(loadKxmdProject(root).project.value.id);
+    const registry = new KxmdRuntimeRegistry(kxmdRuntimePaths({ stateRoot }).registryDb);
     try {
       const now = "2026-09-26T00:00:00.000Z";
       const original = registry.registerProject({ projectId, projectRoot: root, homeRuntimeId: "rtm_one", now });
@@ -1505,7 +1504,7 @@ test("a dead row whose home runtime differs is refused and left in place", () =>
           now: "2026-09-26T01:00:00.000Z",
         }),
         (error: unknown) => {
-          assert.ok(error instanceof KxmConfigError);
+          assert.ok(error instanceof KxmdConfigError);
           assert.equal(error.issues[0]?.code, "project_home_conflict");
           return true;
         },

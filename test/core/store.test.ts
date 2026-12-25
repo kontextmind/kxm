@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import { HUB_STORE_SCHEMA_VERSION, HUB_STORE_TABLES, MeshStore } from "../../plugins/kxm/src/store.ts";
-import type { ContextItem } from "../../plugins/kxm/src/context.ts";
-import type { MessageRecord } from "../../plugins/kxm/src/protocol.ts";
-import type { WorkflowJournalEntry, WorkflowRun } from "../../plugins/kxm/src/workflow.ts";
+import { HUB_STORE_SCHEMA_VERSION, HUB_STORE_TABLES, MeshStore } from "../../plugins/kxmd/src/store.ts";
+import type { ContextItem } from "../../plugins/kxmd/src/context.ts";
+import type { MessageRecord } from "../../plugins/kxmd/src/protocol.ts";
+import type { WorkflowJournalEntry, WorkflowRun } from "../../plugins/kxmd/src/workflow.ts";
 
 function makeTestMessage(id: string, overrides: Partial<MessageRecord> = {}): MessageRecord {
   return {
@@ -46,7 +46,7 @@ test("store preserves the five-second SQLite busy timeout", () => {
 
 test("store rejects databases created by a newer schema", () => {
   const directory = mkdtempSync(join(tmpdir(), "pi-mesh-schema-"));
-  const path = join(directory, "kxm.db");
+  const path = join(directory, "kxmd.db");
   try {
     const database = new DatabaseSync(path);
     database.exec(`PRAGMA user_version = ${HUB_STORE_SCHEMA_VERSION + 1}`);
@@ -59,7 +59,7 @@ test("store rejects databases created by a newer schema", () => {
 
 test("store persists workflow checkpoints and learning journal entries", () => {
   const directory = mkdtempSync(join(tmpdir(), "pi-mesh-workflow-store-"));
-  const path = join(directory, "kxm.db");
+  const path = join(directory, "kxmd.db");
   const run: WorkflowRun = {
     id: "run-1",
     definitionId: "jira",
@@ -104,7 +104,7 @@ test("store persists workflow checkpoints and learning journal entries", () => {
 
 test("verified peer evidence survives restart and source-message retention without a schema bump", () => {
   const directory = mkdtempSync(join(tmpdir(), "pi-mesh-provenance-store-"));
-  const path = join(directory, "kxm.db");
+  const path = join(directory, "kxmd.db");
   let first: MeshStore | undefined;
   let second: MeshStore | undefined;
   let third: MeshStore | undefined;
@@ -234,7 +234,7 @@ test("verified peer evidence survives restart and source-message retention witho
 
 test("workflow transitions commit run, message, and journal atomically and roll back on failure", () => {
   const directory = mkdtempSync(join(tmpdir(), "pi-mesh-transition-store-"));
-  const path = join(directory, "kxm.db");
+  const path = join(directory, "kxmd.db");
   const run: WorkflowRun = {
     id: "run-atomic",
     definitionId: "workflow",
@@ -320,7 +320,7 @@ test("store queries open and expiring messages on demand in SQLite and memory", 
   storeMem.close();
 
   const dir = mkdtempSync(join(tmpdir(), "pi-mesh-store-queries-"));
-  const path = join(dir, "kxm.db");
+  const path = join(dir, "kxmd.db");
   try {
     const storeDb = new MeshStore(path);
     storeDb.saveMessage(makeTestMessage("m-open-1", { status: "queued", idempotencyKey: "k1" }));
@@ -352,7 +352,7 @@ test("store queries open and expiring messages on demand in SQLite and memory", 
 
 test("store sweeps retention and deletes runs, journal entries, and context items in SQLite", () => {
   const dir = mkdtempSync(join(tmpdir(), "pi-mesh-store-retention-"));
-  const path = join(dir, "kxm.db");
+  const path = join(dir, "kxmd.db");
   try {
     const store = new MeshStore(path);
     const run: WorkflowRun = {
@@ -466,8 +466,8 @@ test("the hub store pins the leases table and refuses the v3 file that predates 
   // A v3 file is a shape this build no longer carries: it has every other hub
   // table and no `leases`. There is no migration lane, so it is refused outright
   // rather than reshaped underneath a running hub.
-  const directory = mkdtempSync(join(tmpdir(), "kxm-hub-v3-"));
-  const path = join(directory, "kxm.db");
+  const directory = mkdtempSync(join(tmpdir(), "kxmd-hub-v3-"));
+  const path = join(directory, "kxmd.db");
   try {
     const legacy = new DatabaseSync(path);
     legacy.exec(`
@@ -511,8 +511,8 @@ test("the hub store pins the P5 sync tables and refuses the v4 file that predate
   );
 
   // v4 has leases but neither sync table. No migration lane: refused as-is.
-  const directory = mkdtempSync(join(tmpdir(), "kxm-hub-v4-"));
-  const path = join(directory, "kxm.db");
+  const directory = mkdtempSync(join(tmpdir(), "kxmd-hub-v4-"));
+  const path = join(directory, "kxmd.db");
   try {
     const legacy = new DatabaseSync(path);
     legacy.exec(`
@@ -547,8 +547,8 @@ test("the hub store pins the P5 sync tables and refuses the v4 file that predate
 });
 
 test("lease CAS is one writer, and the token increments only on takeover", () => {
-  const directory = mkdtempSync(join(tmpdir(), "kxm-hub-leases-"));
-  const path = join(directory, "kxm.db");
+  const directory = mkdtempSync(join(tmpdir(), "kxmd-hub-leases-"));
+  const path = join(directory, "kxmd.db");
   const started = Date.parse("2026-01-01T00:00:00.000Z");
   try {
     const store = new MeshStore(path);

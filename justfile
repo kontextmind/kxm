@@ -1,4 +1,4 @@
-# KXM headless harness recipes.
+# KXMD headless harness recipes.
 #
 # One common envelope in, one common envelope out, whichever provider CLI runs.
 # Role routing comes from AGENTS.md; CLI mechanics from .claude/harness-cli.md.
@@ -21,25 +21,25 @@ set windows-shell := ["sh", "-c"]
 # `just --dotenv-path /abs/path/.env assign …` (`--dotenv` is not a separate
 # flag in the installed 1.58; the path option both selects and locates the file).
 
-briefs := env_var_or_default("KXM_BRIEF_DIR", ".kxm/briefs")
+briefs := env_var_or_default("KXMD_BRIEF_DIR", ".kxmd/briefs")
 
 # list every recipe
 default:
     @just --list
 
 # ── isolation ───────────────────────────────────────────────────────────────
-# One-step transport is `kxm lane run <unit> --workflow <id> --brief <file>`
+# One-step transport is `kxmd lane run <unit> --workflow <id> --brief <file>`
 # for writer-only, reviewer-arch-only, and reviewer-cli-only
 # (implement-only, review-arch-only, and review-cli-only still resolve).
-# scripts/harness-run.mjs still accepts a kxm.harness-request.v1 envelope.
+# scripts/harness-run.mjs still accepts a kxmd.harness-request.v1 envelope.
 
-# create one worktree lane; kxm lane create prints the lane line
+# create one worktree lane; kxmd lane create prints the lane line
 worktree UNIT:
-    kxm lane create "$1"
+    kxmd lane create "$1"
 
 # drop a finished lane: just worktree-drop a3-hub-bind
 worktree-drop UNIT:
-    kxm lane drop "$1"
+    kxmd lane drop "$1"
 
 # ── inspect ─────────────────────────────────────────────────────────────────
 
@@ -56,10 +56,10 @@ harnesses:
 
 # the last dispatch results: just runs
 runs:
-    @ls -t .kxm/logs/*.json 2>/dev/null | head -10 | while read -r f; do \
+    @ls -t .kxmd/logs/*.json 2>/dev/null | head -10 | while read -r f; do \
         printf '%s  ' "$f"; \
-        KXM_RESULT_FILE="$f" \
-        node -e 'const fs=require("fs"); const file=process.env.KXM_RESULT_FILE||"-"; let j; try { j=JSON.parse(fs.readFileSync(0,"utf8")); } catch { console.log("(unparsed)"); process.exit(0); } const expected="kxm.harness-result.v2"; const observed=(j&&j.schema)||"none"; if (observed!==expected) { console.log(file+": observed schema "+observed+"; obsolete result schema kxm.harness-result.v1; expected "+expected); process.exit(0); } const b=j.costBasis; let cost="unknown"; if (b==="unmetered") cost="unmetered"; else { const n=typeof j.costUsd==="number"&&Number.isFinite(j.costUsd)?j.costUsd:undefined; const est=typeof j.providerReportedCostUsd==="number"&&Number.isFinite(j.providerReportedCostUsd)?j.providerReportedCostUsd:undefined; const amount=n??est; if (b==="unknown"||b==null||amount===undefined) cost="unknown"; else if (b==="list") cost="list $"+amount.toFixed(4); else if (b==="billed") cost="billed $"+amount.toFixed(4); else cost=String(b)+" $"+amount.toFixed(4); } console.log(j.ok?"ok":"FAIL", j.harness??"", j.effectiveModel??"", (j.latencyMs??"?")+"ms", cost);' < "$f" 2>/dev/null || echo "(unparsed)"; \
+        KXMD_RESULT_FILE="$f" \
+        node -e 'const fs=require("fs"); const file=process.env.KXMD_RESULT_FILE||"-"; let j; try { j=JSON.parse(fs.readFileSync(0,"utf8")); } catch { console.log("(unparsed)"); process.exit(0); } const expected="kxmd.harness-result.v2"; const observed=(j&&j.schema)||"none"; if (observed!==expected) { console.log(file+": observed schema "+observed+"; obsolete result schema kxmd.harness-result.v1; expected "+expected); process.exit(0); } const b=j.costBasis; let cost="unknown"; if (b==="unmetered") cost="unmetered"; else { const n=typeof j.costUsd==="number"&&Number.isFinite(j.costUsd)?j.costUsd:undefined; const est=typeof j.providerReportedCostUsd==="number"&&Number.isFinite(j.providerReportedCostUsd)?j.providerReportedCostUsd:undefined; const amount=n??est; if (b==="unknown"||b==null||amount===undefined) cost="unknown"; else if (b==="list") cost="list $"+amount.toFixed(4); else if (b==="billed") cost="billed $"+amount.toFixed(4); else cost=String(b)+" $"+amount.toFixed(4); } console.log(j.ok?"ok":"FAIL", j.harness??"", j.effectiveModel??"", (j.latencyMs??"?")+"ms", cost);' < "$f" 2>/dev/null || echo "(unparsed)"; \
     done
 
 # ── gates ───────────────────────────────────────────────────────────────────
@@ -74,7 +74,7 @@ check-generated:
     npm run check:generated
 
 # ── assignment runner ───────────────────────────────────────────────────────
-# The normal dev entry: a closed kxm.assignment.v1 manifest plus the current
+# The normal dev entry: a closed kxmd.assignment.v1 manifest plus the current
 # plan. These recipes mint assignment, witness and acceptance proof. Lane
 # workflows are transport only and never do. Every path
 # is absolute because the runner refuses a relative one; that is a validation

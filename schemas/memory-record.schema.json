@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/memory-record.schema.json",
-  "title": "KXM harness-agnostic memory record",
+  "$id": "https://schemas.kxmd.dev/memory-record.schema.json",
+  "title": "KXMD harness-agnostic memory record",
   "type": "object",
   "required": [
     "schema",
@@ -16,7 +16,7 @@
     "evidenceRefs"
   ],
   "properties": {
-    "schema": { "const": "kxm.memory.v1" },
+    "schema": { "const": "kxmd.memory.v1" },
     "id": { "$ref": "common.schema.json#/$defs/identifier" },
     "scope": { "enum": ["agent", "project", "run", "operator"] },
     "kind": { "$ref": "common.schema.json#/$defs/identifier" },

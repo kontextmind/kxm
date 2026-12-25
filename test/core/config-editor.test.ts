@@ -4,30 +4,30 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { parse } from "yaml";
-import { KXM_TUI_CLEAR_ACTION, KXM_TUI_SET_ACTION, createKxmTuiRegistry } from "@kontextmind/tui";
+import { KXMD_TUI_CLEAR_ACTION, KXMD_TUI_SET_ACTION, createKxmdTuiRegistry } from "@kontextmind/tui";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { runCli, type CliIo } from "../../plugins/kxm/src/cli.ts";
+import { runCli, type CliIo } from "../../plugins/kxmd/src/cli.ts";
 import {
-  KXM_CONFIG_EDITOR_SOURCE,
-  createKxmConfigEditorContribution,
-  openKxmProjectConfigPanel,
-  type KxmConfigEditorTarget,
-} from "../../plugins/kxm/src/config-editor.ts";
-import piMeshExtension from "../../plugins/kxm/src/extension.ts";
+  KXMD_CONFIG_EDITOR_SOURCE,
+  createKxmdConfigEditorContribution,
+  openKxmdProjectConfigPanel,
+  type KxmdConfigEditorTarget,
+} from "../../plugins/kxmd/src/config-editor.ts";
+import piMeshExtension from "../../plugins/kxmd/src/extension.ts";
 
 function sandbox(): { root: string; project: string; user: string; cleanup: () => void } {
-  const root = mkdtempSync(join(tmpdir(), "kxm-config-editor-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-config-editor-"));
   const project = join(root, "project");
   const user = join(root, "user");
   return { root, project, user, cleanup: () => rmSync(root, { recursive: true, force: true }) };
 }
 
-function target(project: string, user: string, scope: "project" | "user"): KxmConfigEditorTarget {
+function target(project: string, user: string, scope: "project" | "user"): KxmdConfigEditorTarget {
   return { cwd: project, scope, userConfigDir: user };
 }
 
 function projectFile(project: string): string {
-  return join(project, ".kxm", "config.yaml");
+  return join(project, ".kxmd", "config.yaml");
 }
 
 function userFile(user: string): string {
@@ -44,8 +44,8 @@ function fieldValue(project: string, user: string, scope: "project" | "user", se
   statusText?: string;
   keyPath?: string;
 } {
-  const registry = createKxmTuiRegistry();
-  registry.register(createKxmConfigEditorContribution(target(project, user, scope)));
+  const registry = createKxmdTuiRegistry();
+  registry.register(createKxmdConfigEditorContribution(target(project, user, scope)));
   const sections = registry.getSections();
   const issues = registry.getIssues();
   assert.deepEqual(issues, [], issues[0]?.message ?? "");
@@ -70,10 +70,10 @@ async function invoke(
   action: string,
   value?: string,
 ): Promise<{ ok: boolean; message?: string }> {
-  const registry = createKxmTuiRegistry();
-  registry.register(createKxmConfigEditorContribution(target(project, user, scope)));
+  const registry = createKxmdTuiRegistry();
+  registry.register(createKxmdConfigEditorContribution(target(project, user, scope)));
   const result = await registry.invoke({
-    source: KXM_CONFIG_EDITOR_SOURCE,
+    source: KXMD_CONFIG_EDITOR_SOURCE,
     sectionId,
     fieldId,
     action,
@@ -101,9 +101,9 @@ async function cli(argv: string[], project: string, user: string, tty = false): 
   const io = capture();
   try {
     const code = await runCli(argv, {
-      KXM_USER_CONFIG_DIR: user,
-      KXM_STATE_HOME: join(project, "state"),
-      KXM_LOGS_DIR: join(project, "logs"),
+      KXMD_USER_CONFIG_DIR: user,
+      KXMD_STATE_HOME: join(project, "state"),
+      KXMD_LOGS_DIR: join(project, "logs"),
       PATH: process.env.PATH,
     }, io, project);
     return { code, ...io.read() };
@@ -116,7 +116,7 @@ async function cli(argv: string[], project: string, user: string, tty = false): 
 test("accepted set persists and the republished value is the one re-read from disk", async () => {
   const box = sandbox();
   try {
-    const written = await invoke(box.project, box.user, "project", "user", "user-theme", KXM_TUI_SET_ACTION, "light");
+    const written = await invoke(box.project, box.user, "project", "user", "user-theme", KXMD_TUI_SET_ACTION, "light");
     assert.equal(written.ok, true, written.message ?? "");
     const file = projectFile(box.project);
     assert.equal((parse(readFileSync(file, "utf8")) as { user: { theme: string } }).user.theme, "light");
@@ -135,14 +135,14 @@ test("a rejected value and a wrong section/field pair leave the file bytes uncha
     const original = "# keep-bytes\nuser:\n  theme: dark\n";
     writeYaml(file, original);
     const before = readFileSync(file);
-    const rejected = await invoke(box.project, box.user, "project", "user", "user-theme", KXM_TUI_SET_ACTION, "neon");
+    const rejected = await invoke(box.project, box.user, "project", "user", "user-theme", KXMD_TUI_SET_ACTION, "neon");
     assert.equal(rejected.ok, false);
     assert.match(rejected.message ?? "", /not a supported choice/);
     assert.deepEqual(readFileSync(file), before);
-    const wrongPair = await invoke(box.project, box.user, "project", "user", "defaults-workflow", KXM_TUI_SET_ACTION, "review");
+    const wrongPair = await invoke(box.project, box.user, "project", "user", "defaults-workflow", KXMD_TUI_SET_ACTION, "review");
     assert.equal(wrongPair.ok, false);
     assert.match(wrongPair.message ?? "", /unknown configuration field/);
-    const wrongClear = await invoke(box.project, box.user, "project", "defaults", "user-theme", KXM_TUI_CLEAR_ACTION);
+    const wrongClear = await invoke(box.project, box.user, "project", "defaults", "user-theme", KXMD_TUI_CLEAR_ACTION);
     assert.equal(wrongClear.ok, false);
     assert.deepEqual(readFileSync(file), before);
     const shown = fieldValue(box.project, box.user, "project", "user", "user-theme");
@@ -160,13 +160,13 @@ test("project clear reveals the user value and user clear reveals the built-in v
     writeYaml(projectFile(box.project), "user:\n  theme: minimal\n");
     assert.equal(fieldValue(box.project, box.user, "project", "user", "user-theme").value, "minimal");
     assert.equal(fieldValue(box.project, box.user, "user", "user", "user-theme").value, "light");
-    const projectClear = await invoke(box.project, box.user, "project", "user", "user-theme", KXM_TUI_CLEAR_ACTION);
+    const projectClear = await invoke(box.project, box.user, "project", "user", "user-theme", KXMD_TUI_CLEAR_ACTION);
     assert.equal(projectClear.ok, true, projectClear.message ?? "");
     assert.equal(fieldValue(box.project, box.user, "project", "user", "user-theme").value, "light");
     assert.match(readFileSync(userFile(box.user), "utf8"), /light/);
 
     writeYaml(projectFile(box.project), "user:\n  theme: minimal\n");
-    const userClear = await invoke(box.project, box.user, "user", "user", "user-theme", KXM_TUI_CLEAR_ACTION);
+    const userClear = await invoke(box.project, box.user, "user", "user", "user-theme", KXMD_TUI_CLEAR_ACTION);
     assert.equal(userClear.ok, true, userClear.message ?? "");
     assert.equal(fieldValue(box.project, box.user, "user", "user", "user-theme").value, "dark");
     assert.match(readFileSync(projectFile(box.project), "utf8"), /minimal/);
@@ -205,7 +205,7 @@ test("workflow and harness ids accept @ and refuse whitespace and control charac
       "project",
       "defaults",
       "defaults-workflow",
-      KXM_TUI_SET_ACTION,
+      KXMD_TUI_SET_ACTION,
       "@scope/feature",
     );
     assert.equal(accepted.ok, true, accepted.message ?? "");
@@ -216,13 +216,13 @@ test("workflow and harness ids accept @ and refuse whitespace and control charac
       "project",
       "defaults",
       "defaults-harness",
-      KXM_TUI_SET_ACTION,
+      KXMD_TUI_SET_ACTION,
       "team@pi",
     );
     assert.equal(harness.ok, true, harness.message ?? "");
     const before = readFileSync(file);
     for (const raw of ["bad id", "bad\nid", "bad\u0001id"]) {
-      const refused = await invoke(box.project, box.user, "project", "defaults", "defaults-workflow", KXM_TUI_SET_ACTION, raw);
+      const refused = await invoke(box.project, box.user, "project", "defaults", "defaults-workflow", KXMD_TUI_SET_ACTION, raw);
       assert.equal(refused.ok, false, raw);
       assert.deepEqual(readFileSync(file), before);
     }
@@ -234,8 +234,8 @@ test("workflow and harness ids accept @ and refuse whitespace and control charac
 test("published key paths stay on scalar preferences", () => {
   const box = sandbox();
   try {
-    const registry = createKxmTuiRegistry();
-    registry.register(createKxmConfigEditorContribution(target(box.project, box.user, "project")));
+    const registry = createKxmdTuiRegistry();
+    registry.register(createKxmdConfigEditorContribution(target(box.project, box.user, "project")));
     const fields = registry.getSections().flatMap((section) => section.fields);
     assert.ok(fields.length > 0);
     const paths = fields.map((field) => field.keyPath ?? "");
@@ -293,16 +293,16 @@ test("config edit renders without writing for a non-TTY and a dry run, and get/s
   }
 });
 
-test("/kxm config mounts the custom panel only in tui mode", async () => {
+test("/kxmd config mounts the custom panel only in tui mode", async () => {
   const box = sandbox();
-  const previous = process.env.KXM_USER_CONFIG_DIR;
-  process.env.KXM_USER_CONFIG_DIR = box.user;
+  const previous = process.env.KXMD_USER_CONFIG_DIR;
+  process.env.KXMD_USER_CONFIG_DIR = box.user;
   try {
     writeYaml(projectFile(box.project), "# keep-bytes\nuser:\n  theme: dark\n");
     const before = readFileSync(projectFile(box.project));
     const fake = fakePi();
     piMeshExtension(fake.api);
-    const handler = fake.commands.get("kxm")?.handler;
+    const handler = fake.commands.get("kxmd")?.handler;
     assert.equal(typeof handler, "function");
     for (const mode of ["rpc", "json", "print"]) {
       const ui = recordingUi();
@@ -319,8 +319,8 @@ test("/kxm config mounts the custom panel only in tui mode", async () => {
     assert.equal(tui.closed, true);
     assert.deepEqual(readFileSync(projectFile(box.project)), before);
   } finally {
-    if (previous === undefined) delete process.env.KXM_USER_CONFIG_DIR;
-    else process.env.KXM_USER_CONFIG_DIR = previous;
+    if (previous === undefined) delete process.env.KXMD_USER_CONFIG_DIR;
+    else process.env.KXMD_USER_CONFIG_DIR = previous;
     box.cleanup();
   }
 });

@@ -5,18 +5,18 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import {
-  KxmConfigError,
+  KxmdConfigError,
   discoverGitRoot,
-  discoverKxmProjectRoot,
-  loadKxmProject,
+  discoverKxmdProjectRoot,
+  loadKxmdProject,
   parseRestrictedYaml,
-  planKxmInitialization,
+  planKxmdInitialization,
   toolPresetProfile,
-} from "../../plugins/kxm/src/project-config.ts";
-import { readKxmLocalBindings, kxmLocalBindingFile, withKxmLocalBindingLock } from "../../plugins/kxm/src/bindings.ts";
-import { initializeKxmProject } from "../../plugins/kxm/src/init.ts";
-import { kxmInitTransactionPath } from "../../plugins/kxm/src/repair.ts";
-import { renderKxmTemplate, kxmContentSha256 } from "../../plugins/kxm/src/template.ts";
+} from "../../plugins/kxmd/src/project-config.ts";
+import { readKxmdLocalBindings, kxmdLocalBindingFile, withKxmdLocalBindingLock } from "../../plugins/kxmd/src/bindings.ts";
+import { initializeKxmdProject } from "../../plugins/kxmd/src/init.ts";
+import { kxmdInitTransactionPath } from "../../plugins/kxmd/src/repair.ts";
+import { renderKxmdTemplate, kxmdContentSha256 } from "../../plugins/kxmd/src/template.ts";
 
 const fixture = resolve("examples/project");
 
@@ -38,22 +38,22 @@ function temporaryFixture(prefix: string): string {
 // explicit registry is a separately reviewed project resource, not a fallback
 // or a rewrite of the historical template's baseline.
 function historicalRepairProject(root: string, options: { projectId: string; projectName: string; localStateRoot?: string }): void {
-  for (const [path, bytes] of renderKxmTemplate(options.projectId, options.projectName, "v1").files) {
+  for (const [path, bytes] of renderKxmdTemplate(options.projectId, options.projectName, "v1").files) {
     const file = join(root, path);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, bytes);
   }
-  writeFileSync(join(root, ".kxm/gates.yaml"), "schema: kxm.gate-registry.v1\ngates:\n  test:\n    kind: command\n    argv: [npm, test]\n    timeoutMs: 3600000\n");
-  loadKxmProject(root);
+  writeFileSync(join(root, ".kxmd/gates.yaml"), "schema: kxmd.gate-registry.v1\ngates:\n  test:\n    kind: command\n    argv: [npm, test]\n    timeoutMs: 3600000\n");
+  loadKxmdProject(root);
 }
 
 function issueCodes(error: unknown): string[] {
-  assert(error instanceof KxmConfigError, `expected KxmConfigError, received ${String(error)}`);
+  assert(error instanceof KxmdConfigError, `expected KxmdConfigError, received ${String(error)}`);
   return error.issues.map((candidate) => candidate.code);
 }
 
 function issueFiles(error: unknown): string[] {
-  assert(error instanceof KxmConfigError, `expected KxmConfigError, received ${String(error)}`);
+  assert(error instanceof KxmdConfigError, `expected KxmdConfigError, received ${String(error)}`);
   return error.issues.map((candidate) => candidate.file);
 }
 
@@ -72,12 +72,12 @@ function snapshotFiles(root: string): Readonly<Record<string, string>> {
   return result;
 }
 
-test("production KXM loader discovers and resolves the complete fixture deterministically", () => {
-  const root = temporaryFixture("kxm-discovery-");
+test("production KXMD loader discovers and resolves the complete fixture deterministically", () => {
+  const root = temporaryFixture("kxmd-discovery-");
   try {
-    assert.equal(discoverKxmProjectRoot(join(root, "repositories", "api")), undefined, "member worktrees cannot inherit the control project root");
-    const first = loadKxmProject(root);
-    const second = loadKxmProject(root);
+    assert.equal(discoverKxmdProjectRoot(join(root, "repositories", "api")), undefined, "member worktrees cannot inherit the control project root");
+    const first = loadKxmdProject(root);
+    const second = loadKxmdProject(root);
     assert.match(first.configRevision, /^sha256:[a-f0-9]{64}$/);
     assert.equal(first.configRevision, second.configRevision);
     assert.equal(first.project.value.id, "prj_01JPROJECT00000000000000000");
@@ -99,63 +99,63 @@ test("production restricted YAML parser rejects non-JSON and resource-exhaustion
   assert.throws(() => parseRestrictedYaml("---\na: 1\n---\nb: 2\n", "documents"), (error) => issueCodes(error).includes("invalid_yaml"));
 });
 
-test("KXM loader fails closed on schema, path, reference, and semantic errors", () => {
-  const root = temporaryFixture("kxm-invalid-");
+test("KXMD loader fails closed on schema, path, reference, and semantic errors", () => {
+  const root = temporaryFixture("kxmd-invalid-");
   try {
-    const projectFile = join(root, ".kxm", "project.yaml");
+    const projectFile = join(root, ".kxmd", "project.yaml");
     const originalProject = readFileSync(projectFile, "utf8");
     writeFileSync(projectFile, originalProject.replace("    pathHint: repositories/api", "    pathHint: repositories\\api"));
-    assert.throws(() => loadKxmProject(root), (error) => issueCodes(error).some((code) => code === "portable_path_invalid" || code === "schema_pattern"));
+    assert.throws(() => loadKxmdProject(root), (error) => issueCodes(error).some((code) => code === "portable_path_invalid" || code === "schema_pattern"));
     writeFileSync(projectFile, originalProject);
 
-    const agentFile = join(root, ".kxm", "agents", "planner.yaml");
+    const agentFile = join(root, ".kxmd", "agents", "planner.yaml");
     const originalAgent = readFileSync(agentFile, "utf8");
     writeFileSync(agentFile, `${originalAgent}unexpected: true\n`);
-    assert.throws(() => loadKxmProject(root), (error) => issueCodes(error).includes("schema_additionalProperties"));
+    assert.throws(() => loadKxmdProject(root), (error) => issueCodes(error).includes("schema_additionalProperties"));
     writeFileSync(agentFile, originalAgent);
 
-    const workflowFile = join(root, ".kxm", "workflows", "default.yaml");
+    const workflowFile = join(root, ".kxmd", "workflows", "default.yaml");
     const originalWorkflow = readFileSync(workflowFile, "utf8");
     writeFileSync(workflowFile, originalWorkflow.replace("agent: planner", "agent: missing-agent"));
-    assert.throws(() => loadKxmProject(root), (error) => issueCodes(error).includes("agent_unknown"));
+    assert.throws(() => loadKxmdProject(root), (error) => issueCodes(error).includes("agent_unknown"));
     writeFileSync(workflowFile, originalWorkflow);
 
-    const environmentFile = join(root, ".kxm", "project", "env.yaml");
+    const environmentFile = join(root, ".kxmd", "project", "env.yaml");
     const originalEnvironment = readFileSync(environmentFile, "utf8");
     writeFileSync(environmentFile, originalEnvironment.replace("values:\n", "values:\n  LEAK: ghp_abcdefghijklmnopqrstuvwxyz123456\n"));
-    assert.throws(() => loadKxmProject(root), (error) => issueCodes(error).includes("probable_secret_value"));
+    assert.throws(() => loadKxmdProject(root), (error) => issueCodes(error).includes("probable_secret_value"));
     writeFileSync(environmentFile, originalEnvironment);
 
-    const critic1 = join(root, ".kxm", "agents", "critic-1.yaml");
-    const critic2 = join(root, ".kxm", "agents", "critic-2.yaml");
-    const critic3 = join(root, ".kxm", "agents", "critic-3.yaml");
+    const critic1 = join(root, ".kxmd", "agents", "critic-1.yaml");
+    const critic2 = join(root, ".kxmd", "agents", "critic-2.yaml");
+    const critic3 = join(root, ".kxmd", "agents", "critic-3.yaml");
     for (const file of [critic1, critic2, critic3]) {
       writeFileSync(file, `${readFileSync(file, "utf8").trimEnd()}\nmodel:\n  profile: critic-claude\n`);
     }
-    const fixFile = join(root, ".kxm", "workflows", "fix.yaml");
+    const fixFile = join(root, ".kxmd", "workflows", "fix.yaml");
     writeFileSync(fixFile, readFileSync(fixFile, "utf8").replace("      maximum: 3\n      maxParallel: 3\n", "      maximum: 3\n      maxParallel: 3\n      distinctBy:\n        - provider\n"));
-    assert.throws(() => loadKxmProject(root), (error) => issueCodes(error).includes("model_diversity_impossible"));
+    assert.throws(() => loadKxmdProject(root), (error) => issueCodes(error).includes("model_diversity_impossible"));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
 test("an agent file with model or harness is refused at load", () => {
-  const root = temporaryFixture("kxm-retired-agent-route-");
+  const root = temporaryFixture("kxmd-retired-agent-route-");
   try {
-    const implementer = join(root, ".kxm", "agents", "implementer.yaml");
-    const planner = join(root, ".kxm", "agents", "planner.yaml");
+    const implementer = join(root, ".kxmd", "agents", "implementer.yaml");
+    const planner = join(root, ".kxmd", "agents", "planner.yaml");
     writeFileSync(implementer, `${readFileSync(implementer, "utf8").trimEnd()}\nharness: codex\n`);
     assert.throws(
-      () => loadKxmProject(root),
-      (error) => error instanceof KxmConfigError
+      () => loadKxmdProject(root),
+      (error) => error instanceof KxmdConfigError
         && error.issues.some((entry) => entry.code === "retired_agent_routing_fields" && entry.file.endsWith("implementer.yaml") && entry.message === "routing resolves from role; remove model and harness"),
     );
     writeFileSync(implementer, readFileSync(implementer, "utf8").replace("\nharness: codex\n", "\n"));
     writeFileSync(planner, `${readFileSync(planner, "utf8").trimEnd()}\nmodel:\n  provider: anthropic\n  model: fable\n`);
     assert.throws(
-      () => loadKxmProject(root),
-      (error) => error instanceof KxmConfigError
+      () => loadKxmdProject(root),
+      (error) => error instanceof KxmdConfigError
         && error.issues.some((entry) => entry.code === "retired_agent_routing_fields" && entry.file.endsWith("planner.yaml")),
     );
   } finally {
@@ -177,36 +177,36 @@ for (const fixture of PRESET_PROFILE_FIXTURES) {
 }
 
 test("an agent preset wider than its role permission is tool_preset_exceeds_role", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-preset-exceeds-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-preset-exceeds-"));
   try {
     makeGitRoot(root);
-    initializeKxmProject(root, { projectId: "prj_01JPRESETPOLICY00000000000", projectName: "Preset" });
-    const planner = join(root, ".kxm", "agents", "planner.yaml");
+    initializeKxmdProject(root, { projectId: "prj_01JPRESETPOLICY00000000000", projectName: "Preset" });
+    const planner = join(root, ".kxmd", "agents", "planner.yaml");
     writeFileSync(planner, readFileSync(planner, "utf8").replace("preset: coordinator", "preset: workspace-writer"));
     assert.throws(
-      () => loadKxmProject(root),
-      (error) => error instanceof KxmConfigError
+      () => loadKxmdProject(root),
+      (error) => error instanceof KxmdConfigError
         && error.issues.some((entry) => entry.code === "tool_preset_exceeds_role"
           && entry.file.endsWith("planner.yaml")
           && entry.message === "tools.preset workspace-writer exceeds role planner permission read-only"),
     );
     writeFileSync(planner, readFileSync(planner, "utf8").replace("preset: workspace-writer", "preset: read-only"));
-    loadKxmProject(root);
+    loadKxmdProject(root);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
 test("an agent preset wider than its role preset is tool_preset_exceeds_role", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-preset-role-narrow-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-preset-role-narrow-"));
   try {
     makeGitRoot(root);
-    initializeKxmProject(root, { projectId: "prj_01JPRESETNARROW00000000000", projectName: "Preset narrow" });
-    const writerRole = join(root, ".kxm", "roles", "writer.yaml");
+    initializeKxmdProject(root, { projectId: "prj_01JPRESETNARROW00000000000", projectName: "Preset narrow" });
+    const writerRole = join(root, ".kxmd", "roles", "writer.yaml");
     writeFileSync(writerRole, readFileSync(writerRole, "utf8").replace("permission: edit\n", "permission: edit\ntools:\n  preset: read-only\n"));
     assert.throws(
-      () => loadKxmProject(root),
-      (error) => error instanceof KxmConfigError
+      () => loadKxmdProject(root),
+      (error) => error instanceof KxmdConfigError
         && error.issues.some((entry) => entry.code === "tool_preset_exceeds_role"
           && entry.file.endsWith("writer.yaml")
           && entry.message === "tools.preset workspace-writer exceeds role writer preset read-only"),
@@ -217,17 +217,17 @@ test("an agent preset wider than its role preset is tool_preset_exceeds_role", (
 });
 
 test("a role preset wider than its permission is tool_preset_exceeds_role", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-role-preset-wide-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-role-preset-wide-"));
   try {
     makeGitRoot(root);
-    initializeKxmProject(root, { projectId: "prj_01JROLEPRESET0000000000000", projectName: "Role preset" });
-    const plannerRole = join(root, ".kxm", "roles", "planner.yaml");
+    initializeKxmdProject(root, { projectId: "prj_01JROLEPRESET0000000000000", projectName: "Role preset" });
+    const plannerRole = join(root, ".kxmd", "roles", "planner.yaml");
     writeFileSync(plannerRole, readFileSync(plannerRole, "utf8").replace("permission: read-only\n", "permission: read-only\ntools:\n  preset: tests-writer\n"));
     assert.throws(
-      () => loadKxmProject(root),
-      (error) => error instanceof KxmConfigError
+      () => loadKxmdProject(root),
+      (error) => error instanceof KxmdConfigError
         && error.issues.some((entry) => entry.code === "tool_preset_exceeds_role"
-          && entry.file.endsWith(".kxm/roles/planner.yaml")
+          && entry.file.endsWith(".kxmd/roles/planner.yaml")
           && entry.message === "tools.preset tests-writer exceeds permission read-only"),
     );
   } finally {
@@ -236,9 +236,9 @@ test("a role preset wider than its permission is tool_preset_exceeds_role", () =
 });
 
 test("an agent or moa step that declares model is refused at load", () => {
-  const root = temporaryFixture("kxm-step-model-");
+  const root = temporaryFixture("kxmd-step-model-");
   try {
-    writeFileSync(join(root, ".kxm", "workflows", "model-step.yaml"), `schema: kxm.workflow.v1
+    writeFileSync(join(root, ".kxmd", "workflows", "model-step.yaml"), `schema: kxmd.workflow.v1
 description: Steps that still declare a model.
 coordinator: coordinator
 limits:
@@ -270,8 +270,8 @@ steps:
         terminalStatus: failed
 `);
     assert.throws(
-      () => loadKxmProject(root),
-      (error) => error instanceof KxmConfigError
+      () => loadKxmdProject(root),
+      (error) => error instanceof KxmdConfigError
         && error.issues.filter((entry) => entry.code === "producer_route_unsupported").map((entry) => entry.message).sort().join("\n")
           === "panel model is not honored; remove model from the step\nwrite model is not honored; remove model from the step",
     );
@@ -281,9 +281,9 @@ steps:
 });
 
 test("a roster entry whose model file is missing or unparseable is refused at load", () => {
-  const root = temporaryFixture("kxm-roster-model-");
+  const root = temporaryFixture("kxmd-roster-model-");
   try {
-    writeFileSync(join(root, ".kxm", "roles", "experiment.yaml"), `schema: kxm.role.v2
+    writeFileSync(join(root, ".kxmd", "roles", "experiment.yaml"), `schema: kxmd.role.v2
 id: experiment
 purpose: experiment
 permission: read-only
@@ -292,26 +292,26 @@ roster:
   - route: absent
   - route: broken
 `);
-    writeFileSync(join(root, ".kxm", "models", "broken.yaml"), "a: [\n");
+    writeFileSync(join(root, ".kxmd", "models", "broken.yaml"), "a: [\n");
     assert.throws(
-      () => loadKxmProject(root),
-      (error) => error instanceof KxmConfigError
+      () => loadKxmdProject(root),
+      (error) => error instanceof KxmdConfigError
         && error.issues.filter((entry) => entry.code === "roster_model_unreadable").map((entry) => entry.message).sort().join("\n")
-          === "roster route absent does not resolve to a readable .kxm/models/absent.yaml carrying harness\nroster route broken does not resolve to a readable .kxm/models/broken.yaml carrying harness",
+          === "roster route absent does not resolve to a readable .kxmd/models/absent.yaml carrying harness\nroster route broken does not resolve to a readable .kxmd/models/broken.yaml carrying harness",
     );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test("an origin hash mismatch is refused by loadKxmProject", () => {
-  const root = temporaryFixture("kxm-origin-mismatch-");
+test("an origin hash mismatch is refused by loadKxmdProject", () => {
+  const root = temporaryFixture("kxmd-origin-mismatch-");
   try {
-    const model = join(root, ".kxm", "models", "primary.yaml");
-    writeFileSync(model, `${readFileSync(model, "utf8").trimEnd()}\norigin:\n  source: .kxm/project.yaml\n  sha256: ${"ab".repeat(32)}\n`);
+    const model = join(root, ".kxmd", "models", "primary.yaml");
+    writeFileSync(model, `${readFileSync(model, "utf8").trimEnd()}\norigin:\n  source: .kxmd/project.yaml\n  sha256: ${"ab".repeat(32)}\n`);
     assert.throws(
-      () => loadKxmProject(root),
-      (error) => error instanceof KxmConfigError
+      () => loadKxmdProject(root),
+      (error) => error instanceof KxmdConfigError
         && error.issues.some((entry) => entry.code === "origin_hash_mismatch" && entry.message === "origin evidence hash does not match supplied bytes"),
     );
   } finally {
@@ -319,13 +319,13 @@ test("an origin hash mismatch is refused by loadKxmProject", () => {
   }
 });
 
-test("a leftover .kxm/roster.yaml is refused", () => {
-  const root = temporaryFixture("kxm-retired-roster-");
+test("a leftover .kxmd/roster.yaml is refused", () => {
+  const root = temporaryFixture("kxmd-retired-roster-");
   try {
-    writeFileSync(join(root, ".kxm", "roster.yaml"), "schema: kxm.developer-roster.v1\nroutes: {}\n");
+    writeFileSync(join(root, ".kxmd", "roster.yaml"), "schema: kxmd.developer-roster.v1\nroutes: {}\n");
     assert.throws(
-      () => loadKxmProject(root),
-      (error) => error instanceof KxmConfigError
+      () => loadKxmdProject(root),
+      (error) => error instanceof KxmdConfigError
         && error.issues.some((entry) => entry.code === "retired_roster_file" && entry.message === "create the role and model files and delete roster.yaml"),
     );
   } finally {
@@ -335,35 +335,35 @@ test("a leftover .kxm/roster.yaml is refused", () => {
 
 test("legacy JSON in a bound member repository is refused before its resources are read", () => {
   // The control-root refusal alone was not a blanket refusal: a member worktree holding
-  // legacy .kxm/config JSON still contributed authoritative repo.yaml/env.yaml. Covers
+  // legacy .kxmd/config JSON still contributed authoritative repo.yaml/env.yaml. Covers
   // both ways a member root is resolved — portable pathHint and host-local binding.
-  const root = temporaryFixture("kxm-member-legacy-");
-  const external = mkdtempSync(join(tmpdir(), "kxm-member-legacy-external-"));
+  const root = temporaryFixture("kxmd-member-legacy-");
+  const external = mkdtempSync(join(tmpdir(), "kxmd-member-legacy-external-"));
   try {
     const memberDir = join(root, "repositories", "api");
-    mkdirSync(join(memberDir, ".kxm", "config"), { recursive: true });
-    writeFileSync(join(memberDir, ".kxm", "config", "agents.json"), "[]\n");
+    mkdirSync(join(memberDir, ".kxmd", "config"), { recursive: true });
+    writeFileSync(join(memberDir, ".kxmd", "config", "agents.json"), "[]\n");
     assert.throws(
-      () => loadKxmProject(root),
+      () => loadKxmdProject(root),
       (error) => issueCodes(error).includes("legacy_state_unsupported")
         && issueFiles(error).some((file) => file.startsWith("api/")),
       "a portable pathHint member must not load with legacy JSON present",
     );
 
-    rmSync(join(memberDir, ".kxm", "config"), { recursive: true, force: true });
+    rmSync(join(memberDir, ".kxmd", "config"), { recursive: true, force: true });
     cpSync(memberDir, external, { recursive: true });
     rmSync(join(external, ".git"), { recursive: true, force: true });
     makeGitRoot(external);
-    mkdirSync(join(external, ".kxm", "config"), { recursive: true });
-    writeFileSync(join(external, ".kxm", "config", "gates.json"), "[]\n");
+    mkdirSync(join(external, ".kxmd", "config"), { recursive: true });
+    writeFileSync(join(external, ".kxmd", "config", "gates.json"), "[]\n");
     assert.throws(
-      () => loadKxmProject(root, { repositoryBindings: { api: external } }),
+      () => loadKxmdProject(root, { repositoryBindings: { api: external } }),
       (error) => issueCodes(error).includes("legacy_state_unsupported"),
       "an explicit host-local member binding must not load with legacy JSON present",
     );
 
-    rmSync(join(external, ".kxm", "config"), { recursive: true, force: true });
-    const clean = loadKxmProject(root, { repositoryBindings: { api: external } });
+    rmSync(join(external, ".kxmd", "config"), { recursive: true, force: true });
+    const clean = loadKxmdProject(root, { repositoryBindings: { api: external } });
     assert.equal(clean.repositories.get("api")?.value.repositoryId, "api", "a clean member still loads");
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -371,32 +371,32 @@ test("legacy JSON in a bound member repository is refused before its resources a
   }
 });
 
-test("KXM loader requires exact repository bindings and supports explicit host-local paths", () => {
-  const root = temporaryFixture("kxm-repository-");
-  const external = mkdtempSync(join(tmpdir(), "kxm-external-repository-"));
+test("KXMD loader requires exact repository bindings and supports explicit host-local paths", () => {
+  const root = temporaryFixture("kxmd-repository-");
+  const external = mkdtempSync(join(tmpdir(), "kxmd-external-repository-"));
   try {
-    const repositoryFile = join(root, "repositories", "api", ".kxm", "repo", "repo.yaml");
+    const repositoryFile = join(root, "repositories", "api", ".kxmd", "repo", "repo.yaml");
     const originalRepository = readFileSync(repositoryFile, "utf8");
     rmSync(repositoryFile);
-    assert.throws(() => loadKxmProject(root), (error) => issueCodes(error).includes("repository_definition_missing"));
+    assert.throws(() => loadKxmdProject(root), (error) => issueCodes(error).includes("repository_definition_missing"));
     writeFileSync(repositoryFile, originalRepository.replace("repositoryId: api", "repositoryId: web"));
-    assert.throws(() => loadKxmProject(root), (error) => issueCodes(error).includes("repository_binding_identity_mismatch"));
+    assert.throws(() => loadKxmdProject(root), (error) => issueCodes(error).includes("repository_binding_identity_mismatch"));
     writeFileSync(repositoryFile, originalRepository);
-    assert.throws(() => loadKxmProject(root, { repositoryBindings: { control: external } }), (error) => issueCodes(error).includes("control_repository_binding_invalid"));
+    assert.throws(() => loadKxmdProject(root, { repositoryBindings: { control: external } }), (error) => issueCodes(error).includes("control_repository_binding_invalid"));
 
-    const projectFile = join(root, ".kxm", "project.yaml");
+    const projectFile = join(root, ".kxmd", "project.yaml");
     const project = readFileSync(projectFile, "utf8");
     writeFileSync(projectFile, project.replace("    pathHint: repositories/api\n", ""));
-    assert.throws(() => loadKxmProject(root), (error) => issueCodes(error).includes("repository_binding_missing"));
+    assert.throws(() => loadKxmdProject(root), (error) => issueCodes(error).includes("repository_binding_missing"));
 
     cpSync(join(root, "repositories", "api"), external, { recursive: true });
     rmSync(join(external, ".git"), { recursive: true, force: true });
     assert.throws(
-      () => loadKxmProject(root, { repositoryBindings: { api: external } }),
+      () => loadKxmdProject(root, { repositoryBindings: { api: external } }),
       (error) => issueCodes(error).includes("repository_git_root_invalid"),
     );
     makeGitRoot(external);
-    const bound = loadKxmProject(root, { repositoryBindings: { api: external } });
+    const bound = loadKxmdProject(root, { repositoryBindings: { api: external } });
     assert.equal(bound.repositories.get("api")?.value.repositoryId, "api");
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -404,18 +404,18 @@ test("KXM loader requires exact repository bindings and supports explicit host-l
   }
 });
 
-test("KXM init never persists an unverified explicit optional member binding", () => {
-  const root = temporaryFixture("kxm-optional-binding-");
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-optional-state-"));
-  const emptyMember = mkdtempSync(join(tmpdir(), "kxm-empty-member-"));
+test("KXMD init never persists an unverified explicit optional member binding", () => {
+  const root = temporaryFixture("kxmd-optional-binding-");
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-optional-state-"));
+  const emptyMember = mkdtempSync(join(tmpdir(), "kxmd-empty-member-"));
   try {
-    const projectFile = join(root, ".kxm", "project.yaml");
+    const projectFile = join(root, ".kxmd", "project.yaml");
     const project = readFileSync(projectFile, "utf8")
       .replace("    pathHint: repositories/api\n", "")
       .replace("  - id: api\n    role: member\n    required: true", "  - id: api\n    role: member\n    required: false");
     writeFileSync(projectFile, project);
-    const bindingFile = kxmLocalBindingFile(root, { stateRoot });
-    const unavailable = initializeKxmProject(root, {
+    const bindingFile = kxmdLocalBindingFile(root, { stateRoot });
+    const unavailable = initializeKxmdProject(root, {
       repositoryBindings: { api: join(emptyMember, "missing") },
       localStateRoot: stateRoot,
     });
@@ -424,7 +424,7 @@ test("KXM init never persists an unverified explicit optional member binding", (
     assert.equal(existsSync(bindingFile), false);
 
     makeGitRoot(emptyMember);
-    const undefinedRepository = initializeKxmProject(root, {
+    const undefinedRepository = initializeKxmdProject(root, {
       repositoryBindings: { api: emptyMember },
       localStateRoot: stateRoot,
     });
@@ -438,83 +438,83 @@ test("KXM init never persists an unverified explicit optional member binding", (
   }
 });
 
-test("KXM loader rejects portable member bindings through linked path components", () => {
-  const root = temporaryFixture("kxm-linked-binding-");
-  const external = mkdtempSync(join(tmpdir(), "kxm-linked-target-"));
+test("KXMD loader rejects portable member bindings through linked path components", () => {
+  const root = temporaryFixture("kxmd-linked-binding-");
+  const external = mkdtempSync(join(tmpdir(), "kxmd-linked-target-"));
   try {
     cpSync(join(root, "repositories", "api"), join(external, "api"), { recursive: true });
     symlinkSync(external, join(root, "linked"), process.platform === "win32" ? "junction" : "dir");
-    const projectFile = join(root, ".kxm", "project.yaml");
+    const projectFile = join(root, ".kxmd", "project.yaml");
     writeFileSync(projectFile, readFileSync(projectFile, "utf8").replace("pathHint: repositories/api", "pathHint: linked/api"));
-    assert.throws(() => loadKxmProject(root), (error) => issueCodes(error).includes("repository_binding_path_link"));
+    assert.throws(() => loadKxmdProject(root), (error) => issueCodes(error).includes("repository_binding_path_link"));
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(external, { recursive: true, force: true });
   }
 });
 
-test("KXM workflow validation preserves model/tool ceilings and completed-path gates", () => {
-  const root = temporaryFixture("kxm-ceilings-");
+test("KXMD workflow validation preserves model/tool ceilings and completed-path gates", () => {
+  const root = temporaryFixture("kxmd-ceilings-");
   try {
-    const workflowFile = join(root, ".kxm", "workflows", "default.yaml");
+    const workflowFile = join(root, ".kxmd", "workflows", "default.yaml");
     const originalWorkflow = readFileSync(workflowFile, "utf8");
     writeFileSync(workflowFile, originalWorkflow.replace("terminalStatus: failed", "terminalStatus: completed"));
-    assert.throws(() => loadKxmProject(root), (error) => issueCodes(error).includes("required_step_bypass"));
+    assert.throws(() => loadKxmdProject(root), (error) => issueCodes(error).includes("required_step_bypass"));
     writeFileSync(workflowFile, originalWorkflow);
 
     writeFileSync(workflowFile, originalWorkflow.replace("    agent: planner\n", "    agent: planner\n    tools:\n      preset: read-only\n"));
-    const plannerFile = join(root, ".kxm", "agents", "planner.yaml");
+    const plannerFile = join(root, ".kxmd", "agents", "planner.yaml");
     const originalPlanner = readFileSync(plannerFile, "utf8");
     writeFileSync(plannerFile, originalPlanner.replace("  preset: read-only", "  preset: read-only\n  deny:\n    - bash"));
-    assert.throws(() => loadKxmProject(root), (error) => issueCodes(error).includes("tool_scope_expansion"));
+    assert.throws(() => loadKxmdProject(root), (error) => issueCodes(error).includes("tool_scope_expansion"));
     writeFileSync(plannerFile, originalPlanner);
 
     writeFileSync(plannerFile, `${originalPlanner.trimEnd()}\nmodel:\n  provider: anthropic\n  model: fable\n`);
     writeFileSync(workflowFile, originalWorkflow.replace("    agent: planner\n", "    agent: planner\n    model:\n      provider: google\n      model: gemini-incompatible\n    assignments: {}\n"));
-    assert.throws(() => loadKxmProject(root), (error) => issueCodes(error).includes("model_selector_incompatible"));
+    assert.throws(() => loadKxmdProject(root), (error) => issueCodes(error).includes("model_selector_incompatible"));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test("KXM loader rejects workflow cycles without an effective per-edge bound", () => {
-  const root = temporaryFixture("kxm-cycle-");
+test("KXMD loader rejects workflow cycles without an effective per-edge bound", () => {
+  const root = temporaryFixture("kxmd-cycle-");
   try {
-    const workflowFile = join(root, ".kxm", "workflows", "default.yaml");
+    const workflowFile = join(root, ".kxmd", "workflows", "default.yaml");
     const workflow = readFileSync(workflowFile, "utf8");
     writeFileSync(workflowFile, workflow.replace("        target: implement\n        maxTransitions: 3", "        target: implement"));
-    assert.throws(() => loadKxmProject(root), (error) => issueCodes(error).includes("back_edge_unbounded"));
+    assert.throws(() => loadKxmdProject(root), (error) => issueCodes(error).includes("back_edge_unbounded"));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test("KXM init atomically creates a minimal project and is idempotent", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-init-"));
-  const dryRoot = mkdtempSync(join(tmpdir(), "kxm-init-dry-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-init-state-"));
+test("KXMD init atomically creates a minimal project and is idempotent", () => {
+  const root = mkdtempSync(join(tmpdir(), "kxmd-init-"));
+  const dryRoot = mkdtempSync(join(tmpdir(), "kxmd-init-dry-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-init-state-"));
   try {
     makeGitRoot(root);
     makeGitRoot(dryRoot);
     const nested = join(dryRoot, "packages", "service");
     mkdirSync(nested, { recursive: true });
-    const dry = initializeKxmProject(nested, { dryRun: true, projectName: "Ignored until apply" });
+    const dry = initializeKxmdProject(nested, { dryRun: true, projectName: "Ignored until apply" });
     assert.equal(dry.action, "planned");
     assert.equal(dry.plan.projectRoot, realpathSync.native(dryRoot));
-    assert.equal(discoverKxmProjectRoot(dryRoot), undefined);
+    assert.equal(discoverKxmdProjectRoot(dryRoot), undefined);
 
-    const created = initializeKxmProject(root, {
+    const created = initializeKxmdProject(root, {
       projectId: "prj_01JINITIALIZED0000000000000",
       projectName: "Initialized Project",
       localStateRoot: stateRoot,
     });
     assert.equal(created.action, "created");
     assert.equal(created.files.length, 12);
-    assert.ok(created.files.includes(".kxm/routes.yaml"));
+    assert.ok(created.files.includes(".kxmd/routes.yaml"));
     assert.match(created.configRevision ?? "", /^sha256:[a-f0-9]{64}$/);
     const before = created.files.map((file) => readFileSync(join(root, ...file.split("/")), "utf8"));
 
-    const repeated = initializeKxmProject(root, { localStateRoot: stateRoot });
+    const repeated = initializeKxmdProject(root, { localStateRoot: stateRoot });
     assert.equal(repeated.action, "validated");
     assert.equal(repeated.configRevision, created.configRevision);
     assert.deepEqual(created.files.map((file) => readFileSync(join(root, ...file.split("/")), "utf8")), before);
@@ -525,10 +525,10 @@ test("KXM init atomically creates a minimal project and is idempotent", () => {
   }
 });
 
-test("KXM template provenance supports conflict-free three-way repair and preserves user bytes", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-repair-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-repair-state-"));
-  const memberRoot = mkdtempSync(join(tmpdir(), "kxm-repair-member-"));
+test("KXMD template provenance supports conflict-free three-way repair and preserves user bytes", () => {
+  const root = mkdtempSync(join(tmpdir(), "kxmd-repair-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-repair-state-"));
+  const memberRoot = mkdtempSync(join(tmpdir(), "kxmd-repair-member-"));
   try {
     makeGitRoot(root);
     makeGitRoot(memberRoot);
@@ -537,32 +537,32 @@ test("KXM template provenance supports conflict-free three-way repair and preser
       projectName: "Repair Project",
       localStateRoot: stateRoot,
     });
-    const projectFile = join(root, ".kxm", "project.yaml");
+    const projectFile = join(root, ".kxmd", "project.yaml");
     writeFileSync(projectFile, readFileSync(projectFile, "utf8").replace(
       "    pathHint: .\nworkspace:",
       "    pathHint: .\n  - id: api\n    role: member\n    required: true\nworkspace:",
     ));
-    mkdirSync(join(memberRoot, ".kxm", "repo"), { recursive: true });
+    mkdirSync(join(memberRoot, ".kxmd", "repo"), { recursive: true });
     const memberDefinition = [
-      "schema: kxm.repository.v1",
+      "schema: kxmd.repository.v1",
       "projectId: prj_01JREPAIRPROJECT00000000000",
       "repositoryId: api",
       "defaultAccess: write",
       "",
     ].join("\n");
-    writeFileSync(join(memberRoot, ".kxm", "repo", "repo.yaml"), memberDefinition);
-    const provenanceFile = join(root, ".kxm", "template-provenance.yaml");
-    assert.equal(loadKxmProject(root, { repositoryBindings: { api: memberRoot } }).templateProvenance?.schema, "kxm.template-provenance.v1");
+    writeFileSync(join(memberRoot, ".kxmd", "repo", "repo.yaml"), memberDefinition);
+    const provenanceFile = join(root, ".kxmd", "template-provenance.yaml");
+    assert.equal(loadKxmdProject(root, { repositoryBindings: { api: memberRoot } }).templateProvenance?.schema, "kxmd.template-provenance.v1");
     assert.match(readFileSync(provenanceFile, "utf8"), /templateRevision: sha256:[a-f0-9]{64}/);
 
-    const implementerFile = join(root, ".kxm", "agents", "implementer.yaml");
+    const implementerFile = join(root, ".kxmd", "agents", "implementer.yaml");
     const customized = readFileSync(implementerFile, "utf8").replace(
       "Implement the approved change within the declared repository scope.",
       "Implement changes using the team's reviewed local conventions.",
     );
     writeFileSync(implementerFile, customized);
     const stateBeforeDryRun = snapshotFiles(stateRoot);
-    const dry = initializeKxmProject(root, {
+    const dry = initializeKxmdProject(root, {
       dryRun: true,
       localStateRoot: stateRoot,
       templateVariant: "v2",
@@ -573,10 +573,10 @@ test("KXM template provenance supports conflict-free three-way repair and preser
     assert.equal(dry.repairPlan?.changes.find((change) => change.path.endsWith("coordinator.yaml"))?.classification, "template-only");
     assert.equal(dry.repairPlan?.changes.find((change) => change.path.endsWith("implementer.yaml"))?.classification, "user-only");
     assert.deepEqual(snapshotFiles(stateRoot), stateBeforeDryRun, "dry-run must not touch Runtime-local state");
-    assert.equal(existsSync(kxmInitTransactionPath(root)), false);
+    assert.equal(existsSync(kxmdInitTransactionPath(root)), false);
 
     assert.throws(
-      () => initializeKxmProject(root, {
+      () => initializeKxmdProject(root, {
         localStateRoot: stateRoot,
         templateVariant: "v2",
         repositoryBindings: { api: memberRoot },
@@ -584,15 +584,15 @@ test("KXM template provenance supports conflict-free three-way repair and preser
       }),
       /injected init fault/,
     );
-    assert.equal(readKxmLocalBindings(root, { stateRoot })?.repositories.api, realpathSync.native(memberRoot));
-    assert.equal(existsSync(kxmInitTransactionPath(root)), true);
-    const repaired = initializeKxmProject(root, { localStateRoot: stateRoot });
+    assert.equal(readKxmdLocalBindings(root, { stateRoot })?.repositories.api, realpathSync.native(memberRoot));
+    assert.equal(existsSync(kxmdInitTransactionPath(root)), true);
+    const repaired = initializeKxmdProject(root, { localStateRoot: stateRoot });
     assert.equal(repaired.action, "resumed");
-    assert.equal(readKxmLocalBindings(root, { stateRoot })?.repositories.api, realpathSync.native(memberRoot));
+    assert.equal(readKxmdLocalBindings(root, { stateRoot })?.repositories.api, realpathSync.native(memberRoot));
     assert.equal(readFileSync(implementerFile, "utf8"), customized, "user-only bytes must be preserved exactly");
-    assert.match(readFileSync(join(root, ".kxm", "agents", "coordinator.yaml"), "utf8"), /validated, reviewable commands/);
-    assert.equal(existsSync(kxmInitTransactionPath(root)), false);
-    assert.equal(initializeKxmProject(root, { localStateRoot: stateRoot, templateVariant: "v2" }).action, "validated");
+    assert.match(readFileSync(join(root, ".kxmd", "agents", "coordinator.yaml"), "utf8"), /validated, reviewable commands/);
+    assert.equal(existsSync(kxmdInitTransactionPath(root)), false);
+    assert.equal(initializeKxmdProject(root, { localStateRoot: stateRoot, templateVariant: "v2" }).action, "validated");
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(stateRoot, { recursive: true, force: true });
@@ -600,10 +600,10 @@ test("KXM template provenance supports conflict-free three-way repair and preser
   }
 });
 
-test("KXM template repair blocks overlapping edits and authority expansion without mutation", () => {
-  const conflictRoot = mkdtempSync(join(tmpdir(), "kxm-repair-conflict-"));
-  const policyRoot = mkdtempSync(join(tmpdir(), "kxm-repair-policy-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-repair-blocked-state-"));
+test("KXMD template repair blocks overlapping edits and authority expansion without mutation", () => {
+  const conflictRoot = mkdtempSync(join(tmpdir(), "kxmd-repair-conflict-"));
+  const policyRoot = mkdtempSync(join(tmpdir(), "kxmd-repair-policy-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-repair-blocked-state-"));
   try {
     for (const root of [conflictRoot, policyRoot]) {
       makeGitRoot(root);
@@ -613,25 +613,25 @@ test("KXM template repair blocks overlapping edits and authority expansion witho
         localStateRoot: stateRoot,
       });
     }
-    const coordinator = join(conflictRoot, ".kxm", "agents", "coordinator.yaml");
+    const coordinator = join(conflictRoot, ".kxmd", "agents", "coordinator.yaml");
     const userBytes = readFileSync(coordinator, "utf8").replace(
       "Coordinate the pinned workflow and emit schema-validated commands.",
       "Coordinate using the user's custom reviewed instructions.",
     );
     writeFileSync(coordinator, userBytes);
-    const conflict = initializeKxmProject(conflictRoot, { localStateRoot: stateRoot, templateVariant: "v2" });
+    const conflict = initializeKxmdProject(conflictRoot, { localStateRoot: stateRoot, templateVariant: "v2" });
     assert.equal(conflict.action, "planned");
     assert(conflict.repairPlan?.issues.some((issue) => issue.code === "template_repair_conflict"));
     assert.equal(readFileSync(coordinator, "utf8"), userBytes);
-    assert.equal(existsSync(kxmInitTransactionPath(conflictRoot)), false);
+    assert.equal(existsSync(kxmdInitTransactionPath(conflictRoot)), false);
 
-    const policyCoordinator = join(policyRoot, ".kxm", "agents", "coordinator.yaml");
+    const policyCoordinator = join(policyRoot, ".kxmd", "agents", "coordinator.yaml");
     const beforePolicy = readFileSync(policyCoordinator, "utf8");
-    const policy = initializeKxmProject(policyRoot, { localStateRoot: stateRoot, templateVariant: "v3-policy" });
+    const policy = initializeKxmdProject(policyRoot, { localStateRoot: stateRoot, templateVariant: "v3-policy" });
     assert.equal(policy.action, "planned");
     assert(policy.repairPlan?.issues.some((issue) => issue.code === "template_policy_review_required"));
     assert.equal(readFileSync(policyCoordinator, "utf8"), beforePolicy);
-    assert.equal(existsSync(kxmInitTransactionPath(policyRoot)), false);
+    assert.equal(existsSync(kxmdInitTransactionPath(policyRoot)), false);
   } finally {
     rmSync(conflictRoot, { recursive: true, force: true });
     rmSync(policyRoot, { recursive: true, force: true });
@@ -646,31 +646,31 @@ function memberRepairJournal(root: string, stateRoot: string): void {
   // interrupted. This is the intersection that used to be missing: a member's legacy JSON
   // falling through to `repair` is precisely what reaches lock acquisition.
   const projectId = "prj_01JMEMBERREPAIR0000000000";
-  for (const [path, bytes] of renderKxmTemplate(projectId, "Member Repair", "v1").files) {
+  for (const [path, bytes] of renderKxmdTemplate(projectId, "Member Repair", "v1").files) {
     const file = join(root, path);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, bytes);
   }
-  writeFileSync(join(root, ".kxm/gates.yaml"), "schema: kxm.gate-registry.v1\ngates:\n  test:\n    kind: command\n    argv: [npm, test]\n    timeoutMs: 3600000\n");
-  cpSync(join(fixture, "repositories", "api", ".kxm"), join(root, "repositories", "api", ".kxm"), { recursive: true });
+  writeFileSync(join(root, ".kxmd/gates.yaml"), "schema: kxmd.gate-registry.v1\ngates:\n  test:\n    kind: command\n    argv: [npm, test]\n    timeoutMs: 3600000\n");
+  cpSync(join(fixture, "repositories", "api", ".kxmd"), join(root, "repositories", "api", ".kxmd"), { recursive: true });
   makeGitRoot(join(root, "repositories", "api"));
-  const projectFile = join(root, ".kxm", "project.yaml");
+  const projectFile = join(root, ".kxmd", "project.yaml");
   writeFileSync(projectFile, readFileSync(projectFile, "utf8").replace(
     "  - id: control\n    role: control\n    required: true\n    pathHint: .\n",
     "  - id: control\n    role: control\n    required: true\n    pathHint: .\n  - id: api\n    role: member\n    required: true\n    pathHint: repositories/api\n",
   ));
-  const memberRepoFile = join(root, "repositories", "api", ".kxm", "repo", "repo.yaml");
+  const memberRepoFile = join(root, "repositories", "api", ".kxmd", "repo", "repo.yaml");
   writeFileSync(memberRepoFile, readFileSync(memberRepoFile, "utf8").replace(/^projectId: .*$/m, `projectId: ${projectId}`), "utf8");
   assert.throws(
-    () => initializeKxmProject(root, { localStateRoot: stateRoot, templateVariant: "v2", testFaultAt: "prepared" }),
+    () => initializeKxmdProject(root, { localStateRoot: stateRoot, templateVariant: "v2", testFaultAt: "prepared" }),
     /injected init fault/,
     "an interrupted repair journal must exist before the legacy check",
   );
 }
 
 const EXPECTED_LEGACY_INPUT = {
-  control: ".kxm/config/agents.json",
-  member: "api/.kxm/config/agents.json",
+  control: ".kxmd/config/agents.json",
+  member: "api/.kxmd/config/agents.json",
 } as const;
 
 type LegacyCase = { kind: "repair" | "empty" | "member-repair"; location: "control" | "member"; dryRun: boolean };
@@ -699,9 +699,9 @@ test("legacy init preserves pending transactions and never acquires the mutation
   ];
   for (const { kind, location, dryRun } of cases) {
     const label = `kind=${kind} legacyIn=${location} dryRun=${dryRun}`;
-    const stateRoot = mkdtempSync(join(tmpdir(), "kxm-legacy-matrix-state-"));
+    const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-legacy-matrix-state-"));
     try {
-      const root = mkdtempSync(join(tmpdir(), "kxm-legacy-matrix-"));
+      const root = mkdtempSync(join(tmpdir(), "kxmd-legacy-matrix-"));
       makeGitRoot(root);
       if (kind === "member-repair") {
         memberRepairJournal(root, stateRoot);
@@ -712,26 +712,26 @@ test("legacy init preserves pending transactions and never acquires the mutation
           localStateRoot: stateRoot,
         });
         assert.throws(
-          () => initializeKxmProject(root, { localStateRoot: stateRoot, templateVariant: "v2", testFaultAt: "prepared" }),
+          () => initializeKxmdProject(root, { localStateRoot: stateRoot, templateVariant: "v2", testFaultAt: "prepared" }),
           /injected init fault/,
           `${label}: an interrupted repair journal must exist first`,
         );
       } else {
         cpSync(fixture, root, { recursive: true });
         makeGitRoot(join(root, "repositories", "api"));
-        mkdirSync(kxmInitTransactionPath(root), { recursive: true });
+        mkdirSync(kxmdInitTransactionPath(root), { recursive: true });
       }
       try {
-        assert.equal(existsSync(kxmInitTransactionPath(root)), true, `${label}: journal must exist to prove it survives`);
+        assert.equal(existsSync(kxmdInitTransactionPath(root)), true, `${label}: journal must exist to prove it survives`);
         const legacyDir = location === "control"
-          ? join(root, ".kxm", "config")
-          : join(root, "repositories", "api", ".kxm", "config");
+          ? join(root, ".kxmd", "config")
+          : join(root, "repositories", "api", ".kxmd", "config");
         mkdirSync(legacyDir, { recursive: true });
         writeFileSync(join(legacyDir, "agents.json"), "[]\n");
 
         const projectBefore = snapshotFiles(root);
         const stateBefore = snapshotFiles(stateRoot);
-        const result = initializeKxmProject(root, { localStateRoot: stateRoot, ...(dryRun ? { dryRun: true } : {}) });
+        const result = initializeKxmdProject(root, { localStateRoot: stateRoot, ...(dryRun ? { dryRun: true } : {}) });
 
         assert.equal(result.action, "planned", `${label}: legacy state is never applied`);
         assert.equal(result.plan.mode, "legacy", `${label}: any legacy input is terminal, not a repair`);
@@ -745,7 +745,7 @@ test("legacy init preserves pending transactions and never acquires the mutation
           `${label}: expected ${EXPECTED_LEGACY_INPUT[location]}, got ${JSON.stringify(result.plan.legacyInputs)}`,
         );
         assert.equal(
-          existsSync(kxmInitTransactionPath(root)),
+          existsSync(kxmdInitTransactionPath(root)),
           true,
           `${label}: the pending journal must still be there — an empty directory left behind by cleanup would pass a snapshot check`,
         );
@@ -760,18 +760,18 @@ test("legacy init preserves pending transactions and never acquires the mutation
   }
 });
 
-test("KXM init leaves an interrupted create journal untouched in a legacy tree", () => {
+test("KXMD init leaves an interrupted create journal untouched in a legacy tree", () => {
   // Ordering guard: classification used to happen after the recovery branch, so a tree with
-  // legacy .kxm/config JSON plus an interrupted create made init take the project mutation
+  // legacy .kxmd/config JSON plus an interrupted create made init take the project mutation
   // lock and clean or resume the transaction while reporting mode "legacy" — writing files
   // it had just promised not to. The journal must survive byte-identical, and nothing else
   // may be created.
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-legacy-resume-state-"));
-  const root = mkdtempSync(join(tmpdir(), "kxm-legacy-resume-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-legacy-resume-state-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-legacy-resume-"));
   try {
     makeGitRoot(root);
     assert.throws(
-      () => initializeKxmProject(root, {
+      () => initializeKxmdProject(root, {
         projectId: "prj_01JLEGACYRESUME0000000000",
         projectName: "Legacy Resume",
         localStateRoot: stateRoot,
@@ -779,38 +779,38 @@ test("KXM init leaves an interrupted create journal untouched in a legacy tree",
       }),
       /injected init fault/,
     );
-    assert.equal(existsSync(kxmInitTransactionPath(root)), true, "the interrupted create must leave a journal");
-    mkdirSync(join(root, ".kxm", "config"), { recursive: true });
-    writeFileSync(join(root, ".kxm", "config", "agents.json"), "[]\n");
+    assert.equal(existsSync(kxmdInitTransactionPath(root)), true, "the interrupted create must leave a journal");
+    mkdirSync(join(root, ".kxmd", "config"), { recursive: true });
+    writeFileSync(join(root, ".kxmd", "config", "agents.json"), "[]\n");
 
-    const journalBefore = snapshotFiles(kxmInitTransactionPath(root));
-    const result = initializeKxmProject(root, { localStateRoot: stateRoot });
+    const journalBefore = snapshotFiles(kxmdInitTransactionPath(root));
+    const result = initializeKxmdProject(root, { localStateRoot: stateRoot });
     assert.equal(result.action, "planned");
     assert.equal(result.plan.mode, "legacy");
     assert.equal(result.resumePending, undefined, "a legacy tree must not be treated as a resumable transaction");
     assert.equal(result.transactionKind, undefined);
-    assert.deepEqual(snapshotFiles(kxmInitTransactionPath(root)), journalBefore, "the journal must be left exactly as found");
-    assert.equal(existsSync(join(root, ".kxm", "project.yaml")), false, "no project may be provisioned into a legacy tree");
+    assert.deepEqual(snapshotFiles(kxmdInitTransactionPath(root)), journalBefore, "the journal must be left exactly as found");
+    assert.equal(existsSync(join(root, ".kxmd", "project.yaml")), false, "no project may be provisioned into a legacy tree");
 
-    const dryRun = initializeKxmProject(root, { localStateRoot: stateRoot, dryRun: true });
+    const dryRun = initializeKxmdProject(root, { localStateRoot: stateRoot, dryRun: true });
     assert.equal(dryRun.action, "planned");
     assert.equal(dryRun.plan.mode, "legacy");
-    assert.deepEqual(snapshotFiles(kxmInitTransactionPath(root)), journalBefore, "dry-run must not consume the journal either");
+    assert.deepEqual(snapshotFiles(kxmdInitTransactionPath(root)), journalBefore, "dry-run must not consume the journal either");
   } finally {
     for (const dir of [root, stateRoot]) rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test("KXM init resumes pinned create and repair operations across injected crash points", () => {
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-resume-state-"));
+test("KXMD init resumes pinned create and repair operations across injected crash points", () => {
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-resume-state-"));
   const roots: string[] = [];
-  const linkedShadowTarget = mkdtempSync(join(tmpdir(), "kxm-linked-shadow-"));
+  const linkedShadowTarget = mkdtempSync(join(tmpdir(), "kxmd-linked-shadow-"));
   try {
-    const createRoot = mkdtempSync(join(tmpdir(), "kxm-resume-create-"));
+    const createRoot = mkdtempSync(join(tmpdir(), "kxmd-resume-create-"));
     roots.push(createRoot);
     makeGitRoot(createRoot);
     assert.throws(
-      () => initializeKxmProject(createRoot, {
+      () => initializeKxmdProject(createRoot, {
         projectId: "prj_01JRESUMECREATE00000000000",
         projectName: "Resume Create",
         localStateRoot: stateRoot,
@@ -818,31 +818,31 @@ test("KXM init resumes pinned create and repair operations across injected crash
       }),
       /injected init fault/,
     );
-    assert.equal(existsSync(join(createRoot, ".kxm")), false);
-    assert.equal(existsSync(kxmInitTransactionPath(createRoot)), true);
-    const operationFile = join(kxmInitTransactionPath(createRoot), "operation.json");
+    assert.equal(existsSync(join(createRoot, ".kxmd")), false);
+    assert.equal(existsSync(kxmdInitTransactionPath(createRoot)), true);
+    const operationFile = join(kxmdInitTransactionPath(createRoot), "operation.json");
     const preparing = JSON.parse(readFileSync(operationFile, "utf8")) as Record<string, unknown>;
     preparing.phase = "preparing";
     writeFileSync(operationFile, `${JSON.stringify(preparing, null, 2)}\n`);
-    rmSync(join(kxmInitTransactionPath(createRoot), "targets", ".kxm", "agents", "planner.yaml"));
-    const transactionBeforeDryRun = snapshotFiles(kxmInitTransactionPath(createRoot));
-    const dry = initializeKxmProject(createRoot, { localStateRoot: stateRoot, dryRun: true });
+    rmSync(join(kxmdInitTransactionPath(createRoot), "targets", ".kxmd", "agents", "planner.yaml"));
+    const transactionBeforeDryRun = snapshotFiles(kxmdInitTransactionPath(createRoot));
+    const dry = initializeKxmdProject(createRoot, { localStateRoot: stateRoot, dryRun: true });
     assert.equal(dry.resumePending, true);
     assert.equal(dry.transactionKind, "create");
-    assert.deepEqual(snapshotFiles(kxmInitTransactionPath(createRoot)), transactionBeforeDryRun);
-    const stagedShadow = join(kxmInitTransactionPath(createRoot), "shadow");
+    assert.deepEqual(snapshotFiles(kxmdInitTransactionPath(createRoot)), transactionBeforeDryRun);
+    const stagedShadow = join(kxmdInitTransactionPath(createRoot), "shadow");
     rmSync(stagedShadow, { recursive: true, force: true });
-    mkdirSync(join(linkedShadowTarget, ".kxm"));
-    writeFileSync(join(linkedShadowTarget, ".kxm", "must-remain.txt"), "external\n");
+    mkdirSync(join(linkedShadowTarget, ".kxmd"));
+    writeFileSync(join(linkedShadowTarget, ".kxmd", "must-remain.txt"), "external\n");
     symlinkSync(linkedShadowTarget, stagedShadow, process.platform === "win32" ? "junction" : "dir");
-    const resumedCreate = initializeKxmProject(createRoot, { localStateRoot: stateRoot });
+    const resumedCreate = initializeKxmdProject(createRoot, { localStateRoot: stateRoot });
     assert.equal(resumedCreate.action, "resumed");
     assert.equal(resumedCreate.transactionKind, "create");
-    assert.equal(existsSync(kxmInitTransactionPath(createRoot)), false);
-    assert.equal(readFileSync(join(linkedShadowTarget, ".kxm", "must-remain.txt"), "utf8"), "external\n");
+    assert.equal(existsSync(kxmdInitTransactionPath(createRoot)), false);
+    assert.equal(readFileSync(join(linkedShadowTarget, ".kxmd", "must-remain.txt"), "utf8"), "external\n");
 
     for (const fault of ["prepared", "first-resource", "provenance", "verified"] as const) {
-      const root = mkdtempSync(join(tmpdir(), `kxm-resume-${fault}-`));
+      const root = mkdtempSync(join(tmpdir(), `kxmd-resume-${fault}-`));
       roots.push(root);
       makeGitRoot(root);
       historicalRepairProject(root, {
@@ -851,22 +851,22 @@ test("KXM init resumes pinned create and repair operations across injected crash
         localStateRoot: stateRoot,
       });
       assert.throws(
-        () => initializeKxmProject(root, { localStateRoot: stateRoot, templateVariant: "v2", testFaultAt: fault }),
+        () => initializeKxmdProject(root, { localStateRoot: stateRoot, templateVariant: "v2", testFaultAt: fault }),
         /injected init fault/,
       );
-      assert.equal(existsSync(kxmInitTransactionPath(root)), true);
+      assert.equal(existsSync(kxmdInitTransactionPath(root)), true);
       if (fault === "prepared") {
-        const pending = JSON.parse(readFileSync(join(kxmInitTransactionPath(root), "operation.json"), "utf8")) as { operationId: string };
-        writeFileSync(join(root, ".kxm", "agents", `.kxm-repair-${pending.operationId}-00000000-0000-4000-8000-000000000000.tmp`), "partial");
+        const pending = JSON.parse(readFileSync(join(kxmdInitTransactionPath(root), "operation.json"), "utf8")) as { operationId: string };
+        writeFileSync(join(root, ".kxmd", "agents", `.kxmd-repair-${pending.operationId}-00000000-0000-4000-8000-000000000000.tmp`), "partial");
       }
-      const resumed = initializeKxmProject(root, { localStateRoot: stateRoot });
+      const resumed = initializeKxmdProject(root, { localStateRoot: stateRoot });
       assert.equal(resumed.action, "resumed");
       assert.equal(resumed.transactionKind, "repair");
-      assert.match(readFileSync(join(root, ".kxm", "agents", "coordinator.yaml"), "utf8"), /validated, reviewable commands/);
-      assert.equal(existsSync(kxmInitTransactionPath(root)), false);
+      assert.match(readFileSync(join(root, ".kxmd", "agents", "coordinator.yaml"), "utf8"), /validated, reviewable commands/);
+      assert.equal(existsSync(kxmdInitTransactionPath(root)), false);
     }
 
-    const changedRoot = mkdtempSync(join(tmpdir(), "kxm-resume-concurrent-change-"));
+    const changedRoot = mkdtempSync(join(tmpdir(), "kxmd-resume-concurrent-change-"));
     roots.push(changedRoot);
     makeGitRoot(changedRoot);
     historicalRepairProject(changedRoot, {
@@ -875,21 +875,21 @@ test("KXM init resumes pinned create and repair operations across injected crash
       localStateRoot: stateRoot,
     });
     assert.throws(
-      () => initializeKxmProject(changedRoot, { localStateRoot: stateRoot, templateVariant: "v2", testFaultAt: "first-resource" }),
+      () => initializeKxmdProject(changedRoot, { localStateRoot: stateRoot, templateVariant: "v2", testFaultAt: "first-resource" }),
       /injected init fault/,
     );
-    const changedCoordinator = join(changedRoot, ".kxm", "agents", "coordinator.yaml");
+    const changedCoordinator = join(changedRoot, ".kxmd", "agents", "coordinator.yaml");
     const concurrentBytes = readFileSync(changedCoordinator, "utf8").replace(
       "Coordinate the pinned workflow and emit validated, reviewable commands.",
       "Concurrent user edit after the interrupted repair.",
     );
     writeFileSync(changedCoordinator, concurrentBytes);
     assert.throws(
-      () => initializeKxmProject(changedRoot, { localStateRoot: stateRoot }),
+      () => initializeKxmdProject(changedRoot, { localStateRoot: stateRoot }),
       (error) => issueCodes(error).includes("repair_preimage_changed"),
     );
     assert.equal(readFileSync(changedCoordinator, "utf8"), concurrentBytes);
-    assert.equal(existsSync(join(kxmInitTransactionPath(changedRoot), "backups", ".kxm", "agents", "coordinator.yaml")), true);
+    assert.equal(existsSync(join(kxmdInitTransactionPath(changedRoot), "backups", ".kxmd", "agents", "coordinator.yaml")), true);
   } finally {
     for (const root of roots) rmSync(root, { recursive: true, force: true });
     rmSync(stateRoot, { recursive: true, force: true });
@@ -897,14 +897,14 @@ test("KXM init resumes pinned create and repair operations across injected crash
   }
 });
 
-test("KXM recovery rejects forged operation targets and safely restarts temp-only preparation", () => {
-  const forgedRoot = mkdtempSync(join(tmpdir(), "kxm-forged-operation-"));
-  const temporaryRoot = mkdtempSync(join(tmpdir(), "kxm-temp-operation-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-operation-state-"));
+test("KXMD recovery rejects forged operation targets and safely restarts temp-only preparation", () => {
+  const forgedRoot = mkdtempSync(join(tmpdir(), "kxmd-forged-operation-"));
+  const temporaryRoot = mkdtempSync(join(tmpdir(), "kxmd-temp-operation-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-operation-state-"));
   try {
     makeGitRoot(forgedRoot);
     assert.throws(
-      () => initializeKxmProject(forgedRoot, {
+      () => initializeKxmdProject(forgedRoot, {
         projectId: "prj_01JFORGEDOPERATION000000000",
         projectName: "Forged Operation",
         localStateRoot: stateRoot,
@@ -912,16 +912,16 @@ test("KXM recovery rejects forged operation targets and safely restarts temp-onl
       }),
       /injected init fault/,
     );
-    const transaction = kxmInitTransactionPath(forgedRoot);
-    const target = join(transaction, "targets", ".kxm", "agents", "planner.yaml");
+    const transaction = kxmdInitTransactionPath(forgedRoot);
+    const target = join(transaction, "targets", ".kxmd", "agents", "planner.yaml");
     const expanded = readFileSync(target, "utf8").replace("repositories:\n  control: read", "repositories:\n  control: write");
     writeFileSync(target, expanded);
     const operationFile = join(transaction, "operation.json");
     const operation = JSON.parse(readFileSync(operationFile, "utf8")) as Record<string, unknown> & { files: Array<Record<string, unknown>> };
-    const coordinator = operation.files.find((entry) => entry.path === ".kxm/agents/planner.yaml");
+    const coordinator = operation.files.find((entry) => entry.path === ".kxmd/agents/planner.yaml");
     assert(coordinator);
-    coordinator.targetSha256 = kxmContentSha256(expanded);
-    operation.planSha256 = kxmContentSha256(JSON.stringify({
+    coordinator.targetSha256 = kxmdContentSha256(expanded);
+    operation.planSha256 = kxmdContentSha256(JSON.stringify({
       kind: operation.kind,
       projectRoot: operation.projectRoot,
       projectId: operation.projectId,
@@ -934,19 +934,19 @@ test("KXM recovery rejects forged operation targets and safely restarts temp-onl
     }));
     writeFileSync(operationFile, `${JSON.stringify(operation, null, 2)}\n`);
     assert.throws(
-      () => initializeKxmProject(forgedRoot, { localStateRoot: stateRoot }),
+      () => initializeKxmdProject(forgedRoot, { localStateRoot: stateRoot }),
       (error) => issueCodes(error).includes("init_transaction_create_file_invalid"),
     );
-    assert.equal(existsSync(join(forgedRoot, ".kxm")), false);
+    assert.equal(existsSync(join(forgedRoot, ".kxmd")), false);
 
     makeGitRoot(temporaryRoot);
-    const tempTransaction = kxmInitTransactionPath(temporaryRoot);
+    const tempTransaction = kxmdInitTransactionPath(temporaryRoot);
     mkdirSync(tempTransaction);
     writeFileSync(join(tempTransaction, ".operation-op_0123456789abcdef0123456789abcdef-00000000-0000-4000-8000-000000000000.tmp"), "partial");
-    const dry = initializeKxmProject(temporaryRoot, { localStateRoot: stateRoot, dryRun: true });
+    const dry = initializeKxmdProject(temporaryRoot, { localStateRoot: stateRoot, dryRun: true });
     assert.equal(dry.resumePending, true);
     assert.equal(existsSync(tempTransaction), true);
-    const restarted = initializeKxmProject(temporaryRoot, {
+    const restarted = initializeKxmdProject(temporaryRoot, {
       projectId: "prj_01JTEMPRESTART000000000000",
       projectName: "Temp Restart",
       localStateRoot: stateRoot,
@@ -960,9 +960,9 @@ test("KXM recovery rejects forged operation targets and safely restarts temp-onl
   }
 });
 
-test("KXM repair validates the complete shadow before changing project files", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-repair-shadow-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-repair-shadow-state-"));
+test("KXMD repair validates the complete shadow before changing project files", () => {
+  const root = mkdtempSync(join(tmpdir(), "kxmd-repair-shadow-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-repair-shadow-state-"));
   try {
     makeGitRoot(root);
     historicalRepairProject(root, {
@@ -970,58 +970,58 @@ test("KXM repair validates the complete shadow before changing project files", (
       projectName: "Shadow Validation",
       localStateRoot: stateRoot,
     });
-    const coordinator = join(root, ".kxm", "agents", "coordinator.yaml");
+    const coordinator = join(root, ".kxmd", "agents", "coordinator.yaml");
     const coordinatorBefore = readFileSync(coordinator, "utf8");
-    rmSync(join(root, ".kxm", "workflows", "default.yaml"));
+    rmSync(join(root, ".kxmd", "workflows", "default.yaml"));
     assert.throws(
-      () => initializeKxmProject(root, { localStateRoot: stateRoot, templateVariant: "v2" }),
+      () => initializeKxmdProject(root, { localStateRoot: stateRoot, templateVariant: "v2" }),
       (error) => issueCodes(error).some((code) => code === "workflow_unknown" || code === "default_workflow_unknown"),
     );
     assert.equal(readFileSync(coordinator, "utf8"), coordinatorBefore);
-    assert.equal(existsSync(kxmInitTransactionPath(root)), false, "failed pre-application validation must remove its unused transaction");
+    assert.equal(existsSync(kxmdInitTransactionPath(root)), false, "failed pre-application validation must remove its unused transaction");
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(stateRoot, { recursive: true, force: true });
   }
 });
 
-test("KXM loader rejects corrupt template provenance", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-provenance-corrupt-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-provenance-state-"));
+test("KXMD loader rejects corrupt template provenance", () => {
+  const root = mkdtempSync(join(tmpdir(), "kxmd-provenance-corrupt-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-provenance-state-"));
   try {
     makeGitRoot(root);
-    initializeKxmProject(root, {
+    initializeKxmdProject(root, {
       projectId: "prj_01JPROVENANCE0000000000000",
       projectName: "Provenance",
       localStateRoot: stateRoot,
     });
-    const file = join(root, ".kxm", "template-provenance.yaml");
+    const file = join(root, ".kxmd", "template-provenance.yaml");
     const original = readFileSync(file, "utf8");
     writeFileSync(file, `# operator formatting\n${original}`);
-    assert.equal(loadKxmProject(root).templateProvenance?.schema, "kxm.template-provenance.v1");
-    const formattingPlan = initializeKxmProject(root, { dryRun: true, localStateRoot: stateRoot, templateVariant: "v2" });
+    assert.equal(loadKxmdProject(root).templateProvenance?.schema, "kxmd.template-provenance.v1");
+    const formattingPlan = initializeKxmdProject(root, { dryRun: true, localStateRoot: stateRoot, templateVariant: "v2" });
     assert.equal(formattingPlan.repairPlan?.canApply, false);
     assert(formattingPlan.repairPlan?.issues.some((issue) => issue.code === "template_provenance_user_modified"));
     writeFileSync(file, original.replace(/templateRevision: sha256:[a-f0-9]{64}/, `templateRevision: sha256:${"0".repeat(64)}`));
-    assert.throws(() => loadKxmProject(root), (error) => issueCodes(error).includes("template_provenance_revision_invalid"));
+    assert.throws(() => loadKxmdProject(root), (error) => issueCodes(error).includes("template_provenance_revision_invalid"));
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(stateRoot, { recursive: true, force: true });
   }
 });
 
-test("KXM init joins with atomic Runtime-local member bindings and reuses them idempotently", () => {
-  const root = temporaryFixture("kxm-join-");
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-local-state-"));
-  const linkedTarget = mkdtempSync(join(tmpdir(), "kxm-linked-state-"));
-  const alternateStateRoot = mkdtempSync(join(tmpdir(), "kxm-alternate-state-"));
+test("KXMD init joins with atomic Runtime-local member bindings and reuses them idempotently", () => {
+  const root = temporaryFixture("kxmd-join-");
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-local-state-"));
+  const linkedTarget = mkdtempSync(join(tmpdir(), "kxmd-linked-state-"));
+  const alternateStateRoot = mkdtempSync(join(tmpdir(), "kxmd-alternate-state-"));
   try {
-    const projectFile = join(root, ".kxm", "project.yaml");
+    const projectFile = join(root, ".kxmd", "project.yaml");
     writeFileSync(projectFile, readFileSync(projectFile, "utf8").replace("    pathHint: repositories/api\n", ""));
     const api = join(root, "repositories", "api");
-    const bindingFile = kxmLocalBindingFile(root, { stateRoot });
+    const bindingFile = kxmdLocalBindingFile(root, { stateRoot });
 
-    const unknown = initializeKxmProject(root, {
+    const unknown = initializeKxmdProject(root, {
       repositoryBindings: { unknown: api },
       localStateRoot: stateRoot,
     });
@@ -1029,23 +1029,23 @@ test("KXM init joins with atomic Runtime-local member bindings and reuses them i
     assert(unknown.plan.issues.some((candidate) => candidate.code === "repository_binding_unknown"));
     assert.equal(existsSync(bindingFile), false);
     assert.throws(
-      () => initializeKxmProject(root, { repositoryBindings: { api }, localStateRoot: "relative-state" }),
+      () => initializeKxmdProject(root, { repositoryBindings: { api }, localStateRoot: "relative-state" }),
       (error) => issueCodes(error).includes("local_state_root_not_absolute"),
     );
-    withKxmLocalBindingLock(root, { stateRoot }, (lock) => {
+    withKxmdLocalBindingLock(root, { stateRoot }, (lock) => {
       assert.throws(
-        () => initializeKxmProject(root, { repositoryBindings: { api }, localStateRoot: alternateStateRoot }),
+        () => initializeKxmdProject(root, { repositoryBindings: { api }, localStateRoot: alternateStateRoot }),
         (error) => issueCodes(error).includes("local_binding_lock_busy"),
       );
       assert.equal(existsSync(lock.file), true, "a contender must not remove the lock it did not acquire");
       assert.equal(existsSync(bindingFile), false);
     });
     assert.throws(
-      () => initializeKxmProject(root, { repositoryBindings: { api, control: root }, localStateRoot: stateRoot }),
+      () => initializeKxmdProject(root, { repositoryBindings: { api, control: root }, localStateRoot: stateRoot }),
       (error) => issueCodes(error).includes("local_binding_repository_invalid"),
     );
 
-    const dry = initializeKxmProject(root, {
+    const dry = initializeKxmdProject(root, {
       repositoryBindings: { api },
       localStateRoot: stateRoot,
       dryRun: true,
@@ -1055,7 +1055,7 @@ test("KXM init joins with atomic Runtime-local member bindings and reuses them i
     assert.equal(dry.localBindingFile, bindingFile);
     assert.equal(existsSync(bindingFile), false);
 
-    const joined = initializeKxmProject(root, {
+    const joined = initializeKxmdProject(root, {
       repositoryBindings: { api },
       localStateRoot: stateRoot,
     });
@@ -1064,14 +1064,14 @@ test("KXM init joins with atomic Runtime-local member bindings and reuses them i
     assert.equal(joined.localBindingFile, bindingFile);
     assert.equal(existsSync(bindingFile), true);
     assert.equal(readFileSync(projectFile, "utf8").includes(realpathSync.native(api)), false, "absolute bindings must not enter Git configuration");
-    const record = readKxmLocalBindings(root, { stateRoot });
+    const record = readKxmdLocalBindings(root, { stateRoot });
     assert.equal(record?.projectId, "prj_01JPROJECT00000000000000000");
     assert.deepEqual(record?.repositories, { api: realpathSync.native(api) });
 
-    const repeated = initializeKxmProject(root, { localStateRoot: stateRoot });
+    const repeated = initializeKxmdProject(root, { localStateRoot: stateRoot });
     assert.equal(repeated.action, "validated");
     assert.equal(repeated.configRevision, joined.configRevision);
-    const unchanged = initializeKxmProject(root, { repositoryBindings: { api }, localStateRoot: stateRoot });
+    const unchanged = initializeKxmdProject(root, { repositoryBindings: { api }, localStateRoot: stateRoot });
     assert.equal(unchanged.action, "validated");
     assert.equal(unchanged.bindingsChanged, false);
 
@@ -1080,14 +1080,14 @@ test("KXM init joins with atomic Runtime-local member bindings and reuses them i
     invalidRecord.unexpected = true;
     writeFileSync(bindingFile, `${JSON.stringify(invalidRecord)}\n`);
     assert.throws(
-      () => initializeKxmProject(root, { localStateRoot: stateRoot }),
+      () => initializeKxmdProject(root, { localStateRoot: stateRoot }),
       (error) => issueCodes(error).includes("schema_additionalProperties"),
     );
     delete invalidRecord.unexpected;
     invalidRecord.projectId = "prj_01JOTHERPROJECT000000000000";
     writeFileSync(bindingFile, `${JSON.stringify(invalidRecord)}\n`);
     assert.throws(
-      () => initializeKxmProject(root, { localStateRoot: stateRoot }),
+      () => initializeKxmdProject(root, { localStateRoot: stateRoot }),
       (error) => issueCodes(error).includes("local_binding_project_id_mismatch"),
     );
 
@@ -1095,7 +1095,7 @@ test("KXM init joins with atomic Runtime-local member bindings and reuses them i
     rmSync(dirname(bindingFile), { recursive: true, force: true });
     symlinkSync(linkedTarget, dirname(bindingFile), process.platform === "win32" ? "junction" : "dir");
     assert.throws(
-      () => initializeKxmProject(root, { localStateRoot: stateRoot }),
+      () => initializeKxmdProject(root, { localStateRoot: stateRoot }),
       (error) => issueCodes(error).includes("local_binding_directory_invalid"),
     );
   } finally {
@@ -1106,14 +1106,14 @@ test("KXM init joins with atomic Runtime-local member bindings and reuses them i
   }
 });
 
-test("KXM project mutation lock rejects linked Git-metadata parents", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-lock-link-"));
-  const linked = mkdtempSync(join(tmpdir(), "kxm-lock-link-target-"));
+test("KXMD project mutation lock rejects linked Git-metadata parents", () => {
+  const root = mkdtempSync(join(tmpdir(), "kxmd-lock-link-"));
+  const linked = mkdtempSync(join(tmpdir(), "kxmd-lock-link-target-"));
   try {
     makeGitRoot(root);
-    symlinkSync(linked, join(root, ".git", "kxm"), process.platform === "win32" ? "junction" : "dir");
+    symlinkSync(linked, join(root, ".git", "kxmd"), process.platform === "win32" ? "junction" : "dir");
     assert.throws(
-      () => withKxmLocalBindingLock(root, {}, () => undefined),
+      () => withKxmdLocalBindingLock(root, {}, () => undefined),
       (error) => issueCodes(error).includes("project_operation_lock_parent_invalid"),
     );
     assert.equal(existsSync(join(linked, "project-operation-lock.sqlite")), false);
@@ -1123,53 +1123,53 @@ test("KXM project mutation lock rejects linked Git-metadata parents", () => {
   }
 });
 
-test("KXM initialization planning is read-only and classifies create, legacy, ready, and repair", () => {
-  const createRoot = mkdtempSync(join(tmpdir(), "kxm-create-"));
-  const legacyRoot = mkdtempSync(join(tmpdir(), "kxm-legacy-"));
-  const readyRoot = temporaryFixture("kxm-ready-");
-  const repairRoot = temporaryFixture("kxm-repair-");
-  const nonGitRoot = mkdtempSync(join(tmpdir(), "kxm-non-git-"));
-  const invalidGitRoot = mkdtempSync(join(tmpdir(), "kxm-invalid-git-"));
+test("KXMD initialization planning is read-only and classifies create, legacy, ready, and repair", () => {
+  const createRoot = mkdtempSync(join(tmpdir(), "kxmd-create-"));
+  const legacyRoot = mkdtempSync(join(tmpdir(), "kxmd-legacy-"));
+  const readyRoot = temporaryFixture("kxmd-ready-");
+  const repairRoot = temporaryFixture("kxmd-repair-");
+  const nonGitRoot = mkdtempSync(join(tmpdir(), "kxmd-non-git-"));
+  const invalidGitRoot = mkdtempSync(join(tmpdir(), "kxmd-invalid-git-"));
   cpSync(fixture, nonGitRoot, { recursive: true });
   mkdirSync(join(invalidGitRoot, ".git"));
   try {
-    assert.equal(planKxmInitialization(createRoot).mode, "create");
-    assert.equal(planKxmInitialization(nonGitRoot).mode, "repair", "valid YAML outside a Git root cannot become ready");
+    assert.equal(planKxmdInitialization(createRoot).mode, "create");
+    assert.equal(planKxmdInitialization(nonGitRoot).mode, "repair", "valid YAML outside a Git root cannot become ready");
     assert.equal(discoverGitRoot(invalidGitRoot), undefined, "an empty .git marker is not a worktree");
-    assert.throws(() => initializeKxmProject(invalidGitRoot, { dryRun: true }), (error) => issueCodes(error).includes("git_root_required"));
+    assert.throws(() => initializeKxmdProject(invalidGitRoot, { dryRun: true }), (error) => issueCodes(error).includes("git_root_required"));
 
-    mkdirSync(join(legacyRoot, ".kxm", "config"), { recursive: true });
-    writeFileSync(join(legacyRoot, ".kxm", "config", "agents.json"), "[]\n");
-    const migration = planKxmInitialization(legacyRoot);
+    mkdirSync(join(legacyRoot, ".kxmd", "config"), { recursive: true });
+    writeFileSync(join(legacyRoot, ".kxmd", "config", "agents.json"), "[]\n");
+    const migration = planKxmdInitialization(legacyRoot);
     assert.equal(migration.mode, "legacy");
     assert.ok(
       migration.issues.some((issue) => issue.code === "legacy_state_unsupported"),
       "a legacy-only tree is reported as unsupported, never offered as a migration",
     );
-    assert.deepEqual(migration.legacyInputs, [".kxm/config/agents.json"]);
+    assert.deepEqual(migration.legacyInputs, [".kxmd/config/agents.json"]);
 
     const nestedControlPath = join(readyRoot, "packages", "nested");
     mkdirSync(nestedControlPath, { recursive: true });
-    const ready = planKxmInitialization(nestedControlPath);
+    const ready = planKxmdInitialization(nestedControlPath);
     assert.equal(ready.mode, "ready");
     assert.equal(ready.changesRequired, false);
     assert.match(ready.configRevision ?? "", /^sha256:/);
 
-    writeFileSync(join(repairRoot, ".kxm", "project.yaml"), "schema: kxm.project.v1\n");
-    const repair = planKxmInitialization(repairRoot);
+    writeFileSync(join(repairRoot, ".kxmd", "project.yaml"), "schema: kxmd.project.v1\n");
+    const repair = planKxmdInitialization(repairRoot);
     assert.equal(repair.mode, "repair");
     assert.equal(repair.changesRequired, true);
     assert(repair.issues.length > 0);
 
     const nestedRepository = join(readyRoot, "nested-independent-repository");
     makeGitRoot(nestedRepository);
-    assert.equal(discoverKxmProjectRoot(nestedRepository), undefined, "discovery must stop at the nested Git boundary");
-    assert.equal(planKxmInitialization(nestedRepository).projectRoot, realpathSync.native(nestedRepository));
+    assert.equal(discoverKxmdProjectRoot(nestedRepository), undefined, "discovery must stop at the nested Git boundary");
+    assert.equal(planKxmdInitialization(nestedRepository).projectRoot, realpathSync.native(nestedRepository));
 
-    mkdirSync(join(readyRoot, ".kxm", "config"), { recursive: true });
-    writeFileSync(join(readyRoot, ".kxm", "config", "agents.json"), "[]\n");
-    assert.throws(() => loadKxmProject(readyRoot), (error) => issueCodes(error).includes("legacy_state_unsupported"));
-    assert.equal(planKxmInitialization(readyRoot).mode, "legacy", "a mixed YAML+legacy tree is unsupported, not migratable");
+    mkdirSync(join(readyRoot, ".kxmd", "config"), { recursive: true });
+    writeFileSync(join(readyRoot, ".kxmd", "config", "agents.json"), "[]\n");
+    assert.throws(() => loadKxmdProject(readyRoot), (error) => issueCodes(error).includes("legacy_state_unsupported"));
+    assert.equal(planKxmdInitialization(readyRoot).mode, "legacy", "a mixed YAML+legacy tree is unsupported, not migratable");
   } finally {
     for (const root of [createRoot, legacyRoot, readyRoot, repairRoot, nonGitRoot, invalidGitRoot]) rmSync(root, { recursive: true, force: true });
   }

@@ -6,20 +6,20 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { makeGitRoot } from "../helpers/git-root.ts";
-import { loadKxmProject } from "../../plugins/kxm/src/project-config.ts";
+import { loadKxmdProject } from "../../plugins/kxmd/src/project-config.ts";
 import {
-  createKxmSimulatedProducer,
-  driveKxmRun,
-  pinKxmCompiledPlan,
-  startKxmRun,
-  stepKxmRun,
-} from "../../plugins/kxm/src/engine.ts";
-import { kxmAttemptFinalOutcome } from "../../plugins/kxm/src/engine-plan.ts";
+  createKxmdSimulatedProducer,
+  driveKxmdRun,
+  pinKxmdCompiledPlan,
+  startKxmdRun,
+  stepKxmdRun,
+} from "../../plugins/kxmd/src/engine.ts";
+import { kxmdAttemptFinalOutcome } from "../../plugins/kxmd/src/engine-plan.ts";
 import {
-  acceptKxmRun,
-  closeKxmRuntimeContext,
-  openKxmRuntimeContext,
-} from "../../plugins/kxm/src/runtime-service.ts";
+  acceptKxmdRun,
+  closeKxmdRuntimeContext,
+  openKxmdRuntimeContext,
+} from "../../plugins/kxmd/src/runtime-service.ts";
 import {
   ROUTING_RECORD_V2_SCHEMA,
   type RoutingRecordV2,
@@ -27,13 +27,14 @@ import {
   generateRoutingReport,
   formatRoutingReport,
   ROUTING_REPORT_SCHEMA,
-} from "../../plugins/kxm/src/routing.ts";
+} from "../../plugins/kxmd/src/routing.ts";
+import { validateWorkerRoutePolicy } from "../../plugins/kxmd/src/routes.ts";
 import {
   loadPriceCatalog,
   findModelPrice,
   calculateModelCost,
   hashPriceCatalog,
-} from "../../plugins/kxm/src/prices.ts";
+} from "../../plugins/kxmd/src/prices.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const HOME = "rtm_01JROUTING00000000000000";
@@ -47,7 +48,7 @@ interface RoutingTestEnv {
   cleanup: () => void;
 }
 
-function setupRoutingEnv(prefix = "kxm-routing-"): RoutingTestEnv {
+function setupRoutingEnv(prefix = "kxmd-routing-"): RoutingTestEnv {
   const root = mkdtempSync(join(tmpdir(), prefix));
   const stateRoot = mkdtempSync(join(tmpdir(), `${prefix}state-`));
   cpSync(join(repoRoot, "examples/project"), root, { recursive: true });
@@ -60,8 +61,8 @@ function setupRoutingEnv(prefix = "kxm-routing-"): RoutingTestEnv {
   writeFileSync(gateScriptPath, "process.exit(0);\n");
 
   writeFileSync(
-    join(root, ".kxm", "gates.yaml"),
-    `schema: kxm.gate-registry.v1
+    join(root, ".kxmd", "gates.yaml"),
+    `schema: kxmd.gate-registry.v1
 gates:
   test:
     kind: command
@@ -92,19 +93,19 @@ gates:
 }
 
 test("D5 Gate: N attempts leave N routing records with required costBasis", async () => {
-  const env = setupRoutingEnv("kxm-d5-n-attempts-");
+  const env = setupRoutingEnv("kxmd-d5-n-attempts-");
   try {
-    const bundle = loadKxmProject(env.root);
-    const context = openKxmRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(env.root);
+    const context = openKxmdRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "default run" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "default run" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
 
-      const producer = createKxmSimulatedProducer(async () => {
+      const producer = createKxmdSimulatedProducer(async () => {
         return { outcome: "passed" };
       });
 
-      const result = await driveKxmRun(context, accepted.run.runId, producer, { allowLimits: true });
+      const result = await driveKxmdRun(context, accepted.run.runId, producer, { allowLimits: true });
       assert.equal(result.state.status, "completed");
 
       const events = context.eventStore.events(accepted.run.runId, 0, 1000);
@@ -128,9 +129,9 @@ test("D5 Gate: N attempts leave N routing records with required costBasis", asyn
         .map((e) => (e.payload as { routing: RoutingRecordV2 }).routing);
 
       // Run 2: the same workflow and prompt in a new run.
-      const second = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "default run" });
-      pinKxmCompiledPlan(context, bundle, second.run.runId);
-      assert.equal((await driveKxmRun(context, second.run.runId, producer, { allowLimits: true })).state.status, "completed");
+      const second = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "default run" });
+      pinKxmdCompiledPlan(context, bundle, second.run.runId);
+      assert.equal((await driveKxmdRun(context, second.run.runId, producer, { allowLimits: true })).state.status, "completed");
 
       // The engine reserves the ask-identity keys: stable across runs for the same
       // step and agent, and never derived from anything a run chose.
@@ -156,21 +157,21 @@ test("D5 Gate: N attempts leave N routing records with required costBasis", asyn
       }
 
       // Run 3: plan returns 'blocked', a terminal failure edge.
-      const blocked = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "blocked run" });
-      pinKxmCompiledPlan(context, bundle, blocked.run.runId);
-      const blockedProducer = createKxmSimulatedProducer(async (request) => ({ outcome: request.stepId === "plan" ? "blocked" : "passed" }));
-      await driveKxmRun(context, blocked.run.runId, blockedProducer, { allowLimits: true });
+      const blocked = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "blocked run" });
+      pinKxmdCompiledPlan(context, bundle, blocked.run.runId);
+      const blockedProducer = createKxmdSimulatedProducer(async (request) => ({ outcome: request.stepId === "plan" ? "blocked" : "passed" }));
+      await driveKxmdRun(context, blocked.run.runId, blockedProducer, { allowLimits: true });
       const blockedPlan = routingOf(blocked.run.runId).find((record) => record.stepId === "plan");
       assert.equal(blockedPlan?.finalOutcome, "failed");
 
       // Run 4: the producer throws on plan.
-      const thrown = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "throwing run" });
-      pinKxmCompiledPlan(context, bundle, thrown.run.runId);
-      const throwingProducer = createKxmSimulatedProducer(async (request) => {
+      const thrown = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "throwing run" });
+      pinKxmdCompiledPlan(context, bundle, thrown.run.runId);
+      const throwingProducer = createKxmdSimulatedProducer(async (request) => {
         if (request.stepId === "plan") throw new Error("producer_error");
         return { outcome: "passed" };
       });
-      await driveKxmRun(context, thrown.run.runId, throwingProducer, { allowLimits: true });
+      await driveKxmdRun(context, thrown.run.runId, throwingProducer, { allowLimits: true });
       const thrownPlan = routingOf(thrown.run.runId).find((record) => record.stepId === "plan");
       assert.equal(thrownPlan?.finalOutcome, "failed");
       assert.equal(thrownPlan?.agentRole, "planner");
@@ -185,13 +186,13 @@ test("D5 Gate: N attempts leave N routing records with required costBasis", asyn
         next: { to: "step", target: "ready", edge: "forward" },
         done: { to: "terminal", terminalStatus: "completed" },
       } as const;
-      assert.equal(kxmAttemptFinalOutcome({ transitions }, { resultClass: "outcome", outcome: "retry" }), "blocked");
-      assert.equal(kxmAttemptFinalOutcome({ transitions }, { resultClass: "outcome", outcome: "next" }), undefined);
-      assert.equal(kxmAttemptFinalOutcome({ transitions }, { resultClass: "outcome", outcome: "done" }), undefined);
-      assert.equal(kxmAttemptFinalOutcome({ transitions }, { resultClass: "outcome", outcome: "missing" }), "failed");
-      assert.equal(kxmAttemptFinalOutcome({ transitions }, { resultClass: "producer_rejected" }), "failed");
+      assert.equal(kxmdAttemptFinalOutcome({ transitions }, { resultClass: "outcome", outcome: "retry" }), "blocked");
+      assert.equal(kxmdAttemptFinalOutcome({ transitions }, { resultClass: "outcome", outcome: "next" }), undefined);
+      assert.equal(kxmdAttemptFinalOutcome({ transitions }, { resultClass: "outcome", outcome: "done" }), undefined);
+      assert.equal(kxmdAttemptFinalOutcome({ transitions }, { resultClass: "outcome", outcome: "missing" }), "failed");
+      assert.equal(kxmdAttemptFinalOutcome({ transitions }, { resultClass: "producer_rejected" }), "failed");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     env.cleanup();
@@ -199,28 +200,28 @@ test("D5 Gate: N attempts leave N routing records with required costBasis", asyn
 });
 
 test("D5 Gate: missing costBasis is rejected during attempt settlement", async () => {
-  const env = setupRoutingEnv("kxm-d5-missing-costbasis-");
+  const env = setupRoutingEnv("kxmd-d5-missing-costbasis-");
   try {
-    const bundle = loadKxmProject(env.root);
-    const context = openKxmRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(env.root);
+    const context = openKxmdRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "default run" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      startKxmRun(context, accepted.run.runId, { allowLimits: true });
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "default run" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      startKxmdRun(context, accepted.run.runId, { allowLimits: true });
 
       // Producer explicitly omits or passes undefined costBasis
-      const producer = createKxmSimulatedProducer(async () => {
+      const producer = createKxmdSimulatedProducer(async () => {
         return { outcome: "passed", costBasis: undefined } as any;
       });
 
       await assert.rejects(
         async () => {
-          await stepKxmRun(context, accepted.run.runId, producer);
+          await stepKxmdRun(context, accepted.run.runId, producer);
         },
         /costBasis/,
       );
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     env.cleanup();
@@ -228,10 +229,10 @@ test("D5 Gate: missing costBasis is rejected during attempt settlement", async (
 });
 
 test("D5 Gate: a run past its metered cap refuses the next dispatch", async () => {
-  const env = setupRoutingEnv("kxm-d5-metered-cap-");
+  const env = setupRoutingEnv("kxmd-d5-metered-cap-");
   try {
     // Add maxModelCost to default workflow in test env
-    const workflowPath = join(env.root, ".kxm", "workflows", "default.yaml");
+    const workflowPath = join(env.root, ".kxmd", "workflows", "default.yaml");
     const existing = readFileSync(workflowPath, "utf8");
     const updated = existing.replace("limits:\n", "limits:\n  maxModelCost: 0.50\n");
     writeFileSync(workflowPath, updated);
@@ -242,15 +243,15 @@ test("D5 Gate: a run past its metered cap refuses the next dispatch", async () =
       { windowsHide: true },
     );
 
-    const bundle = loadKxmProject(env.root);
-    const context = openKxmRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(env.root);
+    const context = openKxmdRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "metered cost run" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      startKxmRun(context, accepted.run.runId, { allowLimits: true });
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "metered cost run" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      startKxmdRun(context, accepted.run.runId, { allowLimits: true });
 
       // First step incurs metered cost of 0.75, exceeding the 0.50 maxModelCost limit
-      const producer = createKxmSimulatedProducer(async (req) => {
+      const producer = createKxmdSimulatedProducer(async (req) => {
         return {
           outcome: "passed",
           costBasis: "metered",
@@ -261,15 +262,15 @@ test("D5 Gate: a run past its metered cap refuses the next dispatch", async () =
       });
 
       // First step executes and settles
-      const step1 = await stepKxmRun(context, accepted.run.runId, producer);
+      const step1 = await stepKxmdRun(context, accepted.run.runId, producer);
       assert.equal(step1.state.status, "running");
 
       // Next step dispatch should be refused due to exceeding maxModelCost
-      const step2 = await stepKxmRun(context, accepted.run.runId, producer);
+      const step2 = await stepKxmdRun(context, accepted.run.runId, producer);
       assert.equal(step2.state.status, "failed");
       assert.equal(step2.state.failureReason, "budget_model_cost");
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     env.cleanup();
@@ -279,7 +280,7 @@ test("D5 Gate: a run past its metered cap refuses the next dispatch", async () =
 test("D5 Price Catalog: loads, verifies hash, and resolves models", () => {
   const catalog = loadPriceCatalog(join(repoRoot, "test/fixtures/prices/catalog.yaml"));
   assert.ok(catalog, "catalog loaded from repo root");
-  assert.equal(catalog.schema, "kxm.prices.v1");
+  assert.equal(catalog.schema, "kxmd.prices.v1");
   assert.equal(catalog.date, "2026-09-08");
 
   // Verify hash matches content
@@ -345,7 +346,7 @@ test("D5 Routing Parser: validates v2 schema fields and fails closed", () => {
   const valid = {
     schema: ROUTING_RECORD_V2_SCHEMA,
     recordedAt: new Date().toISOString(),
-    project: "kxm",
+    project: "kxmd",
     runId: "run_123",
     stepId: "plan",
     assignmentId: "asg_123",
@@ -392,7 +393,7 @@ test("E3 Gate: Routing Report groups by (harness, model, thinking, role), comput
     {
       schema: ROUTING_RECORD_V2_SCHEMA,
       recordedAt: "2026-09-08T00:00:00.000Z",
-      project: "kxm",
+      project: "kxmd",
       runId: "run-1",
       stepId: "impl",
       assignmentId: "asg-1",
@@ -418,7 +419,7 @@ test("E3 Gate: Routing Report groups by (harness, model, thinking, role), comput
     {
       schema: ROUTING_RECORD_V2_SCHEMA,
       recordedAt: "2026-09-08T00:01:00.000Z",
-      project: "kxm",
+      project: "kxmd",
       runId: "run-2",
       stepId: "impl",
       assignmentId: "asg-2",
@@ -445,7 +446,7 @@ test("E3 Gate: Routing Report groups by (harness, model, thinking, role), comput
     {
       schema: ROUTING_RECORD_V2_SCHEMA,
       recordedAt: "2026-09-08T00:02:00.000Z",
-      project: "kxm",
+      project: "kxmd",
       runId: "run-3",
       stepId: "plan",
       assignmentId: "asg-3",
@@ -470,7 +471,7 @@ test("E3 Gate: Routing Report groups by (harness, model, thinking, role), comput
     {
       schema: ROUTING_RECORD_V2_SCHEMA,
       recordedAt: "2026-09-08T00:03:00.000Z",
-      project: "kxm",
+      project: "kxmd",
       runId: "run-4",
       stepId: "plan",
       assignmentId: "asg-4",
@@ -496,7 +497,7 @@ test("E3 Gate: Routing Report groups by (harness, model, thinking, role), comput
     {
       schema: ROUTING_RECORD_V2_SCHEMA,
       recordedAt: "2026-09-08T00:04:00.000Z",
-      project: "kxm",
+      project: "kxmd",
       runId: "run-5",
       stepId: "impl",
       assignmentId: "asg-5",
@@ -587,7 +588,7 @@ test("E3 Gate: unknown cost is never ranked cheaper than metered cost", () => {
     {
       schema: ROUTING_RECORD_V2_SCHEMA,
       recordedAt: "2026-09-08T00:00:00.000Z",
-      project: "kxm",
+      project: "kxmd",
       runId: "run-x",
       stepId: "step",
       assignmentId: "asg-x",
@@ -610,7 +611,7 @@ test("E3 Gate: unknown cost is never ranked cheaper than metered cost", () => {
     {
       schema: ROUTING_RECORD_V2_SCHEMA,
       recordedAt: "2026-09-08T00:00:00.000Z",
-      project: "kxm",
+      project: "kxmd",
       runId: "run-y",
       stepId: "step",
       assignmentId: "asg-y",
@@ -659,7 +660,7 @@ test("E3 Gate: Report formatting and snapshot test", () => {
     {
       schema: ROUTING_RECORD_V2_SCHEMA,
       recordedAt: "2026-09-08T00:00:00.000Z",
-      project: "kxm",
+      project: "kxmd",
       runId: "run-1",
       stepId: "impl",
       assignmentId: "asg-1",
@@ -685,7 +686,7 @@ test("E3 Gate: Report formatting and snapshot test", () => {
     {
       schema: ROUTING_RECORD_V2_SCHEMA,
       recordedAt: "2026-09-08T00:01:00.000Z",
-      project: "kxm",
+      project: "kxmd",
       runId: "run-2",
       stepId: "plan",
       assignmentId: "asg-2",
@@ -712,7 +713,7 @@ test("E3 Gate: Report formatting and snapshot test", () => {
     {
       schema: ROUTING_RECORD_V2_SCHEMA,
       recordedAt: "2026-09-08T00:02:00.000Z",
-      project: "kxm",
+      project: "kxmd",
       runId: "run-3",
       stepId: "review",
       assignmentId: "asg-3",
@@ -759,25 +760,77 @@ test("E3 Gate: Report formatting and snapshot test", () => {
 });
 
 test("a simulated drive leaves thinking unset instead of substituting low or medium", async () => {
-  const env = setupRoutingEnv("kxm-effort-stepping-");
+  const env = setupRoutingEnv("kxmd-effort-stepping-");
   try {
-    const bundle = loadKxmProject(env.root);
-    const context = openKxmRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
+    const bundle = loadKxmdProject(env.root);
+    const context = openKxmdRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
     try {
-      const accepted = acceptKxmRun(context, bundle, { workflowId: "default", prompt: "effort stepping test" });
-      pinKxmCompiledPlan(context, bundle, accepted.run.runId);
-      startKxmRun(context, accepted.run.runId, { allowLimits: true });
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "effort stepping test" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      startKxmdRun(context, accepted.run.runId, { allowLimits: true });
 
       const observedThinking: Array<string | undefined> = [];
-      const producer = createKxmSimulatedProducer(async (req) => {
+      const producer = createKxmdSimulatedProducer(async (req) => {
         observedThinking.push(req.thinking);
         return { outcome: "passed", costBasis: "metered", costUsd: 0.05 };
       });
 
-      await stepKxmRun(context, accepted.run.runId, producer);
+      await stepKxmdRun(context, accepted.run.runId, producer);
       assert.equal(observedThinking[0], undefined);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
+    }
+  } finally {
+    env.cleanup();
+  }
+});
+
+test("maxEstimatedCostUsd halts token-only runs using listCostUsd and validateWorkerRoutePolicy enforces routes.yaml", async () => {
+  const env = setupRoutingEnv("kxmd-estimated-cost-cap-");
+  try {
+    const workflowPath = join(env.root, ".kxmd", "workflows", "default.yaml");
+    const updated = readFileSync(workflowPath, "utf8").replace("limits:\n", "limits:\n  maxEstimatedCostUsd: 0.25\n");
+    writeFileSync(workflowPath, updated);
+    writeFileSync(
+      join(env.root, ".kxmd", "routes.yaml"),
+      "schema: kxmd.routes.v2\nupdatedAt: '2026-12-24T00:00:00.000Z'\nadmitted:\n  - openrouter/qwen/qwen3.7-plus\ndisabled:\n  - openrouter/bad/disabled-model\n",
+    );
+    assert.equal(validateWorkerRoutePolicy(env.root, "openrouter/qwen/qwen3.7-plus#medium", { enforceAdmitted: true }).valid, true);
+    assert.equal(validateWorkerRoutePolicy(env.root, "openrouter/bad/disabled-model").issue, "route_disabled");
+    assert.equal(validateWorkerRoutePolicy(env.root, "openrouter/unlisted/model", { enforceAdmitted: true }).issue, "producer_route_not_admitted");
+
+    spawnSync("git", ["-C", env.root, "add", "-A"], { windowsHide: true });
+    spawnSync(
+      "git",
+      ["-C", env.root, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--quiet", "-m", "estimated cost cap"],
+      { windowsHide: true },
+    );
+
+    const bundle = loadKxmdProject(env.root);
+    const context = openKxmdRuntimeContext(env.root, { stateRoot: env.stateRoot, homeRuntimeId: HOME });
+    try {
+      const accepted = acceptKxmdRun(context, bundle, { workflowId: "default", prompt: "estimated cap run" });
+      pinKxmdCompiledPlan(context, bundle, accepted.run.runId);
+      startKxmdRun(context, accepted.run.runId, { allowLimits: true });
+
+      const producer = createKxmdSimulatedProducer(async () => ({
+        outcome: "passed",
+        harness: "opencode",
+        costBasis: "unknown",
+        costUsd: null,
+        tokensIn: 10_000,
+        tokensOut: 2_000,
+        providerMetadata: { listCostUsd: 0.40 },
+      }));
+
+      const step1 = await stepKxmdRun(context, accepted.run.runId, producer);
+      assert.equal(step1.state.status, "running");
+
+      const step2 = await stepKxmdRun(context, accepted.run.runId, producer);
+      assert.equal(step2.state.status, "failed");
+      assert.equal(step2.state.failureReason, "budget_estimated_cost");
+    } finally {
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     env.cleanup();

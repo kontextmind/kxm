@@ -1,23 +1,23 @@
 {
-  "schema": "kxm.parity-corpus.v1",
+  "schema": "kxmd.parity-corpus.v1",
   "id": "python-migration-mg0-corpus",
   "observedAt": "2026-09-25T18:00:00Z",
   "redaction": "No live event payloads, prompt sidecar bytes, tokens, or message bodies. Hub messages were 0. Event payloads were counted by type only.",
   "wire": [
     {
       "contract": "backup result",
-      "schema": "kxm.cli-result.v1",
+      "schema": "kxmd.cli-result.v1",
       "command": "backup",
       "fields": ["ok", "command", "backupId", "outDir", "manifest"]
     },
     {
       "contract": "backup manifest",
-      "schema": "kxm.backup-manifest.v1",
+      "schema": "kxmd.backup-manifest.v1",
       "fields": ["backupId", "createdAt", "projectRoot", "scope", "stateRoot", "runtimeProjectKey", "stores", "files"]
     },
     {
       "contract": "restore result",
-      "schema": "kxm.cli-result.v1",
+      "schema": "kxmd.cli-result.v1",
       "command": "restore",
       "fields": ["ok", "command", "backupId", "scope", "restoredStores"]
     },
@@ -31,7 +31,7 @@
       "contract": "control revision publish",
       "method": "POST",
       "path": "/v1/tenants/{tenantId}/projects/{projectId}/revisions",
-      "request": {"document": {"schema": "kxm.definition.v1"}},
+      "request": {"document": {"schema": "kxmd.definition.v1"}},
       "responseFields": ["revisionId", "sha256", "canonical"]
     },
     {

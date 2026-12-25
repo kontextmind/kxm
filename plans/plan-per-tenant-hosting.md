@@ -1,20 +1,20 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "PLAN-PER-TENANT-HOSTING"
 type: "architecture"
 title: "Per-tenant hub hosting: Authentik at the edge, token auth unchanged, no new database"
-project: "kxm"
+project: "kxmd"
 status: "draft"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-20"
 updated: "2026-10-12"
 authority: "hypothesis"
 confidence: "medium"
-summary: "Rationale and boundary for hosting KXM beside kxmd-portal: one tenant per box, Authentik at the edge, existing static-token auth unchanged, hub state stays SQLite, and the portal backend — not a new hub auth subsystem — is the hosted client of the loopback hub. Delivery order lives only in implementation-plan.md's queue (S0–S5); this file keeps no schedule of any kind, including slice counts."
+summary: "Rationale and boundary for hosting KXMD beside kxmd-portal: one tenant per box, Authentik at the edge, existing static-token auth unchanged, hub state stays SQLite, and the portal backend — not a new hub auth subsystem — is the hosted client of the loopback hub. Delivery order lives only in implementation-plan.md's queue (S0–S5); this file keeps no schedule of any kind, including slice counts."
 tags: ["hub", "studio", "auth", "hosting", "mvp"]
 related:
   - implementation-plan.md
-  - plan-unified-kxm-milestones.md
+  - plan-unified-kxmd-milestones.md
   - plan-ssh-remote-execution.md
   - reviews/authentik-hosting-design-astra.md
   - reviews/plan-set-reprioritization-astra.md
@@ -25,7 +25,7 @@ related:
   - plan-1password-vaults.md
   - plan-studio-cloud-host.md
   - plan-greenfield-infra.md
-  - kxm-roadmap/phases/05-per-tenant-hosting.md
+  - kxmd-roadmap/phases/05-per-tenant-hosting.md
 depends_on: []
 blocked_by: []
 details:
@@ -40,11 +40,11 @@ only: it does not change a phase gate, and it is not a second backlog. Decisions
 land in **Tracking**; this file holds the reasoning and the shape.
 
 The open roadmap phase is
-[`kxm-roadmap/phases/05-per-tenant-hosting.md`](kxm-roadmap/phases/05-per-tenant-hosting.md).
+[`kxmd-roadmap/phases/05-per-tenant-hosting.md`](kxmd-roadmap/phases/05-per-tenant-hosting.md).
 
 ## Why this exists
 
-KXM will be hosted alongside `kontextmind/kxmd-portal`. The portal is the multi-tenant,
+KXMD will be hosted alongside `kontextmind/kxmd-portal`. The portal is the multi-tenant,
 multi-user product surface. The hub is not, and does not need to become one.
 
 ## The four decisions
@@ -52,7 +52,7 @@ multi-user product surface. The hub is not, and does not need to become one.
 ### 1. Tenancy is the machine
 
 One tenant = one box = one hub process, whose state set is led by
-`.kxm/state/kxm.db`. The hub gets a **tenant label**, not a tenant table: no hub query
+`.kxmd/state/kxmd.db`. The hub gets a **tenant label**, not a tenant table: no hub query
 filters by tenant, because there is only one. What that does **not** buy is proof that a
 request reached the right hub — selecting the wrong tenant's credential is a real failure
 mode, which is why bindings are server-held and project-fixed rather than browser-supplied.
@@ -66,9 +66,9 @@ construction.
 
 ### 2. Auth stays exactly as it is; hosting is additive
 
-`KXM_AUTH_TOKEN` (admin bearer), `KXM_PROJECT_TOKENS`, the generated-and-persisted token in
-the hub env record, `kxm hub bind <url>`, and the local loopback convenience all keep working,
-unmodified, for anyone who does not deploy hosting. `kxm hub start` on a laptop must not change
+`KXMD_AUTH_TOKEN` (admin bearer), `KXMD_PROJECT_TOKENS`, the generated-and-persisted token in
+the hub env record, `kxmd hub bind <url>`, and the local loopback convenience all keep working,
+unmodified, for anyone who does not deploy hosting. `kxmd hub start` on a laptop must not change
 behaviour, output, or credential precedence.
 
 Hosting is **explicitly activated**, never inferred from which environment variables happen to
@@ -86,8 +86,8 @@ backend calls the loopback hub and supervisor with existing machine credentials,
 talks only to the portal. The hub binds loopback and exposes no public listener.
 
 What the hub does **not** build, and this is the cut that the replan made against my own first
-draft of this file: no `/kxm/` browser surface, no hub-side tenant/subject/capability validation,
-no viewer-vs-admin credential kinds, no `kxm hub auth setup|status|rotate|revoke|disable`, no
+draft of this file: no `/kxmd/` browser surface, no hub-side tenant/subject/capability validation,
+no viewer-vs-admin credential kinds, no `kxmd hub auth setup|status|rotate|revoke|disable`, no
 OIDC callback, refresh, session store, cookie framework or cookie crypto, no SCIM, no user
 table. That duplicated the boundary the portal and Authentik already own and pulled a credential
 lifecycle into the critical path. The only failure-mode rule that survives: **a hosted
@@ -102,12 +102,12 @@ Measured coupling, not taste:
 | Fact | Count |
 |---|---|
 | Prepared-statement call sites in the five coupled files (`sqlite.ts`, `database.ts`, `runtime-store.ts`, `store.ts`, `local-snapshot.ts`) | 105, plus 41 `.exec(...)` |
-| Lexical `.prepare(` across `plugins/kxm/src` | 120 (includes the shim's forwarding call) |
+| Lexical `.prepare(` across `plugins/kxmd/src` | 120 (includes the shim's forwarding call) |
 | Distinct literal `CREATE TABLE` targets | 23 — 7 hub, 2 registry, 13 event store, 1 external-effects |
-| Hub store schema | `HUB_STORE_SCHEMA_VERSION = 3` ([store.ts:13](../plugins/kxm/src/store.ts)) |
-| Runtime event store schema | v5, with v6 follow-ups already open ([runtime-store.ts](../plugins/kxm/src/runtime-store.ts), [implementation-plan.md](implementation-plan.md) Still open) |
-| Backup/restore | `VACUUM INTO` + integrity check + manifest + restore ceiling ([database.ts:490](../plugins/kxm/src/database.ts)) |
-| Transaction semantics we just hardened | `BEGIN IMMEDIATE`, per-connection busy throttle, contention classification by SQLite result code ([database.ts](../plugins/kxm/src/database.ts)) |
+| Hub store schema | `HUB_STORE_SCHEMA_VERSION = 3` ([store.ts:13](../plugins/kxmd/src/store.ts)) |
+| Runtime event store schema | v5, with v6 follow-ups already open ([runtime-store.ts](../plugins/kxmd/src/runtime-store.ts), [implementation-plan.md](implementation-plan.md) Still open) |
+| Backup/restore | `VACUUM INTO` + integrity check + manifest + restore ceiling ([database.ts:490](../plugins/kxmd/src/database.ts)) |
+| Transaction semantics we just hardened | `BEGIN IMMEDIATE`, per-connection busy throttle, contention classification by SQLite result code ([database.ts](../plugins/kxmd/src/database.ts)) |
 
 The tenant box owns the complete state set — hub database, Runtime registry, per-project event
 stores, bindings, prompt sidecars and configuration — and that set, not one file, is what gets
@@ -167,7 +167,7 @@ operator believe something false rather than merely incomplete:
   auto-retry an uncertain effect.
 - The selected Pi route currently infers success: `determineOutcome` can take an outcome **word**
   out of prose and otherwise returns `passed`
-  ([pi-producer.ts:85](../plugins/kxm/src/pi-producer.ts)). Standalone Studio has the same class
+  (`plugins/kxmd/src/pi-producer.ts`, retired in favor of `oneshot-producer.ts`). Standalone Studio has the same class
   of bug in its mutation fallback. Hosted surfaces may not inherit either.
 
 ## Splitting work across boxes
@@ -178,12 +178,12 @@ multiple hosts" as "stages run on multiple hosts". They do not.
 
 **What a stage can and cannot do.** `agent`/`moa` steps resolve to a local role and execute
 through a producer that spawns a child on the box that owns the run
-([pi-producer.ts:503](../plugins/kxm/src/pi-producer.ts)); every drive and receipt path is
+(`plugins/kxmd/src/pi-producer.ts`, retired in favor of `oneshot-producer.ts`); every drive and receipt path is
 guarded by `run.homeRuntimeId === context.homeRuntimeId`
-([engine.ts:255](../plugins/kxm/src/engine.ts)). The engine contains no peer or remote
+([engine.ts:255](../plugins/kxmd/src/engine.ts)). The engine contains no peer or remote
 dispatch. A stage never runs on another box's CPU, and a remote box takes part by being an
 **online peer in the hub** (`requireAgent`, `findTarget` → `target_not_found`,
-[hub.ts:680](../plugins/kxm/src/hub.ts)) and by **owning its own runs**.
+[hub.ts:680](../plugins/kxmd/src/hub.ts)) and by **owning its own runs**.
 
 **Two stores, and the boundary that looks like data loss.**
 
@@ -192,22 +192,22 @@ dispatch. A stage never runs on another box's CPU, and a remote box takes part b
 | Run events, drive/receipt records, projections, gate evidence | the **Runtime event store on the box that owns the run** (`homeRuntimeId`) |
 | Agents and online state, peer messages, workflow runs, checkpoints, waits and signals, hub-side evidence | the **hub store** (one per tenant box) |
 
-`kxm runs get <id>` on another box will not find a run started here. That is correct, not
+`kxmd runs get <id>` on another box will not find a run started here. That is correct, not
 loss. Anything meant to be visible across boxes has to travel as a **message**, a
 **checkpoint**, or a **signal**.
 
 **The rule of thumb.** Same box → make it a **stage**. Different box → make it a **message
-plus a signal**: `kxm peer send --target <agent>` hands work to a Pi process running there,
+plus a signal**: `kxmd peer send --target <agent>` hands work to a Pi process running there,
 which does it with its own supervisor, session history and provider auth, then reports through
-`kxm workflow checkpoint --run-id … --stage-id … --status passed --evidence …` and
-`kxm workflow signal <runId> <signalKey> …`, which is what resumes a `wait` step here.
+`kxmd workflow checkpoint --run-id … --stage-id … --status passed --evidence …` and
+`kxmd workflow signal <runId> <signalKey> …`, which is what resumes a `wait` step here.
 Evidence refs, not prose, are what keeps a reported pass from becoming a claim.
 
 **Deliberately not available yet.**
 
 - *Scheduling a stage onto a remote box's CPU* is the Phase 6 contract — verified workspace
   transfer, event cursors, reattachment, uncertain-effect recovery, secret grants.
-  `kxm ssh run|file` already gives primitives and a receipt, but a connection lost mid-effect
+  `kxmd ssh run|file` already gives primitives and a receipt, but a connection lost mid-effect
   is not recoverable by contract. That is a decision, not a workaround: if a step needs it,
   Phase 6 should arrive on purpose.
 - *A supervisor reachable across hosts.* Its boundary is a `0600` token file on loopback plus
@@ -219,7 +219,7 @@ Evidence refs, not prose, are what keeps a reported pass from becoming a claim.
 
 ## The two decisions, settled
 
-1. **The tenant owns the reverse-proxy configuration; KXM owns the contract, not the
+1. **The tenant owns the reverse-proxy configuration; KXMD owns the contract, not the
    config.** Generating proxy files would make every upstream Caddy/nginx/Traefik/Authentik
    change ours, and a generated config reads as authoritative while one missing
    `request_header` directive silently re-opens header forgery. What generalises is a
@@ -230,16 +230,16 @@ Evidence refs, not prose, are what keeps a reported pass from becoming a claim.
    which would flatten every Authentik user to admin; TLS terminates at the proxy. The S5
    deployed witness proves it — unauthenticated denied, wrong tenant denied, and a forged
    identity or `Authorization` header cannot survive the proxy.
-2. **`kxm hub bind` keeps its meaning, and the portal backend is just another machine
+2. **`kxmd hub bind` keeps its meaning, and the portal backend is just another machine
    client.** It writes a URL and probes `/health`; it stores no secret
-   ([cli/hub.ts:194](../plugins/kxm/src/cli/hub.ts)), and credentials resolve separately
+   ([cli/hub.ts:194](../plugins/kxmd/src/cli/hub.ts)), and credentials resolve separately
    through the existing precedence. So the portal backend binds to loopback per tenant
    workspace, and the tenant→endpoint and tenant→project maps live in the **portal's**
-   config, never in KXM and never supplied by a browser. Two tightenings, both on existing
-   verbs, no `kxm hub auth` family: (a) refuse a non-loopback bind when no credential can be
+   config, never in KXMD and never supplied by a browser. Two tightenings, both on existing
+   verbs, no `kxmd hub auth` family: (a) refuse a non-loopback bind when no credential can be
    resolved, mirroring the rule the hub applies to itself
-   ([hub.ts:468](../plugins/kxm/src/hub.ts)) and naming the fix in the error; (b) label the
-   binding loopback or remote in `kxm hub view` and `kxm session brief`, so
+   ([hub.ts:468](../plugins/kxmd/src/hub.ts)) and naming the fix in the error; (b) label the
+   binding loopback or remote in `kxmd hub view` and `kxmd session brief`, so
    "attached across a network to a hub I cannot authenticate to" is visible without reading
    files. What stays out: redefining `bind` for split-box transport — that is a Phase 6/8
    question about TLS and token scoping, and making the local case depend on the remote one
@@ -249,18 +249,18 @@ Evidence refs, not prose, are what keeps a reported pass from becoming a claim.
 
 Hub user accounts or tables; per-user RBAC; a tenant table; SCIM; hub-side OIDC login, refresh,
 introspection, cookie framework or session store; **hub-side interpretation of browser identity
-headers, viewer/admin credential kinds and a `kxm hub auth` verb family** (all deleted from this
+headers, viewer/admin credential kinds and a `kxmd hub auth` verb family** (all deleted from this
 plan by the replan: the portal and Authentik already own that boundary, and a hub-side copy
 brings a credential lifecycle into the critical path for no new capability); a public hub
 listener; a new outpost, sidecar, container or VM; a general "forward this URL / run this CLI
 string" endpoint; a new per-tenant rate-limit engine; a multi-process or HA hub; automatic
-pruning of evidence or artifacts; `kxm hub footprint` as a product command (capacity comes from
+pruning of evidence or artifacts; `kxmd hub footprint` as a product command (capacity comes from
 filesystem sizes and existing proxy counters until a repeated manual measurement justifies the
 command); **any** change to the hub or event-store schema; **any** PostgreSQL write path;
 machine-credential rotation through browser commands.
 
 ## Deferred hardening (backlog, not plan)
 
-Proxy header stripping proven by an integration fixture at the deployed edge; credential-store corruption recovery; rotation overlap window; `kxm doctor` as a real
-command (there is none today) rather than stretching `kxm hub view` into two jobs. Track in
+Proxy header stripping proven by an integration fixture at the deployed edge; credential-store corruption recovery; rotation overlap window; `kxmd doctor` as a real
+command (there is none today) rather than stretching `kxmd hub view` into two jobs. Track in
 **Still open**; none of it blocks S1–S5.

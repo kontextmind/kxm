@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { buildRetrospective, renderRetrospectiveMarkdown, writeRetrospective } from "../../plugins/kxm/src/retrospective.ts";
-import type { WorkflowJournalEntry, WorkflowRun } from "../../plugins/kxm/src/workflow.ts";
+import { buildRetrospective, exportRuntimeEpisodes, readRuntimeRunRetrospectives, renderRetrospectiveMarkdown, writeRetrospective } from "../../plugins/kxmd/src/retrospective.ts";
+import { KxmdRunEventStore } from "../../plugins/kxmd/src/runtime-store.ts";
+import { kxmdProjectRunEventsPath } from "../../plugins/kxmd/src/runtime-paths.ts";
+import type { WorkflowJournalEntry, WorkflowRun } from "../../plugins/kxmd/src/workflow.ts";
 
 function sample(runStatus: WorkflowRun["status"] = "failed"): { run: WorkflowRun; journal: WorkflowJournalEntry[] } {
   const run: WorkflowRun = {
     id: "run_fixture",
-    definitionId: "kxm-v04",
+    definitionId: "kxmd-v04",
     source: "generic",
     deliveryId: "d1",
     payloadHash: "abc",
@@ -155,7 +157,7 @@ test("retrospective adds metadata-only peer provenance and explicit degradation 
     attempt: 1,
     policyMinProducers: 2,
     approvedMinProducers: 1,
-    approvedBy: "kxm-admin",
+    approvedBy: "kxmd-admin",
     reason: "Provider outage\n## forged heading token=sk-abcdefghijkl",
     approvedAt: "2026-08-26T00:00:00.500Z",
   }];
@@ -174,7 +176,7 @@ test("retrospective adds metadata-only peer provenance and explicit degradation 
   assert.equal(audit.verifiedMessages[0]!.context.attempt, 1);
   assert.equal(audit.verifiedMessages[0]!.hashes.replySha256, "b".repeat(64));
   assert.equal(audit.degraded, true);
-  assert.equal(audit.degradationApprovals[0]!.approvedBy, "kxm-admin");
+  assert.equal(audit.degradationApprovals[0]!.approvedBy, "kxmd-admin");
   assert.doesNotMatch(audit.degradationApprovals[0]!.reason, /\n|sk-abcdefghijkl/);
 
   const serialized = JSON.stringify(retrospective);
@@ -242,4 +244,123 @@ test("retrospective quorum summary excludes verified producers from earlier atte
   ]);
   assert.ok(!audit.verifiedProducerIds.includes("agt_a"));
   assert.ok(!audit.verifiedMessages.some((message) => message.messageId === "msg_attempt_1_a"));
+});
+
+test("readRuntimeRunRetrospectives and exportRuntimeEpisodes derive episodes read-only from run-events.db", () => {
+  const root = mkdtempSync(join(tmpdir(), "kxmd-rt-episode-"));
+  const stateHome = mkdtempSync(join(tmpdir(), "kxmd-rt-episode-state-"));
+  try {
+    const env = { KXMD_STATE_HOME: stateHome };
+    const eventsPath = kxmdProjectRunEventsPath(root, env);
+    mkdirSync(join(eventsPath, ".."), { recursive: true });
+    const store = new KxmdRunEventStore(eventsPath);
+    const ts = "2026-12-24T12:00:00.000Z";
+    const runId = "run_runtime_episode_1";
+    const sha = `sha256:${"a".repeat(64)}`;
+    store.transaction(() => {
+      store.insertRun({
+        runId,
+        projectId: "prj_demo001",
+        homeRuntimeId: "rt_demo001",
+        workflowId: "default",
+        promptSha256: sha,
+        status: "failed",
+        configRevision: sha,
+        memoryRevision: "mem_demo001",
+        executorPolicyRevision: sha,
+        toolPolicyRevision: sha,
+        createdAt: ts,
+        updatedAt: ts,
+      });
+      const base = {
+        schema: "kxmd.run-event.v1" as const,
+        runId,
+        projectId: "prj_demo001",
+        homeRuntimeId: "rt_demo001",
+        occurredAt: ts,
+        recordedAt: ts,
+        monotonicNs: "1",
+        configRevision: sha,
+        memoryRevision: "mem_demo001",
+        executorPolicyRevision: sha,
+        toolPolicyRevision: sha,
+      };
+      store.appendEvent({ ...base, eventId: "evt_demo001", sequence: 1, eventType: "step.entered", payload: { stepId: "implement", stepAttempt: 1, status: "pending" } });
+      store.appendEvent({
+        ...base,
+        eventId: "evt_demo002",
+        sequence: 2,
+        monotonicNs: "2",
+        eventType: "routing.attempt.recorded",
+        payload: {
+          routing: {
+            schema: "kxmd.routing-record.v2",
+            recordedAt: ts,
+            project: "demo",
+            runId,
+            stepId: "implement",
+            assignmentId: "asg_demo001",
+            attemptId: "att_demo001",
+            harness: "opencode",
+            provider: "openrouter",
+            requestedModel: "openrouter/qwen/qwen3.7-plus",
+            effectiveModel: "openrouter/qwen/qwen3.7-plus",
+            behavioralSha256: sha,
+            tokensIn: 1200,
+            tokensOut: 300,
+            latencyMs: 420,
+            costBasis: "unknown",
+            costUsd: null,
+            retries: 0,
+            providerMetadata: { listCostUsd: 0.0042 },
+            finalOutcome: "failed",
+          },
+        },
+      });
+      store.appendEvent({
+        ...base,
+        eventId: "evt_demo003",
+        sequence: 3,
+        monotonicNs: "3",
+        eventType: "routing.route_switched",
+        payload: {
+          attemptId: "att_demo001",
+          stepId: "implement",
+          routeSwitch: {
+            from: "codex-gpt",
+            to: "opencode-qwen",
+            reason: "quota_below_reserve",
+            effort: "medium",
+          },
+        },
+      });
+      store.appendEvent({
+        ...base,
+        eventId: "evt_demo004",
+        sequence: 4,
+        monotonicNs: "4",
+        eventType: "run.status_changed",
+        payload: { status: "failed", reason: "budget_estimated_cost", stepId: "implement" },
+      });
+    });
+    store.close();
+
+    const derived = readRuntimeRunRetrospectives(eventsPath, runId, ts);
+    assert.equal(derived.length, 1);
+    assert.equal(derived[0]!.episode.schema, "kxmd.runtime-episode.v1");
+    assert.equal(derived[0]!.episode.usage.tokensIn, 1200);
+    assert.equal(derived[0]!.episode.usage.estimatedListCostUsd, 0.0042);
+    assert.equal(derived[0]!.episode.failureReason, "budget_estimated_cost");
+    assert.equal(derived[0]!.episode.routeSwitches.length, 1);
+    assert.equal(derived[0]!.retrospective.schema, "pi-mesh.retrospective.v1");
+
+    const written = exportRuntimeEpisodes(root, { env, writeAssets: true });
+    assert.equal(written.episodesWritten.length, 1);
+    assert.equal(written.retrospectivesWritten.length, 1);
+    assert.equal(existsSync(join(root, ".kxmd", "episodes", `${runId}.json`)), true);
+    assert.equal(existsSync(join(root, ".kxmd", "assets", "retrospectives", `${runId}.json`)), true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(stateHome, { recursive: true, force: true });
+  }
 });

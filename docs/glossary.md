@@ -1,10 +1,10 @@
 # Glossary
 
-This page defines the words KXM uses in its docs, CLI help and tools, and separates the ones that are easy to confuse, such as a hub workflow run and a Runtime run. [Canonical terminology](contracts/terminology.md) remains the normative source for the Runtime, workflow and evidence terms used in specifications; this glossary adds the hub, credential and operator terms and says how each applies today.
+This page defines the words KXMD uses in its docs, CLI help and tools, and separates the ones that are easy to confuse, such as a hub workflow run and a Runtime run. [Canonical terminology](contracts/terminology.md) remains the normative source for the Runtime, workflow and evidence terms used in specifications; this glossary adds the hub, credential and operator terms and says how each applies today.
 
 Terms are grouped by topic and sorted alphabetically within each group. Every term has its own anchor, so other pages can link to it directly, for example `glossary.md#hub`.
 
-- **Product and components:** [Claude Code plugin](#claude-code-plugin) · [Dashboard](#dashboard) · [Harness](#harness) · [Home Runtime](#home-runtime) · [Hub](#hub) · [Hub binding](#hub-binding) · [KontextMind](#kontextmind) · [KXM](#kxm) · [Loopback](#loopback) · [Native harness](#native-harness) · [Pi extension](#pi-extension) · [Runtime](#runtime) · [Runtime supervisor](#runtime-supervisor) · [Studio](#studio) · [User state root](#user-state-root) · [Workspace](#workspace)
+- **Product and components:** [Claude Code plugin](#claude-code-plugin) · [Dashboard](#dashboard) · [Harness](#harness) · [Home Runtime](#home-runtime) · [Hub](#hub) · [Hub binding](#hub-binding) · [KontextMind](#kontextmind) · [KXMD](#kxmd) · [Loopback](#loopback) · [Native harness](#native-harness) · [Pi extension](#pi-extension) · [Runtime](#runtime) · [Runtime supervisor](#runtime-supervisor) · [Studio](#studio) · [User state root](#user-state-root) · [Workspace](#workspace)
 - **Projects, identities and credentials:** [Admin token](#admin-token) · [Agent](#agent) · [Agent key](#agent-key) · [Coordinator](#coordinator) · [Peer](#peer) · [Project](#project) · [Project ID](#project-id) · [Project token](#project-token) · [Session token](#session-token) · [Signal secret](#signal-secret) · [Tenant](#tenant) · [Worker](#worker) · [Workflow start secret](#workflow-start-secret)
 - **Messages:** [Channel mode](#channel-mode) · [Correlation ID](#correlation-id) · [Delivery mode](#delivery-mode) · [Fanout](#fanout) · [Idempotency key](#idempotency-key) · [Message](#message) · [Pull mode](#pull-mode) · [Reply](#reply) · [Request](#request)
 - **Hub workflows:** [Audit escalation](#audit-escalation) · [Checkpoint](#checkpoint) · [Delivery ID](#delivery-id) · [Journal](#journal) · [Retrospective](#retrospective) · [Signal](#signal) · [Stage](#stage) · [Wait](#wait) · [Webhook workflow definition](#webhook-workflow-definition) · [Workflow run](#workflow-run)
@@ -18,15 +18,15 @@ Terms are grouped by topic and sorted alphabetically within each group. Every te
 
 ### Claude Code plugin
 
-The `kxm@kxm` plugin for Claude Code. It adds an MCP server with the `kxm_*` tools, optional [channel mode](#channel-mode), a read-only SessionStart hook that briefs Claude in a KXM project, and the [suite skills](#skill). See the [plugin README](../plugins/kxm/README.md).
+The `kxmd@kxmd` plugin for Claude Code. It adds an MCP server with the `kxmd_*` tools, optional [channel mode](#channel-mode), a read-only SessionStart hook that briefs Claude in a KXMD project, and the [suite skills](#skill). See the [plugin README](../plugins/kxmd/README.md).
 
 ### Dashboard
 
-`kxm dash`: live terminal screens for agents, tasks, workflows, plans, inbox, processes and spend. Its operations stream carries metadata only, never message bodies. The spend screen is always empty today; `kxm routing report` shows route costs.
+`kxmd dash`: live terminal screens for agents, tasks, workflows, plans, inbox, processes and spend. Its operations stream carries metadata only, never message bodies. The spend screen is always empty today; `kxmd routing report` shows route costs.
 
 ### Harness
 
-The coding-agent program an [agent](#agent) runs in. KXM knows `pi` (the default), `claude`, `codex`, `grok`, `agy`, `kimi` and `deepseek`, and refuses unknown ones. A harness runs only the models it hosts. `kxm harness list` shows which are installed and logged in. Compare [worker](#worker).
+The coding-agent program an [agent](#agent) runs in. KXMD knows `pi` (the default), `claude`, `codex`, `grok`, `agy`, `kimi` and `deepseek`, and refuses unknown ones. A harness runs only the models it hosts. `kxmd harness list` shows which are installed and logged in. Compare [worker](#worker).
 
 ### Home Runtime
 
@@ -34,23 +34,23 @@ The [Runtime](#runtime) that accepted a [run](#run), recorded as its `homeRuntim
 
 ### Hub
 
-The service that authenticates [agents](#agent), stores [messages](#message) and [workflow runs](#workflow-run) in SQLite, and pushes events over server-sent events (SSE). `kxm hub start` runs it on `127.0.0.1:7331` by default, with its database at `.kxm/state/kxm.db` in the directory it starts in. It routes work and tracks workflow runs, but never runs a model, executes a Runtime [run](#run), or merges agent contexts. Compare [Runtime](#runtime).
+The service that authenticates [agents](#agent), stores [messages](#message) and [workflow runs](#workflow-run) in SQLite, and pushes events over server-sent events (SSE). `kxmd hub start` runs it on `127.0.0.1:7331` by default, with its database at `.kxmd/state/kxmd.db` in the directory it starts in. It routes work and tracks workflow runs, but never runs a model, executes a Runtime [run](#run), or merges agent contexts. Compare [Runtime](#runtime).
 
 ### Hub binding
 
-The record that `kxm hub bind <url>` writes to `hub-binding.json` in the [user state root](#user-state-root), naming the hub this machine uses. `kxm hub view` checks it, and the Runtime syncs to it. Binding a remote hub requires a credential. `kxm hub bind --cloud` marks a loopback forward as remote and records a token variable or command, never the token.
+The record that `kxmd hub bind <url>` writes to `hub-binding.json` in the [user state root](#user-state-root), naming the hub this machine uses. `kxmd hub view` checks it, and the Runtime syncs to it. Binding a remote hub requires a credential. `kxmd hub bind --cloud` marks a loopback forward as remote and records a token variable or command, never the token.
 
 ### KontextMind
 
-The organization that builds KXM, and the name of a separate knowledge plane that the [mind-plane skills](#skill) target. Do not use it as a name for KXM itself.
+The organization that builds KXMD, and the name of a separate knowledge plane that the [mind-plane skills](#skill) target. Do not use it as a name for KXMD itself.
 
-### KXM
+### KXMD
 
-The product: the `kxm` CLI, the [hub](#hub), the [Runtime](#runtime), the [Pi extension](#pi-extension), the [Claude Code plugin](#claude-code-plugin) and the Agent Skills, published together as `@kontextmind/kxm`. Write it in capitals.
+The product: the `kxmd` CLI, the [hub](#hub), the [Runtime](#runtime), the [Pi extension](#pi-extension), the [Claude Code plugin](#claude-code-plugin) and the Agent Skills, published together as `@kontextmind/kxmd`. Write it in capitals.
 
 ### Loopback
 
-The `127.0.0.1` interface. The hub and the Runtime supervisor listen there by default, and the hub refuses to listen on any other address without a token. Serving a hub to other machines needs TLS and an authenticating proxy; see [Deploy KXM](operations/deploy.md).
+The `127.0.0.1` interface. The hub and the Runtime supervisor listen there by default, and the hub refuses to listen on any other address without a token. Serving a hub to other machines needs TLS and an authenticating proxy; see [Deploy KXMD](operations/deploy.md).
 
 ### Native harness
 
@@ -58,33 +58,33 @@ A model vendor's own [harness](#harness), such as `claude` for Anthropic models 
 
 ### Pi extension
 
-The KXM extension that Pi loads from the `@kontextmind/kxm` package. It registers the same `kxm_*` tools as the Claude Code plugin plus the `/kxm` command, connects to the hub, and starts a local hub in the background when none is running (`hub.autoStart: background`).
+The KXMD extension that Pi loads from the `@kontextmind/kxmd` package. It registers the same `kxmd_*` tools as the Claude Code plugin plus the `/kxmd` command, connects to the hub, and starts a local hub in the background when none is running (`hub.autoStart: background`).
 
 ### Runtime
 
-The per-user, per-machine KXM service that owns [runs](#run). It executes workflow steps, keeps an append-only event store per project, and sends [sync events](#sync-event) to the hub through an [outbox](#outbox). It keeps working while the hub is down, and its state lives in the [user state root](#user-state-root), not in the repository. Compare [hub](#hub).
+The per-user, per-machine KXMD service that owns [runs](#run). It executes workflow steps, keeps an append-only event store per project, and sends [sync events](#sync-event) to the hub through an [outbox](#outbox). It keeps working while the hub is down, and its state lives in the [user state root](#user-state-root), not in the repository. Compare [hub](#hub).
 
 ### Runtime supervisor
 
-The background process that hosts the [Runtime](#runtime) on a `127.0.0.1` port behind a bearer token. `kxm run` starts it when needed, and `kxm runtime start`, `status` and `stop` manage it.
+The background process that hosts the [Runtime](#runtime) on a `127.0.0.1` port behind a bearer token. `kxmd run` starts it when needed, and `kxmd runtime start`, `status` and `stop` manage it.
 
 ### Studio
 
-`kxm studio`: Web Studio utilities that lay out a workflow as a graph, stepper or swimlanes (`kxm studio layout`) and serve that view on your machine (`kxm studio serve`, port 4242).
+`kxmd studio`: Web Studio utilities that lay out a workflow as a graph, stepper or swimlanes (`kxmd studio layout`) and serve that view on your machine (`kxmd studio serve`, port 4242).
 
 ### User state root
 
-The per-user directory for machine state: `hub-env.json` (the hub's saved credentials), `hub-binding.json`, and the Runtime's `runtime/` stores. It is `KXM_STATE_HOME` when set, otherwise `~/Library/Application Support/KXM` on macOS, `${XDG_STATE_HOME:-~/.local/state}/kxm` on Linux, or `%LOCALAPPDATA%\KXM` on Windows.
+The per-user directory for machine state: `hub-env.json` (the hub's saved credentials), `hub-binding.json`, and the Runtime's `runtime/` stores. It is `KXMD_STATE_HOME` when set, otherwise `~/Library/Application Support/KXMD` on macOS, `${XDG_STATE_HOME:-~/.local/state}/kxmd` on Linux, or `%LOCALAPPDATA%\KXMD` on Windows.
 
 ### Workspace
 
-The `.kxm/` directory at the project root. It holds the tracked project definition (`project.yaml`, `agents/`, `workflows/`, `gates.yaml` and more) plus the local `state/`, `logs/` and `backups/` directories that you keep out of Git. `--workspace` points a command at another one. It is not the [project](#project), and not a Git worktree.
+The `.kxmd/` directory at the project root. It holds the tracked project definition (`project.yaml`, `agents/`, `workflows/`, `gates.yaml` and more) plus the local `state/`, `logs/` and `backups/` directories that you keep out of Git. `--workspace` points a command at another one. It is not the [project](#project), and not a Git worktree.
 
 ## Projects, identities and credentials
 
 ### Admin token
 
-The hub operator's credential (`KXM_AUTH_TOKEN` when you run `kxm hub start`). The hub generates one on first start and saves it in `hub-env.json` in the [user state root](#user-state-root). It opens the admin routes, and the hub also accepts it for any project without its own token, so never give it to an agent.
+The hub operator's credential (`KXMD_AUTH_TOKEN` when you run `kxmd hub start`). The hub generates one on first start and saves it in `hub-env.json` in the [user state root](#user-state-root). It opens the admin routes, and the hub also accepts it for any project without its own token, so never give it to an agent.
 
 ### Agent
 
@@ -92,53 +92,53 @@ A registered identity in one hub [project](#project), with a purpose and a name 
 
 ### Agent key
 
-A per-agent secret the hub issues when an agent registers, and replaces each time it registers again. Clients send it with the agent ID (`x-kxm-agent-id` and `x-kxm-agent-key`) on every operation that acts as that agent.
+A per-agent secret the hub issues when an agent registers, and replaces each time it registers again. Clients send it with the agent ID (`x-kxmd-agent-id` and `x-kxmd-agent-key`) on every operation that acts as that agent.
 
 ### Coordinator
 
-The agent a [workflow run](#workflow-run) is assigned to. It follows the stages, gathers evidence and records [checkpoints](#checkpoint), and it can never count as a [producer](#producer) for its own run. A `kxm.workflow.v1` [workflow](#workflow) names its coordinator agent in `coordinator:`.
+The agent a [workflow run](#workflow-run) is assigned to. It follows the stages, gathers evidence and records [checkpoints](#checkpoint), and it can never count as a [producer](#producer) for its own run. A `kxmd.workflow.v1` [workflow](#workflow) names its coordinator agent in `coordinator:`.
 
 ### Peer
 
-Another [agent](#agent) in the same [project](#project). `kxm_list` and `kxm peer list` show peers with their presence: online, stale or offline.
+Another [agent](#agent) in the same [project](#project). `kxmd_list` and `kxmd peer list` show peers with their presence: online, stale or offline.
 
 ### Project
 
-The authentication and discovery namespace on the hub. Every command resolves it the same way: `--project` or `KXM_PROJECT`, then the active mode's `project` in `.kxm/config.yaml`, then the [project ID](#project-id) in `.kxm/project.yaml`, then the `package.json` name, then the directory name. Its token is a key reference in that config, or the matching key in the hub's `KXM_PROJECT_TOKENS`. Agents see only peers in the same project.
+The authentication and discovery namespace on the hub. Every command resolves it the same way: `--project` or `KXMD_PROJECT`, then the active mode's `project` in `.kxmd/config.yaml`, then the [project ID](#project-id) in `.kxmd/project.yaml`, then the `package.json` name, then the directory name. Its token is a key reference in that config, or the matching key in the hub's `KXMD_PROJECT_TOKENS`. Agents see only peers in the same project.
 
 ### Project ID
 
-The stable `prj_` identifier in `.kxm/project.yaml`. It is the hub [project](#project) name unless `--project` or `KXM_PROJECT` overrides it. The [Runtime](#runtime) store keeps this id as the local key.
+The stable `prj_` identifier in `.kxmd/project.yaml`. It is the hub [project](#project) name unless `--project` or `KXMD_PROJECT` overrides it. The [Runtime](#runtime) store keeps this id as the local key.
 
 ### Project token
 
-The credential that the agents of one [project](#project) use. The operator points config at it with `key.op` (`op://vault/item/field`) or `key.env` (an environment variable name), or sets the hub's `KXM_PROJECT_TOKENS` JSON map. The config file never holds the token. Agents receive the resolved value as `KXM_AUTH_TOKEN` or the plugin's `auth_token`. Setting `KXM_PROJECT_TOKENS` replaces the hub's saved map, so list every project each time. A config `hub.projects` map is resolved in memory and is not saved.
+The credential that the agents of one [project](#project) use. The operator points config at it with `key.op` (`op://vault/item/field`) or `key.env` (an environment variable name), or sets the hub's `KXMD_PROJECT_TOKENS` JSON map. The config file never holds the token. Agents receive the resolved value as `KXMD_AUTH_TOKEN` or the plugin's `auth_token`. Setting `KXMD_PROJECT_TOKENS` replaces the hub's saved map, so list every project each time. A config `hub.projects` map is resolved in memory and is not saved.
 
 ### Session token
 
-A local token that carries a tool policy and expires after 24 hours. It lives in your KXM user configuration directory or in `KXM_SESSION_TOKEN`. When one is present, the MCP and Pi tools refuse calls it does not allow, and refuse every call once it is malformed or expired. It is an unsigned local policy, not a hub credential. `kxm session brief` creates one when none is valid; `kxm session token --clear` removes the file.
+A local token that carries a tool policy and expires after 24 hours. It lives in your KXMD user configuration directory or in `KXMD_SESSION_TOKEN`. When one is present, the MCP and Pi tools refuse calls it does not allow, and refuse every call once it is malformed or expired. It is an unsigned local policy, not a hub credential. `kxmd session brief` creates one when none is valid; `kxmd session token --clear` removes the file.
 
 ### Signal secret
 
-The HMAC-SHA256 secret that signs a [signal](#signal) for a running workflow. A definition sets it with `signalSecret` or `signalSecretEnv`, and falls back to the [workflow start secret](#workflow-start-secret) when it sets neither; use a separate one. `kxm gate signal` and `kxm gate github watch` read it from `KXM_WORKFLOW_SIGNAL_SECRET`.
+The HMAC-SHA256 secret that signs a [signal](#signal) for a running workflow. A definition sets it with `signalSecret` or `signalSecretEnv`, and falls back to the [workflow start secret](#workflow-start-secret) when it sets neither; use a separate one. `kxmd gate signal` and `kxmd gate github watch` read it from `KXMD_WORKFLOW_SIGNAL_SECRET`.
 
 ### Tenant
 
-One hosted KXM deployment for one customer: a hub and a Runtime on one host behind an authenticating proxy. `kxm tenant status` reads both as one labeled view. The hub itself has no tenant concept; separate hosts provide the separation. See [Deploy KXM](operations/deploy.md).
+One hosted KXMD deployment for one customer: a hub and a Runtime on one host behind an authenticating proxy. `kxmd tenant status` reads both as one labeled view. The hub itself has no tenant concept; separate hosts provide the separation. See [Deploy KXMD](operations/deploy.md).
 
 ### Worker
 
-A long-lived Pi process that `kxm agent worker` starts and restarts, with model fallbacks, a tool allowlist and optional [session isolation](#session-isolation). A worker is a process; the [agent](#agent) is the identity it registers. See [Run supervised Pi workers](guides/pi-workers.md).
+A long-lived Pi process that `kxmd agent worker` starts and restarts, with model fallbacks, a tool allowlist and optional [session isolation](#session-isolation). A worker is a process; the [agent](#agent) is the identity it registers. See [Run supervised Pi workers](guides/pi-workers.md).
 
 ### Workflow start secret
 
-The HMAC-SHA256 secret that signs a webhook delivery that starts a [workflow run](#workflow-run). A [webhook workflow definition](#webhook-workflow-definition) names it with `secret` or `secretEnv`, and `kxm workflow start` reads it from `KXM_WORKFLOW_SECRET`.
+The HMAC-SHA256 secret that signs a webhook delivery that starts a [workflow run](#workflow-run). A [webhook workflow definition](#webhook-workflow-definition) names it with `secret` or `secretEnv`, and `kxmd workflow start` reads it from `KXMD_WORKFLOW_SECRET`.
 
 ## Messages
 
 ### Channel mode
 
-Pushed delivery in Claude Code: the plugin injects each peer request into the running session as a channel event, and Claude answers with `kxm_reply`. It needs a Claude Code launch with the plugin's channel enabled. Compare [pull mode](#pull-mode).
+Pushed delivery in Claude Code: the plugin injects each peer request into the running session as a channel event, and Claude answers with `kxmd_reply`. It needs a Claude Code launch with the plugin's channel enabled. Compare [pull mode](#pull-mode).
 
 ### Correlation ID
 
@@ -150,7 +150,7 @@ A priority hint for how the recipient takes up a request: `steer` for an active 
 
 ### Fanout
 
-One request sent independently to one to three peers, with `kxm_fanout` or `kxm peer fanout`. When the local wait ends first, it returns pending entries with durable message IDs to check later; they are not failures.
+One request sent independently to one to three peers, with `kxmd_fanout` or `kxmd peer fanout`. When the local wait ends first, it returns pending entries with durable message IDs to check later; they are not failures.
 
 ### Idempotency key
 
@@ -162,21 +162,21 @@ A sender-chosen key that makes a retried send return the original message instea
 
 ### Pull mode
 
-The default in Claude Code: Claude lists open requests with `kxm_inbox` and answers each with `kxm_reply`. Nothing arrives on its own. Compare [channel mode](#channel-mode).
+The default in Claude Code: Claude lists open requests with `kxmd_inbox` and answers each with `kxmd_reply`. Nothing arrives on its own. Compare [channel mode](#channel-mode).
 
 ### Reply
 
-The recipient's final answer to a request, sent with `kxm_reply` or `kxm peer reply`, or settled automatically by the Pi extension. A reply settles the [message](#message).
+The recipient's final answer to a request, sent with `kxmd_reply` or `kxmd peer reply`, or settled automatically by the Pi extension. A reply settles the [message](#message).
 
 ### Request
 
-What a sender creates with `kxm_send`, `kxm_fanout` or `kxm peer send`: one focused ask for one peer, stored as a [message](#message).
+What a sender creates with `kxmd_send`, `kxmd_fanout` or `kxmd peer send`: one focused ask for one peer, stored as a [message](#message).
 
 ## Hub workflows
 
 ### Audit escalation
 
-What a stage does when it has failed as many times as its `autoResumeLimit` allows: instead of retrying, the run waits for an operator ruling. A signal or `kxm role resume` gives the ruling.
+What a stage does when it has failed as many times as its `autoResumeLimit` allows: instead of retrying, the run waits for an operator ruling. A signal or `kxmd role resume` gives the ruling.
 
 ### Checkpoint
 
@@ -184,7 +184,7 @@ The coordinator's recorded result for the active [stage](#stage): `passed`, `war
 
 ### Delivery ID
 
-The identifier a webhook sender puts in `x-kxm-delivery-id`, which the KXM sender contract signs, or for a Jira or GitHub delivery in `X-Atlassian-Webhook-Identifier` or `X-GitHub-Delivery`. The hub requires one and deduplicates on it: a repeated start with the same body returns the existing run ID, and the same ID with a different body is refused.
+The identifier a webhook sender puts in `x-kxmd-delivery-id`, which the KXMD sender contract signs, or for a Jira or GitHub delivery in `X-Atlassian-Webhook-Identifier` or `X-GitHub-Delivery`. The hub requires one and deduplicates on it: a repeated start with the same body returns the existing run ID, and the same ID with a different body is refused.
 
 ### Journal
 
@@ -192,11 +192,11 @@ A [workflow run](#workflow-run)'s structured record of what agents learned, in t
 
 ### Retrospective
 
-A proposed-only summary of a finished workflow run, in Markdown and JSON. The hub exports one when a run ends, and `kxm workflow export` exports one on demand. It proposes improvements; it never applies them.
+A proposed-only summary of a finished workflow run, in Markdown and JSON. The hub exports one when a run ends, and `kxmd workflow export` exports one on demand. It proposes improvements; it never applies them.
 
 ### Signal
 
-A signed external result, such as CI passing, posted to the hub for a waiting [stage](#stage). It checkpoints the stage and creates a fresh message that resumes the [coordinator](#coordinator). `kxm gate signal` and `kxm gate github watch` send signals.
+A signed external result, such as CI passing, posted to the hub for a waiting [stage](#stage). It checkpoints the stage and creates a fresh message that resumes the [coordinator](#coordinator). `kxmd gate signal` and `kxmd gate github watch` send signals.
 
 ### Stage
 
@@ -204,15 +204,15 @@ One ordered unit of a [webhook workflow definition](#webhook-workflow-definition
 
 ### Wait
 
-A durable pause on the active stage, entered with `kxm_workflow_wait`, that lasts until a signed [signal](#signal) arrives or the deadline passes (24 hours by default, 30 days at most). The coordinator can end its turn while it waits, and an expired wait fails the run.
+A durable pause on the active stage, entered with `kxmd_workflow_wait`, that lasts until a signed [signal](#signal) arrives or the deadline passes (24 hours by default, 30 days at most). The coordinator can end its turn while it waits, and an expired wait fails the run.
 
 ### Webhook workflow definition
 
-A JSON definition with ordered [stages](#stage). The hub loads definitions from the JSON array in `KXM_WEBHOOK_WORKFLOWS_FILE`, and a signed webhook or `kxm workflow start` starts a run of one. Compare [workflow](#workflow), the `kxm.workflow.v1` YAML the Runtime runs. See [Workflow definition reference](reference/workflow-definitions.md).
+A JSON definition with ordered [stages](#stage). The hub loads definitions from the JSON array in `KXMD_WEBHOOK_WORKFLOWS_FILE`, and a signed webhook or `kxmd workflow start` starts a run of one. Compare [workflow](#workflow), the `kxmd.workflow.v1` YAML the Runtime runs. See [Workflow definition reference](reference/workflow-definitions.md).
 
 ### Workflow run
 
-A durable hub run of a [webhook workflow definition](#webhook-workflow-definition), assigned to a [coordinator](#coordinator). Inspect it with `kxm workflow list` and `kxm workflow get`, or the `kxm_workflow_*` tools. Compare [run](#run): Runtime runs use the same `run_` ID format, so check which command created an ID.
+A durable hub run of a [webhook workflow definition](#webhook-workflow-definition), assigned to a [coordinator](#coordinator). Inspect it with `kxmd workflow list` and `kxmd workflow get`, or the `kxmd_workflow_*` tools. Compare [run](#run): Runtime runs use the same `run_` ID format, so check which command created an ID.
 
 ## Runtime runs
 
@@ -226,19 +226,19 @@ One try at something that can be retried: one entry into a [stage](#stage) or [s
 
 ### `blocked_uncertain`
 
-A Runtime state for a run whose [effect](#effect) KXM cannot prove happened or did not happen. KXM will not replay it automatically; an operator decides with `kxm gate signal --recovery-action` and one of `retry`, `unblock`, `fail` or `cancel`.
+A Runtime state for a run whose [effect](#effect) KXMD cannot prove happened or did not happen. KXMD will not replay it automatically; an operator decides with `kxmd gate signal --recovery-action` and one of `retry`, `unblock`, `fail` or `cancel`.
 
 ### Configuration revision
 
-The content hash of the validated `.kxm/` bundle a [run](#run) uses, printed as `config sha256:…` when `kxm run` creates the run. See [memory revision](#memory-revision) for what happens when it changes.
+The content hash of the validated `.kxmd/` bundle a [run](#run) uses, printed as `config sha256:…` when `kxmd run` creates the run. See [memory revision](#memory-revision) for what happens when it changes.
 
 ### Drive
 
-Advancing a [run](#run): `kxm runs drive <runId>` asks the Runtime to execute steps until the run settles or hands off. `--simulated` uses a model-free producer; without it, the Runtime calls live harnesses on [admitted](#admission) routes.
+Advancing a [run](#run): `kxmd runs drive <runId>` asks the Runtime to execute steps until the run settles or hands off. `--simulated` uses a model-free producer; without it, the Runtime calls live harnesses on [admitted](#admission) routes.
 
 ### Drive receipt
 
-The record that closes each [drive](#drive) (`kxm.drive-receipt.v1`): how the run settled, or why it handed off, with a hash of the event sequence it covered. `kxm runs status` verifies it and reports `receipt verified`. Not the same as an effect [receipt](#receipt).
+The record that closes each [drive](#drive) (`kxmd.drive-receipt.v1`): how the run settled, or why it handed off, with a hash of the event sequence it covered. `kxmd runs status` verifies it and reports `receipt verified`. Not the same as an effect [receipt](#receipt).
 
 ### Handoff
 
@@ -246,11 +246,11 @@ A drive that stops without settling the run, because the run needs something thi
 
 ### Outbox
 
-The Runtime table that receives a sync-safe copy of each event in the same transaction as the event itself. The supervisor posts outbox rows to the hub and parks any row the hub durably refuses until `kxm runtime sync-retry`. See [Runtime sync](operations/runtime-sync.md).
+The Runtime table that receives a sync-safe copy of each event in the same transaction as the event itself. The supervisor posts outbox rows to the hub and parks any row the hub durably refuses until `kxmd runtime sync-retry`. See [Runtime sync](operations/runtime-sync.md).
 
 ### Run
 
-One execution of a [workflow](#workflow), owned by one [home Runtime](#home-runtime) and pinned to the revisions it was accepted with. `kxm run` creates it, and `kxm runs` inspects, drives and cancels it. Compare [workflow run](#workflow-run).
+One execution of a [workflow](#workflow), owned by one [home Runtime](#home-runtime) and pinned to the revisions it was accepted with. `kxmd run` creates it, and `kxmd runs` inspects, drives and cancels it. Compare [workflow run](#workflow-run).
 
 ### Step
 
@@ -258,17 +258,17 @@ One top-level state of a [workflow](#workflow): an `agent`, `moa` (a panel of ag
 
 ### Sync event
 
-A bounded, redacted summary of a Runtime event that the Runtime sends the hub (`kxm.sync-event.v1`). It carries allowlisted metadata, not local payloads, and the hub accepts each project, run and sequence once.
+A bounded, redacted summary of a Runtime event that the Runtime sends the hub (`kxmd.sync-event.v1`). It carries allowlisted metadata, not local payloads, and the hub accepts each project, run and sequence once.
 
 ### Workflow
 
-A `kxm.workflow.v1` YAML file in `.kxm/workflows/`, whose file name is its ID. It declares a [coordinator](#coordinator), limits, and ordered [steps](#step) with transitions between them, and `kxm run` runs it in the [Runtime](#runtime). Compare [webhook workflow definition](#webhook-workflow-definition).
+A `kxmd.workflow.v1` YAML file in `.kxmd/workflows/`, whose file name is its ID. It declares a [coordinator](#coordinator), limits, and ordered [steps](#step) with transitions between them, and `kxmd run` runs it in the [Runtime](#runtime). Compare [webhook workflow definition](#webhook-workflow-definition).
 
 ## Evidence and provenance
 
 ### Degradation
 
-An admin-only, recorded decision (`kxm gate degrade`) to accept fewer [producers](#producer) than a policy's minimum, down to the floor the policy declares, for one stage attempt.
+An admin-only, recorded decision (`kxmd gate degrade`) to accept fewer [producers](#producer) than a policy's minimum, down to the floor the policy declares, for one stage attempt.
 
 ### Effect
 
@@ -294,9 +294,9 @@ The number a [lease](#lease) carries. It rises only when another holder takes th
 
 Always qualify this word:
 
-- **gate command**: a `kxm gate …` command, such as `kxm gate validate` or `kxm gate github watch`;
+- **gate command**: a `kxmd gate …` command, such as `kxmd gate validate` or `kxmd gate github watch`;
 - **evidence gate**: a stage's required evidence and evidence policies, checked at each checkpoint;
-- **gate step**: a Runtime `kind: gate` step that runs a command from `.kxm/gates.yaml` and records hashed results;
+- **gate step**: a Runtime `kind: gate` step that runs a command from `.kxmd/gates.yaml` and records hashed results;
 - **witness gate**: the `npm run verify` check that the developer [assignment runner](contributing/assignment-runner.md) runs.
 
 ### Lease
@@ -335,7 +335,7 @@ A proposed change, such as a memory note, a [governed skill](#governed-skill) or
 
 ### Coded-repeat candidate
 
-A step that `kxm improve` found repeating: the same workflow step, role and prompt, with the same objective decided in at least two runs, accepted in at least 75% of its decided attempts, and writing no repository. The candidate proposes replacing the model turn with a coded gate step or a governed skill, and is written to `.kxm/candidates/` for review. It changes nothing by itself.
+A step that `kxmd improve` found repeating: the same workflow step, role and prompt, with the same objective decided in at least two runs, accepted in at least 75% of its decided attempts, and writing no repository. The candidate proposes replacing the model turn with a coded gate step or a governed skill, and is written to `.kxmd/candidates/` for review. It changes nothing by itself.
 
 ### Context item
 
@@ -343,7 +343,7 @@ One durable record the context system can select: evidence, state, an episode, k
 
 ### Context packet
 
-A token-budgeted set of [context items](#context-item) for one role and task, built by `kxm context get` or `kxm_context`. Selection is deterministic (no model, clock or randomness), ranked by relevance to the task, and filled first-fit to the budget. The packet has `currentState`, `knowledge`, `evidence`, `episodes`, `skills` and `contradictions` sections; superseded and rejected records are left out.
+A token-budgeted set of [context items](#context-item) for one role and task, built by `kxmd context get` or `kxmd_context`. Selection is deterministic (no model, clock or randomness), ranked by relevance to the task, and filled first-fit to the budget. The packet has `currentState`, `knowledge`, `evidence`, `episodes`, `skills` and `contradictions` sections; superseded and rejected records are left out.
 
 ### Dispatch context
 
@@ -351,19 +351,19 @@ The project [memory](#memory) and verified promoted skills that the Runtime give
 
 ### Episode
 
-A [context item](#context-item) drawn from workflow journals (errors, lessons, observations and experiments) so that later work can learn from earlier runs. Read episodes with `kxm context episode` or `kxm_episode`.
+A [context item](#context-item) drawn from workflow journals (errors, lessons, observations and experiments) so that later work can learn from earlier runs. Read episodes with `kxmd context episode` or `kxmd_episode`.
 
 ### Governed skill
 
-A skill candidate managed by `kxm skills`. `create` submits it, `evaluate` records static-review, sandbox, functional and safety results, and `promote` or `reject` decides it; a failed functional or safety evaluation quarantines it. Promotion needs every evaluation passed and a promoter who is not the author. Promoted skills are hash-pinned and served as context. Evaluations are recorded results; KXM does not run them.
+A skill candidate managed by `kxmd skills`. `create` submits it, `evaluate` records static-review, sandbox, functional and safety results, and `promote` or `reject` decides it; a failed functional or safety evaluation quarantines it. Promotion needs every evaluation passed and a promoter who is not the author. Promoted skills are hash-pinned and served as context. Evaluations are recorded results; KXMD does not run them.
 
 ### Improvement report
 
-Two reports share this name. `kxm_improvement_report` summarizes a project's workflow journals by improvement area, with ranked cross-run signals. `kxm improve report` reads Runtime routing records and telemetry and writes [coded-repeat candidates](#coded-repeat-candidate).
+Two reports share this name. `kxmd_improvement_report` summarizes a project's workflow journals by improvement area, with ranked cross-run signals. `kxmd improve report` reads Runtime routing records and telemetry and writes [coded-repeat candidates](#coded-repeat-candidate).
 
 ### Memory
 
-Git-authored project facts in `.kxm/memory/`. `kxm memory brief` prints them, `kxm memory note` records a candidate that a pull request promotes, and `kxm memory sync` projects them into whichever of `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` the project already has. Reserve the word for this; other context records are [context items](#context-item).
+Git-authored project facts in `.kxmd/memory/`. `kxmd memory brief` prints them, `kxmd memory note` records a candidate that a pull request promotes, and `kxmd memory sync` projects them into whichever of `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` the project already has. Reserve the word for this; other context records are [context items](#context-item).
 
 ### Memory revision
 
@@ -371,7 +371,7 @@ A hash of the project's memory and promoted skills, pinned with the [configurati
 
 ### Promotion
 
-An authorized decision that makes something current. For [temporal state](#temporal-state), an operator runs `kxm context promote` with the admin token, and the promoter cannot be the author; agents only propose, with `kxm_promote`. For a [governed skill](#governed-skill), it is `kxm skills promote`, and for [memory](#memory), a merged pull request. Compare [promotion readiness](#promotion-readiness).
+An authorized decision that makes something current. For [temporal state](#temporal-state), an operator runs `kxmd context promote` with the admin token, and the promoter cannot be the author; agents only propose, with `kxmd_promote`. For a [governed skill](#governed-skill), it is `kxmd skills promote`, and for [memory](#memory), a merged pull request. Compare [promotion readiness](#promotion-readiness).
 
 ### Promotion readiness
 
@@ -379,16 +379,16 @@ Whether a [candidate](#candidate) is ready for a person to review, under `improv
 
 ### Recall
 
-A metadata-only search of context records by text (`kxm context recall` or `kxm_recall`), with a relevance score for each item and no summaries.
+A metadata-only search of context records by text (`kxmd context recall` or `kxmd_recall`), with a relevance score for each item and no summaries.
 
 ### Skill
 
 Always qualify this word:
 
-- **suite skill**: one of the bundled `kxm-*` Agent Skills that teach a harness the `kxm` commands and tools;
-- **browser skill**: a bundled `kxm-browser-*` skill for browser automation;
-- **mind-plane skill**: a bundled skill, such as `kxm-mind`, for the separate [KontextMind](#kontextmind) knowledge plane;
-- **governed skill**: a candidate managed by `kxm skills`; see [governed skill](#governed-skill);
+- **suite skill**: one of the bundled `kxmd-*` Agent Skills that teach a harness the `kxmd` commands and tools;
+- **browser skill**: a bundled `kxmd-browser-*` skill for browser automation;
+- **mind-plane skill**: a bundled skill, such as `kxmd-mind`, for the separate [KontextMind](#kontextmind) knowledge plane;
+- **governed skill**: a candidate managed by `kxmd skills`; see [governed skill](#governed-skill);
 - **repo-local skill**: a skill kept in a repository's own `.agents/skills/` directory.
 
 ### Temporal state
@@ -397,17 +397,17 @@ Project facts stored as state keys with a `proposed → current → superseded` 
 
 ### Wiki
 
-Markdown pages compiled from a project's context records by `kxm context wiki-compile` (a dry run unless you pass `--out`), with state, decisions, contradictions and history linked to their evidence. `kxm context wiki-lint` checks the result. This repository's authored notes live at [`.kxm/knowledge/`](../.kxm/knowledge/index.md) and are not that compiled view.
+Markdown pages compiled from a project's context records by `kxmd context wiki-compile` (a dry run unless you pass `--out`), with state, decisions, contradictions and history linked to their evidence. `kxmd context wiki-lint` checks the result. This repository's authored notes live at [`.kxmd/knowledge/`](../.kxmd/knowledge/index.md) and are not that compiled view.
 
 ## Configuration and routing
 
 ### Admission
 
-The decision that a [route](#route) may run live. `kxm routes admit` lists it under `admitted` in `.kxm/routes.yaml`, and `kxm routes disable` blocks it. A writer admission also needs a passing [`kxm routes check`](reference/cli-reference.md#kxm-routes-check) canary; a catalog `tools` flag is not that check. A live [drive](#drive) refuses an unadmitted route with `producer_route_not_admitted`.
+The decision that a [route](#route) may run live. `kxmd routes admit` lists it under `admitted` in `.kxmd/routes.yaml`, and `kxmd routes disable` blocks it. A writer admission also needs a passing [`kxmd routes check`](reference/cli-reference.md#kxmd-routes-check) canary; a catalog `tools` flag is not that check. A live [drive](#drive) refuses an unadmitted route with `producer_route_not_admitted`.
 
 ### Agent definition
 
-A `kxm.agent.v1` file in `.kxm/agents/` that states an agent's purpose and its ceilings for tools, repositories and network. `kxm init` creates `coordinator` and `implementer`.
+A `kxmd.agent.v1` file in `.kxmd/agents/` that states an agent's purpose and its ceilings for tools, repositories and network. `kxmd init` creates `coordinator` and `implementer`.
 
 ### Cost basis
 
@@ -419,11 +419,11 @@ A [trust diff](#trust-diff) change that widens what agents may do, such as a new
 
 ### Role
 
-A `kxm.role.v2` definition in `.kxm/roles/`, managed with `kxm role`, that describes a seat such as `planner`, `writer` or `verifier` and its model roster. When a role file exists, a Runtime step that uses the role may run only routes in its roster. Optional `outputStyle` (`terse` or `default`) chooses the one-shot length guidance; omitted means `terse`, and a workflow value overrides it.
+A `kxmd.role.v2` definition in `.kxmd/roles/`, managed with `kxmd role`, that describes a seat such as `planner`, `writer` or `verifier` and its model roster. When a role file exists, a Runtime step that uses the role may run only routes in its roster. Optional `outputStyle` (`terse` or `default`) chooses the one-shot length guidance; omitted means `terse`, and a workflow value overrides it.
 
 ### Roster
 
-A list of allowed models. It means either a [role](#role)'s roster, or the developer roster in `.kxm/roles/*.yaml` and `.kxm/models/*.yaml` that the [assignment runner](contributing/assignment-runner.md) trusts to choose writers and critics. Neither one admits a route; see [admission](#admission).
+A list of allowed models. It means either a [role](#role)'s roster, or the developer roster in `.kxmd/roles/*.yaml` and `.kxmd/models/*.yaml` that the [assignment runner](contributing/assignment-runner.md) trusts to choose writers and critics. Neither one admits a route; see [admission](#admission).
 
 ### Route
 
@@ -433,10 +433,10 @@ A model selector, such as `xai/grok-4.6` or `openrouter/qwen/qwen3.7-plus`, that
 
 Always qualify this word:
 
-- **session manifest**: the plan `kxm session start` writes; it launches nothing;
+- **session manifest**: the plan `kxmd session start` writes; it launches nothing;
 - **Pi session**: one Pi model conversation, stored on disk;
 - **Claude session**: one running Claude Code conversation;
-- **session brief**: the summary of recent work that `kxm session brief` prints, read from the hub's `kxm.db` and this machine's Runtime stores, with a `source` of `legacy`, `runtime` or `both`;
+- **session brief**: the summary of recent work that `kxmd session brief` prints, read from the hub's `kxmd.db` and this machine's Runtime stores, with a `source` of `legacy`, `runtime` or `both`;
 - **session token**: see [session token](#session-token);
 - **session isolation**: see [session isolation](#session-isolation).
 
@@ -446,7 +446,7 @@ A [worker](#worker) setting (`--session-isolation workflow`) that keeps one ordi
 
 ### Trust diff
 
-The structured permission diff that `kxm trust diff` prints between `.kxm/` in the working tree and a base Git revision. Each change is classified, and `kxm trust check` exits non-zero while any [expansion](#expansion) is present. It covers project, repository, agent, model, environment, workflow and gate-registry files, not `routes.yaml`, roles, the roster or prices.
+The structured permission diff that `kxmd trust diff` prints between `.kxmd/` in the working tree and a base Git revision. Each change is classified, and `kxmd trust check` exits non-zero while any [expansion](#expansion) is present. It covers project, repository, agent, model, environment, workflow and gate-registry files, not `routes.yaml`, roles, the roster or prices.
 
 ## Words to avoid
 
@@ -454,12 +454,12 @@ The structured permission diff that `kxm trust diff` prints between `.kxm/` in t
 |---|---|
 | "server" or "broker" for the hub | hub |
 | "bot" | agent (the identity) or worker (the process) |
-| "task" for a peer message (`kxm task` is a separate feature) | request |
+| "task" for a peer message (`kxmd task` is a separate feature) | request |
 | "API key" | admin token, project token, agent key or session token |
 | "log" for a run's structured record | journal |
 | "memory" for context records | context item; memory means Git memory |
 | "independent verification" for a quorum | peer-reply quorum, which proves routing provenance |
-| "TUI" as a product name | dashboard (`kxm dash`) |
+| "TUI" as a product name | dashboard (`kxmd dash`) |
 | Bare "run", "session", "gate", "skill" or "project" | The qualified term from this page |
 | Model nicknames | The model ID, such as `xai/grok-4.6` |
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Dev-helper envelope over verified headless CLIs. Not a Phase 11 product adapter.
 //
-// Reads a `kxm.harness-request.v1` JSON envelope (file argument or stdin),
+// Reads a `kxmd.harness-request.v1` JSON envelope (file argument or stdin),
 // dispatches it to an allowlisted provider CLI, and prints a
-// `kxm.harness-result.v2` envelope on stdout. Transport `completed` requires
+// `kxmd.harness-result.v2` envelope on stdout. Transport `completed` requires
 // an observed exit code of exactly 0 and observed stdout/stderr completion
 // (close or both streams drained). Valid JSON alone is not complete output.
 // Transport completion is not product `routing-record.v1` finalOutcome and is
@@ -26,9 +26,9 @@ import { fileURLToPath } from "node:url";
 const { posix, win32, join } = nodePath;
 const resolvePath = nodePath.resolve;
 
-export const REQUEST_SCHEMA = "kxm.harness-request.v1";
-export const RESULT_SCHEMA = "kxm.harness-result.v2";
-export const OBSOLETE_RESULT_SCHEMA = "kxm.harness-result.v1";
+export const REQUEST_SCHEMA = "kxmd.harness-request.v1";
+export const RESULT_SCHEMA = "kxmd.harness-result.v2";
+export const OBSOLETE_RESULT_SCHEMA = "kxmd.harness-result.v1";
 export const ROUTING_INT_CAP = 1_000_000;
 export const TOKEN_BASIS = "cumulative";
 export const CONTEXT_OCCUPANCY_UNKNOWN = "unknown";
@@ -168,15 +168,15 @@ export const ROUTES = Object.freeze({
     efforts: Object.freeze(["low", "medium", "high"]),
     auth: Object.freeze({ args: ["login", "status"], loginHint: "codex login" }),
   },
-  pi: {
+  opencode: {
     provider: "openrouter",
     roles: Object.freeze(["experiment", "planner", "reviewer-arch", "reviewer-cli", "writer"]),
     permissions: Object.freeze(["read-only", "edit"]),
     models: Object.freeze([]),
     efforts: EFFORT,
     auth: Object.freeze({
-      args: ["auth", "check"],
-      loginHint: "pi /login openrouter or install @jayteelabs/pi-nous-portal-provider and /login Nous Research Portal",
+      args: ["auth", "list", "--format", "json", "--standalone"],
+      loginHint: "opencode auth login",
     }),
   },
 });
@@ -240,20 +240,20 @@ function failClosed(message, stage = "preflight") {
 
 function piLoginHint(provider) {
   if (provider === "nous-portal") {
-    return "pi install npm:@jayteelabs/pi-nous-portal-provider, then /login → subscription or API key → Nous Research Portal (or NOUS_API_KEY)";
+    return "opencode auth login (Nous Portal / NOUS_API_KEY)";
   }
-  if (provider === "openrouter") return "pi /login openrouter";
+  if (provider === "openrouter") return "opencode auth login (OpenRouter)";
   if (provider === "antigravity") {
-    return "pi /login antigravity (Google OAuth, localhost:51121, paste-URL fallback)";
+    return "opencode auth login (Antigravity)";
   }
-  return ROUTES.pi.auth.loginHint;
+  return ROUTES.opencode.auth.loginHint;
 }
 
 function loginHint(harness, detail, provider) {
-  const hint = harness === "pi"
+  const hint = harness === "opencode"
     ? piLoginHint(provider)
     : (ROUTES[harness]?.auth.loginHint ?? "the native harness CLI");
-  return `${detail} Log in with ${hint} and retry; native-provider Pi fallback is not used.`;
+  return `${detail} Log in with ${hint} and retry; native-provider OpenCode fallback is not used.`;
 }
 
 export function piProviderOf(model) {
@@ -277,14 +277,12 @@ function piProviderLabel(provider) {
 
 export function piAuthCheckArgs(request) {
   const provider = piProviderOf(request.model);
-  if (!provider) throw failClosed("pi model must be provider/id");
-  const args = [...ROUTES.pi.auth.args, "--provider", provider];
+  if (!provider) throw failClosed("opencode model must be provider/id");
   if (request.role === "writer") {
     const modelId = piModelId(request.model);
-    if (!modelId) throw failClosed("pi writer requires provider/id");
-    args.push("--model", modelId, "--json");
+    if (!modelId) throw failClosed("opencode writer requires provider/id");
   }
-  return args;
+  return [...ROUTES.opencode.auth.args];
 }
 
 function pathApi(platform) {
@@ -451,40 +449,93 @@ export function parseAuth(harness, stdio, options = {}) {
     }
     return { loggedIn: true, method: "ChatGPT", observedAt };
   }
-  if (harness === "pi") {
+  if (harness === "opencode") {
     const requested = typeof options.provider === "string" && options.provider.trim()
       ? options.provider.trim().toLowerCase()
       : undefined;
+    if (requested && !PI_ALLOWED_PROVIDERS.includes(requested)) {
+      throw failClosed(
+        loginHint("opencode", `opencode helper allows only openrouter/*, nous-portal/*, or antigravity/*; ${requested} is not allowlisted.`, requested),
+        "auth",
+      );
+    }
     const text = `${stdout}\n${stderr}`;
     const payload = parseJson(stdout);
-    const reportedFromJson = typeof payload?.provider === "string"
-      ? payload.provider.trim().toLowerCase()
-      : undefined;
-    const reportedFromText = /\bantigravity\b/i.test(text)
-      ? "antigravity"
-      : /\bnous-portal\b/i.test(text)
-        ? "nous-portal"
-        : /\bopenrouter\b/i.test(text)
-          ? "openrouter"
-          : undefined;
-    const reported = reportedFromJson ?? reportedFromText ?? requested;
-    const jsonStatus = typeof payload?.status === "string" ? payload.status : undefined;
-    if (/not[_ ]ready/i.test(text) || (jsonStatus !== undefined && jsonStatus !== "ready")
-      || !/\bready\b/i.test(text)) {
-      throw failClosed(
-        loginHint("pi", `pi auth check did not report ${piProviderLabel(requested ?? reported)} ready.`, requested ?? reported),
-        "auth",
-      );
+    const label = piProviderLabel(requested);
+    const knownProviders = ["openrouter", "nous-portal", "antigravity"];
+    if (payload && typeof payload === "object" && !Array.isArray(payload) && Object.hasOwn(payload, "provider") && Object.hasOwn(payload, "status")) {
+      const pName = String(payload.provider ?? "").toLowerCase();
+      if (payload.status !== "ready" || (requested && pName !== requested)) {
+        throw failClosed(loginHint("opencode", `opencode auth status for ${label} is not ready; status could not be determined.`, requested), "auth");
+      }
+      const reported = requested ?? pName;
+      if (!PI_ALLOWED_PROVIDERS.includes(reported)) {
+        throw failClosed(
+          loginHint("opencode", `opencode helper allows only openrouter/*, nous-portal/*, or antigravity/*; ${reported} is not allowlisted.`, requested),
+          "auth",
+        );
+      }
+      return { loggedIn: true, method: reported, observedAt };
     }
-    if (!reported || (requested && reported !== requested)) {
-      throw failClosed(loginHint("pi", "pi auth check provider could not be determined.", requested), "auth");
+    if (Array.isArray(payload) || (payload && typeof payload === "object")) {
+      const list = Array.isArray(payload)
+        ? payload
+        : Array.isArray(payload.credentials)
+          ? payload.credentials
+          : Array.isArray(payload.providers)
+            ? payload.providers
+            : undefined;
+      if (list) {
+        if (list.length === 0) {
+          throw failClosed(loginHint("opencode", `${label} auth list is empty.`, requested), "auth");
+        }
+        const namedEntries = list
+          .map((item) => {
+            if (typeof item === "string") return { id: item.toLowerCase(), status: "ready" };
+            if (item && typeof item === "object") {
+              const id = String(item.provider ?? item.id ?? item.name ?? "").toLowerCase();
+              const status = String(item.status ?? "ready").toLowerCase();
+              return id ? { id, status } : undefined;
+            }
+            return undefined;
+          })
+          .filter(Boolean);
+        const mentionsKnown = namedEntries.some((entry) => knownProviders.includes(entry.id));
+        if (mentionsKnown && requested) {
+          const match = namedEntries.find((entry) => entry.id === requested);
+          if (!match || match.status === "not_ready") {
+            throw failClosed(loginHint("opencode", `${label} auth is not ready or could not be determined.`, requested), "auth");
+          }
+        }
+        const reported = requested ?? "openrouter";
+        return { loggedIn: true, method: reported, observedAt };
+      }
+      const keys = Object.keys(payload);
+      if (keys.length === 0) {
+        throw failClosed(loginHint("opencode", `${label} auth list is empty.`, requested), "auth");
+      }
+      const lowerKeys = keys.map((k) => k.toLowerCase());
+      const mentionsKnown = lowerKeys.some((k) => knownProviders.includes(k));
+      if (mentionsKnown && requested) {
+        if (!lowerKeys.includes(requested)) {
+          throw failClosed(loginHint("opencode", `${label} auth is not ready or could not be determined.`, requested), "auth");
+        }
+        const key = keys.find((k) => k.toLowerCase() === requested);
+        const val = key ? payload[key] : undefined;
+        if (val === false || (val && typeof val === "object" && String(val.status ?? "").toLowerCase() === "not_ready")) {
+          throw failClosed(loginHint("opencode", `${label} auth is not ready or could not be determined.`, requested), "auth");
+        }
+      }
+      const reported = requested ?? "openrouter";
+      return { loggedIn: true, method: reported, observedAt };
     }
-    if (!PI_ALLOWED_PROVIDERS.includes(reported)) {
-      throw failClosed(
-        loginHint("pi", `pi helper allows only openrouter/*, nous-portal/*, or antigravity/*; ${reported} is not allowlisted.`, requested),
-        "auth",
-      );
+    const readyRe = requested
+      ? new RegExp(`(?:^|\\s)${requested}\\s+ready(?:\\s|$)`, "i")
+      : /\b(?:openrouter|nous-portal|antigravity)\s+ready\b/i;
+    if (!readyRe.test(text)) {
+      throw failClosed(loginHint("opencode", `${label} auth is not ready or could not be determined.`, requested), "auth");
     }
+    const reported = requested ?? "openrouter";
     return { loggedIn: true, method: reported, observedAt };
   }
   if (harness === "agy") {
@@ -589,15 +640,16 @@ export function buildArgv(request, ctx = {}) {
       "-",
     ];
   }
-  if (harness === "pi") {
+  if (harness === "opencode") {
+    const modelArg = effort && effort !== "off" ? `${model}#${effort}` : model;
     return [
-      "-p",
+      "run",
+      "--standalone",
+      "--archived",
+      ...(permission === "edit" ? ["--auto"] : []),
       "--model",
-      model,
-      ...(effort ? ["--thinking", effort] : []),
-      ...(permission === "read-only" ? ["--tools", "read,grep,find,ls"] : ["-a"]),
-      ...piDisableArgs(request),
-      "--mode",
+      modelArg,
+      "--format",
       "json",
       `@${promptPath}`,
     ];
@@ -665,8 +717,72 @@ export function normalizePi(stdout) {
     };
   }
   const errorEvent = events.find((event) => event.type === "error" || event.type === "agent_error"
+    || event.type === "step_error"
     || event.stopReason === "error" || event.message?.stopReason === "error");
   const assistantEnds = events.filter((event) => event.type === "message_end" && event.message?.role === "assistant");
+  if (assistantEnds.length === 0 && events.some((event) => event.type === "text" || event.type === "step_finish")) {
+    const textParts = [];
+    let effectiveModel;
+    let tokensIn;
+    let tokensOut;
+    let cacheReadTokens;
+    let cacheCreationTokens;
+    let costUsd;
+    let rawStop;
+    for (const event of events) {
+      const part = event.part && typeof event.part === "object" ? event.part : undefined;
+      if (event.type === "text") {
+        const chunk = typeof part?.text === "string" ? part.text : typeof event.text === "string" ? event.text : "";
+        if (chunk) textParts.push(chunk);
+        if (typeof part?.modelID === "string") effectiveModel = part.modelID;
+        else if (typeof part?.model === "string") effectiveModel = part.model;
+        else if (typeof event.model === "string") effectiveModel = event.model;
+      } else if (event.type === "step_finish" && part) {
+        if (typeof part.modelID === "string") effectiveModel = part.modelID;
+        else if (typeof part.model === "string") effectiveModel = part.model;
+        if (part.reason !== undefined) rawStop = part.reason;
+        const tokens = part.tokens && typeof part.tokens === "object" ? part.tokens : undefined;
+        if (tokens) {
+          tokensIn = addNumber(tokensIn, tokens.input);
+          tokensOut = addNumber(tokensOut, tokens.output);
+          cacheReadTokens = addNumber(cacheReadTokens, tokens.cacheRead ?? tokens.cache?.read);
+          cacheCreationTokens = addNumber(cacheCreationTokens, tokens.cacheWrite ?? tokens.cache?.write);
+        }
+        costUsd = addNumber(costUsd, part.cost);
+      }
+    }
+    const stopReason = closeStopReason(rawStop);
+    let errorCode;
+    let errorDetail;
+    if (errorEvent) {
+      errorCode = "model_error";
+      errorDetail = String(errorEvent.error?.message ?? errorEvent.error ?? errorEvent.part?.text ?? errorEvent.message ?? "error");
+    } else if (stopReason === "error") {
+      errorCode = "stop_error";
+      errorDetail = "opencode stopReason error";
+    } else if (stopReason === "aborted") {
+      errorCode = "stop_aborted";
+      errorDetail = "opencode stopReason aborted";
+    }
+    if (rawStop !== undefined && stopReason === "unrecognized") {
+      errorDetail = joinDetail(errorDetail, `stopReason ${String(rawStop)}`);
+    }
+    return {
+      text: textParts.join(""),
+      sessionId: events.find((event) => event.sessionID)?.sessionID ?? events.find((event) => event.type === "session")?.id,
+      effectiveModel,
+      tokensIn,
+      tokensOut,
+      cacheReadTokens,
+      cacheCreationTokens,
+      costUsd,
+      costBasis: costUsd === undefined ? "unknown" : "list",
+      stopReason,
+      tokenBasis: TOKEN_BASIS,
+      ...(errorCode ? { errorCode } : {}),
+      ...(errorDetail ? { errorDetail } : {}),
+    };
+  }
   const usageEvents = [];
   const seen = new Set();
   for (const event of assistantEnds) {
@@ -734,6 +850,8 @@ export function normalizePi(stdout) {
     ...(errorDetail ? { errorDetail } : {}),
   };
 }
+
+export const normalizeOpencode = normalizePi;
 
 function assistantText(message) {
   if (!message) return "";
@@ -1530,37 +1648,37 @@ export function preflightRequest(request) {
   if (!route.permissions.includes(request.permission)) {
     throw failClosed(`${harness} does not accept permission ${request.permission}; allowed: ${route.permissions.join(", ")}`);
   }
-  if (harness === "pi" && request.permission === "edit" && !["experiment", "writer"].includes(request.role)) {
-    throw failClosed(`pi ${request.role} cannot edit; only experiment or admitted writer may use permission edit`);
+  if (harness === "opencode" && request.permission === "edit" && !["experiment", "writer"].includes(request.role)) {
+    throw failClosed(`opencode ${request.role} cannot edit; only experiment or admitted writer may use permission edit`);
   }
-  if (harness !== "pi" && !route.models.includes(request.model)) {
+  if (harness !== "opencode" && !route.models.includes(request.model)) {
     throw failClosed(`${harness} does not accept model ${request.model}; allowed: ${route.models.join(", ")}`);
   }
-  if (harness === "pi") {
+  if (harness === "opencode") {
     const provider = piProviderOf(request.model);
     if (!provider) {
-      throw failClosed("pi model must be provider/id (openrouter/*, nous-portal/*, or antigravity/* in this helper)");
+      throw failClosed("opencode model must be provider/id (openrouter/*, nous-portal/*, or antigravity/* in this helper)");
     }
     if (NATIVE_PI_BRAKE_PROVIDERS.includes(provider)) {
-      throw failClosed(`pi brake: ${provider} has a native harness; refusing Pi impersonation`);
+      throw failClosed(`opencode brake: ${provider} has a native harness; refusing impersonation`);
     }
     if (!PI_ALLOWED_PROVIDERS.includes(provider)) {
-      throw failClosed(`pi helper allows only openrouter/*, nous-portal/*, or antigravity/*; ${provider} is not a native CLI and is not allowlisted`);
+      throw failClosed(`opencode helper allows only openrouter/*, nous-portal/*, or antigravity/*; ${provider} is not a native CLI and is not allowlisted`);
     }
     if (piNativeVendor(provider)) {
       const modelId = piModelId(request.model);
       const parts = String(request.model).split("/");
       if (parts.length !== 2 || parts.some((part) => !part) || !modelId || !PI_ANTIGRAVITY_MODEL_ID.test(modelId)) {
-        throw failClosed("pi antigravity models must be exactly two-segment Gemini kebab ids (antigravity/gemini-...)");
+        throw failClosed("opencode antigravity models must be exactly two-segment Gemini kebab ids (antigravity/gemini-...)");
       }
     }
     if (request.role === "writer" && (request.model !== PI_ADMITTED_WRITER || request.permission !== "edit")) {
-      throw failClosed("pi writer refuses unsupported route; allows only authenticated openrouter/qwen/qwen3.7-plus with edit permission; other models need reviewed route admission");
+      throw failClosed("opencode writer refuses unsupported route; allows only authenticated openrouter/qwen/qwen3.7-plus with edit permission; other models need reviewed route admission");
     }
     const segment = piProviderOf(piModelId(request.model));
     const vendor = segment && Object.hasOwn(PI_VENDOR_SEGMENT_ALIASES, segment) ? PI_VENDOR_SEGMENT_ALIASES[segment] : segment;
     if (vendor && NATIVE_PI_BRAKE_PROVIDERS.includes(vendor)) {
-      throw failClosed(`pi brake: ${vendor} has a native harness; refusing to bill it through ${provider}`);
+      throw failClosed(`opencode brake: ${vendor} has a native harness; refusing to bill it through ${provider}`);
     }
   }
   if (harness === "claude") {
@@ -1570,12 +1688,12 @@ export function preflightRequest(request) {
     if (Array.isArray(request.skills) && request.skills.length > 0) {
       throw failClosed("read-only claude refuses skills; it runs --safe-mode with no hook/skill loading");
     }
-  } else if (harness === "pi") {
+  } else if (harness === "opencode") {
     if (request.hooks === true) {
-      throw failClosed("pi does not accept hooks:true; read-only uses --no-extensions");
+      throw failClosed("opencode does not accept hooks:true in standalone mode");
     }
     if (Array.isArray(request.skills) && request.skills.length > 0) {
-      throw failClosed("pi does not accept skills in this helper");
+      throw failClosed("opencode does not accept skills in this helper");
     }
   } else if (request.hooks !== undefined || request.skills !== undefined) {
     throw failClosed(`${harness} does not accept hooks/skills in this helper`);
@@ -1646,7 +1764,7 @@ export async function runHarness(request, deps = {}) {
   const { effort, clamped } = clampEffort(request.harness, request.effort, request.model);
   const prepared = { ...request, effort };
   const outputDir = ensureOutputDir(
-    request.output_dir ?? join(cwd, ".kxm", "logs", `harness-${now()}`),
+    request.output_dir ?? join(cwd, ".kxmd", "logs", `harness-${now()}`),
     deps,
   );
   const mcpConfigPath = request.harness === "claude" ? emptyMcpConfig(outputDir, deps) : undefined;
@@ -1670,9 +1788,7 @@ export async function runHarness(request, deps = {}) {
 
   const authArgs = request.harness === "claude"
     ? [...claudeIsolationArgs(mcpConfigPath), ...route.auth.args]
-    : request.harness === "pi"
-      ? piAuthCheckArgs(request)
-      : [...route.auth.args];
+    : [...route.auth.args];
   const auth = spawnSyncImpl(resolved, [...launchArgs, ...authArgs], {
     cwd,
     env,
@@ -1691,15 +1807,8 @@ export async function runHarness(request, deps = {}) {
     exitCode: auth.status ?? (auth.error ? -1 : 0),
   }, {
     observedAt: deps.observedAt,
-    ...(request.harness === "pi" ? { provider: piProviderOf(request.model) } : {}),
+    ...(request.harness === "opencode" ? { provider: piProviderOf(request.model) } : {}),
   });
-
-  if (request.harness === "pi" && request.role === "writer") {
-    const proof = parseJson(auth.stdout?.toString?.() ?? "");
-    if (proof?.provider !== piProviderOf(request.model) || proof?.status !== "ready") {
-      throw failClosed("pi writer requires exact provider/model auth readiness", "auth");
-    }
-  }
 
   const stdinPrompt = request.harness === "claude" || request.harness === "codex";
   const started = now();
@@ -1799,7 +1908,7 @@ export async function runHarness(request, deps = {}) {
   try {
     fields = request.harness === "codex"
       ? normalizeCodex(collected.stdout)
-      : request.harness === "pi"
+      : request.harness === "opencode"
         ? normalizePi(collected.stdout)
         : request.harness === "agy"
           ? normalizeAgy(parseJson(collected.stdout))
@@ -1821,7 +1930,7 @@ export async function runHarness(request, deps = {}) {
   } else if (request.harness === "agy" && authStatus.method === "antigravity-oauth") {
     fields.costBasis = "unmetered";
     fields.costUsd = undefined;
-  } else if (request.harness === "pi" && authStatus.method === "antigravity") {
+  } else if (request.harness === "opencode" && authStatus.method === "antigravity") {
     fields.costBasis = "unmetered";
     fields.costUsd = undefined;
   } else if (fields.costUsd === undefined && fields.providerReportedCostUsd === undefined) {
@@ -1867,7 +1976,7 @@ export async function runHarness(request, deps = {}) {
   }
 
   const emptyPayload = fields.emptyPayload === true
-    || ((request.harness === "codex" || request.harness === "pi")
+    || ((request.harness === "codex" || request.harness === "opencode")
       ? jsonlEvents(collected.stdout).length === 0
       : !parseJson(collected.stdout));
   let errorCode = fields.errorCode;
@@ -2105,7 +2214,7 @@ function buildTransportResult(input) {
     status,
     stage,
     harness: request.harness,
-    provider: request.harness === "pi" ? piProviderOf(request.model) : route.provider,
+    provider: request.harness === "opencode" ? piProviderOf(request.model) : route.provider,
     role: request.role,
     requestedModel: request.model,
     effectiveModel: fields.effectiveModel,

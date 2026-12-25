@@ -1,6 +1,6 @@
 {
   "observedAt": "2026-09-15T00:41:42.940836+00:00",
-  "host": "kxm-dev",
+  "host": "kxmd-dev",
   "kind": "installed-help-only",
   "interpretation": "Advertised interface evidence; not runtime behavior, authentication, permission enforcement or product admission.",
   "commands": [

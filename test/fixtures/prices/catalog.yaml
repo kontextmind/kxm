@@ -1,8 +1,8 @@
 # Synthetic historical test fixture. Rates/aliases are NOT vendor quotations,
 # current models, admission evidence, or billable prices. Never deploy this file.
-schema: kxm.prices.v1
+schema: kxmd.prices.v1
 date: "2026-09-08"
-sha256: 949aac1795e626204a093b7a70a398412c6128e241adf012652ca7abe79018ae
+sha256: 4639c175688ec274b4168024495cf5d8e17c9a037a373c15424c872bab473925
 currency: USD
 models:
   - id: anthropic/claude-3-7-sonnet

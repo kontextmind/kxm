@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { oneShotReadOnlyArgs } from "../../plugins/kxm/src/harness.ts";
+import { oneShotReadOnlyArgs } from "../../plugins/kxmd/src/harness.ts";
 import {
   assertCommandSeatbelt,
   DESTRUCTIVE_COMMAND_PATTERNS,
   isRtkBypassRequired,
   assertPinnedSshHostKeyPolicy,
-} from "../../plugins/kxm/src/safety-integrity.ts";
-import { killProcessTree } from "../../plugins/kxm/src/oneshot-process.ts";
+} from "../../plugins/kxmd/src/safety-integrity.ts";
+import { killProcessTree } from "../../plugins/kxmd/src/oneshot-process.ts";
 
 test("Stage 1: oneShotReadOnlyArgs exposes pinned sandboxed flags for agy and kimi", () => {
   const agyArgs = oneShotReadOnlyArgs("agy");
@@ -61,7 +61,7 @@ test("Stage 2: assertCommandSeatbelt blocks destructive shell mutations and allo
     assert.throws(
       () => assertCommandSeatbelt(cmd),
       (err: Error) => {
-        assert.match(err.message, /Command blocked by KXM safety seatbelt/);
+        assert.match(err.message, /Command blocked by KXMD safety seatbelt/);
         return true;
       },
       `Expected seatbelt to block: ${cmd}`,
@@ -153,7 +153,7 @@ test("Stage 6: assertPinnedSshHostKeyPolicy rejects TOFU and disabled verificati
   const secureArgs = [
     "-o", "StrictHostKeyChecking=yes",
     "-o", "BatchMode=yes",
-    "-o", "UserKnownHostsFile=.kxm/known_hosts",
+    "-o", "UserKnownHostsFile=.kxmd/known_hosts",
   ];
 
   assert.doesNotThrow(() => assertPinnedSshHostKeyPolicy(secureArgs));

@@ -1,4 +1,4 @@
-# KXM
+# KXMD
 
 Pages in this site are generated from this checkout. The roadmap is the
 tracker. Architecture pages name the files they were read from.
@@ -21,7 +21,7 @@ tracker. Architecture pages name the files they were read from.
 
     ---
 
-    Install the `kxm` CLI and run a first workflow.
+    Install the `kxmd` CLI and run a first workflow.
 
 - [Concepts](concepts/architecture.md)
 

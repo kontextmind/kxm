@@ -17,7 +17,7 @@ if [[ "$(uname -s)" != "Linux" || "$(uname -m)" != "x86_64" ]]; then
   exit 1
 fi
 
-work="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/kxm-mg1-postgres"
+work="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/kxmd-mg1-postgres"
 prefix="${work}/postgresql-${version}-${triple}"
 pgdata="${work}/data"
 pglog="${work}/postgres.log"

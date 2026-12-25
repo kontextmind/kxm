@@ -1,10 +1,11 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.13"
 
 [manifest]
 members = [
-    "kxm-control",
+    "kxmd-cli",
+    "kxmd-control",
 ]
 
 [[package]]
@@ -243,9 +244,14 @@ wheels = [
 ]
 
 [[package]]
-name = "kxm-control"
+name = "kxmd-cli"
+version = "0.7.231"
+source = { editable = "kxmd-cli" }
+
+[[package]]
+name = "kxmd-control"
 version = "0.0.0"
-source = { editable = "kxm-control" }
+source = { editable = "kxmd-control" }
 dependencies = [
     { name = "fastapi" },
     { name = "psycopg", extra = ["binary"] },

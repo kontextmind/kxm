@@ -1,9 +1,9 @@
 /**
- * Pure state machine for a KXM panel surface.
+ * Pure state machine for a KXMD panel surface.
  *
  * Navigation, editing, and choice filtering live here as a reducer so the whole
  * interaction is testable without a terminal — the same contract that keeps
- * `applyMeshTuiKey` in `kxm dash` testable. The component layer owns rendering
+ * `applyMeshTuiKey` in `kxmd dash` testable. The component layer owns rendering
  * and the registry round-trip; nothing here touches the filesystem or a hub.
  *
  * There is deliberately no local echo of an edit. A typed or selected value is
@@ -13,24 +13,24 @@
  */
 
 import {
-  KXM_TUI_ABORT_ACTION,
-  KXM_TUI_CLEAR_ACTION,
-  KXM_TUI_SET_ACTION,
+  KXMD_TUI_ABORT_ACTION,
+  KXMD_TUI_CLEAR_ACTION,
+  KXMD_TUI_SET_ACTION,
   fieldIsEditable,
   isSelectableField,
-  type KxmTuiChoice,
-  type KxmTuiField,
-  type KxmTuiInvocation,
-  type KxmTuiSectionView,
+  type KxmdTuiChoice,
+  type KxmdTuiField,
+  type KxmdTuiInvocation,
+  type KxmdTuiSectionView,
 } from "../types/surface.ts";
-import { decodeKxmTuiInput, deleteBackward, insertAt, normalizeInputText, type KxmTuiInput } from "./keys.ts";
+import { decodeKxmdTuiInput, deleteBackward, insertAt, normalizeInputText, type KxmdTuiInput } from "./keys.ts";
 
-export type KxmTuiPane = "sections" | "fields";
-export type KxmTuiMode = "browse" | "edit" | "choices";
+export type KxmdTuiPane = "sections" | "fields";
+export type KxmdTuiMode = "browse" | "edit" | "choices";
 
-export interface KxmTuiPanelState {
-  readonly pane: KxmTuiPane;
-  readonly mode: KxmTuiMode;
+export interface KxmdTuiPanelState {
+  readonly pane: KxmdTuiPane;
+  readonly mode: KxmdTuiMode;
   readonly sectionIndex: number;
   readonly fieldIndex: number;
   readonly choiceIndex: number;
@@ -43,19 +43,19 @@ export interface KxmTuiPanelState {
   readonly pending: readonly string[];
 }
 
-export type KxmTuiEffect =
-  | { readonly type: "invoke"; readonly invocation: KxmTuiInvocation }
+export type KxmdTuiEffect =
+  | { readonly type: "invoke"; readonly invocation: KxmdTuiInvocation }
   | { readonly type: "quit" }
   | { readonly type: "notice"; readonly message: string };
 
-export interface KxmTuiPanelStep {
-  readonly state: KxmTuiPanelState;
-  readonly effects: readonly KxmTuiEffect[];
+export interface KxmdTuiPanelStep {
+  readonly state: KxmdTuiPanelState;
+  readonly effects: readonly KxmdTuiEffect[];
 }
 
 const PANE_KEYS = new Set(["j", "k", "h", "l"]);
 
-export function initialKxmTuiPanelState(sections: readonly KxmTuiSectionView[]): KxmTuiPanelState {
+export function initialKxmdTuiPanelState(sections: readonly KxmdTuiSectionView[]): KxmdTuiPanelState {
   return {
     pane: "sections",
     mode: "browse",
@@ -75,13 +75,13 @@ export function pendingKey(invocation: { source: string; sectionId: string; fiel
   return `${invocation.source}\u0000${invocation.sectionId}\u0000${invocation.fieldId}`;
 }
 
-export function firstSelectableFieldIndex(fields: readonly KxmTuiField[]): number {
+export function firstSelectableFieldIndex(fields: readonly KxmdTuiField[]): number {
   const index = fields.findIndex(isSelectableField);
   return index < 0 ? 0 : index;
 }
 
 /** Choices left after the panel's filter, in display order. */
-export function visibleChoices(field: KxmTuiField | undefined, filter: string): KxmTuiChoice[] {
+export function visibleChoices(field: KxmdTuiField | undefined, filter: string): KxmdTuiChoice[] {
   const choices = field?.choices ?? [];
   const needle = filter.trim().toLowerCase();
   if (!needle) return [...choices];
@@ -91,16 +91,16 @@ export function visibleChoices(field: KxmTuiField | undefined, filter: string): 
 }
 
 export function currentSection(
-  sections: readonly KxmTuiSectionView[],
-  state: KxmTuiPanelState,
-): KxmTuiSectionView | undefined {
+  sections: readonly KxmdTuiSectionView[],
+  state: KxmdTuiPanelState,
+): KxmdTuiSectionView | undefined {
   return sections[state.sectionIndex];
 }
 
 export function currentField(
-  sections: readonly KxmTuiSectionView[],
-  state: KxmTuiPanelState,
-): KxmTuiField | undefined {
+  sections: readonly KxmdTuiSectionView[],
+  state: KxmdTuiPanelState,
+): KxmdTuiField | undefined {
   return currentSection(sections, state)?.fields[state.fieldIndex];
 }
 
@@ -111,10 +111,10 @@ export function currentField(
  * grew an error, or is waiting for a typed line, keeps edit mode and the draft
  * so the typed value is not lost; otherwise edit mode ends.
  */
-export function reconcileKxmTuiPanelState(
-  state: KxmTuiPanelState,
-  sections: readonly KxmTuiSectionView[],
-): KxmTuiPanelState {
+export function reconcileKxmdTuiPanelState(
+  state: KxmdTuiPanelState,
+  sections: readonly KxmdTuiSectionView[],
+): KxmdTuiPanelState {
   const sectionIndex = Math.min(state.sectionIndex, Math.max(0, sections.length - 1));
   const fields = sections[sectionIndex]?.fields ?? [];
   let fieldIndex = Math.min(state.fieldIndex, Math.max(0, fields.length - 1));
@@ -132,8 +132,8 @@ export function reconcileKxmTuiPanelState(
 }
 
 export function focusedFieldIsEditable(
-  sections: readonly KxmTuiSectionView[],
-  state: KxmTuiPanelState,
+  sections: readonly KxmdTuiSectionView[],
+  state: KxmdTuiPanelState,
 ): boolean {
   return fieldIsEditable(currentField(sections, state));
 }
@@ -144,22 +144,22 @@ export function focusedFieldIsEditable(
  * `sections` is the current published surface. The reducer never mutates it and
  * never calls an owner directly; it returns effects for the caller to run.
  */
-export function reduceKxmTuiInput(
-  state: KxmTuiPanelState,
-  sections: readonly KxmTuiSectionView[],
+export function reduceKxmdTuiInput(
+  state: KxmdTuiPanelState,
+  sections: readonly KxmdTuiSectionView[],
   input: string,
-): KxmTuiPanelStep {
-  return reduceDecoded(state, sections, decodeKxmTuiInput(input));
+): KxmdTuiPanelStep {
+  return reduceDecoded(state, sections, decodeKxmdTuiInput(input));
 }
 
 function invokeEffect(
-  state: KxmTuiPanelState,
-  section: KxmTuiSectionView,
-  field: KxmTuiField,
+  state: KxmdTuiPanelState,
+  section: KxmdTuiSectionView,
+  field: KxmdTuiField,
   action: string,
   value?: string,
-): KxmTuiPanelStep {
-  const invocation: KxmTuiInvocation = {
+): KxmdTuiPanelStep {
+  const invocation: KxmdTuiInvocation = {
     source: section.source,
     sectionId: section.id,
     fieldId: field.id,
@@ -174,10 +174,10 @@ function invokeEffect(
 }
 
 function moveSection(
-  state: KxmTuiPanelState,
-  sections: readonly KxmTuiSectionView[],
+  state: KxmdTuiPanelState,
+  sections: readonly KxmdTuiSectionView[],
   delta: number,
-): KxmTuiPanelState {
+): KxmdTuiPanelState {
   if (sections.length === 0) return state;
   const next = Math.max(0, Math.min(state.sectionIndex + delta, sections.length - 1));
   if (next === state.sectionIndex) return state;
@@ -196,10 +196,10 @@ function moveSection(
 
 /** Info fields are labels, so the cursor steps over them to the next control. */
 function moveField(
-  state: KxmTuiPanelState,
-  fields: readonly KxmTuiField[],
+  state: KxmdTuiPanelState,
+  fields: readonly KxmdTuiField[],
   delta: number,
-): KxmTuiPanelState {
+): KxmdTuiPanelState {
   const step = delta < 0 ? -1 : 1;
   let next = state.fieldIndex + step;
   while (next >= 0 && next < fields.length && !isSelectableField(fields[next])) next += step;
@@ -216,21 +216,21 @@ function moveField(
   };
 }
 
-function moveChoice(state: KxmTuiPanelState, count: number, delta: number): KxmTuiPanelState {
+function moveChoice(state: KxmdTuiPanelState, count: number, delta: number): KxmdTuiPanelState {
   if (count === 0) return state;
   return { ...state, choiceIndex: Math.max(0, Math.min(state.choiceIndex + delta, count - 1)) };
 }
 
-function choiceAt(field: KxmTuiField, state: KxmTuiPanelState): KxmTuiChoice | undefined {
+function choiceAt(field: KxmdTuiField, state: KxmdTuiPanelState): KxmdTuiChoice | undefined {
   const choices = visibleChoices(field, state.filter);
   return choices[Math.max(0, Math.min(state.choiceIndex, choices.length - 1))];
 }
 
 function enterField(
-  state: KxmTuiPanelState,
-  section: KxmTuiSectionView,
-  field: KxmTuiField | undefined,
-): KxmTuiPanelStep {
+  state: KxmdTuiPanelState,
+  section: KxmdTuiSectionView,
+  field: KxmdTuiField | undefined,
+): KxmdTuiPanelStep {
   if (!field) return { state, effects: [] };
   if (field.kind === "choice") {
     if ((field.choices?.length ?? 0) === 0) {
@@ -248,23 +248,23 @@ function enterField(
     if (next.status === "blocked") {
       return { state, effects: [{ type: "notice", message: next.statusText ?? `${next.label} is unavailable` }] };
     }
-    return invokeEffect(state, section, field, next.action ?? KXM_TUI_SET_ACTION, next.id);
+    return invokeEffect(state, section, field, next.action ?? KXMD_TUI_SET_ACTION, next.id);
   }
   if (field.kind !== "text") return { state, effects: [] };
   return { state: { ...state, mode: "edit", draft: field.value ?? "", caret: (field.value ?? "").length }, effects: [] };
 }
 
 function reduceDecoded(
-  state: KxmTuiPanelState,
-  sections: readonly KxmTuiSectionView[],
-  decoded: KxmTuiInput,
-): KxmTuiPanelStep {
+  state: KxmdTuiPanelState,
+  sections: readonly KxmdTuiSectionView[],
+  decoded: KxmdTuiInput,
+): KxmdTuiPanelStep {
   const section = sections[state.sectionIndex];
   const field = currentField(sections, state);
 
   if (decoded.kind === "ctrlC") {
     if (field?.busy && section) {
-      return invokeEffect(state, section, field, KXM_TUI_ABORT_ACTION);
+      return invokeEffect(state, section, field, KXMD_TUI_ABORT_ACTION);
     }
     return { state, effects: [{ type: "quit" }] };
   }
@@ -280,11 +280,11 @@ function caretSource(text: string, caret: number): number {
 }
 
 function reduceEdit(
-  state: KxmTuiPanelState,
-  section: KxmTuiSectionView,
-  field: KxmTuiField | undefined,
-  decoded: KxmTuiInput,
-): KxmTuiPanelStep {
+  state: KxmdTuiPanelState,
+  section: KxmdTuiSectionView,
+  field: KxmdTuiField | undefined,
+  decoded: KxmdTuiInput,
+): KxmdTuiPanelStep {
   if (!field) return { state: { ...state, mode: "browse" }, effects: [] };
   switch (decoded.kind) {
     case "escape":
@@ -292,7 +292,7 @@ function reduceEdit(
     case "enter": {
       const value = normalizeInputText(state.draft).trim();
       if (!value) return { state: { ...state, mode: "browse", draft: "", caret: 0 }, effects: [] };
-      const step = invokeEffect(state, section, field, KXM_TUI_SET_ACTION, value);
+      const step = invokeEffect(state, section, field, KXMD_TUI_SET_ACTION, value);
       return { state: { ...step.state, mode: "browse", draft: "", caret: 0 }, effects: step.effects };
     }
     case "backspace": {
@@ -327,11 +327,11 @@ function reduceEdit(
 }
 
 function reduceChoices(
-  state: KxmTuiPanelState,
-  section: KxmTuiSectionView,
-  field: KxmTuiField | undefined,
-  decoded: KxmTuiInput,
-): KxmTuiPanelStep {
+  state: KxmdTuiPanelState,
+  section: KxmdTuiSectionView,
+  field: KxmdTuiField | undefined,
+  decoded: KxmdTuiInput,
+): KxmdTuiPanelStep {
   if (!field) return { state: { ...state, mode: "browse" }, effects: [] };
   const choices = visibleChoices(field, state.filter);
   switch (decoded.kind) {
@@ -351,12 +351,12 @@ function reduceChoices(
       if (choice.status === "blocked") {
         return { state, effects: [{ type: "notice", message: choice.statusText ?? `${choice.label} is unavailable` }] };
       }
-      const clearing = (choice.action ?? KXM_TUI_SET_ACTION) === KXM_TUI_CLEAR_ACTION;
+      const clearing = (choice.action ?? KXMD_TUI_SET_ACTION) === KXMD_TUI_CLEAR_ACTION;
       const step = invokeEffect(
         state,
         section,
         field,
-        choice.action ?? KXM_TUI_SET_ACTION,
+        choice.action ?? KXMD_TUI_SET_ACTION,
         clearing ? undefined : choice.id,
       );
       return { state: { ...step.state, mode: "browse", filter: "", filtering: false }, effects: step.effects };
@@ -376,12 +376,12 @@ function reduceChoices(
 }
 
 function reduceBrowse(
-  state: KxmTuiPanelState,
-  sections: readonly KxmTuiSectionView[],
-  section: KxmTuiSectionView,
-  field: KxmTuiField | undefined,
-  decoded: KxmTuiInput,
-): KxmTuiPanelStep {
+  state: KxmdTuiPanelState,
+  sections: readonly KxmdTuiSectionView[],
+  section: KxmdTuiSectionView,
+  field: KxmdTuiField | undefined,
+  decoded: KxmdTuiInput,
+): KxmdTuiPanelStep {
   if (state.help && (decoded.kind === "escape" || decoded.kind === "enter")) {
     return { state: { ...state, help: false }, effects: [] };
   }
@@ -394,7 +394,7 @@ function reduceBrowse(
     const action = field?.actions?.find((candidate) => candidate.key === key);
     if (action && field) return invokeEffect(state, section, field, action.action);
     if ((key === "x" || key === "d") && field && field.value !== undefined && field.kind !== "info") {
-      return invokeEffect(state, section, field, KXM_TUI_CLEAR_ACTION);
+      return invokeEffect(state, section, field, KXMD_TUI_CLEAR_ACTION);
     }
     if (PANE_KEYS.has(key)) {
       if (key === "h") return { state: { ...state, pane: "sections" }, effects: [] };

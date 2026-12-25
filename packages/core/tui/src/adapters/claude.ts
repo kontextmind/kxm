@@ -1,7 +1,7 @@
 /**
  * Claude Code TUI & Channel Adapter.
  *
- * Formats KXM goals, tasks, upcoming lookaheads, retries, and workflow
+ * Formats KXMD goals, tasks, upcoming lookaheads, retries, and workflow
  * histories for Claude Code's terminal output, hook contexts, and channel events.
  *
  * Supports:
@@ -48,7 +48,7 @@ export function formatClaudeTaskHud(options: ClaudeTaskHudOptions, compact = fal
   const timeTag = options.elapsedSeconds !== undefined ? ` ⏱ ${options.elapsedSeconds}s` : "";
 
   if (compact) {
-    return `[KXM ${modeTag}] ${options.goal} ── Stage ${options.stageIndex}/${options.totalStages} ${bar}${attemptTag}${timeTag}`;
+    return `[KXMD ${modeTag}] ${options.goal} ── Stage ${options.stageIndex}/${options.totalStages} ${bar}${attemptTag}${timeTag}`;
   }
 
   const activeTask = options.activeTaskTitle
@@ -56,7 +56,7 @@ export function formatClaudeTaskHud(options: ClaudeTaskHudOptions, compact = fal
     : "";
 
   return [
-    `┌── KXM TASK HUD ─────────────────────────────────────────────────────────────┐`,
+    `┌── KXMD TASK HUD ─────────────────────────────────────────────────────────────┐`,
     `│  Goal: ${options.goal}`,
     `│  Stage ${options.stageIndex}/${options.totalStages}: ${options.stageName}  │ Progress: ${bar}${timeTag} │ Mode: ${modeTag}${activeTask}`,
     `└─────────────────────────────────────────────────────────────────────────────┘`,
@@ -69,7 +69,7 @@ export function formatClaudeTaskHud(options: ClaudeTaskHudOptions, compact = fal
 export function formatClaudeUpcomingQueue(tasks: readonly QueuedTaskItem[]): string {
   if (tasks.length === 0) return "No upcoming tasks in queue.";
 
-  const lines = ["### KXM Upcoming Task Queue:"];
+  const lines = ["### KXMD Upcoming Task Queue:"];
   for (let i = 0; i < tasks.length; i++) {
     const t = tasks[i]!;
     const deps = t.dependencies.length > 0 ? ` (Requires: ${t.dependencies.join(", ")})` : " (Ready)";
@@ -88,7 +88,7 @@ export function formatClaudeOptimizerReport(result: OptimizerResult): string {
   }
 
   const lines = [
-    `### KXM Plan Optimizer Proposals:`,
+    `### KXMD Plan Optimizer Proposals:`,
     `Total Projected Savings: -${result.totalProjectedTimeSavingsSeconds}s execution time, -${result.totalProjectedCostSavingsPercent}% token cost`,
     "",
   ];

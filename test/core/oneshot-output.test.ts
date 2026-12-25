@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { BUILTIN_HARNESSES, parseClaudeOneShotUsage, parseCodexOneShotUsage } from "../../plugins/kxm/src/harness.ts";
+import { BUILTIN_HARNESSES, parseClaudeOneShotUsage, parseCodexOneShotUsage } from "../../plugins/kxmd/src/harness.ts";
 
 // Sanitized native output from the 2026-09-10 arithmetic witness. No session
 // ids, paths, raw reasoning, or credentials; reported cost is not a bill.

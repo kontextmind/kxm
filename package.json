@@ -1,15 +1,15 @@
 {
-  "name": "@kontextmind/kxm",
-  "version": "0.7.1",
-  "description": "KXM local-first multi-agent orchestration and operator dashboard",
+  "name": "@kontextmind/kxmd",
+  "version": "0.7.231",
+  "description": "KXMD local-first multi-agent orchestration and operator dashboard",
   "type": "module",
   "author": "KontextMind",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kontextmind/kxm.git"
+    "url": "git+https://github.com/kontextmind/kxmd.git"
   },
-  "homepage": "https://github.com/kontextmind/kxm#readme",
-  "bugs": "https://github.com/kontextmind/kxm/issues",
+  "homepage": "https://github.com/kontextmind/kxmd#readme",
+  "bugs": "https://github.com/kontextmind/kxmd/issues",
   "keywords": [
     "pi-package",
     "pi-extension",
@@ -27,10 +27,10 @@
     "access": "public"
   },
   "scripts": {
-    "hub": "node scripts/kxm-hub.mjs",
-    "worker": "node scripts/kxm-worker.mjs",
+    "hub": "node scripts/kxmd-hub.mjs",
+    "worker": "node scripts/kxmd-worker.mjs",
     "example": "node --disable-warning=ExperimentalWarning --experimental-strip-types examples/roundtrip.ts",
-    "build:mcp": "esbuild plugins/kxm/src/mcp-server.ts --bundle --platform=node --format=esm --target=node22 --alias:@modelcontextprotocol/sdk/server/index.js=./node_modules/@modelcontextprotocol/sdk/dist/esm/server/index.js --alias:@modelcontextprotocol/sdk/server/stdio.js=./node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js --alias:@modelcontextprotocol/sdk/types.js=./node_modules/@modelcontextprotocol/sdk/dist/esm/types.js --outfile=plugins/kxm/dist/mcp-server.js --banner:js=\"#!/usr/bin/env node\"",
+    "build:mcp": "esbuild plugins/kxmd/src/mcp-server.ts --bundle --platform=node --format=esm --target=node22 --alias:@modelcontextprotocol/sdk/server/index.js=./node_modules/@modelcontextprotocol/sdk/dist/esm/server/index.js --alias:@modelcontextprotocol/sdk/server/stdio.js=./node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js --alias:@modelcontextprotocol/sdk/types.js=./node_modules/@modelcontextprotocol/sdk/dist/esm/types.js --outfile=plugins/kxmd/dist/mcp-server.js --banner:js=\"#!/usr/bin/env node\"",
     "build:runtime": "node scripts/build-runtime.mjs",
     "build": "npm run build:mcp && npm run build:runtime && npm run build:packages",
     "check:generated": "npm run build && node scripts/check-generated.mjs",
@@ -40,15 +40,15 @@
     "test": "npm run build && node scripts/run-bounded.mjs 1800000 node --disable-warning=ExperimentalWarning --experimental-strip-types --test --test-force-exit --test-concurrency=4 test/core/*.test.ts packages/core/*/tests/unit/*.test.ts",
     "test:ci-shard": "node scripts/ci-unit-shard.mjs",
     "e2e": "node scripts/obscura.mjs --ensure && playwright test",
-    "test:coverage:core": "npm run build && node scripts/run-bounded.mjs 2400000 node --disable-warning=ExperimentalWarning --experimental-strip-types --test --test-force-exit --test-concurrency=4 --experimental-test-coverage --test-coverage-lines=91 --test-coverage-branches=80 --test-coverage-functions=92 --test-coverage-include=plugins/kxm/src/**/*.ts --test-coverage-exclude=plugins/kxm/src/server.ts --test-coverage-exclude=plugins/kxm/src/mcp-server.ts --test-coverage-exclude=plugins/kxm/src/runtime-supervisor.ts --test-coverage-include=packages/core/*/src/**/*.ts test/core/*.test.ts packages/core/*/tests/unit/*.test.ts",
-    "test:coverage:complete": "npm run build && node scripts/run-bounded.mjs 2400000 node --disable-warning=ExperimentalWarning --experimental-strip-types --test --test-force-exit --test-concurrency=4 --experimental-test-coverage --test-coverage-lines=93 --test-coverage-branches=80 --test-coverage-functions=93 --test-coverage-include=plugins/kxm/src/**/*.ts --test-coverage-exclude=plugins/kxm/src/server.ts --test-coverage-exclude=plugins/kxm/src/mcp-server.ts --test-coverage-exclude=plugins/kxm/src/runtime-supervisor.ts --test-coverage-include=packages/core/*/src/**/*.ts test/core/*.test.ts test/simulations/*.test.ts packages/core/*/tests/unit/*.test.ts",
+    "test:coverage:core": "npm run build && node scripts/run-bounded.mjs 2400000 node --disable-warning=ExperimentalWarning --experimental-strip-types --test --test-force-exit --test-concurrency=4 --experimental-test-coverage --test-coverage-lines=91 --test-coverage-branches=80 --test-coverage-functions=92 --test-coverage-include=plugins/kxmd/src/**/*.ts --test-coverage-exclude=plugins/kxmd/src/server.ts --test-coverage-exclude=plugins/kxmd/src/mcp-server.ts --test-coverage-exclude=plugins/kxmd/src/runtime-supervisor.ts --test-coverage-include=packages/core/*/src/**/*.ts test/core/*.test.ts packages/core/*/tests/unit/*.test.ts",
+    "test:coverage:complete": "npm run build && node scripts/run-bounded.mjs 2400000 node --disable-warning=ExperimentalWarning --experimental-strip-types --test --test-force-exit --test-concurrency=4 --experimental-test-coverage --test-coverage-lines=93 --test-coverage-branches=80 --test-coverage-functions=93 --test-coverage-include=plugins/kxmd/src/**/*.ts --test-coverage-exclude=plugins/kxmd/src/server.ts --test-coverage-exclude=plugins/kxmd/src/mcp-server.ts --test-coverage-exclude=plugins/kxmd/src/runtime-supervisor.ts --test-coverage-include=packages/core/*/src/**/*.ts test/core/*.test.ts test/simulations/*.test.ts packages/core/*/tests/unit/*.test.ts",
     "test:coverage": "npm run test:coverage:core",
     "typecheck": "tsc --noEmit",
     "lint:docs": "markdownlint-cli2 && node scripts/check-plan-links.mjs && node --disable-warning=ExperimentalWarning --experimental-strip-types scripts/check-doc-schema.mjs",
     "check:versions": "node scripts/check-versions.mjs",
     "check": "npm run typecheck && npm run lint:docs && npm run check:versions && node scripts/workforce-lint.mjs",
     "verify": "npm test && npm run check && npm run check:generated",
-    "validate:claude": "claude plugin validate . --strict && claude plugin validate plugins/kxm --strict",
+    "validate:claude": "claude plugin validate . --strict && claude plugin validate plugins/kxmd --strict",
     "validate:ci": "npm run test:coverage && npm run check && npm pack --dry-run",
     "validate:pr": "npm run build && npm run typecheck && node scripts/run-bounded.mjs 1200000 node --disable-warning=ExperimentalWarning --experimental-strip-types --test --test-force-exit --test-concurrency=4 test/core/artifacts-exist.test.ts test/core/ci-contract.test.ts test/core/envelope.test.ts test/core/envelope-contract.test.ts test/core/protocol.test.ts test/core/repo-root.test.ts test/core/routes-count.test.ts test/core/smoke.test.ts test/core/version-surfaces.test.ts && npm run check:versions && node scripts/workforce-lint.mjs && node scripts/check-generated.mjs",
     "validate": "npm run validate:ci && npm run validate:claude",
@@ -57,23 +57,23 @@
     "build:packages": "npx nx run-many -t build --output-style=stream"
   },
   "bin": {
-    "kxm": "./scripts/kxm.mjs"
+    "kxmd": "./scripts/kxmd.mjs"
   },
   "exports": {
-    "./core": "./plugins/kxm/dist/core.js",
-    "./runtime": "./plugins/kxm/dist/runtime.js",
-    "./client": "./plugins/kxm/dist/client.js",
-    "./extension": "./plugins/kxm/dist/extension.js",
-    "./mcp": "./plugins/kxm/dist/mcp-server.js",
+    "./core": "./plugins/kxmd/dist/core.js",
+    "./runtime": "./plugins/kxmd/dist/runtime.js",
+    "./client": "./plugins/kxmd/dist/client.js",
+    "./extension": "./plugins/kxmd/dist/extension.js",
+    "./mcp": "./plugins/kxmd/dist/mcp-server.js",
     "./package.json": "./package.json",
     "./tui": "./packages/core/tui/dist/index.js"
   },
   "pi": {
     "extensions": [
-      "./plugins/kxm/dist/extension.js"
+      "./plugins/kxmd/dist/extension.js"
     ],
     "skills": [
-      "./plugins/kxm/skills"
+      "./plugins/kxmd/skills"
     ]
   },
   "dependencies": {
@@ -109,26 +109,26 @@
     "typescript": "7.0.2"
   },
   "files": [
-    ".kxm/README.md",
-    ".kxm/assets/README.md",
-    ".kxm/assets/retrospectives/README.md",
-    ".kxm/project.yaml",
-    ".kxm/gates.yaml",
-    ".kxm/producers.yaml",
-    ".kxm/agents/*.yaml",
-    ".kxm/roles/*.yaml",
-    ".kxm/workflows/*.yaml",
+    ".kxmd/README.md",
+    ".kxmd/assets/README.md",
+    ".kxmd/assets/retrospectives/README.md",
+    ".kxmd/project.yaml",
+    ".kxmd/gates.yaml",
+    ".kxmd/producers.yaml",
+    ".kxmd/agents/*.yaml",
+    ".kxmd/roles/*.yaml",
+    ".kxmd/workflows/*.yaml",
     ".claude-plugin",
-    "plugins/kxm/.claude-plugin",
-    "plugins/kxm/.mcp.json",
-    "plugins/kxm/browser-extension",
-    "plugins/kxm/package.json",
-    "plugins/kxm/README.md",
-    "plugins/kxm/dist",
+    "plugins/kxmd/.claude-plugin",
+    "plugins/kxmd/.mcp.json",
+    "plugins/kxmd/browser-extension",
+    "plugins/kxmd/package.json",
+    "plugins/kxmd/README.md",
+    "plugins/kxmd/dist",
     "packages/core/tui/dist",
     "packages/core/tui/src",
-    "plugins/kxm/skills",
-    "plugins/kxm/src",
+    "plugins/kxmd/skills",
+    "plugins/kxmd/src",
     "scripts",
     "docs",
     "examples",

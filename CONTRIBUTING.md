@@ -1,6 +1,6 @@
-# Contributing to KXM
+# Contributing to KXMD
 
-Thank you for improving KXM. The project favors small, tested changes with a
+Thank you for improving KXMD. The project favors small, tested changes with a
 clear effect for users. This page is the short version; the
 [contributor guides](#contributor-guides) have the detail.
 
@@ -10,8 +10,8 @@ You need Node.js 22.19 or newer on the 22 line, or Node.js 24 or newer, plus npm
 and Git.
 
 ```bash
-git clone https://github.com/kontextmind/kxm.git
-cd kxm
+git clone https://github.com/kontextmind/kxmd.git
+cd kxmd
 npm ci
 npm run verify
 ```
@@ -36,8 +36,8 @@ generated files are current. Run it before every push.
 
 Changes to routes, request fields, status transitions, delivery modes, limits or
 authentication are protocol changes. They also need integration tests, an update
-to `plugins/kxm/skills/kxm/references/protocol.md`, and a compatibility note.
-See [Develop KXM](docs/contributing/development.md#change-the-protocol).
+to `plugins/kxmd/skills/kxmd/references/protocol.md`, and a compatibility note.
+See [Develop KXMD](docs/contributing/development.md#change-the-protocol).
 
 ## What CI checks
 
@@ -69,9 +69,9 @@ yourself. See [CI and release](docs/contributing/ci-and-release.md).
 
 | Guide | Covers |
 |---|---|
-| [Develop KXM](docs/contributing/development.md) | Checkout, repository layout, packaging, generated files, the commit gate, test conventions |
+| [Develop KXMD](docs/contributing/development.md) | Checkout, repository layout, packaging, generated files, the commit gate, test conventions |
 | [CI and release](docs/contributing/ci-and-release.md) | CI jobs, the release flow, versions, smoke tests |
-| [Write KXM documentation](docs/contributing/writing-docs.md) | Page types, the page template, style rules, doc gates |
+| [Write KXMD documentation](docs/contributing/writing-docs.md) | Page types, the page template, style rules, doc gates |
 | [Test matrix](docs/contributing/test-matrix.md) | Which test proves which behavior |
 | [Packages and workspaces](docs/contributing/packages.md) | Workspace packages and their layer rules |
 | [Terminal components](docs/contributing/tui-components.md) | The `@kontextmind/tui` kit |

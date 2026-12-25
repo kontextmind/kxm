@@ -38,7 +38,7 @@ const { emitCodexArtifacts, CODEX_COMMANDS_BLOCK } = await import(pathToFileURL(
 };
 
 function contextPromoteGeneratorRow(block: string): { command: string; purpose: string; options: string; raw: string } {
-  const rows = block.split("\n").filter((line) => /kxm context promote/.test(line));
+  const rows = block.split("\n").filter((line) => /kxmd context promote/.test(line));
   assert.equal(rows.length, 1, "generator must emit exactly one context promote row");
   const raw = rows[0]!;
   const cells = [...raw.matchAll(/\|([^|]+)/g)].map((match) => match[1]!.replace(/\\`/g, "`").trim());
@@ -77,21 +77,21 @@ function suiteManifest(skills: Array<{ name: string; commands?: string[] }>): st
 }
 
 function fixtureRepo(): string {
-  const root = mkdtempSync(join(tmpdir(), "kxm-generated-check-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-generated-check-"));
   git(root, ["init", "--quiet"]);
   for (const [index, path] of staticArtifacts.entries()) {
     write(root, path, `artifact-${index}\n`);
   }
-  write(root, "plugins/kxm/skill-suite.json", suiteManifest([
+  write(root, "plugins/kxmd/skill-suite.json", suiteManifest([
     { name: "alpha", commands: ["init"] },
   ]));
-  write(root, "plugins/kxm/skills/alpha/SKILL.md", "---\nname: alpha\ndescription: Alpha fixture skill\n---\n\n# Alpha\n");
-  write(root, "plugins/kxm/skills/alpha/references/note.md", "note\n");
+  write(root, "plugins/kxmd/skills/alpha/SKILL.md", "---\nname: alpha\ndescription: Alpha fixture skill\n---\n\n# Alpha\n");
+  write(root, "plugins/kxmd/skills/alpha/references/note.md", "note\n");
   write(root, ".agents/skills/alpha/SKILL.md", "---\nname: alpha\ndescription: Alpha fixture skill\n---\n\n# Alpha\n");
   write(root, ".agents/skills/alpha/references/note.md", "note\n");
   write(root, ".agents/skills/unrelated/SKILL.md", "foreign\n");
   const expected = computeGeneratedArtifacts(root);
-  git(root, ["add", "--", ...expected, ".agents/skills/unrelated/SKILL.md", "plugins/kxm/skill-suite.json", "plugins/kxm/skills/alpha/SKILL.md", "plugins/kxm/skills/alpha/references/note.md"]);
+  git(root, ["add", "--", ...expected, ".agents/skills/unrelated/SKILL.md", "plugins/kxmd/skill-suite.json", "plugins/kxmd/skills/alpha/SKILL.md", "plugins/kxmd/skills/alpha/references/note.md"]);
   git(root, [
     "-c",
     "user.name=Generated Artifact Test",
@@ -107,7 +107,7 @@ function fixtureRepo(): string {
 
 test("generated context promote row matches control-plane CLI positionals and required evidence", () => {
   const row = contextPromoteGeneratorRow(CODEX_COMMANDS_BLOCK);
-  assert.match(row.command, /kxm context promote <project> <proposalId>/);
+  assert.match(row.command, /kxmd context promote <project> <proposalId>/);
   assert.doesNotMatch(row.command, /<key>/);
   assert.match(row.purpose, /approved state proposal/i);
   assert.match(row.purpose, /control plane/i);
@@ -117,7 +117,7 @@ test("generated context promote row matches control-plane CLI positionals and re
   assert.doesNotMatch(row.options, /--authority/);
   assert.doesNotMatch(row.options, /--confidence/);
 
-  const source = readFileSync(resolve("plugins/kxm/src/cli.ts"), "utf8");
+  const source = readFileSync(resolve("plugins/kxmd/src/cli.ts"), "utf8");
   const promoteStart = source.indexOf('context.command("promote")');
   assert.ok(promoteStart >= 0, "cli.ts must register context promote");
   const promoteEnd = source.indexOf(".action(async function contextPromoteAction", promoteStart);
@@ -134,19 +134,19 @@ test("generated context promote row matches control-plane CLI positionals and re
 
 test("host generated artifact list is manifest-backed and includes owned mirrors", () => {
   assert.deepEqual(staticArtifacts.slice(0, 8), [
-    "plugins/kxm/dist/cli.js",
-    "plugins/kxm/dist/server.js",
-    "plugins/kxm/dist/mcp-server.js",
-    "plugins/kxm/dist/runtime-supervisor.js",
-    "plugins/kxm/dist/core.js",
-    "plugins/kxm/dist/runtime.js",
-    "plugins/kxm/dist/client.js",
-    "plugins/kxm/dist/extension.js",
+    "plugins/kxmd/dist/cli.js",
+    "plugins/kxmd/dist/server.js",
+    "plugins/kxmd/dist/mcp-server.js",
+    "plugins/kxmd/dist/runtime-supervisor.js",
+    "plugins/kxmd/dist/core.js",
+    "plugins/kxmd/dist/runtime.js",
+    "plugins/kxmd/dist/client.js",
+    "plugins/kxmd/dist/extension.js",
   ]);
-  assert.ok(artifacts.includes(".agents/skills/kxm/SKILL.md"));
-  assert.ok(artifacts.includes(".agents/skills/kxm/references/protocol.md"));
-  assert.ok(artifacts.includes(".agents/skills/kxm-session/SKILL.md"));
-  assert.ok(artifacts.includes(".agents/skills/kxm-peer/SKILL.md"));
+  assert.ok(artifacts.includes(".agents/skills/kxmd/SKILL.md"));
+  assert.ok(artifacts.includes(".agents/skills/kxmd/references/protocol.md"));
+  assert.ok(artifacts.includes(".agents/skills/kxmd-session/SKILL.md"));
+  assert.ok(artifacts.includes(".agents/skills/kxmd-peer/SKILL.md"));
   assert.equal(artifacts.length, computeGeneratedArtifacts().length);
   assert.ok(artifacts.length > staticArtifacts.length);
 });
@@ -190,15 +190,15 @@ test("generated artifact check requires every bundle to exist and be tracked and
 });
 
 test("missing or malformed skill suite manifest fails closed", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-generated-manifest-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-generated-manifest-"));
   try {
     git(root, ["init", "--quiet"]);
     for (const path of staticArtifacts) write(root, path, "x\n");
     const missing = run(root, process.execPath, [checker]);
     assert.equal(missing.status, 1);
-    assert.match(missing.stderr, /path is missing: plugins\/kxm\/skill-suite.json|skill suite manifest/);
+    assert.match(missing.stderr, /path is missing: plugins\/kxmd\/skill-suite.json|skill suite manifest/);
 
-    write(root, "plugins/kxm/skill-suite.json", "{not-json");
+    write(root, "plugins/kxmd/skill-suite.json", "{not-json");
     const malformed = run(root, process.execPath, [checker]);
     assert.equal(malformed.status, 1);
     assert.match(malformed.stderr, /malformed/);
@@ -208,13 +208,13 @@ test("missing or malformed skill suite manifest fails closed", () => {
 });
 
 test("emit copies owned skills, preserves unrelated skills, and refuses symlinks", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-emit-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-emit-"));
   try {
-    write(root, "plugins/kxm/skill-suite.json", suiteManifest([
+    write(root, "plugins/kxmd/skill-suite.json", suiteManifest([
       { name: "alpha" },
     ]));
-    write(root, "plugins/kxm/skills/alpha/SKILL.md", "---\nname: alpha\ndescription: Alpha\n---\n\nowned\n");
-    write(root, "plugins/kxm/skills/alpha/nested/extra.md", "nested\n");
+    write(root, "plugins/kxmd/skills/alpha/SKILL.md", "---\nname: alpha\ndescription: Alpha\n---\n\nowned\n");
+    write(root, "plugins/kxmd/skills/alpha/nested/extra.md", "nested\n");
     write(root, ".agents/skills/unrelated/SKILL.md", "keep-me\n");
     write(root, "AGENTS.md", "# Agents\n\n## Do not\n\n- skip\n");
     const emitted = emitCodexArtifacts(root);
@@ -223,21 +223,21 @@ test("emit copies owned skills, preserves unrelated skills, and refuses symlinks
     assert.ok(emitted.artifacts.includes(".agents/skills/alpha/SKILL.md"));
     assert.ok(emitted.artifacts.includes(".agents/skills/alpha/nested/extra.md"));
 
-    write(root, "plugins/kxm/skills/link-skill/SKILL.md", "nope\n");
-    const suitePath = join(root, "plugins/kxm/skill-suite.json");
+    write(root, "plugins/kxmd/skills/link-skill/SKILL.md", "nope\n");
+    const suitePath = join(root, "plugins/kxmd/skill-suite.json");
     writeFileSync(suitePath, suiteManifest([
       { name: "alpha" },
       { name: "escaped" },
     ]));
     assert.throws(
       () => emitCodexArtifacts(root),
-      /path is missing: plugins\/kxm\/skills\/escaped|invalid skill name|skill path/,
+      /path is missing: plugins\/kxmd\/skills\/escaped|invalid skill name|skill path/,
     );
 
-    write(root, "plugins/kxm/skill-suite.json", suiteManifest([{ name: "alpha" }]));
-    rmSync(join(root, "plugins/kxm/skills/alpha"), { recursive: true, force: true });
-    mkdirSync(join(root, "plugins/kxm/skills"), { recursive: true });
-    if (!symlinkOrSkip(t, join(root, "outside"), join(root, "plugins/kxm/skills/alpha"))) return;
+    write(root, "plugins/kxmd/skill-suite.json", suiteManifest([{ name: "alpha" }]));
+    rmSync(join(root, "plugins/kxmd/skills/alpha"), { recursive: true, force: true });
+    mkdirSync(join(root, "plugins/kxmd/skills"), { recursive: true });
+    if (!symlinkOrSkip(t, join(root, "outside"), join(root, "plugins/kxmd/skills/alpha"))) return;
     assert.throws(() => emitCodexArtifacts(root), /symlinks are not allowed/);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -258,10 +258,10 @@ function snapshotTree(dir: string): { names: string[]; files: Record<string, str
 }
 
 function emitFixtureWithExternal(t: TestContext, linkKind: ".agents" | ".agents/skills"): { root: string; external: string } | undefined {
-  const root = mkdtempSync(join(tmpdir(), "kxm-emit-ancestor-"));
-  const external = mkdtempSync(join(tmpdir(), "kxm-emit-external-"));
-  write(root, "plugins/kxm/skill-suite.json", suiteManifest([{ name: "alpha" }]));
-  write(root, "plugins/kxm/skills/alpha/SKILL.md", "---\nname: alpha\ndescription: Alpha\n---\n\nowned\n");
+  const root = mkdtempSync(join(tmpdir(), "kxmd-emit-ancestor-"));
+  const external = mkdtempSync(join(tmpdir(), "kxmd-emit-external-"));
+  write(root, "plugins/kxmd/skill-suite.json", suiteManifest([{ name: "alpha" }]));
+  write(root, "plugins/kxmd/skills/alpha/SKILL.md", "---\nname: alpha\ndescription: Alpha\n---\n\nowned\n");
   write(external, "sentinel.txt", "authored fixture\n");
   write(external, "foreign-skill/SKILL.md", "do-not-touch\n");
   if (linkKind === ".agents") {
@@ -318,7 +318,7 @@ test("check:generated refuses a node_modules that drifted from package-lock.json
   // certifying a bundle nobody else can reproduce. Exactly this happened: a
   // drifted `node_modules` shipped a `cli.js` through a green `npm run verify`
   // and CI rejected it with an unactionable one-line diff.
-  const fixture = mkdtempSync(join(tmpdir(), "kxm-lock-drift-"));
+  const fixture = mkdtempSync(join(tmpdir(), "kxmd-lock-drift-"));
   try {
     mkdirSync(join(fixture, "node_modules", "kept"), { recursive: true });
     writeFileSync(join(fixture, "node_modules", "kept", "package.json"), JSON.stringify({ name: "kept", version: "1.4.0" }));
@@ -332,7 +332,7 @@ test("check:generated refuses a node_modules that drifted from package-lock.json
         "node_modules/drifted": { version: "1.0.0" },
         "node_modules/not-installed": { version: "3.1.0" },
         "node_modules/platform-optional": { version: "5.0.0", optional: true },
-        "plugins/kxm": { version: "0.0.0", link: true },
+        "plugins/kxmd": { version: "0.0.0", link: true },
       },
     }));
     assert.deepEqual(findLockfileDrift(fixture), [

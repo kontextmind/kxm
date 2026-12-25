@@ -1,0 +1,194 @@
+{
+  "id": "kxmd-agent-skills-suite",
+  "version": "1.0.0",
+  "name": "KXMD Agent Skills Suite",
+  "description": "KXMD command skills that own every top-level kxmd command, browser automation skills, and the separate KontextMind knowledge-plane skills",
+  "provenance": {
+    "origin": "first-party",
+    "maintainer": "KontextMind",
+    "repository": "https://github.com/kontextmind/kxmd",
+    "pin": "git-commit"
+  },
+  "skills": [
+    {
+      "name": "kxmd",
+      "path": "./skills/kxmd",
+      "ownedCommands": [],
+      "intent": "Find the right KXMD skill or kxmd_* tool for a request and follow the universal safety rules"
+    },
+    {
+      "name": "kxmd-project-setup",
+      "path": "./skills/kxmd-project-setup",
+      "ownedCommands": ["init", "trust", "config", "completion"],
+      "intent": "Set up KXMD in a repository, review permission changes, run a first workflow, configure, and add shell completion"
+    },
+    {
+      "name": "kxmd-harness-auth",
+      "path": "./skills/kxmd-harness-auth",
+      "ownedCommands": ["harness", "plugin", "auth", "update", "runtime", "agent", "models", "routes", "ssh"],
+      "intent": "Check harness installs and auth, update, run the Runtime supervisor, refresh models, admit routes, and use SSH workers"
+    },
+    {
+      "name": "kxmd-hub-ops",
+      "path": "./skills/kxmd-hub-ops",
+      "ownedCommands": ["hub", "backup", "restore", "tenant"],
+      "intent": "Start, inspect, bind, and stop the hub, read tenant status, and back up or restore its SQLite state"
+    },
+    {
+      "name": "kxmd-session",
+      "path": "./skills/kxmd-session",
+      "ownedCommands": ["session", "dash", "studio"],
+      "intent": "Read session and hub status at the start of a session and open dashboard or studio screens"
+    },
+    {
+      "name": "kxmd-peer",
+      "path": "./skills/kxmd-peer",
+      "ownedCommands": ["peer"],
+      "intent": "Delegate to, fan out to, await, and answer other KXMD agents safely"
+    },
+    {
+      "name": "kxmd-workflow",
+      "path": "./skills/kxmd-workflow",
+      "ownedCommands": ["workflow", "gate"],
+      "intent": "Work inside a durable workflow run by recording journal entries, passing checkpoints, and waiting on signed callbacks"
+    },
+    {
+      "name": "kxmd-definitions",
+      "path": "./skills/kxmd-definitions",
+      "ownedCommands": ["role"],
+      "intent": "Inspect or edit role definitions, role hosts, and model rosters without granting writer admission"
+    },
+    {
+      "name": "kxmd-runs",
+      "path": "./skills/kxmd-runs",
+      "ownedCommands": ["run", "runs", "lane", "land", "supervise", "assign", "docs"],
+      "intent": "Create, drive, inspect, and cancel local KXMD runs, manage worktree lanes, land a branch, call the assignment runner, build and serve the docs site, or smoke-test a workflow model-free"
+    },
+    {
+      "name": "kxmd-context-memory",
+      "path": "./skills/kxmd-context-memory",
+      "ownedCommands": ["context", "memory", "explain"],
+      "intent": "Recall what the project knows or decided, explain a context footprint, and record Git memory candidates"
+    },
+    {
+      "name": "kxmd-skill-lifecycle",
+      "path": "./skills/kxmd-skill-lifecycle",
+      "ownedCommands": ["skills"],
+      "intent": "Turn a repeated practice into a governed skill candidate and record its evaluations"
+    },
+    {
+      "name": "kxmd-routing-improve",
+      "path": "./skills/kxmd-routing-improve",
+      "ownedCommands": ["routing", "improve", "prices"],
+      "intent": "Find what KXMD learned, what keeps repeating, and what a model route cost, as reviewed proposals"
+    },
+    {
+      "name": "kxmd-tasks",
+      "path": "./skills/kxmd-tasks",
+      "ownedCommands": ["suggest", "goal", "task"],
+      "intent": "Pick a workflow for a request and plan work as goals and tasks with explicit SCM and tracker boundaries"
+    },
+    {
+      "name": "kxmd-browser-session",
+      "path": "./skills/kxmd-browser-session",
+      "ownedCommands": [],
+      "intent": "Start, attach to, inspect, and release a remote Steel browser session"
+    },
+    {
+      "name": "kxmd-browser-takeover",
+      "path": "./skills/kxmd-browser-takeover",
+      "ownedCommands": [],
+      "intent": "Hand a browser session to a human for MFA, login, CAPTCHA, or sensitive consent, then resume"
+    },
+    {
+      "name": "kxmd-browser-auth",
+      "path": "./skills/kxmd-browser-auth",
+      "ownedCommands": [],
+      "intent": "Use stored credentials and authenticated browser profiles safely"
+    },
+    {
+      "name": "kxmd-browser-explore",
+      "path": "./skills/kxmd-browser-explore",
+      "ownedCommands": [],
+      "intent": "Explore a website, inspect its DOM, and map a user flow with agent-browser"
+    },
+    {
+      "name": "kxmd-browser-verify",
+      "path": "./skills/kxmd-browser-verify",
+      "ownedCommands": ["vision"],
+      "intent": "Reproduce a UI bug, gather evidence, and write a durable Playwright test"
+    },
+    {
+      "name": "kxmd-browser-diagnostics",
+      "path": "./skills/kxmd-browser-diagnostics",
+      "ownedCommands": [],
+      "intent": "Diagnose Steel connectivity, CDP errors, and timeouts, and clean up orphaned browser sessions"
+    },
+    {
+      "name": "kxmd-browser-annotate",
+      "path": "./skills/kxmd-browser-annotate",
+      "ownedCommands": [],
+      "intent": "Capture page sections, attach structured annotations, and hand the changes to an agent"
+    },
+    {
+      "name": "kxmd-browser-bridge",
+      "path": "./skills/kxmd-browser-bridge",
+      "ownedCommands": ["browser-bridge"],
+      "intent": "Locate the unpacked Browser Bridge extension, its relay token, and relay status for the local Brave or Chromium tools"
+    },
+    {
+      "name": "kxmd-mind",
+      "path": "./skills/kxmd-mind",
+      "ownedCommands": [],
+      "intent": "Route a KontextMind knowledge-plane request, not a KXMD one, to the matching knowledge-plane skill"
+    },
+    {
+      "name": "kxmd-query",
+      "path": "./skills/kxmd-query",
+      "ownedCommands": [],
+      "intent": "Search and read a KontextMind mind with provenance when the user names KontextMind"
+    },
+    {
+      "name": "kxmd-harvest",
+      "path": "./skills/kxmd-harvest",
+      "ownedCommands": [],
+      "intent": "Draft redacted session learnings into a KontextMind mind when the user names KontextMind"
+    },
+    {
+      "name": "kxmd-triage",
+      "path": "./skills/kxmd-triage",
+      "ownedCommands": [],
+      "intent": "Work the KontextMind review queue when the user names KontextMind"
+    },
+    {
+      "name": "kxmd-work",
+      "path": "./skills/kxmd-work",
+      "ownedCommands": [],
+      "intent": "Read or update KontextMind tracker work state and handoffs when the user names KontextMind"
+    },
+    {
+      "name": "kxmd-insights",
+      "path": "./skills/kxmd-insights",
+      "ownedCommands": [],
+      "intent": "List or dismiss KontextMind insights when the user names KontextMind"
+    },
+    {
+      "name": "kxmd-projects",
+      "path": "./skills/kxmd-projects",
+      "ownedCommands": [],
+      "intent": "Manage KontextMind mind repositories and members when the user names KontextMind"
+    },
+    {
+      "name": "kxmd-protocol",
+      "path": "./skills/kxmd-protocol",
+      "ownedCommands": [],
+      "intent": "Explain KontextMind protocol contracts, trailers, trust modes, and authorization"
+    },
+    {
+      "name": "kxmd-mind-setup",
+      "path": "./skills/kxmd-mind-setup",
+      "ownedCommands": [],
+      "intent": "Connect a machine to a KontextMind server with the kontext CLI when the user names KontextMind"
+    }
+  ]
+}

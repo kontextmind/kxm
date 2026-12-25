@@ -3,22 +3,22 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { ProtocolError } from "../../plugins/kxm/src/protocol.ts";
-import { parseContextItem, type ContextItem } from "../../plugins/kxm/src/context.ts";
-import type { StateContradiction } from "../../plugins/kxm/src/state.ts";
+import { ProtocolError } from "../../plugins/kxmd/src/protocol.ts";
+import { parseContextItem, type ContextItem } from "../../plugins/kxmd/src/context.ts";
+import type { StateContradiction } from "../../plugins/kxmd/src/state.ts";
 import {
   WIKI_ROOT,
   compileKnowledgeWiki,
   lintKnowledgeWiki,
   writeCompiledWiki,
   type WikiSourcePool,
-} from "../../plugins/kxm/src/wiki.ts";
+} from "../../plugins/kxmd/src/wiki.ts";
 
 function item(overrides: Record<string, unknown> = {}): ContextItem {
   return parseContextItem({
     id: "ctx_wiki1",
     kind: "knowledge",
-    project: "kxm",
+    project: "kxmd",
     summary: "the hub owns durable workflow state",
     provenance: { sourceType: "workflow", sourceRef: "journal:journal_1" },
     authority: "evidence",
@@ -29,7 +29,7 @@ function item(overrides: Record<string, unknown> = {}): ContextItem {
 
 function pool(overrides: Partial<WikiSourcePool> = {}): WikiSourcePool {
   return {
-    project: "kxm",
+    project: "kxmd",
     stateItems: [
       item({ id: "ctx_state1", kind: "state", stateKey: "ci.pipeline", status: "current", summary: "CI runs on gitlab", validFrom: "2026-01-01T00:00:00.000Z" }),
     ],
@@ -53,7 +53,7 @@ test("wiki compilation is deterministic and source-linked", () => {
     assert.equal(second.pages.get(path), content);
   }
   // Every claim line links back to its record ID and source.
-  const architecture = first.pages.get(`${WIKI_ROOT}/architecture/kxm.md`)!;
+  const architecture = first.pages.get(`${WIKI_ROOT}/architecture/kxmd.md`)!;
   assert.match(architecture, /`ctx_k1`/);
   assert.match(architecture, /source: `journal:journal_1`/);
   // The index references each generated page.
@@ -75,7 +75,7 @@ test("wiki preserves current/superseded distinctions across rebuilds", () => {
       item({ id: "ctx_new_k" }),
     ],
   }));
-  const statePage = compiled.pages.get(`${WIKI_ROOT}/architecture/kxm-state.md`)!;
+  const statePage = compiled.pages.get(`${WIKI_ROOT}/architecture/kxmd-state.md`)!;
   // Current and superseded are separate, labeled sections.
   const currentSection = statePage.split("## Superseded")[0]!;
   const supersededSection = statePage.split("## Superseded")[1]!;
@@ -83,20 +83,20 @@ test("wiki preserves current/superseded distinctions across rebuilds", () => {
   assert.doesNotMatch(currentSection, /`ctx_state_old`/);
   assert.match(supersededSection, /`ctx_state_old`/);
   // Superseded knowledge lands in a dedicated history page.
-  const history = compiled.pages.get(`${WIKI_ROOT}/incidents/kxm-history.md`)!;
+  const history = compiled.pages.get(`${WIKI_ROOT}/incidents/kxmd-history.md`)!;
   assert.match(history, /`ctx_old_k`/);
   assert.match(history, /Never presented as current truth/);
 });
 
 test("open contradictions stay visible and are never silently resolved", () => {
   const contradictions: StateContradiction[] = [{
-    project: "kxm",
+    project: "kxmd",
     stateKey: "ci.pipeline",
     competingCurrentIds: ["ctx_state_a", "ctx_state_b"],
     competingProposalIds: ["ctx_prop_c"],
   }];
   const compiled = compileKnowledgeWiki(pool({ contradictions, openContradictionItemIds: ["journal_journal_9"] }));
-  const page = compiled.pages.get(`${WIKI_ROOT}/contradictions/kxm.md`)!;
+  const page = compiled.pages.get(`${WIKI_ROOT}/contradictions/kxmd.md`)!;
   assert.match(page, /`ci.pipeline`/);
   assert.match(page, /`ctx_state_a`/);
   assert.match(page, /`ctx_state_b`/);
@@ -104,7 +104,7 @@ test("open contradictions stay visible and are never silently resolved", () => {
   assert.match(page, /`journal_journal_9`/);
   assert.match(page, /never/i);
   // Re-compiling changes nothing about the contradiction listing.
-  assert.equal(compileKnowledgeWiki(pool({ contradictions, openContradictionItemIds: ["journal_journal_9"] })).pages.get(`${WIKI_ROOT}/contradictions/kxm.md`), page);
+  assert.equal(compileKnowledgeWiki(pool({ contradictions, openContradictionItemIds: ["journal_journal_9"] })).pages.get(`${WIKI_ROOT}/contradictions/kxmd.md`), page);
 });
 
 test("secrets never reach committed wiki content", () => {
@@ -118,14 +118,14 @@ test("secrets never reach committed wiki content", () => {
 
 test("lint detects broken refs, orphans, stale state, and missing contradiction surfacing", () => {
   const wikiPool = pool({
-    contradictions: [{ project: "kxm", stateKey: "ci.pipeline", competingCurrentIds: ["ctx_state1"], competingProposalIds: [] }],
+    contradictions: [{ project: "kxmd", stateKey: "ci.pipeline", competingCurrentIds: ["ctx_state1"], competingProposalIds: [] }],
   });
   const compiled = compileKnowledgeWiki(wikiPool);
   assert.deepEqual(lintKnowledgeWiki(compiled.pages, wikiPool), []);
 
   // Broken ref: a hand-edited page referencing an unknown record.
   const tampered = new Map(compiled.pages);
-  tampered.set(`${WIKI_ROOT}/patterns/kxm.md`, "- ghost claim — `ctx_ghost`\n");
+  tampered.set(`${WIKI_ROOT}/patterns/kxmd.md`, "- ghost claim — `ctx_ghost`\n");
   const issues = lintKnowledgeWiki(tampered, wikiPool);
   assert.equal(issues.some((issue) => issue.rule === "broken_ref" && issue.severity === "error"), true);
 
@@ -140,7 +140,7 @@ test("lint detects broken refs, orphans, stale state, and missing contradiction 
   // Stale state link: superseded item rendered under "Current".
   const stale = new Map(compiled.pages);
   stale.set(
-    `${WIKI_ROOT}/architecture/kxm-state.md`,
+    `${WIKI_ROOT}/architecture/kxmd-state.md`,
     "## Current\n\n- old — `ctx_state_old`\n",
   );
   const stalePool = pool({
@@ -151,7 +151,7 @@ test("lint detects broken refs, orphans, stale state, and missing contradiction 
 
   // Missing contradiction surfacing on the index is an error.
   const noSurfacing = new Map(compiled.pages);
-  noSurfacing.set(`${WIKI_ROOT}/index.md`, "# index\n\n- [architecture](architecture/kxm.md)\n");
+  noSurfacing.set(`${WIKI_ROOT}/index.md`, "# index\n\n- [architecture](architecture/kxmd.md)\n");
   assert.equal(
     lintKnowledgeWiki(noSurfacing, wikiPool).some((issue) => issue.rule === "unresolved_contradiction"),
     true,
@@ -159,7 +159,7 @@ test("lint detects broken refs, orphans, stale state, and missing contradiction 
 });
 
 test("compiled wiki writes deterministically to disk", () => {
-  const directory = mkdtempSync(join(tmpdir(), "kxm-wiki-"));
+  const directory = mkdtempSync(join(tmpdir(), "kxmd-wiki-"));
   try {
     const compiled = compileKnowledgeWiki(pool());
     const written = writeCompiledWiki(directory, compiled);

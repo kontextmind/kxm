@@ -3,24 +3,24 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { arbitrate, journalEntryToContextItem } from "../../plugins/kxm/src/arbiter.ts";
+import { arbitrate, journalEntryToContextItem } from "../../plugins/kxmd/src/arbiter.ts";
 import {
   parseContextItem,
   type ContextItem,
   type ContextScope,
-} from "../../plugins/kxm/src/context.ts";
-import { createMeshHub } from "../../plugins/kxm/src/hub.ts";
-import { SkillLifecycle, skillContentSha256 } from "../../plugins/kxm/src/skills.ts";
-import { MeshStore } from "../../plugins/kxm/src/store.ts";
-import { NativeStateProvider } from "../../plugins/kxm/src/state.ts";
-import { loadKxmProject } from "../../plugins/kxm/src/project-config.ts";
+} from "../../plugins/kxmd/src/context.ts";
+import { createMeshHub } from "../../plugins/kxmd/src/hub.ts";
+import { SkillLifecycle, skillContentSha256 } from "../../plugins/kxmd/src/skills.ts";
+import { MeshStore } from "../../plugins/kxmd/src/store.ts";
+import { NativeStateProvider } from "../../plugins/kxmd/src/state.ts";
+import { loadKxmdProject } from "../../plugins/kxmd/src/project-config.ts";
 import {
-  acceptKxmRun,
-  closeKxmRuntimeContext,
-  computeKxmMemoryRevision,
-  openKxmRuntimeContext,
-} from "../../plugins/kxm/src/runtime-service.ts";
-import { newKxmCommandId } from "../../plugins/kxm/src/runtime-store.ts";
+  acceptKxmdRun,
+  closeKxmdRuntimeContext,
+  computeKxmdMemoryRevision,
+  openKxmdRuntimeContext,
+} from "../../plugins/kxmd/src/runtime-service.ts";
+import { newKxmdCommandId } from "../../plugins/kxmd/src/runtime-store.ts";
 import { committedProject } from "../helpers/project.ts";
 import { removeTempDir } from "../helpers.ts";
 
@@ -42,8 +42,8 @@ test("Rule 1: promotion requires configured admin token with no loopback bypass 
   }
 
   // 2. Hub with authToken requires valid token and records real caller
-  const dir = mkdtempSync(join(tmpdir(), "kxm-e5-rule1-"));
-  const dbPath = join(dir, "kxm.db");
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-e5-rule1-"));
+  const dbPath = join(dir, "kxmd.db");
   const hubWithToken = createMeshHub({
     host: "127.0.0.1",
     port: 0,
@@ -65,7 +65,7 @@ test("Rule 1: promotion requires configured admin token with no loopback bypass 
       headers: {
         "content-type": "application/json",
         authorization: "Bearer admin-secret-token",
-        "x-kxm-caller-id": "agent-planner",
+        "x-kxmd-caller-id": "agent-planner",
       },
       body: JSON.stringify({
         project: "proj-1",
@@ -104,7 +104,7 @@ test("Rule 1: promotion requires configured admin token with no loopback bypass 
       headers: {
         "content-type": "application/json",
         authorization: "Bearer admin-secret-token",
-        "x-kxm-caller-id": "operator-eddie",
+        "x-kxmd-caller-id": "operator-eddie",
       },
       body: JSON.stringify({
         project: "proj-1",
@@ -141,7 +141,7 @@ test("Rule 1: promotion requires configured admin token with no loopback bypass 
 });
 
 test("Rule 2: proposed items never reach a packet's skills or current state; arbiter reads promoted skills by hash", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-e5-rule2-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-e5-rule2-"));
   try {
     const skillsRoot = join(dir, "skills");
     const lifecycle = new SkillLifecycle(skillsRoot);
@@ -345,34 +345,34 @@ test("Rule 3: no record carries a control-plane field, redact at parse, and scop
 });
 
 test("Memory revision is computed at run creation from Git-authored set + promoted-state snapshot and pinned", () => {
-  const { root, stateRoot } = committedProject("kxm-e5-memrev-");
+  const { root, stateRoot } = committedProject("kxmd-e5-memrev-");
   try {
-    const bundle = loadKxmProject(root);
-    const baselineRevision = computeKxmMemoryRevision(bundle);
+    const bundle = loadKxmdProject(root);
+    const baselineRevision = computeKxmdMemoryRevision(bundle);
     assert.match(baselineRevision, /^ctxrev_[a-f0-9]{64}$/);
 
     // 1. Adding Git-authored memory file changes the memory revision
-    const memoryDir = join(root, ".kxm", "memory");
+    const memoryDir = join(root, ".kxmd", "memory");
     mkdirSync(memoryDir, { recursive: true });
     writeFileSync(join(memoryDir, "guidelines.md"), "# Guidelines\nAlways verify before commit.");
-    const revWithMemory = computeKxmMemoryRevision(bundle);
+    const revWithMemory = computeKxmdMemoryRevision(bundle);
     assert.notEqual(revWithMemory, baselineRevision);
     assert.match(revWithMemory, /^ctxrev_[a-f0-9]{64}$/);
 
-    // 2. Candidates in .kxm/memory/candidates are ignored (do not change memory revision)
+    // 2. Candidates in .kxmd/memory/candidates are ignored (do not change memory revision)
     const candidatesDir = join(memoryDir, "candidates");
     mkdirSync(candidatesDir, { recursive: true });
     writeFileSync(join(candidatesDir, "draft.md"), "# Draft candidate\nUnreviewed idea.");
-    const revWithCandidate = computeKxmMemoryRevision(bundle);
+    const revWithCandidate = computeKxmdMemoryRevision(bundle);
     assert.equal(revWithCandidate, revWithMemory, "memory candidates must be excluded from revision");
 
     // 3. Adding promoted skills changes the memory revision
-    const skillsDir = join(root, ".kxm", "skills");
+    const skillsDir = join(root, ".kxmd", "skills");
     const promotedSkillDir = join(skillsDir, "promoted", "skill-1");
     mkdirSync(promotedSkillDir, { recursive: true });
     writeFileSync(join(promotedSkillDir, "SKILL.md"), "export const a = 1;");
     writeFileSync(join(promotedSkillDir, "metadata.json"), JSON.stringify({ name: "skill-1", contentSha256: "abc" }));
-    const revWithSkill = computeKxmMemoryRevision(bundle);
+    const revWithSkill = computeKxmdMemoryRevision(bundle);
     assert.notEqual(revWithSkill, revWithMemory, "promoted skill must change memory revision");
 
     // 4. Promoted-state snapshot changes the memory revision
@@ -398,17 +398,17 @@ test("Memory revision is computed at run creation from Git-authored set + promot
       stateKey: "feature.draft",
       status: "proposed",
     });
-    const revWithState = computeKxmMemoryRevision(bundle, { promotedState: [currentStateItem, proposedStateItem] });
+    const revWithState = computeKxmdMemoryRevision(bundle, { promotedState: [currentStateItem, proposedStateItem] });
     assert.notEqual(revWithState, revWithSkill);
     // Proposed state items must not affect the revision
-    const revWithOnlyCurrent = computeKxmMemoryRevision(bundle, { promotedState: [currentStateItem] });
+    const revWithOnlyCurrent = computeKxmdMemoryRevision(bundle, { promotedState: [currentStateItem] });
     assert.equal(revWithState, revWithOnlyCurrent, "proposed items in promotedState snapshot must be ignored");
 
-    // 5. acceptKxmRun pins the computed revision
-    const context = openKxmRuntimeContext(root, { stateRoot, homeRuntimeId: "rtm_01JTEST000000000000000000" });
+    // 5. acceptKxmdRun pins the computed revision
+    const context = openKxmdRuntimeContext(root, { stateRoot, homeRuntimeId: "rtm_01JTEST000000000000000000" });
     try {
-      const commandId = newKxmCommandId();
-      const acceptance = acceptKxmRun(context, bundle, {
+      const commandId = newKxmdCommandId();
+      const acceptance = acceptKxmdRun(context, bundle, {
         commandId,
         workflowId: "default",
         prompt: "test run creation memory revision",
@@ -419,7 +419,7 @@ test("Memory revision is computed at run creation from Git-authored set + promot
       assert.equal(acceptance.event.memoryRevision, revWithOnlyCurrent);
 
       // Idempotent retry returns the exact same pinned revision
-      const retry = acceptKxmRun(context, bundle, {
+      const retry = acceptKxmdRun(context, bundle, {
         commandId,
         workflowId: "default",
         prompt: "test run creation memory revision",
@@ -427,7 +427,7 @@ test("Memory revision is computed at run creation from Git-authored set + promot
       assert.equal(retry.idempotent, true);
       assert.equal(retry.run.memoryRevision, revWithOnlyCurrent);
     } finally {
-      closeKxmRuntimeContext(context);
+      closeKxmdRuntimeContext(context);
     }
   } finally {
     removeTempDir(root, stateRoot);

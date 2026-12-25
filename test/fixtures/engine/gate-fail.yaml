@@ -1,4 +1,4 @@
-schema: kxm.workflow.v1
+schema: kxmd.workflow.v1
 description: Command gate that expects failure.
 coordinator: coordinator
 limits:

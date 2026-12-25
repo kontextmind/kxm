@@ -15,8 +15,8 @@ import {
   formatSessionWidget,
   formatShipLine,
   itemFromChoice,
-  kxmSlashCompletions,
-  parseKxmSlashArgs,
+  kxmdSlashCompletions,
+  parseKxmdSlashArgs,
   readCachedSessionBrief,
   readGitShip,
   renderStatusLine,
@@ -24,7 +24,7 @@ import {
   sessionBriefChoices,
   sessionBriefPickerEnabled,
   writeCachedSessionBrief,
-} from "../../plugins/kxm/src/session-work.ts";
+} from "../../plugins/kxmd/src/session-work.ts";
 
 test("session brief lists hub tasks and plans without message bodies", () => {
   const brief = buildSessionBrief({
@@ -72,17 +72,17 @@ test("session chrome keeps only actionable work, hub, ship, cost, and update sig
     inbox: 0,
     runTotal: 0,
   };
-  assert.equal(formatSessionStatusLine(empty), "kxm");
-  assert.equal(formatSessionStatusLine(empty, undefined, { online: true }), "kxm");
-  assert.equal(formatSessionStatusLine(empty, undefined, { state: "off", evidence: "probed" }), "kxm · hub:off");
-  assert.equal(formatSessionStatusLine(empty, undefined, { state: "on", evidence: "probed", scope: "remote" }), "kxm · hub:remote");
+  assert.equal(formatSessionStatusLine(empty), "kxmd");
+  assert.equal(formatSessionStatusLine(empty, undefined, { online: true }), "kxmd");
+  assert.equal(formatSessionStatusLine(empty, undefined, { state: "off", evidence: "probed" }), "kxmd · hub:off");
+  assert.equal(formatSessionStatusLine(empty, undefined, { state: "on", evidence: "probed", scope: "remote" }), "kxmd · hub:remote");
   assert.match(formatSessionStatusLine(empty, undefined, undefined, { dirty: true, ahead: 0 }), /dirty/);
   assert.match(formatSessionStatusLine(empty, undefined, undefined, undefined, "0.5.2"), /upd 0\.5\.2/);
   assert.match(formatSessionWidget(empty, undefined, undefined, undefined, undefined, "$9.99 sess").join("\n"), /\$9\.99 sess/);
   assert.equal(formatShipLine({ dirty: true, ahead: 0 }), "ship dirty · commit after verify");
   assert.deepEqual(
     formatSessionWidget(empty, undefined, { state: "on", evidence: "probed" }, { dirty: false, ahead: 0 }, undefined, "unknown"),
-    ["KXM · hub:on"],
+    ["KXMD · hub:on"],
   );
   assert.match(formatSessionWidget(empty, undefined, undefined, { dirty: false, ahead: 2 }).join("\n"), /2 local/);
 });
@@ -92,11 +92,11 @@ test("session brief picker is TUI-only and can be disabled", () => {
   assert.equal(sessionBriefPickerEnabled({ mode: "tui", reason: "fork" }), true);
   assert.equal(sessionBriefPickerEnabled({ mode: "rpc", reason: "new" }), false);
   assert.equal(sessionBriefPickerEnabled({ mode: "tui", reason: "resume" }), false);
-  assert.equal(sessionBriefPickerEnabled({ mode: "tui", reason: "new", env: { KXM_SESSION_BRIEF: "off" } }), false);
-  assert.equal(parseKxmSlashArgs(undefined), "brief");
-  assert.equal(parseKxmSlashArgs("hub"), "hub");
-  assert.equal(parseKxmSlashArgs("nope"), "help");
-  assert.deepEqual(kxmSlashCompletions("h").map((item) => item.value), ["hub", "help"]);
+  assert.equal(sessionBriefPickerEnabled({ mode: "tui", reason: "new", env: { KXMD_SESSION_BRIEF: "off" } }), false);
+  assert.equal(parseKxmdSlashArgs(undefined), "brief");
+  assert.equal(parseKxmdSlashArgs("hub"), "hub");
+  assert.equal(parseKxmdSlashArgs("nope"), "help");
+  assert.deepEqual(kxmdSlashCompletions("h").map((item) => item.value), ["hub", "help"]);
 });
 
 test("Gate 1: blackholed hub URL returns in under a second with unknown", async () => {
@@ -118,11 +118,11 @@ test("Gate 1: blackholed hub URL returns in under a second with unknown", async 
   assert.equal(hub.online, false);
 
   const statusLine = renderStatusLine({ activeTasks: 0, waitingTasks: 0, planCount: 0, inbox: 0, runTotal: 0 }, undefined, hub);
-  assert.equal(statusLine, "kxm · hub:unknown");
+  assert.equal(statusLine, "kxmd · hub:unknown");
 });
 
 test("Gate 2: fresh branch with two local commits renders 2 local", () => {
-  const repo = mkdtempSync(join(tmpdir(), "kxm-git-test-"));
+  const repo = mkdtempSync(join(tmpdir(), "kxmd-git-test-"));
   try {
     const git = (args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8", windowsHide: true });
     git(["init", "-b", "main"]);
@@ -174,13 +174,13 @@ test("Gate 3: three callers produce identical lines and never exceed 80 columns"
     runTotal: 1,
   }, undefined, { state: "on", evidence: "probed", online: true }, ship, undefined, "$0.42 sess · claude/fable");
 
-  // Caller 1: Claude plugin / CLI kxm session brief --status
+  // Caller 1: Claude plugin / CLI kxmd session brief --status
   const cliStatusLine = brief.statusLine;
 
   // Caller 2: Pi status slot in applySessionChrome (ctx.ui.setStatus)
   const piStatusSlot = renderStatusLine(brief);
 
-  // Caller 3: /kxm status slash command (ctx.ui.notify)
+  // Caller 3: /kxmd status slash command (ctx.ui.notify)
   const slashStatusCommand = renderStatusLine(brief.stats, undefined, brief.hub, ship);
 
   assert.equal(cliStatusLine, piStatusSlot);
@@ -219,9 +219,9 @@ test("Gate 3: three callers produce identical lines and never exceed 80 columns"
   assert.equal(renderStatusLine(longBrief), longBrief.statusLine);
 });
 
-test("session brief caches at .kxm/state/session-brief.json with 5s TTL", () => {
-  const tmp = mkdtempSync(join(tmpdir(), "kxm-cache-test-"));
-  const stateDir = join(tmp, ".kxm", "state");
+test("session brief caches at .kxmd/state/session-brief.json with 5s TTL", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "kxmd-cache-test-"));
+  const stateDir = join(tmp, ".kxmd", "state");
   try {
     const brief = buildSessionBrief({
       runs: [],
@@ -270,7 +270,7 @@ test("formatCostLine omits unknown costs and formats metered costs", () => {
 });
 
 test("estimateSessionCost reads telemetry.jsonl", () => {
-  const tmp = mkdtempSync(join(tmpdir(), "kxm-cost-test-"));
+  const tmp = mkdtempSync(join(tmpdir(), "kxmd-cost-test-"));
   try {
     // Empty state dir
     assert.equal(estimateSessionCost(tmp), undefined);
@@ -278,7 +278,7 @@ test("estimateSessionCost reads telemetry.jsonl", () => {
     // Telemetry with metered records
     const telemetryFile = join(tmp, "telemetry.jsonl");
     const rec1 = {
-      schema: "kxm.routing-record.v1",
+      schema: "kxmd.routing-record.v1",
       recordedAt: new Date().toISOString(),
       costBasis: "metered",
       costUsd: 0.25,
@@ -286,7 +286,7 @@ test("estimateSessionCost reads telemetry.jsonl", () => {
       effectiveModel: "fable",
     };
     const rec2 = {
-      schema: "kxm.routing-record.v1",
+      schema: "kxmd.routing-record.v1",
       recordedAt: new Date().toISOString(),
       costBasis: "metered",
       costUsd: 0.17,
@@ -298,7 +298,7 @@ test("estimateSessionCost reads telemetry.jsonl", () => {
 
     // Unmetered records only
     const rec3 = {
-      schema: "kxm.routing-record.v1",
+      schema: "kxmd.routing-record.v1",
       recordedAt: new Date().toISOString(),
       costBasis: "unmetered",
       harness: "codex",

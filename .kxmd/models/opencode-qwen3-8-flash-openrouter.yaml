@@ -1,0 +1,13 @@
+schema: kxmd.model.v2
+id: opencode-qwen3-8-flash-openrouter
+aliases:
+  - pi-qwen3-8-flash-openrouter
+harness: opencode
+model: openrouter/qwen/qwen3.8-flash
+vendor: alibaba
+status: admitted
+permissions:
+  - read-only
+origin:
+  source: plans/evidence/route-pi-qwen3-8-flash-openrouter.md
+  sha256: 00758f152a122bfdc51f9a0875f1e0c796da3cfcc4c470ca68d6f33f06ca4df3

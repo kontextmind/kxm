@@ -61,7 +61,7 @@ export function evaluatePlanOptimizations(tasks: readonly OptimizerTaskInput[]):
           id: `opt_fanout_${stageId}`,
           category: "concurrency",
           title: `Parallelize ${independent.length} tasks in stage "${stageId}"`,
-          description: `Tasks [${independent.map((t) => t.id).join(", ")}] have zero mutual dependencies and can execute concurrently via kxm_fanout.`,
+          description: `Tasks [${independent.map((t) => t.id).join(", ")}] have zero mutual dependencies and can execute concurrently via kxmd_fanout.`,
           targetTaskIds: independent.map((t) => t.id),
           projectedTimeSavingsSeconds: Math.round(independent.length * 15),
           projectedCostSavingsPercent: 0,

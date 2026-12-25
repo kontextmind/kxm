@@ -12,17 +12,17 @@
  * - Full workflow history view ('h' key) with dual markdown + JSONL export ('x' key)
  */
 
-import { KxmTuiPanelComponent } from "../tui/panelComponent.ts";
-import type { KxmTuiRegistry } from "../services/registry.ts";
-import { createKxmTuiThemeFromPi, type PiThemeLike, type KxmTuiTheme } from "../tui/theme.ts";
-import type { KxmTuiCustomComponent, KxmTuiCustomTui } from "./pi.ts";
+import { KxmdTuiPanelComponent } from "../tui/panelComponent.ts";
+import type { KxmdTuiRegistry } from "../services/registry.ts";
+import { createKxmdTuiThemeFromPi, type PiThemeLike, type KxmdTuiTheme } from "../tui/theme.ts";
+import type { KxmdTuiCustomComponent, KxmdTuiCustomTui } from "./pi.ts";
 
 export type OverlayMode = "collapsed" | "expanded" | "history" | "optimizer";
 
-export interface KxmTuiOmpOverlayOptions {
-  readonly registry: KxmTuiRegistry;
-  readonly tui: KxmTuiCustomTui;
-  readonly theme: PiThemeLike | KxmTuiTheme;
+export interface KxmdTuiOmpOverlayOptions {
+  readonly registry: KxmdTuiRegistry;
+  readonly tui: KxmdTuiCustomTui;
+  readonly theme: PiThemeLike | KxmdTuiTheme;
   readonly title: string;
   readonly goal?: string | undefined;
   readonly initialMode?: OverlayMode | undefined;
@@ -35,7 +35,7 @@ export interface KxmTuiOmpOverlayOptions {
   readonly done?: ((closed: true) => void) | undefined;
 }
 
-export interface KxmTuiOmpOverlayComponent extends KxmTuiCustomComponent {
+export interface KxmdTuiOmpOverlayComponent extends KxmdTuiCustomComponent {
   getMode(): OverlayMode;
   setMode(mode: OverlayMode): void;
   isAutoDispatch(): boolean;
@@ -43,20 +43,20 @@ export interface KxmTuiOmpOverlayComponent extends KxmTuiCustomComponent {
   dispose(): void;
 }
 
-function resolveKxmTheme(theme: PiThemeLike | KxmTuiTheme): KxmTuiTheme {
-  if ("headerBg" in theme && typeof (theme as KxmTuiTheme).headerBg === "function") {
-    return theme as KxmTuiTheme;
+function resolveKxmdTheme(theme: PiThemeLike | KxmdTuiTheme): KxmdTuiTheme {
+  if ("headerBg" in theme && typeof (theme as KxmdTuiTheme).headerBg === "function") {
+    return theme as KxmdTuiTheme;
   }
-  return createKxmTuiThemeFromPi(theme as PiThemeLike);
+  return createKxmdTuiThemeFromPi(theme as PiThemeLike);
 }
 
-export function createKxmTuiOmpOverlay(options: KxmTuiOmpOverlayOptions): KxmTuiOmpOverlayComponent {
+export function createKxmdTuiOmpOverlay(options: KxmdTuiOmpOverlayOptions): KxmdTuiOmpOverlayComponent {
   let closed = false;
   let mode: OverlayMode = options.initialMode ?? "expanded";
   let autoDispatch = Boolean(options.autoDispatch);
-  const theme: KxmTuiTheme = resolveKxmTheme(options.theme);
+  const theme: KxmdTuiTheme = resolveKxmdTheme(options.theme);
 
-  const panel = new KxmTuiPanelComponent({
+  const panel = new KxmdTuiPanelComponent({
     registry: options.registry,
     theme,
     title: options.title,
@@ -78,7 +78,7 @@ export function createKxmTuiOmpOverlay(options: KxmTuiOmpOverlayOptions): KxmTui
     const goalText = options.goal ? `Goal: ${options.goal}` : options.title;
     const modeBadge = autoDispatch ? theme.accent("[AUTO: ON]") : theme.dim("[STEP MODE]");
     const hint = theme.dim("[Ctrl+O to Expand]");
-    const content = ` [KXM] ${goalText} ── ${modeBadge} ── ${hint}`;
+    const content = ` [KXMD] ${goalText} ── ${modeBadge} ── ${hint}`;
     const pad = Math.max(0, width - content.length);
     return [content + " ".repeat(pad)];
   }
@@ -139,7 +139,7 @@ export function createKxmTuiOmpOverlay(options: KxmTuiOmpOverlayOptions): KxmTui
       return;
     }
 
-    // Forward to underlying KXM panel component
+    // Forward to underlying KXMD panel component
     panel.handleInput(data);
     options.tui.requestRender();
   }

@@ -8,10 +8,10 @@ import {
   redactLogValue,
   rotateLogFiles,
   LOG_LEVEL_PRIORITY,
-} from "../../plugins/kxm/src/logger.ts";
+} from "../../plugins/kxmd/src/logger.ts";
 
 test("logger: formats valid JSONL with level, timestamp, component, and correlation fields", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-logger-test-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-logger-test-"));
   const logFile = join(dir, "test.log");
   try {
     const logger = createLogger({
@@ -48,7 +48,7 @@ test("logger: formats valid JSONL with level, timestamp, component, and correlat
 });
 
 test("logger: filters by configured log level", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-logger-test-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-logger-test-"));
   const logFile = join(dir, "level.log");
   try {
     const logger = createLogger({
@@ -76,7 +76,7 @@ test("logger: filters by configured log level", () => {
 });
 
 test("logger: child creates nested component name and inherits/merges correlation", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-logger-test-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-logger-test-"));
   const logFile = join(dir, "child.log");
   try {
     const rootLogger = createLogger({
@@ -108,7 +108,7 @@ test("logger: child creates nested component name and inherits/merges correlatio
 });
 
 test("logger: redaction on write sanitizes sensitive keys and secret values", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-logger-test-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-logger-test-"));
   const logFile = join(dir, "redact.log");
   try {
     const logger = createLogger({
@@ -149,7 +149,7 @@ test("logger: redaction on write sanitizes sensitive keys and secret values", ()
 });
 
 test("logger: size-capped rotation rotates file and prunes files exceeding maxFiles", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-logger-rotation-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-logger-rotation-"));
   const logFile = join(dir, "rot.log");
   try {
     // maxBytes = 100 bytes (min clamp is 100 bytes), maxFiles = 2
@@ -182,7 +182,7 @@ test("logger: size-capped rotation rotates file and prunes files exceeding maxFi
 });
 
 test("logger: rotateLogFiles unit function rotates sequentially and unlinks excess", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-rotate-unit-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-rotate-unit-"));
   const base = join(dir, "app.log");
   try {
     writeFileSync(base, "current\n");
@@ -223,19 +223,19 @@ test("logger: stdout suppressed when daemonized or daemon option is true", () =>
     daemonLogger.info("daemon_event", { msg: "hidden" });
     assert.equal(stdoutCalls, 0, "daemon: true suppresses stdout");
 
-    const envPrior = process.env.KXM_DAEMON;
+    const envPrior = process.env.KXMD_DAEMON;
     try {
-      process.env.KXM_DAEMON = "1";
+      process.env.KXMD_DAEMON = "1";
       const envDaemonLogger = createLogger({
         component: "env-daemon-test",
       });
       envDaemonLogger.info("env_daemon_event", { msg: "hidden" });
-      assert.equal(stdoutCalls, 0, "KXM_DAEMON=1 suppresses stdout");
+      assert.equal(stdoutCalls, 0, "KXMD_DAEMON=1 suppresses stdout");
     } finally {
       if (envPrior === undefined) {
-        delete process.env.KXM_DAEMON;
+        delete process.env.KXMD_DAEMON;
       } else {
-        process.env.KXM_DAEMON = envPrior;
+        process.env.KXMD_DAEMON = envPrior;
       }
     }
 

@@ -7,11 +7,11 @@
 
 ## Files
 
-- New model file, `kxm.model.v2`, for `pi-qwen3-coder-next-openrouter` (same directory as the existing `pi-qwen3-coder-plus-openrouter` model file).
+- New model file, `kxmd.model.v2`, for `pi-qwen3-coder-next-openrouter` (same directory as the existing `pi-qwen3-coder-plus-openrouter` model file).
 - Inventory: add the new id; mark the old id `retired` with a dated comment (404 on 2026-10-17).
 - Routes / admitted list: remove old id, add new id with permission edit; retired comment on the old entry.
 - Writer roster, effort medium: replace position 2 only.
-- `.kxm/prices.yaml`: keep `qwen/qwen3-coder-plus` row at last list price with a retired note; add `qwen/qwen3-coder-next` 0.12 / 0.80, context 262144; bump date to 2026-10-17 and recompute sha256 in the same change.
+- `.kxmd/prices.yaml`: keep `qwen/qwen3-coder-plus` row at last list price with a retired note; add `qwen/qwen3-coder-next` 0.12 / 0.80, context 262144; bump date to 2026-10-17 and recompute sha256 in the same change.
 - `plans/evidence/` new note: OpenRouter 404 for the old slug, candidate table, price source date, selection rationale, tool-support verification result.
 - `plans/implementation-plan.md` Tracking → Decided: record the writer #2 swap and the brake reasoning.
 - Docs: harness-routing, config reference, CLI reference, assignment runner, glossary (only if it names the route), changelog.

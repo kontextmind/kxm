@@ -4,14 +4,14 @@ import { cpSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { setRouteState, updateRouteState } from "../../plugins/kxm/src/routes.ts";
-import { initializeKxmProject } from "../../plugins/kxm/src/init.ts";
+import { setRouteState, updateRouteState } from "../../plugins/kxmd/src/routes.ts";
+import { initializeKxmdProject } from "../../plugins/kxmd/src/init.ts";
 import { makeGitRoot } from "./git-root.ts";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const engineFixtureDir = resolve(repoRoot, "test/fixtures/engine");
 
-export function committedKxmProject(
+export function committedKxmdProject(
   prefix: string,
   options: {
     projectId: string;
@@ -22,9 +22,9 @@ export function committedKxmProject(
   const root = mkdtempSync(join(tmpdir(), prefix));
   const stateRoot = mkdtempSync(join(tmpdir(), `${prefix}state-`));
   makeGitRoot(root);
-  initializeKxmProject(root, { projectId: options.projectId, projectName: options.projectName });
+  initializeKxmdProject(root, { projectId: options.projectId, projectName: options.projectName });
   for (const file of options.workflows ?? []) {
-    cpSync(join(engineFixtureDir, file), join(root, ".kxm", "workflows", file));
+    cpSync(join(engineFixtureDir, file), join(root, ".kxmd", "workflows", file));
   }
   spawnSync("git", ["-C", root, "add", "-A"], { windowsHide: true });
   const commit = spawnSync("git", ["-C", root, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--quiet", "-m", "init"], { windowsHide: true });
@@ -37,7 +37,7 @@ export function engineProject(
   workflows: string[] = ["agent-only.yaml", "unsupported-gate.yaml", "one-step.yaml"],
   projectId = "prj_01JENGINE00000000000000000",
 ): { root: string; stateRoot: string } {
-  return committedKxmProject(prefix, {
+  return committedKxmdProject(prefix, {
     projectId,
     projectName: "Engine Test",
     workflows,
@@ -45,7 +45,7 @@ export function engineProject(
 }
 
 export function committedProject(prefix: string): { root: string; stateRoot: string } {
-  return committedKxmProject(prefix, {
+  return committedKxmdProject(prefix, {
     projectId: "prj_01JRUNTIMETEST0000000000",
     projectName: "Runtime Test",
   });

@@ -1,0 +1,11 @@
+schema: kxmd.model.v2
+id: claude-fable
+aliases:
+  - fable-claude
+  - fable-default
+harness: claude
+model: fable
+vendor: anthropic
+status: admitted
+permissions:
+  - read-only

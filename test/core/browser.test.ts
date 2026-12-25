@@ -25,9 +25,9 @@ import {
   resetLegacySteelAuthWarningForTests,
   VIEWPORT_PRESETS,
   type SteelSession,
-} from "../../plugins/kxm/src/browser.ts";
+} from "../../plugins/kxmd/src/browser.ts";
 
-describe("KXM Browser & Steel Integration", () => {
+describe("KXMD Browser & Steel Integration", () => {
   let server: http.Server;
   let serverUrl: string;
   let serverPort: number;
@@ -552,7 +552,7 @@ describe("KXM Browser & Steel Integration", () => {
       sessionId: "sess_test_123",
       url: "https://app.example.com/settings/billing",
       sectionSelector: ".billing-card",
-      screenshotPath: ".kxm/artifacts/browser/billing.png",
+      screenshotPath: ".kxmd/artifacts/browser/billing.png",
       overallSummary: "Pricing badge overflows card border",
       annotations: [
         {
@@ -835,7 +835,7 @@ describe("KXM Browser & Steel Integration", () => {
 
 describe("resolveBrowserCdpEndpoint", () => {
   const keys = [
-    "KXM_BROWSER",
+    "KXMD_BROWSER",
     "OBSCURA_CDP_URL",
     "OBSCURA_PORT",
     "STEEL_API_URL",
@@ -866,7 +866,7 @@ describe("resolveBrowserCdpEndpoint", () => {
     assert.strictEqual(resolveObscuraCdpEndpoint(), DEFAULT_OBSCURA_CDP_URL);
     assert.strictEqual(resolveBrowserCdpEndpoint(), DEFAULT_OBSCURA_CDP_URL);
 
-    process.env.KXM_BROWSER = "  Obscura  ";
+    process.env.KXMD_BROWSER = "  Obscura  ";
     process.env.OBSCURA_CDP_URL = "  ws://127.0.0.1:9222  ";
     assert.strictEqual(resolveBrowserCdpEndpoint(), "ws://127.0.0.1:9222");
 
@@ -890,16 +890,16 @@ describe("resolveBrowserCdpEndpoint", () => {
     assert.throws(() => resolveBrowserCdpEndpoint(), /OBSCURA_PORT must be an integer/);
 
     delete process.env.OBSCURA_PORT;
-    process.env.KXM_BROWSER = "chrome";
-    assert.throws(() => resolveBrowserCdpEndpoint(), /Unsupported KXM_BROWSER/);
+    process.env.KXMD_BROWSER = "chrome";
+    assert.throws(() => resolveBrowserCdpEndpoint(), /Unsupported KXMD_BROWSER/);
 
-    process.env.KXM_BROWSER = "steel";
+    process.env.KXMD_BROWSER = "steel";
     assert.throws(() => resolveBrowserCdpEndpoint(), /requires a Steel session id/);
     assert.throws(() => resolveBrowserCdpEndpoint({ id: "", websocketUrl: "" }), /requires a Steel session id/);
   });
 
-  it("uses the Steel session CDP endpoint only when KXM_BROWSER=steel", () => {
-    process.env.KXM_BROWSER = " Steel ";
+  it("uses the Steel session CDP endpoint only when KXMD_BROWSER=steel", () => {
+    process.env.KXMD_BROWSER = " Steel ";
     process.env.OBSCURA_CDP_URL = "http://127.0.0.1:9222";
     const session = { id: "sess_12345", websocketUrl: "ws://ignored" };
     const config = {
@@ -955,9 +955,9 @@ describe("resolveBrowserCdpEndpoint", () => {
     }
   }
 
-  it("passes Authentik headers into connectOverCDP when KXM_BROWSER=steel", async () => {
+  it("passes Authentik headers into connectOverCDP when KXMD_BROWSER=steel", async () => {
     resetLegacySteelAuthWarningForTests();
-    process.env.KXM_BROWSER = "steel";
+    process.env.KXMD_BROWSER = "steel";
     process.env.USE_PASS_CLI = "false";
     process.env.STEEL_API_URL = "https://steel.example.com";
     process.env.STEEL_API_KEY = "steel_should_not_appear";
@@ -990,9 +990,9 @@ describe("resolveBrowserCdpEndpoint", () => {
     assert.ok(!JSON.stringify(call.options).includes("x-steel-api-key"));
   });
 
-  it("keeps the legacy Steel API key on the KXM_BROWSER=steel handshake and warns once", async () => {
+  it("keeps the legacy Steel API key on the KXMD_BROWSER=steel handshake and warns once", async () => {
     resetLegacySteelAuthWarningForTests();
-    process.env.KXM_BROWSER = "steel";
+    process.env.KXMD_BROWSER = "steel";
     process.env.USE_PASS_CLI = "false";
     process.env.STEEL_API_URL = "https://steel.example.com";
     const legacyKey = "steel_legacykey123";

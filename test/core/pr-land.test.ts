@@ -35,9 +35,9 @@ function stageEnv(bin: string, captures: { git?: string; gh?: string; npm?: stri
   return {
     ...process.env,
     PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`,
-    ...(captures.git ? { KXM_GIT_CAPTURE: captures.git } : {}),
-    ...(captures.gh ? { KXM_GH_CAPTURE: captures.gh } : {}),
-    ...(captures.npm ? { KXM_NPM_CAPTURE: captures.npm } : {}),
+    ...(captures.git ? { KXMD_GIT_CAPTURE: captures.git } : {}),
+    ...(captures.gh ? { KXMD_GH_CAPTURE: captures.gh } : {}),
+    ...(captures.npm ? { KXMD_NPM_CAPTURE: captures.npm } : {}),
   };
 }
 
@@ -67,7 +67,7 @@ test("CHANGELOG union keeps both sides, ours first, with no duplicates", () => {
 
 ### Added
 
-- **kxm land** lands the branch.
+- **kxmd land** lands the branch.
 
 - shared bullet
 
@@ -98,7 +98,7 @@ test("CHANGELOG union keeps both sides, ours first, with no duplicates", () => {
 - older on main
 `;
   const merged = unionChangelogUnreleased(ours, theirs);
-  const added = merged.indexOf("**kxm land**");
+  const added = merged.indexOf("**kxmd land**");
   const shared = merged.indexOf("shared bullet");
   const theirsItem = merged.indexOf("**theirs item**");
   assert.ok(added >= 0 && shared > added && theirsItem > shared);
@@ -145,13 +145,13 @@ other tail
 });
 
 testPosix("verify refuses land_dirty_tree", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-land-verify-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-land-verify-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
   const gitCapture = join(dir, "git.txt");
   const npmCapture = join(dir, "npm.txt");
   writeShim(bin, "git", `#!/bin/sh
-printf '%s\\n' "$*" >> "$KXM_GIT_CAPTURE"
+printf '%s\\n' "$*" >> "$KXMD_GIT_CAPTURE"
 if [ "$1" = "status" ]; then
   printf '%s\\n' " M README.md"
   exit 0
@@ -160,7 +160,7 @@ exit 0
 `);
   writeShim(bin, "gh", "#!/bin/sh\nexit 0\n");
   writeShim(bin, "npm", `#!/bin/sh
-printf '%s\\n' "$*" >> "$KXM_NPM_CAPTURE"
+printf '%s\\n' "$*" >> "$KXMD_NPM_CAPTURE"
 exit 0
 `);
   try {
@@ -177,7 +177,7 @@ exit 0
 });
 
 testPosix("verify failure names the check, the exit code, and the log", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-land-verify-fail-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-land-verify-fail-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
   const tree = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -193,9 +193,9 @@ exit 0
 `);
   writeShim(bin, "gh", "#!/bin/sh\nexit 0\n");
   writeShim(bin, "npm", `#!/bin/sh
-printf '%s\\n' "> @kontextmind/kxm@0.7.1 verify"
+printf '%s\\n' "> @kontextmind/kxmd@0.7.1 verify"
 printf '%s\\n' "> npm test && npm run check"
-printf '%s\\n' "plugins/kxm/dist/mcp-server.js 611.4kb Done in 154ms"
+printf '%s\\n' "plugins/kxmd/dist/mcp-server.js 611.4kb Done in 154ms"
 printf '%s\\n' "> tsc --noEmit"
 printf '%s\\n' "not ok 2 - names the failing check"
 printf '%s\\n' "error TS2322: Type string is not assignable"
@@ -214,13 +214,13 @@ exit 1
     assert.match(String(row?.excerpt), /error TS2322/);
     assert.match(String(row?.detail), /error TS2322/);
     assert.doesNotMatch(String(row?.detail), /611\.4kb/);
-    const logRel = `.kxm/logs/land-verify-${tree}.log`;
+    const logRel = `.kxmd/logs/land-verify-${tree}.log`;
     assert.equal(row?.log, logRel);
     const log = readFileSync(join(dir, logRel), "utf8");
     assert.match(log, /611\.4kb/);
     assert.match(log, /not ok 2 - names the failing check/);
     assert.match(log, /exit 1/);
-    const receipt = JSON.parse(readFileSync(join(dir, `.kxm/logs/land-verify-${tree}.json`), "utf8")) as {
+    const receipt = JSON.parse(readFileSync(join(dir, `.kxmd/logs/land-verify-${tree}.json`), "utf8")) as {
       ok?: boolean;
       exitCode?: number;
       step?: string;
@@ -238,7 +238,7 @@ exit 1
 });
 
 testPosix("docs passes with skipped when the generator is absent", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-land-docs-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-land-docs-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
   writeShim(bin, "git", "#!/bin/sh\nexit 0\n");
@@ -256,7 +256,7 @@ testPosix("docs passes with skipped when the generator is absent", () => {
 });
 
 testPosix("unblock refuses land_blocked on REVIEW_REQUIRED", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-land-unblock-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-land-unblock-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
   const ghCapture = join(dir, "gh.txt");
@@ -268,7 +268,7 @@ fi
 exit 0
 `);
   writeShim(bin, "gh", `#!/bin/sh
-printf '%s\\n' "$*" >> "$KXM_GH_CAPTURE"
+printf '%s\\n' "$*" >> "$KXMD_GH_CAPTURE"
 printf '%s\\n' '{"reviewDecision":"REVIEW_REQUIRED","statusCheckRollup":[],"number":4,"title":"T"}'
 exit 0
 `);
@@ -286,7 +286,7 @@ exit 0
 });
 
 testPosix("merge falls back to the REST squash when auto-merge reports clean status", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-land-merge-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-land-merge-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
   const ghCapture = join(dir, "gh.txt");
@@ -298,14 +298,14 @@ fi
 exit 0
 `);
   writeShim(bin, "gh", `#!/bin/sh
-printf '%s\\n' "$*" >> "$KXM_GH_CAPTURE"
+printf '%s\\n' "$*" >> "$KXMD_GH_CAPTURE"
 case "$*" in
   *graphql*)
     printf '%s\\n' '{"errors":[{"message":"Pull request is in clean status"}]}' >&2
     exit 1
     ;;
   *nameWithOwner*)
-    printf '%s\\n' '{"nameWithOwner":"kontextmind/kxm"}'
+    printf '%s\\n' '{"nameWithOwner":"kontextmind/kxmd"}'
     ;;
   *merge_method=squash*)
     printf '%s\\n' '{"merged":true}'
@@ -335,13 +335,13 @@ exit 0
 });
 
 testPosix("rebase stops with land_conflict_manual after five rounds while status stays BEHIND", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-land-rebase-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-land-rebase-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
   const gitCapture = join(dir, "git.txt");
   const ghCapture = join(dir, "gh.txt");
   writeShim(bin, "git", `#!/bin/sh
-printf '%s\\n' "$*" >> "$KXM_GIT_CAPTURE"
+printf '%s\\n' "$*" >> "$KXMD_GIT_CAPTURE"
 if [ "$1" = "rev-parse" ]; then
   printf '%s\\n' "feature"
   exit 0
@@ -352,7 +352,7 @@ fi
 exit 0
 `);
   writeShim(bin, "gh", `#!/bin/sh
-printf '%s\\n' "$*" >> "$KXM_GH_CAPTURE"
+printf '%s\\n' "$*" >> "$KXMD_GH_CAPTURE"
 case "$*" in
   *'pr list'*)
     printf '%s\\n' '[{"number":1,"title":"T"}]'
@@ -378,7 +378,7 @@ exit 0
 
 function rebaseGitShim(): string {
   return `#!/bin/sh
-printf '%s\\n' "$*" >> "$KXM_GIT_CAPTURE"
+printf '%s\\n' "$*" >> "$KXMD_GIT_CAPTURE"
 if [ "$1" = "rev-parse" ]; then
   printf '%s\\n' "feature"
   exit 0
@@ -392,18 +392,18 @@ exit 0
 
 function mergeStateGhShim(): string {
   return `#!/bin/sh
-printf '%s\\n' "$*" >> "$KXM_GH_CAPTURE"
+printf '%s\\n' "$*" >> "$KXMD_GH_CAPTURE"
 case "$*" in
   *mergeStateStatus*)
     n=0
-    if [ -f "$KXM_GH_CAPTURE.count" ]; then
-      n=$(cat "$KXM_GH_CAPTURE.count")
+    if [ -f "$KXMD_GH_CAPTURE.count" ]; then
+      n=$(cat "$KXMD_GH_CAPTURE.count")
     fi
     n=$((n + 1))
-    printf '%s\\n' "$n" > "$KXM_GH_CAPTURE.count"
-    state=$(printf '%s' "$KXM_MERGE_STATES" | cut -d, -f"$n")
+    printf '%s\\n' "$n" > "$KXMD_GH_CAPTURE.count"
+    state=$(printf '%s' "$KXMD_MERGE_STATES" | cut -d, -f"$n")
     if [ -z "$state" ]; then
-      state=$(printf '%s' "$KXM_MERGE_STATES" | awk -F, '{print $NF}')
+      state=$(printf '%s' "$KXMD_MERGE_STATES" | awk -F, '{print $NF}')
     fi
     printf '%s\\n' "{\\"mergeStateStatus\\":\\"$state\\",\\"number\\":1,\\"title\\":\\"T\\",\\"id\\":\\"PR_node\\",\\"state\\":\\"OPEN\\"}"
     ;;
@@ -416,7 +416,7 @@ exit 0
 }
 
 function runRebaseStates(states: string, env: Record<string, string> = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-land-state-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-land-state-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
   const gitCapture = join(dir, "git.txt");
@@ -425,9 +425,9 @@ function runRebaseStates(states: string, env: Record<string, string> = {}) {
   writeShim(bin, "gh", mergeStateGhShim());
   writeShim(bin, "npm", "#!/bin/sh\nexit 1\n");
   const result = runStage("rebase", dir, bin, ["--pr", "1"], { git: gitCapture, gh: ghCapture }, {
-    KXM_MERGE_STATES: states,
-    KXM_LAND_MERGE_STATE_POLL_MS: "1",
-    KXM_LAND_MERGE_STATE_WAIT_MS: "5000",
+    KXMD_MERGE_STATES: states,
+    KXMD_LAND_MERGE_STATE_POLL_MS: "1",
+    KXMD_LAND_MERGE_STATE_WAIT_MS: "5000",
     ...env,
   });
   return { dir, result, gitCapture, ghCapture };
@@ -453,8 +453,8 @@ testPosix("rebase polls UNKNOWN until CLEAN and does not land on it", () => {
 
 testPosix("rebase blocks when UNKNOWN stays UNKNOWN past the timeout", () => {
   const { dir, result, gitCapture, ghCapture } = runRebaseStates("UNKNOWN", {
-    KXM_LAND_MERGE_STATE_POLL_MS: "5",
-    KXM_LAND_MERGE_STATE_WAIT_MS: "400",
+    KXMD_LAND_MERGE_STATE_POLL_MS: "5",
+    KXMD_LAND_MERGE_STATE_WAIT_MS: "400",
   });
   try {
     assert.equal(result.status, 1, `${result.stdout}\n${result.stderr}`);
@@ -525,7 +525,7 @@ testPosix("rebase rebases while merge state stays BEHIND", () => {
 });
 
 testPosix("merge refuses UNKNOWN and does not enable auto-merge", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-land-merge-unknown-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-land-merge-unknown-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
   const ghCapture = join(dir, "gh.txt");
@@ -540,9 +540,9 @@ exit 0
   writeShim(bin, "npm", "#!/bin/sh\nexit 0\n");
   try {
     const result = runStage("merge", dir, bin, ["--pr", "7"], { gh: ghCapture }, {
-      KXM_MERGE_STATES: "UNKNOWN",
-      KXM_LAND_MERGE_STATE_POLL_MS: "5",
-      KXM_LAND_MERGE_STATE_WAIT_MS: "400",
+      KXMD_MERGE_STATES: "UNKNOWN",
+      KXMD_LAND_MERGE_STATE_POLL_MS: "5",
+      KXMD_LAND_MERGE_STATE_WAIT_MS: "400",
     });
     assert.equal(result.status, 1, `${result.stdout}\n${result.stderr}`);
     const last = jsonLines(result.stdout).at(-1);
@@ -557,15 +557,15 @@ exit 0
 });
 
 testPosix("milestone reports deep_review_required when a phase flips to all done", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-land-milestone-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-land-milestone-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
-  mkdirSync(join(dir, "plans", "kxm-roadmap"), { recursive: true });
-  mkdirSync(join(dir, ".kxm", "logs"), { recursive: true });
-  writeFileSync(join(dir, "plans", "kxm-roadmap", "state.json"), `${JSON.stringify({
+  mkdirSync(join(dir, "plans", "kxmd-roadmap"), { recursive: true });
+  mkdirSync(join(dir, ".kxmd", "logs"), { recursive: true });
+  writeFileSync(join(dir, "plans", "kxmd-roadmap", "state.json"), `${JSON.stringify({
     phases: [{ id: "s2", tasks: [{ id: "a", status: "done" }, { id: "b", status: "done" }] }],
   })}\n`);
-  writeFileSync(join(dir, ".kxm", "logs", "land-phases-before.json"), `${JSON.stringify({
+  writeFileSync(join(dir, ".kxmd", "logs", "land-phases-before.json"), `${JSON.stringify({
     phases: [{ id: "s2", tasks: [{ id: "a", status: "done" }, { id: "b", status: "open" }] }],
   })}\n`);
   writeShim(bin, "git", `#!/bin/sh
@@ -595,7 +595,7 @@ exit 0
 
 function prGitShim(): string {
   return `#!/bin/sh
-printf '%s\\n' "$*" >> "$KXM_GIT_CAPTURE"
+printf '%s\\n' "$*" >> "$KXMD_GIT_CAPTURE"
 if [ "$1" = "rev-parse" ]; then
   printf '%s\\n' "landing-gates"
   exit 0
@@ -611,14 +611,14 @@ exit 0
 
 function prGhShim(): string {
   return `#!/bin/sh
-printf '%s\\n' "$*" >> "$KXM_GH_CAPTURE"
+printf '%s\\n' "$*" >> "$KXMD_GH_CAPTURE"
 case "$*" in
   *'pr create'*)
-    printf '%s\\n' created > "$KXM_GH_CAPTURE.created"
+    printf '%s\\n' created > "$KXMD_GH_CAPTURE.created"
     exit 0
     ;;
   *'pr list'*)
-    if [ -f "$KXM_GH_CAPTURE.created" ]; then
+    if [ -f "$KXMD_GH_CAPTURE.created" ]; then
       printf '%s\\n' '[{"number":9,"title":"ignored"}]'
     else
       printf '%s\\n' '[]'
@@ -633,7 +633,7 @@ exit 0
 }
 
 testPosix("pr uses the first commit subject as the title and honors --title", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-land-pr-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-land-pr-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
   const gitCapture = join(dir, "git.txt");
@@ -668,7 +668,7 @@ testPosix("pr uses the first commit subject as the title and honors --title", ()
 });
 
 testPosix("pr refuses land_pr_title_missing when the branch has no commit subject", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-land-pr-title-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-land-pr-title-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
   writeShim(bin, "git", `#!/bin/sh
@@ -697,11 +697,11 @@ exit 0
 });
 
 testPosix("release matches the Release run by time when its title is Release", { timeout: 20_000 }, () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-land-release-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-land-release-"));
   const bin = join(dir, "bin");
-  mkdirSync(join(dir, ".kxm", "logs"), { recursive: true });
+  mkdirSync(join(dir, ".kxmd", "logs"), { recursive: true });
   mkdirSync(bin);
-  writeFileSync(join(dir, ".kxm", "logs", "land-release-context.json"), `${JSON.stringify({
+  writeFileSync(join(dir, ".kxmd", "logs", "land-release-context.json"), `${JSON.stringify({
     tag: "v0.7.1",
     title: "Fix the gates",
     mergedAt: "2026-09-26T12:00:00.000Z",
@@ -736,8 +736,8 @@ exit 0
 printf '%s\\n' "0.7.2"
 exit 0
 `);
-  const previous = process.env.KXM_LAND_POLL_MS;
-  process.env.KXM_LAND_POLL_MS = "1";
+  const previous = process.env.KXMD_LAND_POLL_MS;
+  process.env.KXMD_LAND_POLL_MS = "1";
   try {
     const result = runStage("release", dir, bin);
     assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
@@ -745,12 +745,12 @@ exit 0
     assert.equal(row?.stage, "release");
     assert.equal(row?.ok, true);
     assert.equal(row?.detail, "PUBLISHED 0.7.2 auto-release 111 release 222");
-    const context = JSON.parse(readFileSync(join(dir, ".kxm", "logs", "land-release-context.json"), "utf8")) as { autoReleaseRunId?: string; releaseRunId?: string };
+    const context = JSON.parse(readFileSync(join(dir, ".kxmd", "logs", "land-release-context.json"), "utf8")) as { autoReleaseRunId?: string; releaseRunId?: string };
     assert.equal(context.autoReleaseRunId, "111");
     assert.equal(context.releaseRunId, "222");
   } finally {
-    if (previous === undefined) delete process.env.KXM_LAND_POLL_MS;
-    else process.env.KXM_LAND_POLL_MS = previous;
+    if (previous === undefined) delete process.env.KXMD_LAND_POLL_MS;
+    else process.env.KXMD_LAND_POLL_MS = previous;
     rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -760,7 +760,7 @@ test("verify launches npm.cmd on Windows", { timeout: 60_000 }, (t) => {
     t.skip("npm.cmd launch is the Windows CreateProcess gap");
     return;
   }
-  const root = mkdtempSync(join(tmpdir(), "kxm-land-npm-cmd-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-land-npm-cmd-"));
   const dir = join(root, "repo");
   const bin = join(root, "bin");
   mkdirSync(dir);

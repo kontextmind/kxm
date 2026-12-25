@@ -110,16 +110,16 @@ test("Workflow History: filters by category and search query, exports both Markd
   assert.equal(searchFilter[0]?.id, "ev_2");
 
   // Dual Export
-  const tmp = mkdtempSync(join(tmpdir(), "kxm-history-export-"));
+  const tmp = mkdtempSync(join(tmpdir(), "kxmd-history-export-"));
   try {
     const exported = exportWorkflowHistory("run_test123", events, tmp);
     const md = readFileSync(exported.mdPath, "utf8");
-    assert.match(md, /# KXM Workflow Retrospective: run_test123/);
+    assert.match(md, /# KXMD Workflow Retrospective: run_test123/);
     assert.match(md, /PKCE implementation/);
     assert.match(md, /`src\/auth\/pkce.ts`/);
 
     const jsonl = readFileSync(exported.jsonlPath, "utf8");
-    assert.match(jsonl, /"schema":"kxm.workflow-history-event.v1"/);
+    assert.match(jsonl, /"schema":"kxmd.workflow-history-event.v1"/);
     assert.match(jsonl, /"runId":"run_test123"/);
   } finally {
     rmSync(tmp, { recursive: true, force: true });

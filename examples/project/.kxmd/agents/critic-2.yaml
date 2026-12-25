@@ -1,0 +1,14 @@
+schema: kxmd.agent.v1
+purpose: Second fixed-identity critic for migrated strict producer policies.
+role: reviewer-cli
+tools:
+  preset: read-only
+defaultRepositoryAccess: read
+repositories:
+  control: read
+  api: read
+  web: read
+network: provider-only
+resultSchema: kxmd.assignment-result.v1
+session:
+  reuse: compatible-run-scope

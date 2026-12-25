@@ -1,11 +1,11 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "REVIEW-PLAN-CONSOLIDATION"
 type: "architecture"
-title: "Final consolidation of KXM draft plans"
-project: "kxm"
+title: "Final consolidation of KXMD draft plans"
+project: "kxmd"
 status: "draft"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-14"
 updated: "2026-09-15"
 authority: "hypothesis"
@@ -14,17 +14,17 @@ summary: "Document review record for consolidated scope, dependencies and preser
 tags: ["review", "plans", "architecture"]
 related:
   - ../implementation-plan.md
-  - ../plan-unified-kxm-milestones.md
+  - ../plan-unified-kxmd-milestones.md
 depends_on: []
 blocked_by: []
 ---
 
-# Final review of the KXM draft plans
+# Final review of the KXMD draft plans
 
 ## Outcome
 
 Reviewed 14 planning documents as one product direction, preserving all 36 fork
-mappings and source evidence. The [unified M0–M9 plan](../plan-unified-kxm-milestones.md)
+mappings and source evidence. The [unified M0–M9 plan](../plan-unified-kxmd-milestones.md)
 now holds one proposed scope and dependency sequence. The
 [implementation plan](../implementation-plan.md) retains decisions, execution
 status, owners and governing phase gates. Research reports and older thematic

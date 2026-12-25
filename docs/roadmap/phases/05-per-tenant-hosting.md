@@ -1,1 +1,1 @@
-../../../plans/kxm-roadmap/phases/05-per-tenant-hosting.md
+../../../plans/kxmd-roadmap/phases/05-per-tenant-hosting.md

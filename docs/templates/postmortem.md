@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "PM-0001"
 type: "postmortem"
 title: "Incident postmortem: <incident title>"
-project: "kxm"
+project: "kxmd"
 status: "draft" # draft | in_review | approved | superseded | archived | blocked
 owner: "@incident-lead"
 created: "2026-09-08"
@@ -32,9 +32,9 @@ details:
 
 | Time | Event | Detected by |
 |---|---|---|
-| <hh:mm> | <first symptom, for example a worker exits during `git push`> | <log watcher, `kxm dash`, a user> |
+| <hh:mm> | <first symptom, for example a worker exits during `git push`> | <log watcher, `kxmd dash`, a user> |
 | <hh:mm> | <what the operator saw next, for example retries refused on a held lease> | <source> |
-| <hh:mm> | <mitigation, for example the operator degrades the run from `kxm dash` with `d`> | <source> |
+| <hh:mm> | <mitigation, for example the operator degrades the run from `kxmd dash` with `d`> | <source> |
 | <hh:mm> | <fix committed or configuration changed> | <source> |
 | <hh:mm> | <service restored and verified, for example queued runs complete> | <source> |
 

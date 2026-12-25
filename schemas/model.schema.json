@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/model.schema.json",
-  "title": "KXM model route",
-  "description": "Live kxm.model.v2 route. Admission status is recorded on the route. This schema does not dispatch.",
+  "$id": "https://schemas.kxmd.dev/model.schema.json",
+  "title": "KXMD model route",
+  "description": "Live kxmd.model.v2 route. Admission status is recorded on the route. This schema does not dispatch.",
   "type": "object",
   "required": ["schema", "harness", "model", "vendor", "status", "permissions"],
   "additionalProperties": false,
   "properties": {
-    "schema": { "const": "kxm.model.v2" },
+    "schema": { "const": "kxmd.model.v2" },
     "id": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
@@ -145,7 +145,7 @@
     }
   },
   "if": {
-    "properties": { "harness": { "const": "pi" } },
+    "properties": { "harness": { "const": "opencode" } },
     "required": ["harness"]
   },
   "then": { "required": ["origin"] }

@@ -28,11 +28,11 @@ The catalog is a four-level taxonomy: **Area → Workflow → Stage → Role**. 
 - **2026-11-04 reprice.** `deepseek/deepseek-v4-pro-0813` is $0.115 input and $4.60 output per 1M tokens. That output rate is no longer a Tier 1 workhorse, so those role picks move to `qwen/qwen3.7-plus` ($0.32 / $1.28) or, when Plus is already listed, `google/gemini-3.8-flash` ($0.825 / $4.125). The adversarial security auditor names `moonshotai/kimi-k3.1-pro` instead, because that slot is long security analysis rather than a cheap workhorse. The undated `deepseek/deepseek-v4-pro` id is unchanged at $1.60 / $3.20 and stays a Tier 2 candidate. `deepseek/deepseek-v4-flash-0731` is $0.059 / $0.30. `z-ai/glm-5.3` is $0.08 / $3.60. `z-ai/glm-5.3-flash` was $0.0269 / $0.0996 that day, and that list price is volatile. The 2026-12-03 note is the current OpenRouter list. `moonshotai/kimi-k2.7-code` is $0.60 / $3.50. `mistralai/mistral-large-2512` is still $0.50 / $1.50; the base `mistralai/mistral-large` id ($2.00 / $6.00, 128k context) is not a candidate here. `poolside/laguna-s-2.1` and the xs/free ids are gone from OpenRouter; the TUI slot names `qwen/qwen3.8-flash`. `openai/gpt-6.1-terra` ($1.00 / $5.00 through 272,000 prompt tokens, then $2.00 / $7.50) is the Tier 1/2 cost-sensitive workhorse and the third CLI-critic fallback. `moonshotai/kimi-k3.1-pro` ($2.00 / $10.00) replaces `moonshotai/kimi-k3` on long agentic work, including security and incident follow-through; it is slow and not an interactive model. Live `kimi-k3` is $0.192 / $16.00. `openai/gpt-6-luna` ($0.10 / $0.50) replaces GPT-5.6 Luna in Tier 0. `anthropic/claude-haiku-5.5` ($0.10 / $0.50, 1M context; $0.50 / $2.50 from 100,000 prompt tokens) replaces Haiku 4.5 as the Tier 0 Anthropic backup. `qwen/qwen3-coder-plus` stays absent. The writer roster, the planner (Fable, then Sonnet 5.5), and the CLI critic primary and backup (GPT-6.1 Sol, then GPT-5.6 Sol) are unchanged.
 - **Writer #2 is Qwen3.7 Plus.** `qwen/qwen3-coder-plus` left the OpenRouter catalog and is not a roster route. Candidate lines that named it name `qwen/qwen3.7-plus`. Re-verified 2026-10-29: $0.32 input and $1.28 output per 1M tokens, 1M context. This repository's writer #2 is the route `pi-qwen3-7-plus-openrouter` (model `openrouter/qwen/qwen3.7-plus`). The writer roster, in order, is `grok-grok-4-7`, `pi-qwen3-7-plus-openrouter`, `agy-gemini-4-argon-high`, `agy-gemini-4-argon-medium`, `agy-gemini-3-8-flash-medium`, `agy-gemini-3-8-flash-high`. [Harness routing](harness-routing.md) is the admission record.
 - **Removed OpenRouter ids were replaced on 2026-10-29.** `openai/o3-mini-high` is gone. The semantic equivalence verifier now ranks `openai/gpt-6.1-sol` first, the CLI critic in [harness routing](harness-routing.md), and keeps `openai/gpt-5.6-sol` next. `kwaipilot/kat-coder-pro-v2.5` is gone; those slots name `qwen/qwen3-coder`. Catalog roles that named Grok 4.6 now name `x-ai/grok-4.7`. The writer roster is unchanged.
-- **Candidates are not admission.** A model ID here is a research identifier, not a route selector. Your project admits routes in `.kxm/routes.yaml`, and `kxm harness list` shows which harnesses are installed and signed in. [Harness routing](harness-routing.md) explains when to use a native harness and when an aggregator.
+- **Candidates are not admission.** A model ID here is a research identifier, not a route selector. Your project admits routes in `.kxmd/routes.yaml`, and `kxmd harness list` shows which harnesses are installed and signed in. [Harness routing](harness-routing.md) explains when to use a native harness and when an aggregator.
 - **Selection is per role.** Areas are navigation only; they never pool unrelated roles into one ranking. Model, harness, platform, modality and required tools are routing attributes, not areas.
 - **Gates stay deterministic.** Where a role is a critic next to a gate, the gate (tests, type checks, linters) decides pass or fail, and the model reviews what a gate cannot check.
 
-An interactive `kxm init` offers to install the Software Engineering workflows when at least one harness is signed in. For each role it picks the first candidate that is on KXM's reviewed harness/model map and whose harness is installed and signed in (Google candidates are skipped for now), and writes one agent file per role and one `kxm.workflow.v1` file per workflow you choose. Existing files are kept. Set `KXM_SKIP_GUIDE_SETUP_PROMPT=1` to skip the offer.
+An interactive `kxmd init` offers to install the Software Engineering workflows when at least one harness is signed in. For each role it picks the first candidate that is on KXMD's reviewed harness/model map and whose harness is installed and signed in (Google candidates are skipped for now), and writes one agent file per role and one `kxmd.workflow.v1` file per workflow you choose. Existing files are kept. Set `KXMD_SKIP_GUIDE_SETUP_PROMPT=1` to skip the offer.
 
 ### Cost bands (dated candidates)
 
@@ -94,14 +94,14 @@ These slugs imply no runtime config, role admission, schema field, CLI behavior,
 
 ## Documentation for each workflow
 
-This cross-reference points each software and security workflow at the KXM pages its work most often needs. Like the slugs, it implies no runtime configuration, admission, schema or CLI behavior.
+This cross-reference points each software and security workflow at the KXMD pages its work most often needs. Like the slugs, it implies no runtime configuration, admission, schema or CLI behavior.
 
 | Workflow slug | Primary docs |
 |---|---|
 | `build-feature` | [Set up a first workflow](../start/first-workflow.md), [Architecture](../concepts/architecture.md), [Workflow definitions](workflow-definitions.md), [Test matrix](../contributing/test-matrix.md) |
 | `refactor-repair-regressions` | [Architecture](../concepts/architecture.md), [Test matrix](../contributing/test-matrix.md), [Troubleshooting](../operations/troubleshooting.md), [Provenance gates](../guides/provenance-gates.md) |
 | `stabilize-flaky-tests` | [Test matrix](../contributing/test-matrix.md), [Monitoring](../operations/monitoring.md), [Troubleshooting](../operations/troubleshooting.md) |
-| `design-software-system` | [Architecture](../concepts/architecture.md), [Configuration file reference](config-reference.md), [KXM contracts](../contracts/README.md) |
+| `design-software-system` | [Architecture](../concepts/architecture.md), [Configuration file reference](config-reference.md), [KXMD contracts](../contracts/README.md) |
 | `maintain-documentation` | [Writing docs](../contributing/writing-docs.md), [CLI reference](cli-reference.md) |
 | `investigate-incident` | [Monitoring](../operations/monitoring.md), [Troubleshooting](../operations/troubleshooting.md), [Webhook workflows](../guides/webhook-workflows.md) |
 | `patch-vulnerability` | [Provenance gates](../guides/provenance-gates.md), [Trust model](../concepts/trust-model.md), [Environment variables and limits](configuration.md) |
@@ -1089,19 +1089,19 @@ This cross-reference points each software and security workflow at the KXM pages
 
 ## Repository workflow: land
 
-`.kxm/workflows/land.yaml` is a project workflow, not a catalog slug. It runs six command gates in order: `land-verify`, `land-docs`, `land-rebase`, `land-merge`, `land-release`, `land-milestone`. Each gate calls `node scripts/pr-land.mjs --stage <name> --json`. A failed merge returns to `land-rebase` at most three times, then the run fails. `npm run verify` remains the first stage of `kxm land` and is not replaced by this workflow.
+`.kxmd/workflows/land.yaml` is a project workflow, not a catalog slug. It runs six command gates in order: `land-verify`, `land-docs`, `land-rebase`, `land-merge`, `land-release`, `land-milestone`. Each gate calls `node scripts/pr-land.mjs --stage <name> --json`. A failed merge returns to `land-rebase` at most three times, then the run fails. `npm run verify` remains the first stage of `kxmd land` and is not replaced by this workflow.
 
-`kxm run land --dry-run --json` may be refused by live prerequisites until gate-only workflows are supported. The command `kxm land` runs the same stages without a run receipt.
+`kxmd run land --dry-run --json` may be refused by live prerequisites until gate-only workflows are supported. The command `kxmd land` runs the same stages without a run receipt.
 
 ## Repository developer workflows
 
-These three files live in this repository's `.kxm/workflows`. `kxm init` does not write them.
+These three files live in this repository's `.kxmd/workflows`. `kxmd init` does not write them.
 
 | Workflow | Runs through |
 |---|---|
-| `writer-only` | `kxm lane run`. `implement-only` still resolves to this file. |
-| `reviewer-arch-only` | `kxm lane run`. `review-arch-only` still resolves to this file. |
-| `reviewer-cli-only` | `kxm lane run`. `review-cli-only` still resolves to this file. |
+| `writer-only` | `kxmd lane run`. `implement-only` still resolves to this file. |
+| `reviewer-arch-only` | `kxmd lane run`. `review-arch-only` still resolves to this file. |
+| `reviewer-cli-only` | `kxmd lane run`. `review-cli-only` still resolves to this file. |
 
 ## Related
 

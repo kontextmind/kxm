@@ -1,1 +1,1 @@
-../../../plans/kxm-roadmap/phases/04-greenfield-infra.md
+../../../plans/kxmd-roadmap/phases/04-greenfield-infra.md

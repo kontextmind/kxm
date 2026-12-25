@@ -20,8 +20,8 @@ I would **not** land a store before S5 closes. I see no existing store version I
 ## Tests
 
 Characterization tests only, with no new behavior:
-- `POST /v1/workflows/:id/journal` with a `kxm run` id returns `workflow_not_found`, and no journal row is written anywhere.
-- `kxm workflow record` and `kxm_workflow_record` with a Runtime run id fail closed with the same error, and the CLI exits non-zero.
+- `POST /v1/workflows/:id/journal` with a `kxmd run` id returns `workflow_not_found`, and no journal row is written anywhere.
+- `kxmd workflow record` and `kxmd_workflow_record` with a Runtime run id fail closed with the same error, and the CLI exits non-zero.
 - A terminal Runtime run produces no retrospective export. Assert the absence, not a stub.
 - The improvement report's ranked signals include only hub webhook runs. A Runtime run with matching content contributes nothing.
 - A guard test fails if the schema version constants or table list change while S5 is open. Prefer an existing queue-rule check. If none exists, add a narrow snapshot of the schema surface, but only if that is cheap. Otherwise leave it to the open question below.

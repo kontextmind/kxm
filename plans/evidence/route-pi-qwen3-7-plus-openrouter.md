@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "RES-PI-QWEN3-7-PLUS-OPENROUTER"
 type: "research"
 title: "Research: pi-qwen3-7-plus-openrouter writer admission"
-project: "kxm"
+project: "kxmd"
 status: "approved"
 owner: "@operator"
 created: "2026-10-17"

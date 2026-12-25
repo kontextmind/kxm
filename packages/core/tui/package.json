@@ -1,8 +1,8 @@
 {
   "name": "@kontextmind/tui",
-  "version": "0.7.1",
+  "version": "0.7.231",
   "private": true,
-  "description": "Reusable KXM terminal components: declarative surfaces, one renderer, one input model",
+  "description": "Reusable KXMD terminal components: declarative surfaces, one renderer, one input model",
   "type": "module",
   "license": "MIT",
   "engines": {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fresh-container install smoke: proves the packed kxm tarball installs into a
+// Fresh-container install smoke: proves the packed kxmd tarball installs into a
 // clean Docker container with a brand-new Pi installation, that every runtime
 // dependency lands, and that two configured plan providers complete a live
 // turn. Secrets come from pass-cli and are injected through a mode-600 env
@@ -17,9 +17,9 @@ import { join, resolve } from "node:path";
 import { npmPackArtifacts } from "./npm-pack-json.mjs";
 const repoRoot = resolve(import.meta.dirname, "..");
 
-const vault = process.env.KXM_SMOKE_VAULT ?? "AI Provider Keys";
-const image = process.env.KXM_SMOKE_IMAGE ?? "node:24-slim";
-const modelsStorePath = process.env.KXM_SMOKE_MODELS_STORE ?? join(homedir(), ".pi/agent/models-store.json");
+const vault = process.env.KXMD_SMOKE_VAULT ?? "AI Provider Keys";
+const image = process.env.KXMD_SMOKE_IMAGE ?? "node:24-slim";
+const modelsStorePath = process.env.KXMD_SMOKE_MODELS_STORE ?? join(homedir(), ".pi/agent/models-store.json");
 
 // provider id -> { env, item, field, model }. The zai key is stored in the
 // SshKey public_key slot of its pass item (upstream quirk); the qwen key is an
@@ -28,16 +28,16 @@ const providers = [
   {
     id: "zai-coding-cn",
     env: "ZAI_CODING_CN_API_KEY",
-    item: process.env.KXM_SMOKE_ZAI_ITEM ?? "Z.ai",
-    field: process.env.KXM_SMOKE_ZAI_FIELD ?? "public_key",
-    model: process.env.KXM_SMOKE_ZAI_MODEL ?? "glm-5.3-flash",
+    item: process.env.KXMD_SMOKE_ZAI_ITEM ?? "Z.ai",
+    field: process.env.KXMD_SMOKE_ZAI_FIELD ?? "public_key",
+    model: process.env.KXMD_SMOKE_ZAI_MODEL ?? "glm-5.3-flash",
   },
   {
     id: "qwen-token-plan",
     env: "QWEN_TOKEN_PLAN_API_KEY",
-    item: process.env.KXM_SMOKE_QWEN_ITEM ?? "Alibaba Cloud Personal Plan",
-    field: process.env.KXM_SMOKE_QWEN_FIELD ?? "API Key",
-    model: process.env.KXM_SMOKE_QWEN_MODEL ?? "qwen3.8-flash",
+    item: process.env.KXMD_SMOKE_QWEN_ITEM ?? "Alibaba Cloud Personal Plan",
+    field: process.env.KXMD_SMOKE_QWEN_FIELD ?? "API Key",
+    model: process.env.KXMD_SMOKE_QWEN_MODEL ?? "qwen3.8-flash",
   },
 ];
 
@@ -87,7 +87,7 @@ function main() {
     die("docker daemon is not reachable; start Docker and retry");
   }
 
-  const scratch = mkdtempSync(join(tmpdir(), "kxm-install-smoke-"));
+  const scratch = mkdtempSync(join(tmpdir(), "kxmd-install-smoke-"));
   try {
     // 1. Pack the working tree. The committed dist must be current; the
     //    commit gate (`npm run verify` -> check:generated) enforces that.
@@ -136,7 +136,7 @@ function main() {
     writeFileSync(envFile, `${envLines.join("\n")}\n`, { mode: 0o600 });
     chmodSync(envFile, 0o600);
 
-    // 4. The in-container flow: fresh pi, both providers live, kxm operator
+    // 4. The in-container flow: fresh pi, both providers live, kxmd operator
     //    install with the documented --omit=peer path, pi package install,
     //    then the README first-run flow.
     const smokeModels = providers.map((provider) => ({
@@ -207,15 +207,15 @@ echo "  reply: $Q"
 echo "$Q" | grep -q "${second.token}" || fail "${second.id} reply missing expected token"
 
 echo
-echo "== [5/7] kxm operator CLI: documented global --omit=peer tarball install =="
+echo "== [5/7] kxmd operator CLI: documented global --omit=peer tarball install =="
 GROOT_BEFORE=$(ls "$(npm root -g)")
-npm install --global --omit=peer --no-audit --no-fund /mnt/${filename} >/tmp/kxm-install.log 2>&1 \\
-  || { tail -20 /tmp/kxm-install.log; fail "kxm global install failed"; }
-kxm hub help 2>&1 | grep -q "Usage: kxm hub" || fail "kxm hub help did not run (runtime deps missing?)"
-echo "  kxm bin runs: OK"
+npm install --global --omit=peer --no-audit --no-fund /mnt/${filename} >/tmp/kxmd-install.log 2>&1 \\
+  || { tail -20 /tmp/kxmd-install.log; fail "kxmd global install failed"; }
+kxmd hub help 2>&1 | grep -q "Usage: kxmd hub" || fail "kxmd hub help did not run (runtime deps missing?)"
+echo "  kxmd bin runs: OK"
 GROOT=$(npm root -g)
 for d in @anthropic-ai/claude-agent-sdk @earendil-works/pi-tui @modelcontextprotocol/sdk yaml; do
-  if [ -d "$GROOT/@kontextmind/kxm/node_modules/$d" ] || [ -d "$GROOT/$d" ]; then
+  if [ -d "$GROOT/@kontextmind/kxmd/node_modules/$d" ] || [ -d "$GROOT/$d" ]; then
     echo "  dependency installed: $d"
   else
     fail "dependency NOT installed: $d"
@@ -228,34 +228,34 @@ echo "  peers correctly omitted (--omit=peer); CLI still runs"
 
 echo
 echo "== [6/7] pi package surface (extension + skills) =="
-mkdir -p /opt/kxm-pkg
-tar -xzf /mnt/${filename} -C /opt/kxm-pkg --strip-components=1
-cd /opt/kxm-pkg
+mkdir -p /opt/kxmd-pkg
+tar -xzf /mnt/${filename} -C /opt/kxmd-pkg --strip-components=1
+cd /opt/kxmd-pkg
 npm install --omit=dev --no-audit --no-fund >/tmp/pkg-install.log 2>&1 \\
   || { tail -20 /tmp/pkg-install.log; fail "package npm install failed (pi git-install step)"; }
-pi install /opt/kxm-pkg >/tmp/pi-install-pkg.log 2>&1 || { tail -20 /tmp/pi-install-pkg.log; fail "pi install of kxm package failed"; }
-pi list 2>&1 | grep -qi "kxm" || fail "pi list does not show kxm"
-echo "  pi list shows kxm package: OK"
+pi install /opt/kxmd-pkg >/tmp/pi-install-pkg.log 2>&1 || { tail -20 /tmp/pi-install-pkg.log; fail "pi install of kxmd package failed"; }
+pi list 2>&1 | grep -qi "kxmd" || fail "pi list does not show kxmd"
+echo "  pi list shows kxmd package: OK"
 
 echo
-echo "== [7/7] first-run flow: kxm init + hub + bind + session brief =="
+echo "== [7/7] first-run flow: kxmd init + hub + bind + session brief =="
 mkdir -p /testproj && cd /testproj && git init -q .
-kxm init --json --name docker-smoke --project-id prj_01JDOCKERTESTSMOKE000000000 || fail "kxm init failed"
-export KXM_AUTH_TOKEN="docker-admin-token"
-export KXM_PROJECT_TOKENS='{"docker-smoke":"proj-token"}'
-nohup kxm hub start >/tmp/hub.log 2>&1 &
+kxmd init --json --name docker-smoke --project-id prj_01JDOCKERTESTSMOKE000000000 || fail "kxmd init failed"
+export KXMD_AUTH_TOKEN="docker-admin-token"
+export KXMD_PROJECT_TOKENS='{"docker-smoke":"proj-token"}'
+nohup kxmd hub start >/tmp/hub.log 2>&1 &
 for i in $(seq 1 30); do grep -q "listening at" /tmp/hub.log 2>/dev/null && break; sleep 1; done
 grep "listening at" /tmp/hub.log || { cat /tmp/hub.log; fail "hub did not start"; }
-kxm hub bind http://127.0.0.1:7331 || fail "hub bind failed"
-kxm session brief >/dev/null || fail "session brief failed"
+kxmd hub bind http://127.0.0.1:7331 || fail "hub bind failed"
+kxmd session brief >/dev/null || fail "session brief failed"
 echo "  first-run flow: OK"
 
 echo
-echo "== final: pi print-mode run with kxm extension loaded =="
+echo "== final: pi print-mode run with kxmd extension loaded =="
 OUT=$(pi --provider ${first.id} --model ${first.model} -p "Reply with exactly: FINAL_OK" 2>/tmp/pi-ext.err) \\
   || { cat /tmp/pi-ext.err; fail "final pi run failed"; }
 if grep -iE "failed to load|extension error|cannot find" /tmp/pi-ext.err >/dev/null; then
-  cat /tmp/pi-ext.err; fail "kxm extension load errors in pi"
+  cat /tmp/pi-ext.err; fail "kxmd extension load errors in pi"
 fi
 echo "  no extension load errors"
 echo "  final reply: $OUT"

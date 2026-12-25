@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/coordinator.schema.json",
-  "title": "KXM project coordinator identity",
+  "$id": "https://schemas.kxmd.dev/coordinator.schema.json",
+  "title": "KXMD project coordinator identity",
   "description": "A persistent, project-scoped coordinator: an authority ceiling bound to a role and channel, not an always-running model. Rebinding a stable coordinator requires explicit policy and may never widen its ceiling.",
   "type": "object",
   "required": [
@@ -17,7 +17,7 @@
     "ceilingHash"
   ],
   "properties": {
-    "schema": { "const": "kxm.coordinator.v1" },
+    "schema": { "const": "kxmd.coordinator.v1" },
     "coordinatorId": { "$ref": "common.schema.json#/$defs/opaqueId" },
     "projectId": { "$ref": "common.schema.json#/$defs/opaqueId" },
     "role": { "$ref": "common.schema.json#/$defs/identifier" },

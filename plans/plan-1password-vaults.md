@@ -1,11 +1,11 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "PLAN-1PASSWORD-VAULTS"
 type: "architecture"
 title: "1Password vaults for the kxmd platform and its tenants"
-project: "kxm"
+project: "kxmd"
 status: "draft"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-25"
 updated: "2026-09-28"
 authority: "hypothesis"
@@ -16,7 +16,7 @@ related:
   - implementation-plan.md
   - plan-per-tenant-hosting.md
   - plan-greenfield-infra.md
-  - plan-kxm-harness-first-run.md
+  - plan-kxmd-harness-first-run.md
 depends_on: []
 blocked_by: []
 details:
@@ -47,7 +47,7 @@ Families can give machine identities these vaults. It cannot give a second human
 
 ## Names
 
-`kxmd` is the platform prefix. `{tid}` is the tenant identifier. This tenant's identifier is `kxmd`, so its tenant vault is `kxmd-kxmd`. `{projectid}` is never `kxm`. `kxm` is the service, not a vault prefix.
+`kxmd` is the platform prefix. `{tid}` is the tenant identifier. This tenant's identifier is `kxmd`, so its tenant vault is `kxmd-kxmd`. `{projectid}` is never `kxmd`. `kxmd` is the service, not a vault prefix.
 
 | Vault | Holds | Who may read |
 |---|---|---|
@@ -59,7 +59,7 @@ Families can give machine identities these vaults. It cannot give a second human
 | `kxmd-{tid}-p{projectid}` | One project | Guests that run that project |
 | `kxmd-{tid}-v{vmid}` | One guest | That guest |
 
-There is no `kxm-{tid}-global` vault. There is no vault per platform guest: a platform guest is a service, so it uses `kxmd-svc-{service}`.
+There is no `kxmd-{tid}-global` vault. There is no vault per platform guest: a platform guest is a service, so it uses `kxmd-svc-{service}`.
 
 A user-accessible guest may read its own `kxmd-{tid}-v{vmid}`, `kxmd-{tid}`, the project vaults for projects on that guest, and `kxmd-shared-public`. It does not read `kxmd-system` or `kxmd-shared-system`.
 

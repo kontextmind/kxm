@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/doc.schema.json",
-  "title": "KXM document frontmatter v1",
-  "description": "YAML frontmatter for Markdown artifacts that declare schema kxm.doc.v1. Plans and the artifact templates use draft, in_review, approved, superseded, archived, and blocked. Architecture decision records also use proposed, accepted, deprecated, and rejected.",
+  "$id": "https://schemas.kxmd.dev/doc.schema.json",
+  "title": "KXMD document frontmatter v1",
+  "description": "YAML frontmatter for Markdown artifacts that declare schema kxmd.doc.v1. Plans and the artifact templates use draft, in_review, approved, superseded, archived, and blocked. Architecture decision records also use proposed, accepted, deprecated, and rejected.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -22,7 +22,7 @@
     "related"
   ],
   "properties": {
-    "schema": { "const": "kxm.doc.v1" },
+    "schema": { "const": "kxmd.doc.v1" },
     "id": { "type": "string", "minLength": 1, "maxLength": 128 },
     "type": { "type": "string", "minLength": 1, "maxLength": 64 },
     "title": { "type": "string", "minLength": 1, "maxLength": 300 },

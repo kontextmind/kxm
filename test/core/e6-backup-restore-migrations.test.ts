@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import { runCli, type CliIo } from "../../plugins/kxm/src/cli.ts";
+import { runCli, type CliIo } from "../../plugins/kxmd/src/cli.ts";
 import {
   openDatabase,
   withDatabaseTransaction,
@@ -17,29 +17,29 @@ import {
   backupDatabaseFile,
   restoreDatabaseFile,
   discoverProjectStores,
-  kxmBackupCeiling,
-  KXM_BACKUP_CEILINGS,
+  kxmdBackupCeiling,
+  KXMD_BACKUP_CEILINGS,
   type DatabaseSchemaSpec,
-} from "../../plugins/kxm/src/database.ts";
+} from "../../plugins/kxmd/src/database.ts";
 import {
   MeshStore,
   HUB_STORE_SCHEMA_VERSION,
   HUB_STORE_SCHEMA_SPEC,
   type StoredAgent,
-} from "../../plugins/kxm/src/store.ts";
+} from "../../plugins/kxmd/src/store.ts";
 import {
-  KxmRuntimeRegistry,
-  KxmRunEventStore,
-  KXM_REGISTRY_SCHEMA_VERSION,
-  KXM_EVENT_STORE_SCHEMA_VERSION,
-  kxmProjectRunEventsPath,
-  kxmRuntimePaths,
+  KxmdRuntimeRegistry,
+  KxmdRunEventStore,
+  KXMD_REGISTRY_SCHEMA_VERSION,
+  KXMD_EVENT_STORE_SCHEMA_VERSION,
+  kxmdProjectRunEventsPath,
+  kxmdRuntimePaths,
   projectRuntimeKey,
-} from "../../plugins/kxm/src/runtime-store.ts";
+} from "../../plugins/kxmd/src/runtime-store.ts";
 import { Ajv2020 } from "ajv/dist/2020.js";
 
 function setupTestEnv() {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-e6-test-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-e6-test-"));
   return {
     dir,
     cleanup() {
@@ -142,7 +142,7 @@ test("an older stamped database is refused rather than upgraded in place", () =>
   // re-initialised, and the error says so instead of quietly stamping it forward — a
   // version bump without the schema underneath would fail later in some query that
   // assumes columns that are not there.
-  const dir = mkdtempSync(join(tmpdir(), "kxm-e6-outdated-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-e6-outdated-"));
   try {
     const dbPath = join(dir, "legacy.db");
     const legacy = new DatabaseSync(dbPath);
@@ -190,17 +190,17 @@ test("openDatabase and restore refuse newer unknown schema versions", () => {
   }
 });
 
-test("kxm backup and restore round-trip preserves all stores and data with manifest verification", () => {
+test("kxmd backup and restore round-trip preserves all stores and data with manifest verification", () => {
   const env = setupTestEnv();
   try {
     const projectRoot = env.dir;
-    const stateDir = join(projectRoot, ".kxm", "state");
-    const runtimeDir = join(projectRoot, ".kxm", "runtime");
+    const stateDir = join(projectRoot, ".kxmd", "state");
+    const runtimeDir = join(projectRoot, ".kxmd", "runtime");
     const eventsDir = join(runtimeDir, "events");
-    const backupDir = join(projectRoot, ".kxm", "backups", "test-backup");
+    const backupDir = join(projectRoot, ".kxmd", "backups", "test-backup");
 
     // 1. Seed hub store
-    const hubStorePath = join(stateDir, "kxm.db");
+    const hubStorePath = join(stateDir, "kxmd.db");
     const hubStore = new MeshStore(hubStorePath);
     hubStore.saveAgent(makeStoredAgent("agt_test", { name: "Test Agent" }));
     hubStore.saveMessage({
@@ -233,7 +233,7 @@ test("kxm backup and restore round-trip preserves all stores and data with manif
 
     // 2. Seed runtime registry
     const registryPath = join(runtimeDir, "registry.db");
-    const registry = new KxmRuntimeRegistry(registryPath);
+    const registry = new KxmdRuntimeRegistry(registryPath);
     registry.claimSupervisor({
       runtimeId: "rt_test_1",
       pid: process.pid,
@@ -251,7 +251,7 @@ test("kxm backup and restore round-trip preserves all stores and data with manif
 
     // 3. Seed event store
     const eventStorePath = join(eventsDir, "key_001.db");
-    const eventStore = new KxmRunEventStore(eventStorePath);
+    const eventStore = new KxmdRunEventStore(eventStorePath);
     eventStore.transaction(() => {
       eventStore.insertRun({
         runId: "run_test_01",
@@ -274,16 +274,16 @@ test("kxm backup and restore round-trip preserves all stores and data with manif
     const { manifest, outDir } = createBackup({
       projectRoot,
       outDir: backupDir,
-      env: { KXM_STATE_HOME: join(projectRoot, "empty-user-state") },
+      env: { KXMD_STATE_HOME: join(projectRoot, "empty-user-state") },
     });
 
     assert.equal(outDir, backupDir);
-    assert.equal(manifest.schema, "kxm.backup-manifest.v1");
+    assert.equal(manifest.schema, "kxmd.backup-manifest.v1");
     assert.equal(manifest.stores.length, 3);
     assert.equal(manifest.complete, true);
     assert.ok(manifest.stores.some((s) => s.storeId === "hub-store" && s.schemaVersion === HUB_STORE_SCHEMA_VERSION));
-    assert.ok(manifest.stores.some((s) => s.storeId === "registry" && s.schemaVersion === KXM_REGISTRY_SCHEMA_VERSION));
-    assert.ok(manifest.stores.some((s) => s.storeId === "events:key_001" && s.schemaVersion === KXM_EVENT_STORE_SCHEMA_VERSION));
+    assert.ok(manifest.stores.some((s) => s.storeId === "registry" && s.schemaVersion === KXMD_REGISTRY_SCHEMA_VERSION));
+    assert.ok(manifest.stores.some((s) => s.storeId === "events:key_001" && s.schemaVersion === KXMD_EVENT_STORE_SCHEMA_VERSION));
 
     // Validate manifest against schema
     const schemaFile = JSON.parse(readFileSync("schemas/backup-manifest.schema.json", "utf8"));
@@ -319,13 +319,13 @@ test("kxm backup and restore round-trip preserves all stores and data with manif
     restoredHub.close();
 
     // Verify registry
-    const restoredReg = new KxmRuntimeRegistry(registryPath);
+    const restoredReg = new KxmdRuntimeRegistry(registryPath);
     assert.equal(restoredReg.supervisor()?.runtimeId, "rt_test_1");
     assert.equal(restoredReg.project("prj_001")?.projectId, "prj_001");
     restoredReg.close();
 
     // Verify event store
-    const restoredEvents = new KxmRunEventStore(eventStorePath);
+    const restoredEvents = new KxmdRunEventStore(eventStorePath);
     const run = restoredEvents.run("run_test_01");
     assert.ok(run);
     assert.equal(run.projectId, "prj_001");
@@ -340,18 +340,18 @@ test("restoreBackup refuses tampered backup file when sha256 digest mismatches",
   const env = setupTestEnv();
   try {
     const projectRoot = env.dir;
-    const stateDir = join(projectRoot, ".kxm", "state");
-    const backupDir = join(projectRoot, ".kxm", "backups", "tampered-backup");
+    const stateDir = join(projectRoot, ".kxmd", "state");
+    const backupDir = join(projectRoot, ".kxmd", "backups", "tampered-backup");
 
-    const hubStorePath = join(stateDir, "kxm.db");
+    const hubStorePath = join(stateDir, "kxmd.db");
     const hubStore = new MeshStore(hubStorePath);
     hubStore.saveAgent(makeStoredAgent("a1", { name: "A" }));
     hubStore.close();
 
-    createBackup({ projectRoot, outDir: backupDir, env: { KXM_STATE_HOME: join(projectRoot, "empty-user-state") } });
+    createBackup({ projectRoot, outDir: backupDir, env: { KXMD_STATE_HOME: join(projectRoot, "empty-user-state") } });
 
     // Tamper with backed-up database
-    const backupDbFile = join(backupDir, "kxm.db");
+    const backupDbFile = join(backupDir, "kxmd.db");
     writeFileSync(backupDbFile, "corrupted content", "utf8");
 
     // Attempting restore must fail closed on digest mismatch
@@ -378,19 +378,19 @@ function capture() {
   };
 }
 
-test("kxm backup and kxm restore CLI commands succeed end-to-end and handle errors", async () => {
+test("kxmd backup and kxmd restore CLI commands succeed end-to-end and handle errors", async () => {
   const env = setupTestEnv();
   try {
     const projectRoot = env.dir;
-    const stateDir = join(projectRoot, ".kxm", "state");
-    const hubStorePath = join(stateDir, "kxm.db");
+    const stateDir = join(projectRoot, ".kxmd", "state");
+    const hubStorePath = join(stateDir, "kxmd.db");
     const hubStore = new MeshStore(hubStorePath);
     hubStore.saveAgent(makeStoredAgent("cli_agt", { name: "CLI Agent" }));
     hubStore.close();
 
     // 1. Run in-process runCli(["backup", "--json"])
     const backupJsonIo = capture();
-    const isolated = { KXM_STATE_HOME: join(projectRoot, "empty-user-state") };
+    const isolated = { KXMD_STATE_HOME: join(projectRoot, "empty-user-state") };
     const backupCode = await runCli(["backup", "--json"], isolated, backupJsonIo, projectRoot);
     assert.equal(backupCode, 0, backupJsonIo.read().stderr);
     const backupJson = JSON.parse(backupJsonIo.read().stdout);
@@ -431,10 +431,10 @@ test("kxm backup and kxm restore CLI commands succeed end-to-end and handle erro
     assert.match(restoreTextIo.read().stdout, /Restored 1 SQLite store\(s\) from/);
 
     // 5. Error case: backup with no stores fails with exit code 1
-    const emptyDir = mkdtempSync(join(tmpdir(), "kxm-e6-empty-"));
+    const emptyDir = mkdtempSync(join(tmpdir(), "kxmd-e6-empty-"));
     try {
       const errBackupIo = capture();
-      const errCode = await runCli(["backup"], { KXM_STATE_HOME: emptyDir }, errBackupIo, emptyDir);
+      const errCode = await runCli(["backup"], { KXMD_STATE_HOME: emptyDir }, errBackupIo, emptyDir);
       assert.equal(errCode, 1);
       assert.match(errBackupIo.read().stderr, /backup failed/);
     } finally {
@@ -534,14 +534,14 @@ test("openDatabase and restoreDatabaseFile fail closed on invalid shapes, newer 
     writeFileSync(invalidManifestFile, JSON.stringify({ schema: "wrong" }), "utf8");
     assert.throws(
       () => restoreBackup(invalidManifestFile),
-      /manifest is not a valid kxm\.backup-manifest\.v1 document/,
+      /manifest is not a valid kxmd\.backup-manifest\.v1 document/,
     );
 
     // 10. restoreBackup missing backup file
     writeFileSync(
       invalidManifestFile,
       JSON.stringify({
-        schema: "kxm.backup-manifest.v1",
+        schema: "kxmd.backup-manifest.v1",
         backupId: "bk_1",
         createdAt: new Date().toISOString(),
         stores: [{ storeId: "s1", sourcePath: "/tmp/s1.db", backupFile: "missing.db", schemaVersion: 1, sha256: "abc", bytes: 10, integrity: "ok" }],
@@ -563,34 +563,34 @@ test("restore ceilings track every store's own schema version", () => {
   // own fresh backup — the failure is silent until an operator reaches for a
   // restore. Both backup discovery and restore read this one table, so pinning
   // it here pins both paths; the old arrangement kept two copies and one drifted.
-  assert.equal(KXM_BACKUP_CEILINGS["hub-store"], HUB_STORE_SCHEMA_VERSION);
-  assert.equal(KXM_BACKUP_CEILINGS.registry, KXM_REGISTRY_SCHEMA_VERSION);
-  assert.equal(KXM_BACKUP_CEILINGS.events, KXM_EVENT_STORE_SCHEMA_VERSION);
+  assert.equal(KXMD_BACKUP_CEILINGS["hub-store"], HUB_STORE_SCHEMA_VERSION);
+  assert.equal(KXMD_BACKUP_CEILINGS.registry, KXMD_REGISTRY_SCHEMA_VERSION);
+  assert.equal(KXMD_BACKUP_CEILINGS.events, KXMD_EVENT_STORE_SCHEMA_VERSION);
 
   // Per-project event stores are named `events:<key>`, and each one carries the
   // outbox — including rows a hub refused. They share the one events ceiling.
-    assert.equal(kxmBackupCeiling("events:6d41c43d522ab74d11f95432"), KXM_EVENT_STORE_SCHEMA_VERSION);
-    assert.equal(kxmBackupCeiling("runtime-registry"), KXM_REGISTRY_SCHEMA_VERSION);
-  assert.equal(kxmBackupCeiling("binding-store"), 1);
+    assert.equal(kxmdBackupCeiling("events:6d41c43d522ab74d11f95432"), KXMD_EVENT_STORE_SCHEMA_VERSION);
+    assert.equal(kxmdBackupCeiling("runtime-registry"), KXMD_REGISTRY_SCHEMA_VERSION);
+  assert.equal(kxmdBackupCeiling("binding-store"), 1);
   // An id this build does not know keeps the ceiling restore has always defaulted to.
-  assert.equal(kxmBackupCeiling("something-new"), KXM_BACKUP_CEILINGS["hub-store"]);
+  assert.equal(kxmdBackupCeiling("something-new"), KXMD_BACKUP_CEILINGS["hub-store"]);
 
   // Discovery must hand out the same numbers restore will enforce, or the
   // manifest and the restore disagree about the same file.
   const env = setupTestEnv();
   try {
     const projectRoot = env.dir;
-    const eventsDir = join(projectRoot, ".kxm", "runtime", "events");
-    mkdirSync(join(projectRoot, ".kxm", "state"), { recursive: true });
+    const eventsDir = join(projectRoot, ".kxmd", "runtime", "events");
+    mkdirSync(join(projectRoot, ".kxmd", "state"), { recursive: true });
     mkdirSync(eventsDir, { recursive: true });
-    new MeshStore(join(projectRoot, ".kxm", "state", "kxm.db")).close();
-    new KxmRuntimeRegistry(join(projectRoot, ".kxm", "runtime", "registry.db")).close();
-    new KxmRunEventStore(join(eventsDir, "key_001.db")).close();
-    const discovered = discoverProjectStores(projectRoot, { env: { KXM_STATE_HOME: join(projectRoot, "empty-user-state") } });
+    new MeshStore(join(projectRoot, ".kxmd", "state", "kxmd.db")).close();
+    new KxmdRuntimeRegistry(join(projectRoot, ".kxmd", "runtime", "registry.db")).close();
+    new KxmdRunEventStore(join(eventsDir, "key_001.db")).close();
+    const discovered = discoverProjectStores(projectRoot, { env: { KXMD_STATE_HOME: join(projectRoot, "empty-user-state") } });
     assert.equal(discovered.find((store) => store.storeId === "hub-store")?.maxSupportedVersion, HUB_STORE_SCHEMA_VERSION);
-    assert.equal(discovered.find((store) => store.storeId === "registry")?.maxSupportedVersion, KXM_REGISTRY_SCHEMA_VERSION);
+    assert.equal(discovered.find((store) => store.storeId === "registry")?.maxSupportedVersion, KXMD_REGISTRY_SCHEMA_VERSION);
     for (const store of discovered.filter((candidate) => candidate.storeId.startsWith("events:"))) {
-      assert.equal(store.maxSupportedVersion, KXM_EVENT_STORE_SCHEMA_VERSION, `${store.storeId} ceiling`);
+      assert.equal(store.maxSupportedVersion, KXMD_EVENT_STORE_SCHEMA_VERSION, `${store.storeId} ceiling`);
     }
     assert.ok(discovered.length > 0, "the fixture exposes at least one store");
   } finally {
@@ -603,19 +603,19 @@ test("an all-projects backup discovers user-state runtime stores and refuses a p
   const stateHome = join(env.dir, "user-state");
   try {
     const projectRoot = env.dir;
-    mkdirSync(join(projectRoot, ".kxm", "state"), { recursive: true });
-    new MeshStore(join(projectRoot, ".kxm", "state", "kxm.db")).close();
+    mkdirSync(join(projectRoot, ".kxmd", "state"), { recursive: true });
+    new MeshStore(join(projectRoot, ".kxmd", "state", "kxmd.db")).close();
     const registryPath = join(stateHome, "runtime", "registry.db");
     mkdirSync(join(stateHome, "runtime"), { recursive: true });
-    new KxmRuntimeRegistry(registryPath).close();
+    new KxmdRuntimeRegistry(registryPath).close();
     const eventPath = join(stateHome, "runtime", "projects", "projkey", "run-events.db");
     mkdirSync(join(stateHome, "runtime", "projects", "projkey"), { recursive: true });
-    new KxmRunEventStore(eventPath).close();
+    new KxmdRunEventStore(eventPath).close();
     writeFileSync(`${eventPath}.run-prompts.json`, "{\"prompts\":[]}\n");
     const { manifest } = createBackup({
       projectRoot,
       outDir: join(projectRoot, "backup-user"),
-      env: { KXM_STATE_HOME: stateHome },
+      env: { KXMD_STATE_HOME: stateHome },
       allProjects: true,
     });
     assert.equal(manifest.complete, true);
@@ -630,7 +630,7 @@ test("an all-projects backup discovers user-state runtime stores and refuses a p
     const partial = createBackup({
       projectRoot,
       outDir: join(projectRoot, "backup-partial"),
-      env: { KXM_STATE_HOME: junkHome },
+      env: { KXMD_STATE_HOME: junkHome },
       allProjects: true,
     });
     assert.equal(partial.manifest.complete, false);
@@ -644,7 +644,7 @@ test("an all-projects backup discovers user-state runtime stores and refuses a p
 const SEEDED_AT = "2026-09-23T12:00:00.000Z";
 
 function seedRun(path: string, runId: string, projectId: string): void {
-  const store = new KxmRunEventStore(path);
+  const store = new KxmdRunEventStore(path);
   try {
     store.transaction(() => {
       store.insertRun({
@@ -668,7 +668,7 @@ function seedRun(path: string, runId: string, projectId: string): void {
 }
 
 function hasRun(path: string, runId: string): boolean {
-  const store = new KxmRunEventStore(path);
+  const store = new KxmdRunEventStore(path);
   try {
     return store.run(runId) !== undefined;
   } finally {
@@ -679,26 +679,26 @@ function hasRun(path: string, runId: string): boolean {
 /** Two checkouts sharing one user state root, each with a Runtime event store and
  * prompt sidecar, both registered in the shared registry. Project A has a hub store. */
 function seedTwoProjects(dir: string) {
-  const env = { KXM_STATE_HOME: join(dir, "state") };
+  const env = { KXMD_STATE_HOME: join(dir, "state") };
   const projectA = join(dir, "project-a");
   const projectB = join(dir, "project-b");
-  mkdirSync(join(projectA, ".kxm", "state"), { recursive: true });
+  mkdirSync(join(projectA, ".kxmd", "state"), { recursive: true });
   mkdirSync(projectB, { recursive: true });
-  const hub = new MeshStore(join(projectA, ".kxm", "state", "kxm.db"));
+  const hub = new MeshStore(join(projectA, ".kxmd", "state", "kxmd.db"));
   hub.saveAgent(makeStoredAgent("agt_a", { name: "A" }));
   hub.close();
-  const registryDb = kxmRuntimePaths({ env }).registryDb;
-  const registry = new KxmRuntimeRegistry(registryDb);
+  const registryDb = kxmdRuntimePaths({ env }).registryDb;
+  const registry = new KxmdRuntimeRegistry(registryDb);
   registry.registerProject({ projectId: "prj_a", projectRoot: projectA, homeRuntimeId: "rt_scope", now: SEEDED_AT });
   registry.registerProject({ projectId: "prj_b", projectRoot: projectB, homeRuntimeId: "rt_scope", now: SEEDED_AT });
   registry.close();
-  const eventsA = kxmProjectRunEventsPath(projectA, env);
-  const eventsB = kxmProjectRunEventsPath(projectB, env);
+  const eventsA = kxmdProjectRunEventsPath(projectA, env);
+  const eventsB = kxmdProjectRunEventsPath(projectB, env);
   seedRun(eventsA, "run_a_before", "prj_a");
   seedRun(eventsB, "run_b_before", "prj_b");
   writeFileSync(`${eventsA}.run-prompts.json`, "{\"a\":\"before\"}\n");
   writeFileSync(`${eventsB}.run-prompts.json`, "{\"b\":\"before\"}\n");
-  return { env, projectA, projectB, eventsA, eventsB, registryDb, hubStorePath: join(projectA, ".kxm", "state", "kxm.db") };
+  return { env, projectA, projectB, eventsA, eventsB, registryDb, hubStorePath: join(projectA, ".kxmd", "state", "kxmd.db") };
 }
 
 test("a project backup holds only its own Runtime event store, and its restore leaves other projects alone", () => {
@@ -727,7 +727,7 @@ test("a project backup holds only its own Runtime event store, and its restore l
     seedRun(eventsA, "run_a_after", "prj_a");
     seedRun(eventsB, "run_b_after", "prj_b");
     writeFileSync(`${eventsB}.run-prompts.json`, "{\"b\":\"after\"}\n");
-    const registry = new KxmRuntimeRegistry(registryDb);
+    const registry = new KxmdRuntimeRegistry(registryDb);
     registry.registerProject({ projectId: "prj_c", projectRoot: join(env.dir, "project-c"), homeRuntimeId: "rt_scope", now: SEEDED_AT });
     registry.close();
 
@@ -738,15 +738,15 @@ test("a project backup holds only its own Runtime event store, and its restore l
     assert.equal(readFileSync(`${eventsA}.run-prompts.json`, "utf8"), "{\"a\":\"before\"}\n");
     assert.equal(hasRun(eventsB, "run_b_after"), true, "project B kept its later run");
     assert.equal(readFileSync(`${eventsB}.run-prompts.json`, "utf8"), "{\"b\":\"after\"}\n");
-    const after = new KxmRuntimeRegistry(registryDb);
+    const after = new KxmdRuntimeRegistry(registryDb);
     assert.equal(after.project("prj_c")?.projectId, "prj_c", "the registry was not rolled back");
     after.close();
 
     // The event store goes where the Runtime looks for this checkout, so a moved user
     // state root receives it rather than the path the backup recorded.
-    const movedEnv = { KXM_STATE_HOME: join(env.dir, "state-moved") };
+    const movedEnv = { KXMD_STATE_HOME: join(env.dir, "state-moved") };
     restoreBackup(outDir, { projectRoot: projectA, env: movedEnv });
-    const movedEvents = kxmProjectRunEventsPath(projectA, movedEnv);
+    const movedEvents = kxmdProjectRunEventsPath(projectA, movedEnv);
     assert.equal(hasRun(movedEvents, "run_a_before"), true);
     assert.equal(readFileSync(`${movedEvents}.run-prompts.json`, "utf8"), "{\"a\":\"before\"}\n");
   } finally {
@@ -796,7 +796,7 @@ test("an --all-projects backup holds every project and the registry, and only --
   }
 });
 
-test("kxm restore refuses while the Runtime supervisor is running, before any write and under --dry-run", async () => {
+test("kxmd restore refuses while the Runtime supervisor is running, before any write and under --dry-run", async () => {
   const env = setupTestEnv();
   try {
     const { env: stateEnv, projectA, eventsA, registryDb } = seedTwoProjects(env.dir);
@@ -804,9 +804,9 @@ test("kxm restore refuses while the Runtime supervisor is running, before any wr
     createBackup({ projectRoot: projectA, outDir, env: stateEnv });
     seedRun(eventsA, "run_a_after", "prj_a");
 
-    // A live supervisor as `kxm runtime status` judges one: running, a fresh heartbeat,
+    // A live supervisor as `kxmd runtime status` judges one: running, a fresh heartbeat,
     // and a pid that exists (this test process).
-    const registry = new KxmRuntimeRegistry(registryDb);
+    const registry = new KxmdRuntimeRegistry(registryDb);
     registry.claimSupervisor({ runtimeId: "rt_scope", pid: process.pid, port: 4567, tokenHash: "hash", now: new Date().toISOString() });
     registry.close();
     const registryBefore = readFileSync(registryDb);
@@ -833,7 +833,7 @@ test("kxm restore refuses while the Runtime supervisor is running, before any wr
     assert.equal(hasRun(eventsA, "run_a_after"), true, "nothing was restored");
     writeFileSync(registryDb, readFileSync(registryAside));
 
-    const stopped = new KxmRuntimeRegistry(registryDb);
+    const stopped = new KxmdRuntimeRegistry(registryDb);
     stopped.markStopped(process.pid, new Date().toISOString());
     stopped.close();
     const io = capture();
@@ -844,7 +844,7 @@ test("kxm restore refuses while the Runtime supervisor is running, before any wr
   }
 });
 
-test("kxm restore refuses while a hub holds the hub store it would overwrite", async () => {
+test("kxmd restore refuses while a hub holds the hub store it would overwrite", async () => {
   const env = setupTestEnv();
   try {
     const { env: stateEnv, projectA, hubStorePath } = seedTwoProjects(env.dir);
@@ -853,7 +853,7 @@ test("kxm restore refuses while a hub holds the hub store it would overwrite", a
     const hub = new MeshStore(hubStorePath);
     hub.saveAgent(makeStoredAgent("agt_after", { name: "After" }));
     hub.close();
-    const claim = join(projectA, ".kxm", "state", "hub.pid");
+    const claim = join(projectA, ".kxmd", "state", "hub.pid");
     writeFileSync(claim, JSON.stringify({ version: 1, role: "hub", pid: process.pid }));
 
     const refusedIo = capture();
@@ -869,6 +869,37 @@ test("kxm restore refuses while a hub holds the hub store it would overwrite", a
     const restored = new MeshStore(hubStorePath);
     assert.equal(restored.agents.has("agt_after"), false);
     restored.close();
+  } finally {
+    env.cleanup();
+  }
+});
+
+test("backup stores relative user-state paths and restore remaps onto another box checkout and state root", () => {
+  const env = setupTestEnv();
+  try {
+    const srcState = join(env.dir, "box-a-state");
+    const srcProject = join(env.dir, "box-a-checkout");
+    const dstState = join(env.dir, "box-b-state");
+    const dstProject = join(env.dir, "box-b-checkout");
+    mkdirSync(join(srcProject, ".kxmd", "state"), { recursive: true });
+    mkdirSync(dstProject, { recursive: true });
+    new MeshStore(join(srcProject, ".kxmd", "state", "kxmd.db")).close();
+    const srcEvents = kxmdProjectRunEventsPath(srcProject, { KXMD_STATE_HOME: srcState });
+    mkdirSync(join(srcEvents, ".."), { recursive: true });
+    seedRun(srcEvents, "run_cross_box_1", "prj_a");
+    writeFileSync(`${srcEvents}.run-prompts.json`, "{\"prompt\":\"hi\"}\n");
+
+    const outDir = join(env.dir, "cross-box-backup");
+    const { manifest } = createBackup({ projectRoot: srcProject, outDir, env: { KXMD_STATE_HOME: srcState } });
+    const eventEntry = manifest.stores.find((s) => s.storeId.startsWith("events:"));
+    assert.equal(eventEntry?.rootKind, "state");
+    assert.match(eventEntry?.relativePath ?? "", /^runtime\/projects\/[0-9a-f]{24}\/run-events\.db$/);
+
+    const restored = restoreBackup(outDir, { projectRoot: dstProject, env: { KXMD_STATE_HOME: dstState } });
+    const expectedDstEvents = kxmdProjectRunEventsPath(dstProject, { KXMD_STATE_HOME: dstState });
+    assert.ok(restored.restoredStores.some((s) => s.sourcePath === expectedDstEvents));
+    assert.equal(hasRun(expectedDstEvents, "run_cross_box_1"), true);
+    assert.equal(readFileSync(`${expectedDstEvents}.run-prompts.json`, "utf8"), "{\"prompt\":\"hi\"}\n");
   } finally {
     env.cleanup();
   }

@@ -1,12 +1,12 @@
 # Hub synchronization contract
 
-> **Status.** `kxm.sync-event.v1` is a **schema-tested contract with an
+> **Status.** `kxmd.sync-event.v1` is a **schema-tested contract with an
 > implementation** (cross-host P5): the event store `outbox` (v7, which adds
 > `attempt_count` and the refusal columns named below), the `sync-transform.ts`
 > derivation under the default policy, supervisor push to
 > `POST /v1/sync/events`, and hub ingestion into `sync_events` (hub store v5).
 > Custom project policies and on-demand content transfer remain unimplemented.
-> Phase 8 gate: [implementation plan](../../plans/implementation-plan.md#phase-8-multi-project-hub-kxm).
+> Phase 8 gate: [implementation plan](../../plans/implementation-plan.md#phase-8-multi-project-hub-kxmd).
 
 Synchronization is summary-first, project-scoped, at-least-once, and
 allowlist-based. The full local event is never placed directly in the outbox.
@@ -20,7 +20,7 @@ or references to protected local content.
 
 ### Sync-safe event
 
-A new object conforming to `kxm.sync-event.v1`. It is derived before the outbox
+A new object conforming to `kxmd.sync-event.v1`. It is derived before the outbox
 and contains only schema-declared fields. It references its source event by ID
 and preserves the run sequence.
 
@@ -32,7 +32,7 @@ local event
 → remove absolute paths
 → enforce type and length bounds
 → classify/redact
-→ validate kxm.sync-event.v1
+→ validate kxmd.sync-event.v1
 → append outbox row
 ```
 
@@ -79,7 +79,7 @@ hash.
 
 ## Schema-level exclusions
 
-`kxm.sync-event.v1` uses `additionalProperties: false` throughout its payload.
+`kxmd.sync-event.v1` uses `additionalProperties: false` throughout its payload.
 It contains no generic `data`, `metadata`, `context`, `log`, `prompt`, `output`,
 free-form environment map, or `errorBody` escape hatch. Its `environment` field
 is a closed array of name/scope/status/source/version records and cannot carry
@@ -120,7 +120,7 @@ values MUST NOT be persisted merely to support later redaction.
   row it claims to describe; an answer that does not describe its row is treated as
   no answer at all, never as an acknowledgement.
 - The project a Runtime names on the wire MUST be the same identity its sync events
-  carry — the `prj_*` id in `.kxm/project.yaml`. The hub pins a project id to the
+  carry — the `prj_*` id in `.kxmd/project.yaml`. The hub pins a project id to the
   first hub project that claims it, so a second label on the same facts is refused
   forever after, not merely once.
 - A gap remains pending until filled or explicitly declared unavailable.
@@ -132,7 +132,7 @@ values MUST NOT be persisted merely to support later redaction.
   moves that row out of the pending queue with the hub's code, because the next tick
   would raise the same alert on the same bytes. Nothing is deleted: the row, its
   code and its attempt count stay until an operator clears the refusal
-  (`kxm runtime sync-retry`) after correcting the hub-side state. Only an operator
+  (`kxmd runtime sync-retry`) after correcting the hub-side state. Only an operator
   decides that a refusal has become retryable.
 - A **transient** failure (unreachable hub, refused credential, a batch that
   isolation could not resolve) leaves every row pending, records the reason, and
@@ -141,7 +141,7 @@ values MUST NOT be persisted merely to support later redaction.
 Synchronization delay does not pause local execution except when the next action
 requires a shared-operation lease. It is never silent either: the supervisor keeps a
 per-project sync state (pending, acked and refused counts, the last failure and when
-the next attempt is due) at `GET /v1/sync/status`, surfaced by `kxm runtime status`
+the next attempt is due) at `GET /v1/sync/status`, surfaced by `kxmd runtime status`
 and logged once per state change.
 
 ## Prompts and evidence on demand
@@ -195,7 +195,7 @@ transfer rather than an unrestricted event field.
 
 ## Policy changes
 
-`kxm.project.v1` expresses only the safe default event policy. Expanding prompt,
+`kxmd.project.v1` expresses only the safe default event policy. Expanding prompt,
 evidence, diff, artifact, or log transfer requires a future versioned content-
 transfer policy and schema; it cannot be enabled through an unknown field.
 Such expansion is permission-increasing, requires trust review, and affects

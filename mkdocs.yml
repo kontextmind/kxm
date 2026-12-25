@@ -1,4 +1,4 @@
-site_name: KXM
+site_name: KXMD
 docs_dir: docs
 site_dir: site
 
@@ -85,9 +85,10 @@ nav:
       - Cross-host: roadmap/phases/06-cross-host.md
       - Workflow modes: roadmap/phases/07-workflow-modes.md
       - Usage and cost: roadmap/phases/08-usage-cost.md
-      - Bare kxm first run: roadmap/phases/09-harness-first-run.md
+      - Bare kxmd first run: roadmap/phases/09-harness-first-run.md
       - Studio screens for the shared hub: roadmap/phases/10-studio-cloud-host.md
       - Still open: roadmap/phases/11-still-open.md
+      - OpenCode harness cutover and unified CLI module: roadmap/phases/12-opencode-unified-module.md
   - Architecture:
       - architecture/index.md
       - Platform: architecture/platform.md

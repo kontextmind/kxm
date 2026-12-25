@@ -1,0 +1,12 @@
+schema: kxmd.agent.v1
+purpose: Architecture critic for the approved workflow change.
+role: reviewer-arch
+aliases:
+  - critic-arch
+tools:
+  preset: read-only
+defaultRepositoryAccess: read
+repositories:
+  control: read
+network: provider-only
+resultSchema: kxmd.assignment-result.v1

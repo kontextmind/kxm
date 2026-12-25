@@ -1,10 +1,10 @@
 /**
- * Surface registry: who owns which part of a KXM terminal surface.
+ * Surface registry: who owns which part of a KXMD terminal surface.
  *
  * A panel is published, not centralised. Each owner (project, roster, routes,
  * gates, roles, workflow, config) contributes its own sections and performs its
  * own writes; the registry only routes requests and re-reads what changed. That
- * keeps one rule true everywhere in KXM: the panel never becomes a second
+ * keeps one rule true everywhere in KXMD: the panel never becomes a second
  * source of truth for configuration, and never writes a file by itself.
  *
  * There is no local echo. `invoke()` calls the owner and then re-reads its
@@ -17,15 +17,15 @@
  */
 
 import {
-  KXM_TUI_LIMITS,
-  assertKxmTuiSurface,
-  validateKxmTuiSurface,
-  type KxmTuiInvocation,
-  type KxmTuiIssue,
-  type KxmTuiSectionView,
+  KXMD_TUI_LIMITS,
+  assertKxmdTuiSurface,
+  validateKxmdTuiSurface,
+  type KxmdTuiInvocation,
+  type KxmdTuiIssue,
+  type KxmdTuiSectionView,
 } from "../types/surface.ts";
 
-export interface KxmTuiActionInput {
+export interface KxmdTuiActionInput {
   readonly sectionId: string;
   readonly fieldId: string;
   readonly action: string;
@@ -34,15 +34,15 @@ export interface KxmTuiActionInput {
   readonly state?: unknown;
 }
 
-export interface KxmTuiContribution<TState = unknown> {
-  /** Addressable owner id, e.g. `kxm/roster`. It is audited, never display-only. */
+export interface KxmdTuiContribution<TState = unknown> {
+  /** Addressable owner id, e.g. `kxmd/roster`. It is audited, never display-only. */
   readonly source: string;
   /**
    * Read at publish time, not cached: an owner may have just written a file,
    * refreshed a catalog, or lost authentication, and the panel must show that.
    */
-  readonly listSections: (state?: TState) => readonly KxmTuiSectionView[];
-  readonly handlers: Readonly<Record<string, (input: KxmTuiActionInput) => void | Promise<void>>>;
+  readonly listSections: (state?: TState) => readonly KxmdTuiSectionView[];
+  readonly handlers: Readonly<Record<string, (input: KxmdTuiActionInput) => void | Promise<void>>>;
   /** Turn an owner failure into a legible line. Defaults to `error.message`. */
   readonly describeError?: (error: unknown, action: string) => string;
   /**
@@ -52,30 +52,30 @@ export interface KxmTuiContribution<TState = unknown> {
   readonly republishAfterWrite?: true;
 }
 
-export interface KxmTuiRegistryEvent {
+export interface KxmdTuiRegistryEvent {
   readonly reason: "publish" | "invoke" | "refused" | "failed";
   readonly source?: string;
   readonly message?: string;
 }
 
-export interface KxmTuiInvokeResult {
+export interface KxmdTuiInvokeResult {
   readonly ok: boolean;
   /** Why the request was refused or failed, already fit for one line. */
   readonly message?: string;
   /** Contract violations that made the owner's published surface unusable. */
-  readonly issues?: readonly KxmTuiIssue[];
+  readonly issues?: readonly KxmdTuiIssue[];
 }
 
-export interface KxmTuiRegistry {
+export interface KxmdTuiRegistry {
   /** Register an owner. Re-registering the same source replaces it. */
-  register(contribution: KxmTuiContribution): void;
+  register(contribution: KxmdTuiContribution): void;
   unregister(source: string): void;
   /** The merged surface, ordered by `order` then source, safe to render. */
-  getSections(): readonly KxmTuiSectionView[];
+  getSections(): readonly KxmdTuiSectionView[];
   /** Sections as published, including any that failed validation. */
-  getIssues(): readonly KxmTuiIssue[];
-  invoke(invocation: KxmTuiInvocation): Promise<KxmTuiInvokeResult>;
-  subscribe(listener: (event: KxmTuiRegistryEvent) => void): () => void;
+  getIssues(): readonly KxmdTuiIssue[];
+  invoke(invocation: KxmdTuiInvocation): Promise<KxmdTuiInvokeResult>;
+  subscribe(listener: (event: KxmdTuiRegistryEvent) => void): () => void;
   /** Monotonic token identifying the current session of this registry. */
   getGeneration(): number;
   /** A source is only present when it registered; used to gate tabs. */
@@ -85,13 +85,13 @@ export interface KxmTuiRegistry {
 }
 
 function describe(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message.split(/\r?\n/u)[0]!.slice(0, KXM_TUI_LIMITS.detailMax);
-  return String(error).split(/\r?\n/u)[0]!.slice(0, KXM_TUI_LIMITS.detailMax);
+  if (error instanceof Error && error.message) return error.message.split(/\r?\n/u)[0]!.slice(0, KXMD_TUI_LIMITS.detailMax);
+  return String(error).split(/\r?\n/u)[0]!.slice(0, KXMD_TUI_LIMITS.detailMax);
 }
 
 function normalizeSource(source: string): string {
-  if (!/^[A-Za-z0-9@][A-Za-z0-9@/._:-]*$/u.test(source) || source.length > KXM_TUI_LIMITS.sourceMax) {
-    throw new Error(`invalid kxm tui surface source: ${source.slice(0, 64)}`);
+  if (!/^[A-Za-z0-9@][A-Za-z0-9@/._:-]*$/u.test(source) || source.length > KXMD_TUI_LIMITS.sourceMax) {
+    throw new Error(`invalid kxmd tui surface source: ${source.slice(0, 64)}`);
   }
   return source;
 }
@@ -103,15 +103,15 @@ function normalizeSource(source: string): string {
  * malformed published surface, a listener that threw). It must never rethrow
  * into the panel: a broken owner dims a section, it does not crash the UI.
  */
-export function createKxmTuiRegistry(options: {
+export function createKxmdTuiRegistry(options: {
   onInternalError?: (error: unknown, context: string) => void;
-} = {}): KxmTuiRegistry {
-  const contributions = new Map<string, KxmTuiContribution>();
+} = {}): KxmdTuiRegistry {
+  const contributions = new Map<string, KxmdTuiContribution>();
   const notices = new Map<string, string>();
-  const listeners = new Set<(event: KxmTuiRegistryEvent) => void>();
+  const listeners = new Set<(event: KxmdTuiRegistryEvent) => void>();
   /** Per-owner cache so one repaint does not re-read every file on disk. */
-  const published = new Map<string, readonly KxmTuiSectionView[]>();
-  const issues = new Map<string, readonly KxmTuiIssue[]>();
+  const published = new Map<string, readonly KxmdTuiSectionView[]>();
+  const issues = new Map<string, readonly KxmdTuiIssue[]>();
   let generation = 0;
   let disposed = false;
   let epoch = 0;
@@ -120,7 +120,7 @@ export function createKxmTuiRegistry(options: {
     if (options.onInternalError) options.onInternalError(error, context);
   };
 
-  const emit = (event: KxmTuiRegistryEvent): void => {
+  const emit = (event: KxmdTuiRegistryEvent): void => {
     for (const listener of Array.from(listeners)) {
       try {
         listener(event);
@@ -130,7 +130,7 @@ export function createKxmTuiRegistry(options: {
     }
   };
 
-  function readOwner(source: string, force: boolean): readonly KxmTuiSectionView[] {
+  function readOwner(source: string, force: boolean): readonly KxmdTuiSectionView[] {
     if (!force) {
       const cached = published.get(source);
       if (cached) return cached;
@@ -140,16 +140,16 @@ export function createKxmTuiRegistry(options: {
       published.set(source, []);
       return [];
     }
-    let sections: readonly KxmTuiSectionView[];
+    let sections: readonly KxmdTuiSectionView[];
     try {
       const raw = contribution.listSections();
-      const ownerIssues = validateKxmTuiSurface(raw);
+      const ownerIssues = validateKxmdTuiSurface(raw);
       if (ownerIssues.length > 0) {
         issues.set(source, ownerIssues);
         // Keep the surface drawable anyway: the panel is where someone repairs a
         // bad file, so a broken section still has to render with its notice.
         sections = raw
-          .filter((section): section is KxmTuiSectionView => Boolean(section) && typeof section === "object")
+          .filter((section): section is KxmdTuiSectionView => Boolean(section) && typeof section === "object")
           .map((section) => ({
             ...section,
             notice: section.notice ?? `published surface was refused: ${ownerIssues[0]!.code} at ${ownerIssues[0]!.path}`,
@@ -172,15 +172,15 @@ export function createKxmTuiRegistry(options: {
     return withNotice;
   }
 
-  function merged(): readonly KxmTuiSectionView[] {
-    const all: KxmTuiSectionView[] = [];
+  function merged(): readonly KxmdTuiSectionView[] {
+    const all: KxmdTuiSectionView[] = [];
     for (const source of contributions.keys()) all.push(...readOwner(source, false));
     return all.slice().sort((a, b) => a.order - b.order || a.source.localeCompare(b.source) || a.title.localeCompare(b.title));
   }
 
   return {
     register(contribution) {
-      if (disposed) throw new Error("kxm tui registry is disposed");
+      if (disposed) throw new Error("kxmd tui registry is disposed");
       const source = normalizeSource(contribution.source);
       notices.delete(source);
       published.delete(source);
@@ -202,7 +202,7 @@ export function createKxmTuiRegistry(options: {
       return [...issues.values()].flat();
     },
     async invoke(invocation) {
-      if (disposed) return { ok: false, message: "kxm tui registry is disposed" };
+      if (disposed) return { ok: false, message: "kxmd tui registry is disposed" };
       const contribution = contributions.get(invocation.source);
       if (!contribution) {
         emit({ reason: "refused", source: invocation.source, message: "unknown owner" });
@@ -269,6 +269,6 @@ export function createKxmTuiRegistry(options: {
 }
 
 /** Validate a contributed surface up front, for owners that publish constants. */
-export function checkedKxmTuiSections(sections: readonly KxmTuiSectionView[]): KxmTuiSectionView[] {
-  return assertKxmTuiSurface(sections);
+export function checkedKxmdTuiSections(sections: readonly KxmdTuiSectionView[]): KxmdTuiSectionView[] {
+  return assertKxmdTuiSurface(sections);
 }

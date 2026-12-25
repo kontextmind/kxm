@@ -4,7 +4,7 @@ import { readFileSync, mkdirSync, mkdtempSync, rmSync, statSync, readdirSync, ex
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { HubHttpError } from "../../plugins/kxm/src/client.ts";
+import { HubHttpError } from "../../plugins/kxmd/src/client.ts";
 import {
   AGENT_COMMANDS_MAP,
   clearSessionTokenFromDisk,
@@ -21,11 +21,11 @@ import {
   reconcileInbox,
   sessionTokenPath,
   timingSafeStringCompare,
-} from "../../plugins/kxm/src/commands.ts";
-import { runCli as runCliImplementation, type CliIo } from "../../plugins/kxm/src/cli.ts";
-import { initializeKxmProject } from "../../plugins/kxm/src/init.ts";
-import { KxmRunEventStore, kxmProjectRunEventsPath } from "../../plugins/kxm/src/runtime-store.ts";
-import { DatabaseSync } from "../../plugins/kxm/src/sqlite.ts";
+} from "../../plugins/kxmd/src/commands.ts";
+import { runCli as runCliImplementation, type CliIo } from "../../plugins/kxmd/src/cli.ts";
+import { initializeKxmdProject } from "../../plugins/kxmd/src/init.ts";
+import { KxmdRunEventStore, kxmdProjectRunEventsPath } from "../../plugins/kxmd/src/runtime-store.ts";
+import { DatabaseSync } from "../../plugins/kxmd/src/sqlite.ts";
 
 function capture() {
   let stdout = "";
@@ -44,11 +44,11 @@ function capture() {
 async function runCli(argv: string[], env: NodeJS.ProcessEnv = {}, io?: CliIo, cwd = process.cwd()): Promise<{ exit: number; stdout: string; stderr: string }> {
   const cap = capture();
   const actualIo = io ?? cap;
-  const isolatedLogs = mkdtempSync(join(tmpdir(), "kxm-cli-policy-"));
+  const isolatedLogs = mkdtempSync(join(tmpdir(), "kxmd-cli-policy-"));
   try {
     const exit = await runCliImplementation(
       argv,
-      { KXM_LOGS_DIR: isolatedLogs, KXM_STATE_HOME: isolatedLogs, KXM_USER_CONFIG_DIR: isolatedLogs, ...env },
+      { KXMD_LOGS_DIR: isolatedLogs, KXMD_STATE_HOME: isolatedLogs, KXMD_USER_CONFIG_DIR: isolatedLogs, ...env },
       actualIo,
       cwd,
     );
@@ -63,8 +63,8 @@ test("attempt tokens and session tokens mint and parse accurately", () => {
     runId: "run_test_1",
     stageId: "stage_test_1",
     attempt: 1,
-    allowedTools: ["kxm_list", "kxm_send"],
-    deniedTools: ["kxm_workflow_checkpoint"],
+    allowedTools: ["kxmd_list", "kxmd_send"],
+    deniedTools: ["kxmd_workflow_checkpoint"],
   });
 
   const parsedAttempt = parseAttemptToken(attemptToken);
@@ -72,8 +72,8 @@ test("attempt tokens and session tokens mint and parse accurately", () => {
   assert.equal(parsedAttempt.runId, "run_test_1");
   assert.equal(parsedAttempt.stageId, "stage_test_1");
   assert.equal(parsedAttempt.attempt, 1);
-  assert.deepEqual(parsedAttempt.toolPolicy?.allowedTools, ["kxm_list", "kxm_send"]);
-  assert.deepEqual(parsedAttempt.toolPolicy?.deniedTools, ["kxm_workflow_checkpoint"]);
+  assert.deepEqual(parsedAttempt.toolPolicy?.allowedTools, ["kxmd_list", "kxmd_send"]);
+  assert.deepEqual(parsedAttempt.toolPolicy?.deniedTools, ["kxmd_workflow_checkpoint"]);
 
   const sessionToken = mintSessionToken({
     sessionId: "sess_test_1",
@@ -90,125 +90,125 @@ test("attempt tokens and session tokens mint and parse accurately", () => {
 
 test("isToolAllowed enforces explicit allowedTools, deniedTools, and read-only presets", () => {
   // Empty policy allows all tools
-  assert.equal(isToolAllowed("kxm_send", {}), true);
+  assert.equal(isToolAllowed("kxmd_send", {}), true);
 
   // Explicit allowedTools restricts to that set
-  assert.equal(isToolAllowed("kxm_send", { allowedTools: ["kxm_list"] }), false);
-  assert.equal(isToolAllowed("kxm_list", { allowedTools: ["kxm_list"] }), true);
+  assert.equal(isToolAllowed("kxmd_send", { allowedTools: ["kxmd_list"] }), false);
+  assert.equal(isToolAllowed("kxmd_list", { allowedTools: ["kxmd_list"] }), true);
 
   // Explicit deniedTools denies matching tools
-  assert.equal(isToolAllowed("kxm_send", { deniedTools: ["kxm_send"] }), false);
-  assert.equal(isToolAllowed("kxm_list", { deniedTools: ["kxm_send"] }), true);
+  assert.equal(isToolAllowed("kxmd_send", { deniedTools: ["kxmd_send"] }), false);
+  assert.equal(isToolAllowed("kxmd_list", { deniedTools: ["kxmd_send"] }), true);
 
   // read-only preset allows queries but denies mutations
   const readOnlyPolicy = { preset: "read-only" as const };
-  assert.equal(isToolAllowed("kxm_list", readOnlyPolicy), true);
-  assert.equal(isToolAllowed("kxm_get", readOnlyPolicy), true);
-  assert.equal(isToolAllowed("kxm_inbox", readOnlyPolicy), true);
-  assert.equal(isToolAllowed("kxm_workflow_list", readOnlyPolicy), true);
-  assert.equal(isToolAllowed("kxm_workflow_get", readOnlyPolicy), true);
-  assert.equal(isToolAllowed("kxm_improvement_report", readOnlyPolicy), true);
-  assert.equal(isToolAllowed("kxm_context", readOnlyPolicy), true);
-  assert.equal(isToolAllowed("kxm_recall", readOnlyPolicy), true);
-  assert.equal(isToolAllowed("kxm_state", readOnlyPolicy), true);
-  assert.equal(isToolAllowed("kxm_episode", readOnlyPolicy), true);
+  assert.equal(isToolAllowed("kxmd_list", readOnlyPolicy), true);
+  assert.equal(isToolAllowed("kxmd_get", readOnlyPolicy), true);
+  assert.equal(isToolAllowed("kxmd_inbox", readOnlyPolicy), true);
+  assert.equal(isToolAllowed("kxmd_workflow_list", readOnlyPolicy), true);
+  assert.equal(isToolAllowed("kxmd_workflow_get", readOnlyPolicy), true);
+  assert.equal(isToolAllowed("kxmd_improvement_report", readOnlyPolicy), true);
+  assert.equal(isToolAllowed("kxmd_context", readOnlyPolicy), true);
+  assert.equal(isToolAllowed("kxmd_recall", readOnlyPolicy), true);
+  assert.equal(isToolAllowed("kxmd_state", readOnlyPolicy), true);
+  assert.equal(isToolAllowed("kxmd_episode", readOnlyPolicy), true);
 
-  assert.equal(isToolAllowed("kxm_send", readOnlyPolicy), false);
-  assert.equal(isToolAllowed("kxm_reply", readOnlyPolicy), false);
-  assert.equal(isToolAllowed("kxm_fanout", readOnlyPolicy), false);
-  assert.equal(isToolAllowed("kxm_workflow_checkpoint", readOnlyPolicy), false);
-  assert.equal(isToolAllowed("kxm_workflow_record", readOnlyPolicy), false);
-  assert.equal(isToolAllowed("kxm_promote", readOnlyPolicy), false);
+  assert.equal(isToolAllowed("kxmd_send", readOnlyPolicy), false);
+  assert.equal(isToolAllowed("kxmd_reply", readOnlyPolicy), false);
+  assert.equal(isToolAllowed("kxmd_fanout", readOnlyPolicy), false);
+  assert.equal(isToolAllowed("kxmd_workflow_checkpoint", readOnlyPolicy), false);
+  assert.equal(isToolAllowed("kxmd_workflow_record", readOnlyPolicy), false);
+  assert.equal(isToolAllowed("kxmd_promote", readOnlyPolicy), false);
 });
 
-test("enforceToolPolicy reads KXM_ATTEMPT_TOKEN and fails closed with tool_policy_denied", () => {
-  const originalAttempt = process.env.KXM_ATTEMPT_TOKEN;
-  const originalSession = process.env.KXM_SESSION_TOKEN;
-  const originalConfigDir = process.env.KXM_USER_CONFIG_DIR;
-  const isolatedConfig = mkdtempSync(join(tmpdir(), "kxm-env-policy-"));
+test("enforceToolPolicy reads KXMD_ATTEMPT_TOKEN and fails closed with tool_policy_denied", () => {
+  const originalAttempt = process.env.KXMD_ATTEMPT_TOKEN;
+  const originalSession = process.env.KXMD_SESSION_TOKEN;
+  const originalConfigDir = process.env.KXMD_USER_CONFIG_DIR;
+  const isolatedConfig = mkdtempSync(join(tmpdir(), "kxmd-env-policy-"));
   try {
     // No environment token must also mean no ambient on-disk user token.
-    process.env.KXM_USER_CONFIG_DIR = isolatedConfig;
-    delete process.env.KXM_ATTEMPT_TOKEN;
-    delete process.env.KXM_SESSION_TOKEN;
+    process.env.KXMD_USER_CONFIG_DIR = isolatedConfig;
+    delete process.env.KXMD_ATTEMPT_TOKEN;
+    delete process.env.KXMD_SESSION_TOKEN;
 
     // Without tokens, all tools are permitted
-    assert.equal(enforceToolPolicy("kxm_send").allowed, true);
+    assert.equal(enforceToolPolicy("kxmd_send").allowed, true);
 
-    // With attempt token that denies kxm_send
-    process.env.KXM_ATTEMPT_TOKEN = mintAttemptToken({
+    // With attempt token that denies kxmd_send
+    process.env.KXMD_ATTEMPT_TOKEN = mintAttemptToken({
       runId: "r1",
       stageId: "s1",
       attempt: 1,
-      deniedTools: ["kxm_send"],
+      deniedTools: ["kxmd_send"],
     });
 
-    const checkDenied = enforceToolPolicy("kxm_send");
+    const checkDenied = enforceToolPolicy("kxmd_send");
     assert.equal(checkDenied.allowed, false);
     assert.equal(checkDenied.error, "tool_policy_denied");
     assert.match(checkDenied.detail ?? "", /denied by attempt tool policy/);
 
-    const checkAllowed = enforceToolPolicy("kxm_list");
+    const checkAllowed = enforceToolPolicy("kxmd_list");
     assert.equal(checkAllowed.allowed, true);
 
     // With session token with read-only preset
-    delete process.env.KXM_ATTEMPT_TOKEN;
-    process.env.KXM_SESSION_TOKEN = mintSessionToken({
+    delete process.env.KXMD_ATTEMPT_TOKEN;
+    process.env.KXMD_SESSION_TOKEN = mintSessionToken({
       sessionId: "s1",
       preset: "read-only",
     });
 
-    const checkReadOnlyDenied = enforceToolPolicy("kxm_reply");
+    const checkReadOnlyDenied = enforceToolPolicy("kxmd_reply");
     assert.equal(checkReadOnlyDenied.allowed, false);
     assert.equal(checkReadOnlyDenied.error, "tool_policy_denied");
     assert.match(checkReadOnlyDenied.detail ?? "", /denied by session tool policy/);
 
-    const checkReadOnlyAllowed = enforceToolPolicy("kxm_state");
+    const checkReadOnlyAllowed = enforceToolPolicy("kxmd_state");
     assert.equal(checkReadOnlyAllowed.allowed, true);
   } finally {
-    if (originalAttempt !== undefined) process.env.KXM_ATTEMPT_TOKEN = originalAttempt;
-    else delete process.env.KXM_ATTEMPT_TOKEN;
-    if (originalSession !== undefined) process.env.KXM_SESSION_TOKEN = originalSession;
-    else delete process.env.KXM_SESSION_TOKEN;
-    if (originalConfigDir !== undefined) process.env.KXM_USER_CONFIG_DIR = originalConfigDir;
-    else delete process.env.KXM_USER_CONFIG_DIR;
+    if (originalAttempt !== undefined) process.env.KXMD_ATTEMPT_TOKEN = originalAttempt;
+    else delete process.env.KXMD_ATTEMPT_TOKEN;
+    if (originalSession !== undefined) process.env.KXMD_SESSION_TOKEN = originalSession;
+    else delete process.env.KXMD_SESSION_TOKEN;
+    if (originalConfigDir !== undefined) process.env.KXMD_USER_CONFIG_DIR = originalConfigDir;
+    else delete process.env.KXMD_USER_CONFIG_DIR;
     rmSync(isolatedConfig, { recursive: true, force: true });
   }
 });
 
 test("enforceToolPolicy allow list permits a listed tool and denies the rest", () => {
-  const originalAttempt = process.env.KXM_ATTEMPT_TOKEN;
-  const originalSession = process.env.KXM_SESSION_TOKEN;
-  const originalConfigDir = process.env.KXM_USER_CONFIG_DIR;
-  const isolatedConfig = mkdtempSync(join(tmpdir(), "kxm-env-allow-"));
+  const originalAttempt = process.env.KXMD_ATTEMPT_TOKEN;
+  const originalSession = process.env.KXMD_SESSION_TOKEN;
+  const originalConfigDir = process.env.KXMD_USER_CONFIG_DIR;
+  const isolatedConfig = mkdtempSync(join(tmpdir(), "kxmd-env-allow-"));
   try {
-    process.env.KXM_USER_CONFIG_DIR = isolatedConfig;
-    delete process.env.KXM_SESSION_TOKEN;
-    process.env.KXM_ATTEMPT_TOKEN = mintAttemptToken({
+    process.env.KXMD_USER_CONFIG_DIR = isolatedConfig;
+    delete process.env.KXMD_SESSION_TOKEN;
+    process.env.KXMD_ATTEMPT_TOKEN = mintAttemptToken({
       runId: "r-allow",
       stageId: "s-allow",
       attempt: 1,
-      allowedTools: ["kxm_list"],
+      allowedTools: ["kxmd_list"],
     });
-    const allowed = enforceToolPolicy("kxm_list");
+    const allowed = enforceToolPolicy("kxmd_list");
     assert.equal(allowed.allowed, true);
-    const denied = enforceToolPolicy("kxm_send");
+    const denied = enforceToolPolicy("kxmd_send");
     assert.equal(denied.allowed, false);
     assert.equal(denied.error, "tool_policy_denied");
     assert.match(denied.detail ?? "", /denied by attempt tool policy/);
   } finally {
-    if (originalAttempt !== undefined) process.env.KXM_ATTEMPT_TOKEN = originalAttempt;
-    else delete process.env.KXM_ATTEMPT_TOKEN;
-    if (originalSession !== undefined) process.env.KXM_SESSION_TOKEN = originalSession;
-    else delete process.env.KXM_SESSION_TOKEN;
-    if (originalConfigDir !== undefined) process.env.KXM_USER_CONFIG_DIR = originalConfigDir;
-    else delete process.env.KXM_USER_CONFIG_DIR;
+    if (originalAttempt !== undefined) process.env.KXMD_ATTEMPT_TOKEN = originalAttempt;
+    else delete process.env.KXMD_ATTEMPT_TOKEN;
+    if (originalSession !== undefined) process.env.KXMD_SESSION_TOKEN = originalSession;
+    else delete process.env.KXMD_SESSION_TOKEN;
+    if (originalConfigDir !== undefined) process.env.KXMD_USER_CONFIG_DIR = originalConfigDir;
+    else delete process.env.KXMD_USER_CONFIG_DIR;
     rmSync(isolatedConfig, { recursive: true, force: true });
   }
 });
 
 test("peer await command strictly caps timeoutMs at 60,000 ms (60 seconds)", () => {
-  const awaitCmd = AGENT_COMMANDS_MAP.get("kxm_await")!;
+  const awaitCmd = AGENT_COMMANDS_MAP.get("kxmd_await")!;
   assert.ok(awaitCmd);
 
   // Check parameter schema cap
@@ -234,16 +234,16 @@ test("peer await command strictly caps timeoutMs at 60,000 ms (60 seconds)", () 
   assert.equal(requestedTimeout, 30_000);
 });
 
-test("kxm peer and workflow CLI commands fail closed when tool policy denies", async () => {
+test("kxmd peer and workflow CLI commands fail closed when tool policy denies", async () => {
   const token = mintAttemptToken({
     runId: "run_cli_test",
     stageId: "stage_cli_test",
     attempt: 1,
-    deniedTools: ["kxm_send", "kxm_workflow_checkpoint"],
+    deniedTools: ["kxmd_send", "kxmd_workflow_checkpoint"],
   });
 
   const res = await runCli(["peer", "send", "other-agent", "hello", "--json"], {
-    KXM_ATTEMPT_TOKEN: token,
+    KXMD_ATTEMPT_TOKEN: token,
   });
 
   assert.equal(res.exit, 1);
@@ -268,8 +268,8 @@ test("context promote help documents proposalId and required evidence, not propo
 });
 
 test("role and memory skill commands correspond to registered CLI subcommands", () => {
-  const source = readFileSync(join(process.cwd(), "plugins/kxm/src/cli.ts"), "utf8");
-  const suite = JSON.parse(readFileSync(join(process.cwd(), "plugins/kxm/skill-suite.json"), "utf8")) as {
+  const source = readFileSync(join(process.cwd(), "plugins/kxmd/src/cli.ts"), "utf8");
+  const suite = JSON.parse(readFileSync(join(process.cwd(), "plugins/kxmd/skill-suite.json"), "utf8")) as {
     skills: Array<{ name: string; ownedCommands: string[] }>;
   };
   const varToGroup = new Map<string, string>();
@@ -303,12 +303,12 @@ test("role and memory skill commands correspond to registered CLI subcommands", 
     registeredByGroup.set(group, names);
   }
   for (const skill of suite.skills) {
-    const skillPath = join(process.cwd(), "plugins/kxm/skills", skill.name, "SKILL.md");
+    const skillPath = join(process.cwd(), "plugins/kxmd/skills", skill.name, "SKILL.md");
     const text = readFileSync(skillPath, "utf8");
     for (const group of skill.ownedCommands) {
       const registered = registeredByGroup.get(group) ?? new Set<string>();
       if (registered.size === 0) continue;
-      const taught = [...text.matchAll(new RegExp(`kxm ${group} ([a-z][a-z0-9-]*)`, "g"))].map((match) => match[1]!);
+      const taught = [...text.matchAll(new RegExp(`kxmd ${group} ([a-z][a-z0-9-]*)`, "g"))].map((match) => match[1]!);
       for (const command of taught) {
         assert.ok(registered.has(command), `unregistered ${group} command in ${skill.name}: ${command}`);
       }
@@ -316,8 +316,8 @@ test("role and memory skill commands correspond to registered CLI subcommands", 
   }
 });
 
-test("SKILL.md files teach kxm peer and workflow commands with zero mesh_ or MCP-only instructions", () => {
-  const skillsDir = join(process.cwd(), "plugins/kxm/skills");
+test("SKILL.md files teach kxmd peer and workflow commands with zero mesh_ or MCP-only instructions", () => {
+  const skillsDir = join(process.cwd(), "plugins/kxmd/skills");
 
   if (!existsSync(skillsDir)) return;
 
@@ -339,7 +339,7 @@ test("SKILL.md files teach kxm peer and workflow commands with zero mesh_ or MCP
     // Zero occurrences of MCP-only mcp__
     assert.equal(content.includes("mcp__"), false, `SKILL.md in ${skillDir} must not contain mcp__`);
 
-    // kxm session brief saves a 24-hour operator session token in every form,
+    // kxmd session brief saves a 24-hour operator session token in every form,
     // so a skill may name it only under its "## Operator steps" heading.
     const body = content.replace(/^---\n[\s\S]*?\n---(?:\n|$)/, "");
     let heading: string | undefined;
@@ -347,42 +347,42 @@ test("SKILL.md files teach kxm peer and workflow commands with zero mesh_ or MCP
       if (line.startsWith("## ")) heading = line.trim();
       if (/session brief/.test(line)) {
         assert.equal(heading, "## Operator steps",
-          `SKILL.md in ${skillDir} names kxm session brief outside "## Operator steps": ${line.trim()}`);
+          `SKILL.md in ${skillDir} names kxmd session brief outside "## Operator steps": ${line.trim()}`);
       }
     }
   }
 
   const suiteContent = allContent.join("\n");
-  assert.match(suiteContent, /kxm peer/, "Suite should teach kxm peer commands");
-  assert.match(suiteContent, /kxm workflow/, "Suite should teach kxm workflow commands");
+  assert.match(suiteContent, /kxmd peer/, "Suite should teach kxmd peer commands");
+  assert.match(suiteContent, /kxmd workflow/, "Suite should teach kxmd workflow commands");
   assert.match(suiteContent, /tool_policy_denied/, "Suite should mention tool_policy_denied");
   assert.match(suiteContent, /60 second/, "Suite should mention the 60 second peer await cap");
 });
 
-test("kxm router skill scopes tool_policy_denied to agent-command and MCP/extension surfaces", () => {
-  const router = readFileSync(join(process.cwd(), "plugins/kxm/skills/kxm/SKILL.md"), "utf8");
+test("kxmd router skill scopes tool_policy_denied to agent-command and MCP/extension surfaces", () => {
+  const router = readFileSync(join(process.cwd(), "plugins/kxmd/skills/kxmd/SKILL.md"), "utf8");
   assert.match(router, /tool_policy_denied/);
   assert.match(router, /[Aa]gent-command dispatch/);
   assert.match(router, /MCP\/extension/);
   assert.match(router, /explicit authorization/);
   assert.doesNotMatch(router, /All operations fail closed with `tool_policy_denied`/);
-  assert.doesNotMatch(router, /All KXM operations enforce/);
+  assert.doesNotMatch(router, /All KXMD operations enforce/);
   assert.doesNotMatch(
     router,
     /All operations fail closed with `tool_policy_denied` if not explicitly permitted by active tool policy/,
   );
 });
 
-test("kxm workflow wait, gate signal, and role resume bind to the Runtime only for a run its store owns", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-test-"));
-  const stateHome = mkdtempSync(join(tmpdir(), "kxm-test-state-"));
+test("kxmd workflow wait, gate signal, and role resume bind to the Runtime only for a run its store owns", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-test-"));
+  const stateHome = mkdtempSync(join(tmpdir(), "kxmd-test-state-"));
   try {
     spawnSync("git", ["-c", "init.defaultBranch=main", "init", "--quiet", dir], { encoding: "utf8", windowsHide: true });
-    initializeKxmProject(dir, { projectId: "prj_01JRUNTEST000000000000", projectName: "Test KXM" });
-    const env = { KXM_STATE_HOME: stateHome, KXM_WORKFLOW_ID: "hub-workflow", KXM_WORKFLOW_SIGNAL_SECRET: "hub-signal-secret-123" };
+    initializeKxmdProject(dir, { projectId: "prj_01JRUNTEST000000000000", projectName: "Test KXMD" });
+    const env = { KXMD_STATE_HOME: stateHome, KXMD_WORKFLOW_ID: "hub-workflow", KXMD_WORKFLOW_SIGNAL_SECRET: "hub-signal-secret-123" };
     const runtimeRunId = "run_0123456789abcdef0123456789abcdef";
     const hubRunId = "run_fedcba9876543210fedcba9876543210";
-    const store = new KxmRunEventStore(kxmProjectRunEventsPath(dir, env));
+    const store = new KxmdRunEventStore(kxmdProjectRunEventsPath(dir, env));
     try {
       const at = "2026-09-23T00:00:00.000Z";
       store.insertRun({
@@ -403,8 +403,8 @@ test("kxm workflow wait, gate signal, and role resume bind to the Runtime only f
       store.close();
     }
     // The hub workflow run `role resume` finds in the project's hub store.
-    mkdirSync(join(dir, ".kxm", "state"), { recursive: true });
-    const hubStore = new DatabaseSync(join(dir, ".kxm", "state", "kxm.db"));
+    mkdirSync(join(dir, ".kxmd", "state"), { recursive: true });
+    const hubStore = new DatabaseSync(join(dir, ".kxmd", "state", "kxmd.db"));
     try {
       hubStore.exec(`CREATE TABLE workflow_runs (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE workflow_journal (id TEXT PRIMARY KEY, run_id TEXT NOT NULL, category TEXT NOT NULL, area TEXT NOT NULL, record TEXT NOT NULL);`);
@@ -441,8 +441,8 @@ test("kxm workflow wait, gate signal, and role resume bind to the Runtime only f
     assert.match(runtimeWait.stdout, /"command":"workflow wait","runId":"run_0123/);
     const runtimeSignal = await signal(runtimeRunId);
     assert.equal(runtimeSignal.exit, 0);
-    assert.match(runtimeSignal.stdout, /would post signal to KXM run/);
-    assert.match(await resume(runtimeRunId), /kxm-runtime \/v1\/runs\/run_0123[0-9a-f]+\/signal/);
+    assert.match(runtimeSignal.stdout, /would post signal to KXMD run/);
+    assert.match(await resume(runtimeRunId), /kxmd-runtime \/v1\/runs\/run_0123[0-9a-f]+\/signal/);
 
     // A hub workflow run has the same id shape; inside the project it still goes to the hub.
     const hubWait = await wait(hubRunId);
@@ -451,7 +451,7 @@ test("kxm workflow wait, gate signal, and role resume bind to the Runtime only f
     const hubSignal = await signal(hubRunId);
     assert.equal(hubSignal.exit, 0, hubSignal.stderr);
     assert.match(hubSignal.stdout, /would post signed signal/);
-    assert.match(await resume(hubRunId), /kxm\.db \(workflow_runs run_fedcba/);
+    assert.match(await resume(hubRunId), /kxmd\.db \(workflow_runs run_fedcba/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
     rmSync(stateHome, { recursive: true, force: true });
@@ -468,14 +468,14 @@ test("token parsing and pattern matching error branches fail safely", () => {
   assert.equal(parseSessionToken(Buffer.from(JSON.stringify({ notSchema: 1 })).toString("base64url")), undefined);
 
   // Wildcard tool matching
-  assert.equal(isToolAllowed("kxm_custom", { allow: ["kxm_*"] }), true);
-  assert.equal(isToolAllowed("kxm_custom", { allow: ["other_*"] }), false);
-  assert.equal(isToolAllowed("kxm_custom", { deny: ["kxm_*"] }), false);
-  assert.equal(isToolAllowed("kxm_custom", { allow: ["*"] }), true);
+  assert.equal(isToolAllowed("kxmd_custom", { allow: ["kxmd_*"] }), true);
+  assert.equal(isToolAllowed("kxmd_custom", { allow: ["other_*"] }), false);
+  assert.equal(isToolAllowed("kxmd_custom", { deny: ["kxmd_*"] }), false);
+  assert.equal(isToolAllowed("kxmd_custom", { allow: ["*"] }), true);
 });
 
 test("workflowContext validation enforces integer attempts between 1 and 20", async () => {
-  const sendCmd = AGENT_COMMANDS_MAP.get("kxm_send")!;
+  const sendCmd = AGENT_COMMANDS_MAP.get("kxmd_send")!;
   assert.ok(sendCmd);
 
   const mockClient = {
@@ -570,9 +570,9 @@ test("inbox reconciliation and reply handle terminal statuses and error branches
   assert.equal(notifiedInbox.has("msg_replied"), false);
   assert.equal(notifiedInbox.has("msg_not_found"), false);
 
-  // kxm_inbox and kxm_reply with execution context
-  const inboxCmd = AGENT_COMMANDS_MAP.get("kxm_inbox")!;
-  const replyCmd = AGENT_COMMANDS_MAP.get("kxm_reply")!;
+  // kxmd_inbox and kxmd_reply with execution context
+  const inboxCmd = AGENT_COMMANDS_MAP.get("kxmd_inbox")!;
+  const replyCmd = AGENT_COMMANDS_MAP.get("kxmd_reply")!;
 
   const listed = await inboxCmd.execute(mockClient as any, {}, { inbox, notifiedInbox }) as { messages: any[] };
   assert.equal(listed.messages.length, 1);
@@ -585,9 +585,9 @@ test("inbox reconciliation and reply handle terminal statuses and error branches
 
   // A caller with no inbox source (Pi, whose own queue activates inbound requests) is refused
   // rather than shown an empty list, and the hub is not read: mockClient has no listInbox.
-  await assert.rejects(inboxCmd.execute(mockClient as any, {}), /kxm_inbox is not available in this session/);
+  await assert.rejects(inboxCmd.execute(mockClient as any, {}), /kxmd_inbox is not available in this session/);
 
-  // kxm_reply deletes from context inbox
+  // kxmd_reply deletes from context inbox
   const mockReplyClient = {
     async reply(id: string, content: string) {
       return { id, status: "replied", fromName: "sender" };
@@ -682,7 +682,7 @@ test("mintSessionToken defaults to 24-hour expiration and detects expired tokens
 });
 
 test("session.token disk persistence honors 0600 permissions, auto-load, and cleanup", () => {
-  const tmpDir = mkdtempSync(join(tmpdir(), "kxm-session-token-test-"));
+  const tmpDir = mkdtempSync(join(tmpdir(), "kxmd-session-token-test-"));
   try {
     const token = mintSessionToken({ sessionId: "sess_disk_1" });
     const savedPath = persistSessionTokenToDisk(token, { userConfigDir: tmpDir });
@@ -712,25 +712,25 @@ test("session.token disk persistence honors 0600 permissions, auto-load, and cle
 });
 
 test("enforceToolPolicy auto-loads valid disk token and enforces AttemptToken privilege boundaries", () => {
-  const tmpDir = mkdtempSync(join(tmpdir(), "kxm-policy-disk-test-"));
-  const originalEnvSession = process.env.KXM_SESSION_TOKEN;
-  const originalEnvAttempt = process.env.KXM_ATTEMPT_TOKEN;
-  const originalConfigDir = process.env.KXM_USER_CONFIG_DIR;
+  const tmpDir = mkdtempSync(join(tmpdir(), "kxmd-policy-disk-test-"));
+  const originalEnvSession = process.env.KXMD_SESSION_TOKEN;
+  const originalEnvAttempt = process.env.KXMD_ATTEMPT_TOKEN;
+  const originalConfigDir = process.env.KXMD_USER_CONFIG_DIR;
 
   try {
-    delete process.env.KXM_SESSION_TOKEN;
-    delete process.env.KXM_ATTEMPT_TOKEN;
-    process.env.KXM_USER_CONFIG_DIR = tmpDir;
+    delete process.env.KXMD_SESSION_TOKEN;
+    delete process.env.KXMD_ATTEMPT_TOKEN;
+    process.env.KXMD_USER_CONFIG_DIR = tmpDir;
 
     // 1. Persist a read-only session token to disk
     const diskToken = mintSessionToken({ sessionId: "sess_disk_ro", preset: "read-only" });
     persistSessionTokenToDisk(diskToken, { userConfigDir: tmpDir });
 
     // With env unset, enforceToolPolicy auto-loads disk token
-    const allowedRead = enforceToolPolicy("kxm_list");
+    const allowedRead = enforceToolPolicy("kxmd_list");
     assert.equal(allowedRead.allowed, true);
 
-    const deniedMutate = enforceToolPolicy("kxm_send");
+    const deniedMutate = enforceToolPolicy("kxmd_send");
     assert.equal(deniedMutate.allowed, false);
     assert.equal(deniedMutate.error, "tool_policy_denied");
 
@@ -743,53 +743,53 @@ test("enforceToolPolicy auto-loads valid disk token and enforces AttemptToken pr
     persistSessionTokenToDisk(expiredToken, { userConfigDir: tmpDir });
 
     // Expired disk token fails closed as session_token_invalid
-    const expiredCheck = enforceToolPolicy("kxm_list");
+    const expiredCheck = enforceToolPolicy("kxmd_list");
     assert.equal(expiredCheck.allowed, false);
     assert.equal(expiredCheck.error, "session_token_invalid");
 
     clearSessionTokenFromDisk({ userConfigDir: tmpDir });
 
-    // 3. AttemptToken boundary: ephemeral workers cannot execute kxm_promote without explicit grant
-    process.env.KXM_ATTEMPT_TOKEN = mintAttemptToken({
+    // 3. AttemptToken boundary: ephemeral workers cannot execute kxmd_promote without explicit grant
+    process.env.KXMD_ATTEMPT_TOKEN = mintAttemptToken({
       runId: "run_wk_1",
       stepId: "step-1",
       attempt: 1,
     });
 
-    const attemptPromoteDenied = enforceToolPolicy("kxm_promote");
+    const attemptPromoteDenied = enforceToolPolicy("kxmd_promote");
     assert.equal(attemptPromoteDenied.allowed, false);
     assert.equal(attemptPromoteDenied.error, "attempt_token_admin_denied");
 
     // 4. AttemptToken scope: mismatched runId fails closed
-    const scopedOk = enforceToolPolicy("kxm_list", process.env, { runId: "run_wk_1" });
+    const scopedOk = enforceToolPolicy("kxmd_list", process.env, { runId: "run_wk_1" });
     assert.equal(scopedOk.allowed, true);
 
-    const scopedMismatch = enforceToolPolicy("kxm_list", process.env, { runId: "run_wk_different" });
+    const scopedMismatch = enforceToolPolicy("kxmd_list", process.env, { runId: "run_wk_different" });
     assert.equal(scopedMismatch.allowed, false);
     assert.equal(scopedMismatch.error, "attempt_token_scope_violation");
   } finally {
-    if (originalEnvSession !== undefined) process.env.KXM_SESSION_TOKEN = originalEnvSession;
-    else delete process.env.KXM_SESSION_TOKEN;
-    if (originalEnvAttempt !== undefined) process.env.KXM_ATTEMPT_TOKEN = originalEnvAttempt;
-    else delete process.env.KXM_ATTEMPT_TOKEN;
-    if (originalConfigDir !== undefined) process.env.KXM_USER_CONFIG_DIR = originalConfigDir;
-    else delete process.env.KXM_USER_CONFIG_DIR;
+    if (originalEnvSession !== undefined) process.env.KXMD_SESSION_TOKEN = originalEnvSession;
+    else delete process.env.KXMD_SESSION_TOKEN;
+    if (originalEnvAttempt !== undefined) process.env.KXMD_ATTEMPT_TOKEN = originalEnvAttempt;
+    else delete process.env.KXMD_ATTEMPT_TOKEN;
+    if (originalConfigDir !== undefined) process.env.KXMD_USER_CONFIG_DIR = originalConfigDir;
+    else delete process.env.KXMD_USER_CONFIG_DIR;
     rmSync(tmpDir, { recursive: true, force: true });
   }
 });
 
 test("CLI auth token and session token manage disk tokens and report status", async () => {
-  const tmpDir = mkdtempSync(join(tmpdir(), "kxm-cli-auth-token-"));
+  const tmpDir = mkdtempSync(join(tmpdir(), "kxmd-cli-auth-token-"));
   try {
-    // 1. Issue fresh token via kxm auth token
-    const issueRes = await runCli(["auth", "token", "--json"], { KXM_USER_CONFIG_DIR: tmpDir });
+    // 1. Issue fresh token via kxmd auth token
+    const issueRes = await runCli(["auth", "token", "--json"], { KXMD_USER_CONFIG_DIR: tmpDir });
     assert.equal(issueRes.exit, 0);
     const parsedIssue = JSON.parse(issueRes.stdout.trim());
     assert.equal(parsedIssue.ok, true);
     assert.ok(parsedIssue.token);
 
-    // 2. Status via kxm auth token --status
-    const statusRes = await runCli(["auth", "token", "--status", "--json"], { KXM_USER_CONFIG_DIR: tmpDir });
+    // 2. Status via kxmd auth token --status
+    const statusRes = await runCli(["auth", "token", "--status", "--json"], { KXMD_USER_CONFIG_DIR: tmpDir });
     assert.equal(statusRes.exit, 0);
     const parsedStatus = JSON.parse(statusRes.stdout.trim());
     assert.equal(parsedStatus.ok, true);
@@ -797,20 +797,20 @@ test("CLI auth token and session token manage disk tokens and report status", as
     assert.equal(parsedStatus.valid, true);
 
     // 3. Status via session token alias
-    const sessionTokenStatus = await runCli(["session", "token", "--status", "--json"], { KXM_USER_CONFIG_DIR: tmpDir });
+    const sessionTokenStatus = await runCli(["session", "token", "--status", "--json"], { KXMD_USER_CONFIG_DIR: tmpDir });
     assert.equal(sessionTokenStatus.exit, 0);
     const parsedSessionStatus = JSON.parse(sessionTokenStatus.stdout.trim());
     assert.equal(parsedSessionStatus.ok, true);
 
     // 4. Clear token
-    const clearRes = await runCli(["auth", "token", "--clear", "--json"], { KXM_USER_CONFIG_DIR: tmpDir });
+    const clearRes = await runCli(["auth", "token", "--clear", "--json"], { KXMD_USER_CONFIG_DIR: tmpDir });
     assert.equal(clearRes.exit, 0);
     const parsedClear = JSON.parse(clearRes.stdout.trim());
     assert.equal(parsedClear.ok, true);
     assert.equal(parsedClear.cleared, true);
 
     // 5. Status after clear reports no token
-    const noTokenRes = await runCli(["auth", "token", "--status", "--json"], { KXM_USER_CONFIG_DIR: tmpDir });
+    const noTokenRes = await runCli(["auth", "token", "--status", "--json"], { KXMD_USER_CONFIG_DIR: tmpDir });
     assert.equal(noTokenRes.exit, 1);
     const parsedNoToken = JSON.parse((noTokenRes.stderr || noTokenRes.stdout).trim());
     assert.equal(parsedNoToken.ok, false);

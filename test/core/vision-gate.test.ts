@@ -3,22 +3,22 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { runCli } from "../../plugins/kxm/src/cli.ts";
-import { renderKxmTemplate } from "../../plugins/kxm/src/template.ts";
+import { runCli } from "../../plugins/kxmd/src/cli.ts";
+import { renderKxmdTemplate } from "../../plugins/kxmd/src/template.ts";
 import {
   parseVisionVerdict,
   runVisionGate,
   visionGatePrompt,
   visionPiArgs,
   VISION_GATE_DEFAULT_ROUTE,
-} from "../../plugins/kxm/src/vision-gate.ts";
+} from "../../plugins/kxmd/src/vision-gate.ts";
 
 function projectWithRoutes(admitted: string[]): { root: string; image: string } {
-  const root = mkdtempSync(join(tmpdir(), "kxm-vision-gate-"));
-  mkdirSync(join(root, ".kxm"), { recursive: true });
+  const root = mkdtempSync(join(tmpdir(), "kxmd-vision-gate-"));
+  mkdirSync(join(root, ".kxmd"), { recursive: true });
   writeFileSync(
-    join(root, ".kxm", "routes.yaml"),
-    `schema: kxm.routes.v2\nupdatedAt: '2026-09-16T00:00:00.000Z'\nadmitted:\n${admitted.map((m) => `  - ${m}`).join("\n")}\ndisabled: []\n`,
+    join(root, ".kxmd", "routes.yaml"),
+    `schema: kxmd.routes.v2\nupdatedAt: '2026-09-16T00:00:00.000Z'\nadmitted:\n${admitted.map((m) => `  - ${m}`).join("\n")}\ndisabled: []\n`,
     "utf8",
   );
   const image = join(root, "shot.png");
@@ -71,7 +71,7 @@ test("runVisionGate fails closed on unadmitted routes without calling transport"
     assert.equal(called, false, "transport must not run for unadmitted routes");
     assert.equal(result.verdict, null);
     assert.match(result.divergence ?? "", /route_not_admitted: openrouter\/z-ai\/glm-5\.3-flash/);
-    assert.match(result.divergence ?? "", /kxm routes admit --model openrouter\/z-ai\/glm-5\.3-flash/);
+    assert.match(result.divergence ?? "", /kxmd routes admit --model openrouter\/z-ai\/glm-5\.3-flash/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -169,7 +169,7 @@ test("vision assert CLI: fail-closed on unreadable images, validates --expect", 
     let stderr = "";
     const code = await runCli(
       ["vision", "assert", "--json", "--image", "missing.png", "--question", "error banner?"],
-      { KXM_STATE_HOME: join(root, ".kxm", "state") },
+      { KXMD_STATE_HOME: join(root, ".kxmd", "state") },
       { stdout: (line: string) => { stdout += `${line}\n`; }, stderr: (line: string) => { stderr += `${line}\n`; } },
       root,
     );
@@ -179,7 +179,7 @@ test("vision assert CLI: fail-closed on unreadable images, validates --expect", 
     stdout = ""; stderr = "";
     const badExpect = await runCli(
       ["vision", "assert", "--json", "--image", image, "--question", "q", "--expect", "maybe"],
-      { KXM_STATE_HOME: join(root, ".kxm", "state") },
+      { KXMD_STATE_HOME: join(root, ".kxmd", "state") },
       { stdout: (line: string) => { stdout += `${line}\n`; }, stderr: (line: string) => { stderr += `${line}\n`; } },
       root,
     );
@@ -202,12 +202,12 @@ test("vision assert help names the admitted default route", async () => {
   assert.doesNotMatch(stdout, /zai-coding-cn/);
 });
 
-test("kxm init admits the default vision route without a roster model file", () => {
-  const rendered = renderKxmTemplate("prj_01JVISIONINIT000000000000", "Vision init");
-  const routes = rendered.values.get(".kxm/routes.yaml") as { admitted?: string[] } | undefined;
+test("kxmd init admits the default vision route without a roster model file", () => {
+  const rendered = renderKxmdTemplate("prj_01JVISIONINIT000000000000", "Vision init");
+  const routes = rendered.values.get(".kxmd/routes.yaml") as { admitted?: string[] } | undefined;
   assert.ok(routes?.admitted?.includes("xai/grok-4.7"));
   assert.ok(routes?.admitted?.includes(VISION_GATE_DEFAULT_ROUTE));
-  assert.equal(rendered.files.has(".kxm/models/grok-grok-4-7.yaml"), true);
-  assert.equal(rendered.files.has(".kxm/models/grok-grok-4-6.yaml"), false);
-  assert.equal(rendered.files.has(".kxm/models/pi-glm-5-3-flash-openrouter.yaml"), false);
+  assert.equal(rendered.files.has(".kxmd/models/grok-grok-4-7.yaml"), true);
+  assert.equal(rendered.files.has(".kxmd/models/grok-grok-4-6.yaml"), false);
+  assert.equal(rendered.files.has(".kxmd/models/pi-glm-5-3-flash-openrouter.yaml"), false);
 });

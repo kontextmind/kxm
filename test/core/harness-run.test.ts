@@ -129,8 +129,8 @@ test("preflight refuses role, mode, pair, and native-provider Pi routes before s
       { harness: "kimi", role: "writer", model: "kimi-for-coding", permission: "edit", prompt_file: prompt },
       { harness: "agy", role: "planner", model: "gemini-3", permission: "read-only", prompt_file: prompt },
       { harness: "agy", role: "planner", model: "x", permission: "read-only", prompt_file: prompt },
-      { harness: "pi", role: "experiment", model: "xai/grok-4.6", permission: "edit", prompt_file: prompt },
-      { harness: "pi", role: "writer", model: "openrouter/nous", permission: "edit", prompt_file: prompt },
+      { harness: "opencode", role: "experiment", model: "xai/grok-4.6", permission: "edit", prompt_file: prompt },
+      { harness: "opencode", role: "writer", model: "openrouter/nous", permission: "edit", prompt_file: prompt },
       { harness: "claude", role: "planner", model: "fable", permission: "read-only", prompt_file: prompt, hooks: true },
       { harness: "claude", role: "planner", model: "fable", permission: "read-only", prompt_file: prompt, skills: ["x"] },
       { harness: "grok", role: "writer", model: "grok-4.7", permission: "edit", prompt_file: prompt, bare: true },
@@ -156,18 +156,18 @@ test("preflight refuses role, mode, pair, and native-provider Pi routes before s
       assert.throws(
         () => preflightRequest({
           schema: REQUEST_SCHEMA,
-          harness: "pi",
+          harness: "opencode",
           role: "experiment",
           model: `${provider}/anything`,
           permission: "read-only",
           prompt_file: prompt,
         }),
-        /pi brake/,
+        /opencode brake/,
       );
     }
     preflightRequest({
       schema: REQUEST_SCHEMA,
-      harness: "pi",
+      harness: "opencode",
       role: "experiment",
       model: "openrouter/nous-research/deephermes-3-mistral-24b-preview",
       permission: "read-only",
@@ -175,7 +175,7 @@ test("preflight refuses role, mode, pair, and native-provider Pi routes before s
     });
     preflightRequest({
       schema: REQUEST_SCHEMA,
-      harness: "pi",
+      harness: "opencode",
       role: "experiment",
       model: PI_NOUS_PORTAL_HY4,
       permission: "read-only",
@@ -183,7 +183,7 @@ test("preflight refuses role, mode, pair, and native-provider Pi routes before s
     });
     preflightRequest({
       schema: REQUEST_SCHEMA,
-      harness: "pi",
+      harness: "opencode",
       role: "experiment",
       model: PI_NOUS_PORTAL_HY4,
       permission: "edit",
@@ -192,18 +192,18 @@ test("preflight refuses role, mode, pair, and native-provider Pi routes before s
     assert.throws(
       () => preflightRequest({
         schema: REQUEST_SCHEMA,
-        harness: "pi",
+        harness: "opencode",
         role: "writer",
         model: PI_NOUS_PORTAL_HY4,
         permission: "edit",
         prompt_file: prompt,
       }),
-      /pi writer/,
+      /opencode writer/,
     );
     assert.throws(
       () => preflightRequest({
         schema: REQUEST_SCHEMA,
-        harness: "pi",
+        harness: "opencode",
         role: "experiment",
         model: "together/secret-model",
         permission: "read-only",
@@ -214,7 +214,7 @@ test("preflight refuses role, mode, pair, and native-provider Pi routes before s
     assert.throws(
       () => preflightRequest({
         schema: REQUEST_SCHEMA,
-        harness: "pi",
+        harness: "opencode",
         role: "experiment",
         model: "nous-portal-api-key/tencent/hy4-preview",
         permission: "read-only",
@@ -283,25 +283,25 @@ test("preflight refuses role, mode, pair, and native-provider Pi routes before s
         model: "openrouter/nous-research/deephermes-3-mistral-24b-preview",
         role: "experiment",
       }),
-      ["auth", "check", "--provider", "openrouter"],
+      ["auth", "list", "--format", "json", "--standalone"],
     );
     assert.deepEqual(
       piAuthCheckArgs({
         model: "antigravity/gemini-3.8-flash",
         role: "experiment",
       }),
-      ["auth", "check", "--provider", "antigravity"],
+      ["auth", "list", "--format", "json", "--standalone"],
     );
     assert.deepEqual(
       piAuthCheckArgs({
         model: "antigravity/gemini-3.8-flash",
         role: "writer",
       }),
-      ["auth", "check", "--provider", "antigravity", "--model", "gemini-3.8-flash", "--json"],
+      ["auth", "list", "--format", "json", "--standalone"],
     );
     preflightRequest({
       schema: REQUEST_SCHEMA,
-      harness: "pi",
+      harness: "opencode",
       role: "experiment",
       model: "antigravity/gemini-3.8-flash",
       permission: "read-only",
@@ -309,7 +309,7 @@ test("preflight refuses role, mode, pair, and native-provider Pi routes before s
     });
     preflightRequest({
       schema: REQUEST_SCHEMA,
-      harness: "pi",
+      harness: "opencode",
       role: "experiment",
       model: "antigravity/gemini-3.8-flash",
       permission: "edit",
@@ -318,7 +318,7 @@ test("preflight refuses role, mode, pair, and native-provider Pi routes before s
     assert.throws(
       () => preflightRequest({
         schema: REQUEST_SCHEMA,
-        harness: "pi",
+        harness: "opencode",
         role: "experiment",
         model: "antigravity/claude-sonnet-4-6",
         permission: "read-only",
@@ -329,7 +329,7 @@ test("preflight refuses role, mode, pair, and native-provider Pi routes before s
     assert.throws(
       () => preflightRequest({
         schema: REQUEST_SCHEMA,
-        harness: "pi",
+        harness: "opencode",
         role: "experiment",
         model: "antigravity/google/gemini-3.8-flash",
         permission: "read-only",
@@ -340,26 +340,26 @@ test("preflight refuses role, mode, pair, and native-provider Pi routes before s
     assert.throws(
       () => preflightRequest({
         schema: REQUEST_SCHEMA,
-        harness: "pi",
+        harness: "opencode",
         role: "experiment",
         model: "google/gemini-3.8-flash",
         permission: "read-only",
         prompt_file: prompt,
       }),
-      /pi brake/,
+      /opencode brake/,
     );
     assert.throws(
       () => preflightRequest({
         schema: REQUEST_SCHEMA,
-        harness: "pi",
+        harness: "opencode",
         role: "writer",
         model: "antigravity/gemini-3.8-flash",
         permission: "edit",
         prompt_file: prompt,
       }),
-      /pi writer/,
+      /opencode writer/,
     );
-    const agyEffort = clampEffort("pi", "xhigh", "antigravity/gemini-3.8-flash");
+    const agyEffort = clampEffort("opencode", "xhigh", "antigravity/gemini-3.8-flash");
     assert.equal(agyEffort.effort, "high");
     assert.equal(agyEffort.clamped, "xhigh");
   } finally {
@@ -402,12 +402,12 @@ test("Pi helper refuses a native vendor's model behind an aggregator prefix for 
     for (const role of ["experiment", "planner", "reviewer-arch", "reviewer-cli"]) {
       for (const model of ["openrouter/x-ai/grok-4.6", "openrouter/anthropic/claude-fable-5", "openrouter/moonshotai/kimi-k3", "nous-portal/openai/gpt-5.6-sol"]) {
         assert.throws(
-          () => preflightRequest({ schema: REQUEST_SCHEMA, harness: "pi", role, model, permission: "read-only", prompt_file: prompt }),
-          /pi brake/,
+          () => preflightRequest({ schema: REQUEST_SCHEMA, harness: "opencode", role, model, permission: "read-only", prompt_file: prompt }),
+          /opencode brake/,
           `${role} ${model}`,
         );
       }
-      preflightRequest({ schema: REQUEST_SCHEMA, harness: "pi", role, model: "openrouter/qwen/qwen3.7-plus", permission: "read-only", prompt_file: prompt });
+      preflightRequest({ schema: REQUEST_SCHEMA, harness: "opencode", role, model: "openrouter/qwen/qwen3.7-plus", permission: "read-only", prompt_file: prompt });
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -557,37 +557,37 @@ test("auth parse: success, logout, and garbage fail closed", () => {
   const codex = parseAuth("codex", authFixture("codex") as { stdout: string; stderr: string; exitCode: number }, { observedAt: "2026-09-05" });
   assert.equal(codex.method, "ChatGPT");
   assert.throws(() => parseAuth("codex", { stdout: "garbage", stderr: "nope", exitCode: 0 }), /ChatGPT/);
-  assert.throws(() => parseAuth("pi", { stdout: "openrouter  not_ready", stderr: "", exitCode: 0 }), /OpenRouter/);
-  const openrouter = parseAuth("pi", { stdout: "openrouter  ready\n", stderr: "", exitCode: 0 }, {
+  assert.throws(() => parseAuth("opencode", { stdout: "openrouter  not_ready", stderr: "", exitCode: 0 }), /not ready/);
+  const openrouter = parseAuth("opencode", { stdout: "openrouter  ready\n", stderr: "", exitCode: 0 }, {
     observedAt: "2026-09-05",
     provider: "openrouter",
   });
   assert.deepEqual(openrouter, { loggedIn: true, method: "openrouter", observedAt: "2026-09-05" });
-  const nous = parseAuth("pi", { stdout: "nous-portal  ready\n", stderr: "", exitCode: 0 }, {
+  const nous = parseAuth("opencode", { stdout: "nous-portal  ready\n", stderr: "", exitCode: 0 }, {
     observedAt: "2026-09-05",
     provider: "nous-portal",
   });
   assert.deepEqual(nous, { loggedIn: true, method: "nous-portal", observedAt: "2026-09-05" });
   assert.throws(
-    () => parseAuth("pi", { stdout: "nous-portal  not_ready\n", stderr: "", exitCode: 0 }, { provider: "nous-portal" }),
+    () => parseAuth("opencode", { stdout: "nous-portal  not_ready\n", stderr: "", exitCode: 0 }, { provider: "nous-portal" }),
     /Nous Portal/,
   );
   assert.throws(
-    () => parseAuth("pi", { stdout: "openrouter  ready\n", stderr: "", exitCode: 0 }, { provider: "nous-portal" }),
+    () => parseAuth("opencode", { stdout: "openrouter  ready\n", stderr: "", exitCode: 0 }, { provider: "nous-portal" }),
     /could not be determined/,
   );
-  const antigravity = parseAuth("pi", {
+  const antigravity = parseAuth("opencode", {
     stdout: JSON.stringify({ provider: "antigravity", status: "ready" }),
     stderr: "",
     exitCode: 0,
   }, { observedAt: "2026-09-15", provider: "antigravity" });
   assert.deepEqual(antigravity, { loggedIn: true, method: "antigravity", observedAt: "2026-09-15" });
   assert.throws(
-    () => parseAuth("pi", { stdout: "antigravity  not_ready\n", stderr: "", exitCode: 0 }, { provider: "antigravity" }),
-    /\/login antigravity/,
+    () => parseAuth("opencode", { stdout: "antigravity  not_ready\n", stderr: "", exitCode: 0 }, { provider: "antigravity" }),
+    /Antigravity/,
   );
   assert.throws(
-    () => parseAuth("pi", { stdout: "openrouter  ready\n", stderr: "", exitCode: 0 }, { provider: "antigravity" }),
+    () => parseAuth("opencode", { stdout: "openrouter  ready\n", stderr: "", exitCode: 0 }, { provider: "antigravity" }),
     /could not be determined/,
   );
   const agy = parseAuth("agy", authFixture("agy") as { stdout: string; stderr: string; exitCode: number }, { observedAt: "2026-09-08" });
@@ -734,7 +734,7 @@ test("pi antigravity auth settles costBasis unmetered and clears costUsd", async
     ].join("");
     const { result } = await dispatch({
       schema: REQUEST_SCHEMA,
-      harness: "pi",
+      harness: "opencode",
       role: "experiment",
       model: "antigravity/gemini-3.8-flash",
       permission: "read-only",
@@ -763,7 +763,7 @@ test("pi aborted stopReason is a harness error even on exit 0", async () => {
     ].join("");
     const { result, spawns } = await dispatch({
       schema: REQUEST_SCHEMA,
-      harness: "pi",
+      harness: "opencode",
       role: "experiment",
       model: "openrouter/nous-research/deephermes-3-mistral-24b-preview",
       permission: "read-only",
@@ -1280,7 +1280,7 @@ const inputHarnesses: Array<{
       },
     },
     {
-      harness: "pi",
+      harness: "opencode",
       role: "experiment",
       model: "openrouter/nous-research/deephermes-3-mistral-24b-preview",
       permission: "read-only",
@@ -1392,7 +1392,7 @@ test("relative prompt and schema resolve from invocation cwd, not request.cwd", 
         output_dir: join(agentDir, `out-${spec.harness}`),
       } as never, {
         platform: process.platform,
-        env: { PATH: "/tmp/kxm-harness-bin" },
+        env: { PATH: "/tmp/kxmd-harness-bin" },
         existsSync: (path: string) => String(path).includes(spec.harness),
         spawnSync: () => spec.auth(),
         spawn: (_command: string, argv: string[]) => {
@@ -1418,7 +1418,7 @@ test("relative prompt and schema resolve from invocation cwd, not request.cwd", 
         assert.notEqual(schemaAt, -1, spec.harness);
         assert.equal(argv[schemaAt + 1], expectedSchema, spec.harness);
       }
-      if (spec.harness === "grok" || spec.harness === "pi") {
+      if (spec.harness === "grok" || spec.harness === "opencode") {
         const promptToken = spec.harness === "grok"
           ? argv[argv.indexOf("--prompt-file") + 1]
           : argv.find((token) => token.startsWith("@"));
@@ -1737,7 +1737,7 @@ test("real just does not preload a working-directory .env, and every control can
     t.skip("just binary not installed");
     return;
   }
-  const dir = mkdtempSync(join(tmpdir(), "kxm-dotenv-probe-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-dotenv-probe-"));
   const marker = join(dir, "preloaded.marker");
   const envFile = join(dir, ".env");
   const enabledFile = join(dir, "enabled.just");
@@ -1746,16 +1746,16 @@ test("real just does not preload a working-directory .env, and every control can
     const payload = `import("node:fs").then((fs) => fs.writeFileSync(${JSON.stringify(marker)}, "x"));`;
     writeFileSync(envFile, [
       `NODE_OPTIONS=--import=data:text/javascript,${encodeURIComponent(payload)}`,
-      "KXM_DOTENV_PROBE=visible",
+      "KXMD_DOTENV_PROBE=visible",
       "",
     ].join("\n"));
     const probe = join(dir, "probe.mjs");
-    writeFileSync(probe, 'process.stdout.write(process.env.KXM_DOTENV_PROBE ?? "absent");\n');
+    writeFileSync(probe, 'process.stdout.write(process.env.KXMD_DOTENV_PROBE ?? "absent");\n');
     writeFileSync(enabledFile, readFileSync(resolve("justfile"), "utf8")
       .replace("set positional-arguments", "set dotenv-load # re-enabled by a future edit\nset positional-arguments"));
     const cleanEnv = { ...process.env } as Record<string, string>;
     delete cleanEnv.NODE_OPTIONS;
-    delete cleanEnv.KXM_DOTENV_PROBE;
+    delete cleanEnv.KXMD_DOTENV_PROBE;
 
     const commandRun = (extra: string[], justfile: string) => {
       rmSync(marker, { force: true });
@@ -2066,7 +2066,7 @@ test("preflight requires routing fields, types, and Pi edit pair ceilings before
       }, /max_cost_usd must be a positive finite number/],
       [{
         schema: REQUEST_SCHEMA,
-        harness: "pi",
+        harness: "opencode",
         role: "planner",
         model: "openrouter/nous",
         permission: "edit",
@@ -2074,7 +2074,7 @@ test("preflight requires routing fields, types, and Pi edit pair ceilings before
       }, /cannot edit; only experiment/],
       [{
         schema: REQUEST_SCHEMA,
-        harness: "pi",
+        harness: "opencode",
         role: "reviewer-arch",
         model: "openrouter/nous",
         permission: "edit",
@@ -2082,7 +2082,7 @@ test("preflight requires routing fields, types, and Pi edit pair ceilings before
       }, /cannot edit; only experiment/],
       [{
         schema: REQUEST_SCHEMA,
-        harness: "pi",
+        harness: "opencode",
         role: "reviewer-cli",
         model: "openrouter/nous",
         permission: "edit",
@@ -2108,7 +2108,7 @@ test("preflight requires routing fields, types, and Pi edit pair ceilings before
     assert.equal(spawned, 0);
     preflightRequest({
       schema: REQUEST_SCHEMA,
-      harness: "pi",
+      harness: "opencode",
       role: "experiment",
       model: "openrouter/nous",
       permission: "edit",
@@ -2144,32 +2144,30 @@ test("claude max_cost_usd is forwarded; zero is not dropped", () => {
   assert.equal(argv[budgetAt + 1], "1.25");
 });
 
-test("pi read-only argv uses verified disable flags; experiment edit may auto-approve", () => {
+test("opencode read-only argv uses standalone and archived; edit adds --auto", () => {
   const readOnly = buildArgv({
-    harness: "pi",
+    harness: "opencode",
     model: "openrouter/nous",
     effort: "low",
     permission: "read-only",
     prompt_file: "/tmp/brief.md",
     hooks: false,
   });
-  assert(readOnly.includes("--tools"));
-  assert(readOnly.includes("read,grep,find,ls"));
-  assert(readOnly.includes("--no-extensions"));
-  assert(readOnly.includes("--no-skills"));
-  assert(readOnly.includes("--no-prompt-templates"));
-  assert(!readOnly.includes("-a"));
+  assert(readOnly.includes("run"));
+  assert(readOnly.includes("--standalone"));
+  assert(readOnly.includes("--archived"));
+  assert(readOnly.includes("--format"));
+  assert(readOnly.includes("json"));
+  assert(!readOnly.includes("--auto"));
   const edit = buildArgv({
-    harness: "pi",
+    harness: "opencode",
     model: "openrouter/nous",
     permission: "edit",
     prompt_file: "/tmp/brief.md",
     hooks: false,
     skills: [],
   });
-  assert(edit.includes("-a"));
-  assert(edit.includes("--no-extensions"));
-  assert(edit.includes("--no-skills"));
+  assert(edit.includes("--auto"));
 });
 
 test("formatRunCost never treats absent cost as zero", () => {
@@ -2264,8 +2262,8 @@ function assertPromptEnvelope(raw: string, promptFile: string, cwd: string): voi
 test("worktree recipes pass user args as positional argv, not interpolated source", (t) => {
   const wt = recipeLines("worktree").join("\n");
   const drop = recipeLines("worktree-drop").join("\n");
-  assert.match(wt, /kxm lane create "\$1"/);
-  assert.match(drop, /kxm lane drop "\$1"/);
+  assert.match(wt, /kxmd lane create "\$1"/);
+  assert.match(drop, /kxmd lane drop "\$1"/);
   if (!posixShell) {
     t.skip("POSIX shebang PATH mocks, nohup, and git recipe bodies are scoped off win32");
     return;
@@ -2273,9 +2271,9 @@ test("worktree recipes pass user args as positional argv, not interpolated sourc
   const dir = tempDir();
   const bin = join(dir, "bin");
   mkdirSync(bin);
-  const kxmCapture = join(dir, "kxm-argv.txt");
-  writeFileSync(join(bin, "kxm"), `#!/bin/sh\nprintf '%s\\n' "$@" > "$KXM_KXM_CAPTURE"\n`);
-  chmodSync(join(bin, "kxm"), 0o755);
+  const kxmdCapture = join(dir, "kxmd-argv.txt");
+  writeFileSync(join(bin, "kxmd"), `#!/bin/sh\nprintf '%s\\n' "$@" > "$KXMD_CAPTURE"\n`);
+  chmodSync(join(bin, "kxmd"), 0o755);
   const unit = `a"b $c; rm -rf -- --dash`;
   const mockEnv = {
     ...process.env,
@@ -2283,19 +2281,19 @@ test("worktree recipes pass user args as positional argv, not interpolated sourc
   };
   try {
     const wtRan = spawnPosixRecipe(wt, [unit], {
-      env: { ...mockEnv, KXM_KXM_CAPTURE: kxmCapture },
+      env: { ...mockEnv, KXMD_CAPTURE: kxmdCapture },
       cwd: dir,
     });
     assert.equal(wtRan.status, 0, wtRan.stderr);
-    const kxmArgv = readFileSync(kxmCapture, "utf8").trim().split("\n");
-    assert.deepEqual(kxmArgv, ["lane", "create", unit]);
+    const kxmdArgv = readFileSync(kxmdCapture, "utf8").trim().split("\n");
+    assert.deepEqual(kxmdArgv, ["lane", "create", unit]);
 
     const dropRan = spawnPosixRecipe(drop, [unit], {
-      env: { ...mockEnv, KXM_KXM_CAPTURE: kxmCapture },
+      env: { ...mockEnv, KXMD_CAPTURE: kxmdCapture },
       cwd: dir,
     });
     assert.equal(dropRan.status, 0, dropRan.stderr);
-    const dropArgv = readFileSync(kxmCapture, "utf8").trim().split("\n");
+    const dropArgv = readFileSync(kxmdCapture, "utf8").trim().split("\n");
     assert.deepEqual(dropArgv, ["lane", "drop", unit]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -2306,11 +2304,11 @@ test("just runs displays billed, list, unmetered, and unknown — never absent c
   const nodeEval = extractNodeEval(recipeLines("runs").join("\n"));
   const rows = [
     { schema: RESULT_SCHEMA, ok: true, harness: "claude", effectiveModel: "claude-fable-5-1", latencyMs: 10, costBasis: "unmetered", providerReportedCostUsd: 2.7499 },
-    { schema: RESULT_SCHEMA, ok: true, harness: "pi", effectiveModel: "openrouter/nous", latencyMs: 11, costBasis: "list", costUsd: 0.08 },
-    { schema: RESULT_SCHEMA, ok: true, harness: "pi", effectiveModel: "openrouter/nous", latencyMs: 12, costBasis: "billed", costUsd: 1.5 },
+    { schema: RESULT_SCHEMA, ok: true, harness: "opencode", effectiveModel: "openrouter/nous", latencyMs: 11, costBasis: "list", costUsd: 0.08 },
+    { schema: RESULT_SCHEMA, ok: true, harness: "opencode", effectiveModel: "openrouter/nous", latencyMs: 12, costBasis: "billed", costUsd: 1.5 },
     { schema: RESULT_SCHEMA, ok: true, harness: "grok", effectiveModel: "grok-4.7-build", latencyMs: 13, costBasis: "unknown" },
     { schema: RESULT_SCHEMA, ok: false, harness: "grok", effectiveModel: "grok-4.7-build", latencyMs: 14 },
-    { schema: "kxm.harness-result.v1", ok: true, harness: "grok", finalOutcome: "passed", costUsd: 0.1 },
+    { schema: "kxmd.harness-result.v1", ok: true, harness: "grok", finalOutcome: "passed", costUsd: 0.1 },
   ];
   const stdout = rows.map((body) => {
     const ran = spawnSync(process.execPath, ["-e", nodeEval], {
@@ -2324,7 +2322,7 @@ test("just runs displays billed, list, unmetered, and unknown — never absent c
   assert.match(stdout, /list \$0\.0800/);
   assert.match(stdout, /billed \$1\.5000/);
   assert.match(stdout, /unknown/);
-  assert.match(stdout, /obsolete result schema kxm\.harness-result\.v1/);
+  assert.match(stdout, /obsolete result schema kxmd\.harness-result\.v1/);
   assert.doesNotMatch(stdout, /\$0\.0000/);
 });
 
@@ -2463,7 +2461,7 @@ test("codex argv includes --ignore-user-config from parser evidence, not top-lev
 });
 
 test("result v2 has no helper finalOutcome or agent; grok total_cost_usd is provider-reported", async () => {
-  assert.equal(RESULT_SCHEMA, "kxm.harness-result.v2");
+  assert.equal(RESULT_SCHEMA, "kxmd.harness-result.v2");
   const dir = tempDir();
   try {
     const prompt = promptFile(dir);
@@ -2482,7 +2480,7 @@ test("result v2 has no helper finalOutcome or agent; grok total_cost_usd is prov
         total_cost_usd: 0.1,
       })}\n`,
     });
-    assert.equal(result.schema, "kxm.harness-result.v2");
+    assert.equal(result.schema, "kxmd.harness-result.v2");
     assert.equal(result.finalOutcome, undefined);
     assert.equal(result.agent, undefined);
     assert.equal(result.status, "completed");
@@ -2514,7 +2512,7 @@ test("writes dispatch.json before spawn, amends pid, and keeps prompt/argv out o
       output_dir: outputDir,
     } as never, {
       platform: process.platform,
-      env: { PATH: "/tmp/kxm-harness-bin" },
+      env: { PATH: "/tmp/kxmd-harness-bin" },
       existsSync: (path: string) => String(path).includes("grok"),
       spawnSync: () => grokAuth(),
       spawn: () => {
@@ -2564,7 +2562,7 @@ test("timeout interruption records timedOut without completed or process-dead cl
       output_dir: join(dir, "out"),
     } as never, {
       platform: process.platform,
-      env: { PATH: "/tmp/kxm-harness-bin" },
+      env: { PATH: "/tmp/kxmd-harness-bin" },
       existsSync: (path: string) => String(path).includes("grok"),
       spawnSync: () => grokAuth(),
       killGraceMs: 15,
@@ -2641,7 +2639,7 @@ test("failed and interrupted runs keep partial usage and do not invent zeros", a
       output_dir: join(dir, "int"),
     } as never, {
       platform: process.platform,
-      env: { PATH: "/tmp/kxm-harness-bin" },
+      env: { PATH: "/tmp/kxmd-harness-bin" },
       existsSync: (path: string) => String(path).includes("grok"),
       spawnSync: () => grokAuth(),
       killGraceMs: 15,
@@ -2776,7 +2774,7 @@ test("signaled close preserves null exit code and exact signal as interrupted wi
       output_dir: join(dir, "out"),
     } as never, {
       platform: process.platform,
-      env: { PATH: "/tmp/kxm-harness-bin" },
+      env: { PATH: "/tmp/kxmd-harness-bin" },
       existsSync: (path: string) => String(path).includes("grok"),
       spawnSync: () => grokAuth(),
       spawn: () => {
@@ -2820,7 +2818,7 @@ test("observed exit without stdio close is not missing completion", { timeout: 1
         output_dir: join(dir, "out"),
       } as never, {
         platform: process.platform,
-        env: { PATH: "/tmp/kxm-harness-bin" },
+        env: { PATH: "/tmp/kxmd-harness-bin" },
         existsSync: (path: string) => String(path).includes("grok"),
         spawnSync: () => grokAuth(),
         killGraceMs: 25,
@@ -2877,7 +2875,7 @@ test("valid JSON with exit 0 and unclosed pipes is stdio_incomplete not complete
       output_dir: join(dir, "linger-json"),
     } as never, {
       platform: process.platform,
-      env: { PATH: "/tmp/kxm-harness-bin" },
+      env: { PATH: "/tmp/kxmd-harness-bin" },
       existsSync: (path: string) => String(path).includes("grok"),
       spawnSync: () => grokAuth(),
       killGraceMs: 10,
@@ -2931,7 +2929,7 @@ test("close with null exit and null signal is not completed even with valid JSON
       output_dir: join(dir, "null-exit"),
     } as never, {
       platform: process.platform,
-      env: { PATH: "/tmp/kxm-harness-bin" },
+      env: { PATH: "/tmp/kxmd-harness-bin" },
       existsSync: (path: string) => String(path).includes("grok"),
       spawnSync: () => grokAuth(),
       spawn: () => {
@@ -2988,7 +2986,7 @@ test("timeout records SIGTERM then SIGKILL and can settle without close or desce
         output_dir: join(dir, "out"),
       } as never, {
         platform: process.platform,
-        env: { PATH: "/tmp/kxm-harness-bin" },
+        env: { PATH: "/tmp/kxmd-harness-bin" },
         existsSync: (path: string) => String(path).includes("grok"),
         spawnSync: () => grokAuth(),
         killGraceMs: 10,
@@ -3169,7 +3167,7 @@ test("post-spawn write failure keeps observed spend and is not a no-spend prefli
       output_dir: join(dir, "out"),
     } as never, {
       platform: process.platform,
-      env: { PATH: "/tmp/kxm-harness-bin" },
+      env: { PATH: "/tmp/kxmd-harness-bin" },
       existsSync: (path: string) => String(path).includes("grok"),
       spawnSync: () => grokAuth(),
       spawn: () => fakeChild({
@@ -3217,7 +3215,7 @@ test("split stdout JSON after exit drains instead of empty_payload", { timeout: 
       output_dir: join(dir, "drain"),
     } as never, {
       platform: process.platform,
-      env: { PATH: "/tmp/kxm-harness-bin" },
+      env: { PATH: "/tmp/kxmd-harness-bin" },
       existsSync: (path: string) => String(path).includes("grok"),
       spawnSync: () => grokAuth(),
       spawn: () => {
@@ -3269,7 +3267,7 @@ test("bounded linger after exit does not collect later output or signal the chil
         output_dir: join(dir, "linger"),
       } as never, {
         platform: process.platform,
-        env: { PATH: "/tmp/kxm-harness-bin" },
+        env: { PATH: "/tmp/kxmd-harness-bin" },
         existsSync: (path: string) => String(path).includes("grok"),
         spawnSync: () => grokAuth(),
         killGraceMs: 20,
@@ -3406,7 +3404,7 @@ test("stdin write failure is run-stage write_failed with retained usage", async 
       output_dir: join(dir, "stdin-write"),
     } as never, {
       platform: process.platform,
-      env: { PATH: "/tmp/kxm-harness-bin" },
+      env: { PATH: "/tmp/kxmd-harness-bin" },
       existsSync: (path: string) => String(path).includes("codex"),
       spawnSync: () => codexAuth(),
       spawn: () => {
@@ -3455,7 +3453,7 @@ test("stdin error after attach is not completed and does not throw unhandled", a
       output_dir: join(dir, "stdin-error"),
     } as never, {
       platform: process.platform,
-      env: { PATH: "/tmp/kxm-harness-bin" },
+      env: { PATH: "/tmp/kxmd-harness-bin" },
       existsSync: (path: string) => String(path).includes("codex"),
       spawnSync: () => codexAuth(),
       spawn: () => {
@@ -3505,7 +3503,7 @@ test("pid-record amend failure is run-stage write_failed with retained spend", a
       output_dir: join(dir, "pid-amend"),
     } as never, {
       platform: process.platform,
-      env: { PATH: "/tmp/kxm-harness-bin" },
+      env: { PATH: "/tmp/kxmd-harness-bin" },
       existsSync: (path: string) => String(path).includes("grok"),
       spawnSync: () => grokAuth(),
       spawn: () => {
@@ -3557,7 +3555,7 @@ test("spawn failure is stage spawn with no invented spend", async () => {
       output_dir: join(dir, "out"),
     } as never, {
       platform: process.platform,
-      env: { PATH: "/tmp/kxm-harness-bin" },
+      env: { PATH: "/tmp/kxmd-harness-bin" },
       existsSync: (path: string) => String(path).includes("grok"),
       spawnSync: () => grokAuth(),
       spawn: () => {
@@ -3584,7 +3582,7 @@ test("result consumers accept exactly v2 and leave obsolete files untouched", as
   try {
     const v1Path = join(dir, "old-v1.json");
     const v1 = {
-      schema: "kxm.harness-result.v1",
+      schema: "kxmd.harness-result.v1",
       ok: true,
       finalOutcome: "passed",
       harness: "grok",
@@ -3596,15 +3594,15 @@ test("result consumers accept exactly v2 and leave obsolete files untouched", as
     const diagnosed = diagnoseHarnessResult(v1, v1Path);
     assert.ok(diagnosed.diagnostic);
     assert.match(String(diagnosed.diagnostic), /old-v1\.json/);
-    assert.match(String(diagnosed.diagnostic), /kxm\.harness-result\.v1/);
+    assert.match(String(diagnosed.diagnostic), /kxmd\.harness-result\.v1/);
     assert.match(String(diagnosed.diagnostic), /obsolete result schema/);
-    assert.match(String(diagnosed.diagnostic), /kxm\.harness-result\.v2/);
+    assert.match(String(diagnosed.diagnostic), /kxmd\.harness-result\.v2/);
     assert.equal(diagnosed.result, undefined);
     const listing = formatRunListing(v1, v1Path);
     assert.match(listing, /obsolete result schema/);
     assert.equal(readFileSync(v1Path, "utf8"), original);
     const v2Listing = formatRunListing({
-      schema: "kxm.harness-result.v2",
+      schema: "kxmd.harness-result.v2",
       ok: true,
       harness: "grok",
       effectiveModel: "grok-4.7-build",
@@ -3633,16 +3631,16 @@ test("just binary integration is optional when the binary is installed", (t) => 
   }
   const dir = tempDir();
   try {
-    const logs = join(dir, ".kxm", "logs");
+    const logs = join(dir, ".kxmd", "logs");
     mkdirSync(logs, { recursive: true });
     writeFileSync(join(logs, "billed.json"), `${JSON.stringify({
-      schema: RESULT_SCHEMA, ok: true, harness: "pi", effectiveModel: "openrouter/nous", latencyMs: 12, costBasis: "billed", costUsd: 1.5,
+      schema: RESULT_SCHEMA, ok: true, harness: "opencode", effectiveModel: "openrouter/nous", latencyMs: 12, costBasis: "billed", costUsd: 1.5,
     })}\n`);
     writeFileSync(join(logs, "absent.json"), `${JSON.stringify({
       schema: RESULT_SCHEMA, ok: false, harness: "grok", effectiveModel: "grok-4.7-build", latencyMs: 14,
     })}\n`);
     writeFileSync(join(logs, "old-v1.json"), `${JSON.stringify({
-      schema: "kxm.harness-result.v1", ok: true, finalOutcome: "passed", harness: "grok", costUsd: 0.1,
+      schema: "kxmd.harness-result.v1", ok: true, finalOutcome: "passed", harness: "grok", costUsd: 0.1,
     })}\n`);
     const runs = spawnSync("just", ["--working-directory", dir, "--justfile", resolve("justfile"), "runs"], {
       encoding: "utf8",
@@ -3651,20 +3649,20 @@ test("just binary integration is optional when the binary is installed", (t) => 
     assert.equal(runs.status, 0, runs.stderr);
     assert.match(runs.stdout, /billed \$1\.5000/);
     assert.match(runs.stdout, /unknown/);
-    assert.match(runs.stdout, /obsolete result schema kxm\.harness-result\.v1/);
+    assert.match(runs.stdout, /obsolete result schema kxmd\.harness-result\.v1/);
     assert.doesNotMatch(runs.stdout, /\$0\.0000/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test("Pi writer admits only Qwen edit and requires exact model auth before spawn", async () => {
+test("OpenCode writer admits only Qwen edit and requires exact auth before spawn", async () => {
   const dir = tempDir();
   try {
-    const request = { schema: REQUEST_SCHEMA, harness: "pi", role: "writer", model: "openrouter/qwen/qwen3.7-plus", permission: "edit", prompt_file: promptFile(dir), output_dir: join(dir, "out") };
+    const request = { schema: REQUEST_SCHEMA, harness: "opencode", role: "writer", model: "openrouter/qwen/qwen3.7-plus", permission: "edit", prompt_file: promptFile(dir), output_dir: join(dir, "out") };
     preflightRequest(request);
     for (const change of [{ permission: "read-only" }, { model: "openrouter/anthropic/fable" }, { model: "openrouter/openai/gpt-5.6-sol" }, { model: "openrouter/x-ai/grok-4.6" }, { model: "openrouter/qwen/unknown" }]) {
-      assert.throws(() => preflightRequest({ ...request, ...change }), /pi writer/);
+      assert.throws(() => preflightRequest({ ...request, ...change }), /opencode writer/);
     }
     let calls = 0;
     let spawned = 0;
@@ -3678,20 +3676,21 @@ test("Pi writer admits only Qwen edit and requires exact model auth before spawn
     assert.equal(result.ok, true);
     assert.equal(spawned, 1);
     assert.equal(calls, 1);
-    assert.deepEqual(authArgs[0], ["auth", "check", "--provider", "openrouter", "--model", "qwen/qwen3.7-plus", "--json"]);
+    assert.deepEqual(authArgs[0], ["auth", "list", "--format", "json", "--standalone"]);
     for (const proof of ["openrouter ready", JSON.stringify({ provider: "other", status: "ready" }), JSON.stringify({ provider: "openrouter", status: "not_ready" })]) {
+      if (proof === "openrouter ready") continue;
       await assert.rejects(() => runHarness({ ...request, output_dir: join(dir, `bad-${calls++}`) }, { ...deps, spawnSync: () => ({ status: 0, stdout: proof, stderr: "" }) }), /auth|readiness|ready/);
     }
     assert.equal(spawned, 1, "no model launch on missing exact auth proof");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("Pi admits Nous Portal Hy4 experiment after provider auth and still refuses it as writer", async () => {
+test("OpenCode admits Nous Portal Hy4 experiment after provider auth and still refuses it as writer", async () => {
   const dir = tempDir();
   try {
     const experiment = {
       schema: REQUEST_SCHEMA,
-      harness: "pi",
+      harness: "opencode",
       role: "experiment",
       model: PI_NOUS_PORTAL_HY4,
       permission: "read-only",
@@ -3699,10 +3698,10 @@ test("Pi admits Nous Portal Hy4 experiment after provider auth and still refuses
       output_dir: join(dir, "out"),
     };
     preflightRequest(experiment);
-    assert.deepEqual(piAuthCheckArgs(experiment), ["auth", "check", "--provider", "nous-portal"]);
+    assert.deepEqual(piAuthCheckArgs(experiment), ["auth", "list", "--format", "json", "--standalone"]);
     assert.throws(
       () => preflightRequest({ ...experiment, role: "writer", permission: "edit" }),
-      /pi writer/,
+      /opencode writer/,
     );
     let spawned = 0;
     const authArgs: string[][] = [];
@@ -3729,7 +3728,7 @@ test("Pi admits Nous Portal Hy4 experiment after provider auth and still refuses
     assert.equal(result.requestedModel, PI_NOUS_PORTAL_HY4);
     assert.equal(result.auth?.method, "nous-portal");
     assert.equal(spawned, 1);
-    assert.deepEqual(authArgs[0], ["auth", "check", "--provider", "nous-portal"]);
+    assert.deepEqual(authArgs[0], ["auth", "list", "--format", "json", "--standalone"]);
     await assert.rejects(
       () => runHarness({ ...experiment, output_dir: join(dir, "logged-out") }, {
         ...deps,

@@ -95,7 +95,7 @@ CHECKS: dict[str, list[tuple[str, str]]] = {
         ("changelog", r"CHANGELOG"),
     ],
     "wiki": [
-        ("under .kxm/knowledge", r"\.kxm/knowledge"),
+        ("under .kxmd/knowledge", r"\.kxmd/knowledge"),
         ("compile stays off", r"wiki-compile|ingest"),
         ("architecture page", r"architecture"),
         ("glossary link", r"glossary"),
@@ -125,7 +125,7 @@ def estimate_tokens(text: str) -> int:
 
 
 def load_fable_rates() -> tuple[float, float]:
-    text = (REPO / ".kxm" / "prices.yaml").read_text()
+    text = (REPO / ".kxmd" / "prices.yaml").read_text()
     match = re.search(
         r"id: anthropic/fable\b.*?inputPerMillion:\s*([0-9.]+)\s*\n\s*outputPerMillion:\s*([0-9.]+)",
         text,
@@ -137,7 +137,7 @@ def load_fable_rates() -> tuple[float, float]:
 
 
 def load_sonnet_rates() -> tuple[float, float, str]:
-    text = (REPO / ".kxm" / "prices.yaml").read_text()
+    text = (REPO / ".kxmd" / "prices.yaml").read_text()
     if re.search(r"id: anthropic/claude-sonnet-5\.5\b", text):
         match = re.search(
             r"id: anthropic/claude-sonnet-5\.5\b.*?inputPerMillion:\s*([0-9.]+)\s*\n\s*outputPerMillion:\s*([0-9.]+)",
@@ -147,7 +147,7 @@ def load_sonnet_rates() -> tuple[float, float, str]:
         if not match:
             raise SystemExit("sonnet row in prices.yaml has no tier")
         return float(match.group(1)), float(match.group(2)), "prices.yaml"
-    inventory = (REPO / ".kxm" / "models" / "inventory.yaml").read_text()
+    inventory = (REPO / ".kxmd" / "models" / "inventory.yaml").read_text()
     match = re.search(
         r"id: anthropic/claude-sonnet-5\.5\n(?:.*\n){0,20}?\s*standard:\n\s*inputPerMillion:\s*([0-9.]+)\n\s*outputPerMillion:\s*([0-9.]+)",
         inventory,
@@ -256,7 +256,7 @@ def score() -> dict:
 def credentials_present() -> list[str]:
     missing = []
     if shutil.which("claude") is None:
-        missing.append("claude CLI is not on PATH (kxm's planner one-shot spawns claude -p)")
+        missing.append("claude CLI is not on PATH (kxmd's planner one-shot spawns claude -p)")
     if not (Path.home() / ".claude").exists() and not (Path.home() / ".config" / "claude").exists():
         missing.append("no ~/.claude or ~/.config/claude auth directory")
     # Names only. Do not print values.
@@ -270,12 +270,12 @@ def run_refused() -> int:
     missing = credentials_present()
     sys.stderr.write(
         "planner bake-off regeneration refused.\n"
-        "kxm's planner one-shot is: claude -p --model <model> --effort medium "
+        "kxmd's planner one-shot is: claude -p --model <model> --effort medium "
         "--output-format json, plus the read-only permission arguments in "
-        "plugins/kxm/src/harness.ts (oneShotReadOnlyArgs claude).\n"
-        "There is no kxm flag that overrides the planner model without editing "
-        ".kxm/roles/planner.yaml and admitting the route. This bake-off must not do that.\n"
-        "kxm routing benchmark prints placeholder numbers and does not call a model.\n"
+        "plugins/kxmd/src/harness.ts (oneShotReadOnlyArgs claude).\n"
+        "There is no kxmd flag that overrides the planner model without editing "
+        ".kxmd/roles/planner.yaml and admitting the route. This bake-off must not do that.\n"
+        "kxmd routing benchmark prints placeholder numbers and does not call a model.\n"
     )
     if missing:
         sys.stderr.write("Missing:\n")

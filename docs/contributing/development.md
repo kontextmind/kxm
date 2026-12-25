@@ -1,6 +1,6 @@
-# Develop KXM
+# Develop KXMD
 
-Set up a source checkout, learn where each part of KXM lives, and run the same
+Set up a source checkout, learn where each part of KXMD lives, and run the same
 gate CI runs before you push. This page is for contributors who change the CLI,
 the [hub](../glossary.md#hub), the [Runtime](../glossary.md#runtime), the Pi
 extension, the Claude Code plugin, or the bundled skills.
@@ -19,8 +19,8 @@ extension, the Claude Code plugin, or the bundled skills.
     `change-report`, and `plan-current`. Those recipes are harness
     transport for the issue 127 runner. They are not how a unit is
     dispatched. Do not rename or delete them.
-  - `kxm lane run` to dispatch a unit. A writer unit uses
-    `kxm lane run <unit> --brief <file> --workflow implement-only`.
+  - `kxmd lane run` to dispatch a unit. A writer unit uses
+    `kxmd lane run <unit> --brief <file> --workflow implement-only`.
     The read-only critic workflows on the same command are
     `review-arch-only` and `review-cli-only`.
   - Docker for the clean-container install smoke and the Python control-plane
@@ -31,44 +31,44 @@ extension, the Claude Code plugin, or the bundled skills.
 ## Set up a checkout
 
 ```bash
-git clone https://github.com/kontextmind/kxm.git
-cd kxm
+git clone https://github.com/kontextmind/kxmd.git
+cd kxmd
 npm ci
-node scripts/kxm.mjs --help
+node scripts/kxmd.mjs --help
 ```
 
-`node scripts/kxm.mjs` is the `kxm` binary from `package.json` `bin`. It runs the
-committed bundle `plugins/kxm/dist/cli.js`, not the TypeScript source. A source
+`node scripts/kxmd.mjs` is the `kxmd` binary from `package.json` `bin`. It runs the
+committed bundle `plugins/kxmd/dist/cli.js`, not the TypeScript source. A source
 change is invisible until you rebuild:
 
 ```bash
 npm run build
 ```
 
-Use `node scripts/kxm.mjs` wherever the user docs show `kxm`.
+Use `node scripts/kxmd.mjs` wherever the user docs show `kxmd`.
 
 ### Keep experiments away from real state
 
 A source build uses the same default hub (`http://127.0.0.1:7331`), user state
-root, configuration and telemetry directories as an installed `kxm`. Point every
+root, configuration and telemetry directories as an installed `kxmd`. Point every
 experiment at throwaway directories and a hub you start yourself on another
 port:
 
 ```bash
-# Run in a scratch Git repository, not in your KXM checkout.
-export KXM_STATE_HOME="$(mktemp -d)"
-export KXM_USER_CONFIG_DIR="$(mktemp -d)"
-export KXM_USER_TELEMETRY_DIR="$(mktemp -d)"
-export KXM_PORT=47331
-export KXM_SERVER_URL="http://127.0.0.1:$KXM_PORT"
-node /path/to/kxm/scripts/kxm.mjs hub start
+# Run in a scratch Git repository, not in your KXMD checkout.
+export KXMD_STATE_HOME="$(mktemp -d)"
+export KXMD_USER_CONFIG_DIR="$(mktemp -d)"
+export KXMD_USER_TELEMETRY_DIR="$(mktemp -d)"
+export KXMD_PORT=47331
+export KXMD_SERVER_URL="http://127.0.0.1:$KXMD_PORT"
+node /path/to/kxmd/scripts/kxmd.mjs hub start
 ```
 
 In a second terminal with the same variables:
 
 ```bash
-node /path/to/kxm/scripts/kxm.mjs hub view
-node /path/to/kxm/scripts/kxm.mjs hub stop
+node /path/to/kxmd/scripts/kxmd.mjs hub view
+node /path/to/kxmd/scripts/kxmd.mjs hub stop
 ```
 
 Expected output of `hub view`:
@@ -77,15 +77,15 @@ Expected output of `hub view`:
 hub health=true ready=true · loopback hub
 ```
 
-`KXM_STATE_HOME` must be an absolute path. The hub writes its database and logs
-under `.kxm/` in the directory where you start it.
+`KXMD_STATE_HOME` must be an absolute path. The hub writes its database and logs
+under `.kxmd/` in the directory where you start it.
 
 ### Load the Pi extension from source
 
 Pi loads the TypeScript extension directly, so it needs no build step:
 
 ```bash
-pi --no-extensions -e ./plugins/kxm/src/extension.ts
+pi --no-extensions -e ./plugins/kxmd/src/extension.ts
 ```
 
 `--no-extensions` turns off Pi's package discovery, so only the listed extensions
@@ -95,7 +95,7 @@ load. Add another `-e` for each provider extension your models need.
 
 With the Claude Code CLI installed, run the same strict manifest validation as
 CI. Validation reads the manifests only; the plugin itself runs the committed
-`plugins/kxm/dist/mcp-server.js`, so rebuild before you try it in Claude Code.
+`plugins/kxmd/dist/mcp-server.js`, so rebuild before you try it in Claude Code.
 
 ```bash
 npm run validate:claude
@@ -108,7 +108,7 @@ excluded from the npm package.
 
 ```text
 .
-├── plugins/kxm/            The product: CLI, hub, Runtime, Pi extension, MCP server
+├── plugins/kxmd/            The product: CLI, hub, Runtime, Pi extension, MCP server
 │   ├── src/                TypeScript source (cli/, context/, providers/ inside)
 │   ├── dist/               Generated, committed bundles (see Generated artifacts)
 │   ├── skills/             Bundled Agent Skills, one <name>/SKILL.md each
@@ -117,12 +117,12 @@ excluded from the npm package.
 │   └── .mcp.json           MCP server launch for the plugin
 ├── .claude-plugin/         Claude marketplace catalog (marketplace.json)
 ├── packages/core/tui/      @kontextmind/tui workspace package
-├── scripts/                kxm.mjs, hub and worker wrappers, build, release, runners
+├── scripts/                kxmd.mjs, hub and worker wrappers, build, release, runners
 ├── schemas/                JSON Schemas for YAML resources, events and records
 ├── docs/                   User, operator and contributor documentation
 ├── examples/               Runnable transport examples and project fixtures
 ├── test/                   core/, simulations/, fixtures/, helpers/ (not shipped)
-├── .kxm/                   This repository's own KXM project definition
+├── .kxmd/                   This repository's own KXMD project definition
 ├── .agents/skills/         Generated mirror of the bundled skills (not shipped)
 ├── .github/                CI, release, issue and PR templates (not shipped)
 ├── .claude/                Developer harness notes and commands (not shipped)
@@ -132,23 +132,23 @@ excluded from the npm package.
 ```
 
 The workspace layout for `packages/` is described in
-[Packages and workspaces](packages.md). The `.kxm/` layout is described in
-[`.kxm/README.md`](../../.kxm/README.md).
+[Packages and workspaces](packages.md). The `.kxmd/` layout is described in
+[`.kxmd/README.md`](../../.kxmd/README.md).
 
 ## Packaging standards
 
-KXM ships one product through four native package formats. Each format reads
+KXMD ships one product through four native package formats. Each format reads
 its own manifest, and `npm run check:versions` keeps every version field equal.
 
 ### npm package
 
-`@kontextmind/kxm` is published publicly.
+`@kontextmind/kxmd` is published publicly.
 
 | Field | What it declares |
 |---|---|
-| `bin` | `kxm` → `scripts/kxm.mjs` |
-| `exports` | `./core`, `./runtime`, `./client`, `./extension`, `./mcp` from `plugins/kxm/dist`, and `./tui` |
-| `files` | `plugins/kxm/{dist,src,skills}`, `scripts`, `docs`, `examples`, `schemas`, the plugin manifests, and selected `.kxm` files |
+| `bin` | `kxmd` → `scripts/kxmd.mjs` |
+| `exports` | `./core`, `./runtime`, `./client`, `./extension`, `./mcp` from `plugins/kxmd/dist`, and `./tui` |
+| `files` | `plugins/kxmd/{dist,src,skills}`, `scripts`, `docs`, `examples`, `schemas`, the plugin manifests, and selected `.kxmd` files |
 | `engines` | Node `^22.19.0 \|\| >=24.0.0` |
 | `peerDependencies` | Pi and `typebox`, both optional |
 
@@ -161,33 +161,33 @@ assets even inside listed directories. Inspect the result with
 
 | File | Role |
 |---|---|
-| `.claude-plugin/marketplace.json` | Marketplace catalog; its `kxm` entry points at `./plugins/kxm` |
-| `plugins/kxm/.claude-plugin/plugin.json` | Plugin manifest: `userConfig`, the `SessionStart` hook, the channel, and `mcpServers` |
-| `plugins/kxm/.mcp.json` | Launches `dist/mcp-server.js` over stdio and maps `userConfig` to `KXM_*` variables |
-| `plugins/kxm/dist/claude-hook.js` | The bundled, read-only `SessionStart` hook script |
+| `.claude-plugin/marketplace.json` | Marketplace catalog; its `kxmd` entry points at `./plugins/kxmd` |
+| `plugins/kxmd/.claude-plugin/plugin.json` | Plugin manifest: `userConfig`, the `SessionStart` hook, the channel, and `mcpServers` |
+| `plugins/kxmd/.mcp.json` | Launches `dist/mcp-server.js` over stdio and maps `userConfig` to `KXMD_*` variables |
+| `plugins/kxmd/dist/claude-hook.js` | The bundled, read-only `SessionStart` hook script |
 
 A marketplace install clones the repository, so the plugin can use only committed
 files. That is why the bundles in `dist/` are tracked. For what the plugin does,
-see the [plugin README](../../plugins/kxm/README.md).
+see the [plugin README](../../plugins/kxmd/README.md).
 
 ### Pi package
 
 The root `package.json` carries the `pi-package` keyword and a `pi` block:
-`pi.extensions` lists the tracked `./plugins/kxm/dist/extension.js` bundle and
-`pi.skills` lists `./plugins/kxm/skills`. Development can still load
-`plugins/kxm/src/extension.ts` explicitly; published installs use the bundle so
+`pi.extensions` lists the tracked `./plugins/kxmd/dist/extension.js` bundle and
+`pi.skills` lists `./plugins/kxmd/skills`. Development can still load
+`plugins/kxmd/src/extension.ts` explicitly; published installs use the bundle so
 private workspace packages are never unresolved runtime dependencies.
 
 ### Agent Skills
 
-Each bundled skill is a directory `plugins/kxm/skills/<name>/` with a `SKILL.md`.
-`plugins/kxm/skill-suite.json` declares every skill and the top-level `kxm`
+Each bundled skill is a directory `plugins/kxmd/skills/<name>/` with a `SKILL.md`.
+`plugins/kxmd/skill-suite.json` declares every skill and the top-level `kxmd`
 commands it owns. `test/core/skill-suite.test.ts` enforces the rules:
 
 - The directory name equals the frontmatter `name` and the manifest `name`.
 - The frontmatter parses as strict YAML. Quote any value that contains a colon followed by a space.
 - The `description` is at most 1,024 characters.
-- Every top-level `kxm` command is owned by exactly one skill.
+- Every top-level `kxmd` command is owned by exactly one skill.
 - `.agents/skills/` matches the authored skills byte for byte.
 
 For what each skill covers, see [Agent skills](../guides/agent-skills.md).
@@ -210,7 +210,7 @@ For what each skill covers, see [Agent skills](../guides/agent-skills.md).
    `npm run verify` result.
 
 Maintainers who delegate a unit dispatch it with
-`kxm lane run <unit> --brief <file> --workflow implement-only`.
+`kxmd lane run <unit> --brief <file> --workflow implement-only`.
 Read-only critics use the same command with `review-arch-only` or
 `review-cli-only`. The [assignment runner](assignment-runner.md)
 recipes (`assign`, `witness`, `accept`, `observe-cost`, `attribute`,
@@ -226,19 +226,19 @@ dependencies. Neither can run a build or strip TypeScript at install time.
 
 | Artifact | Produced by | Consumers |
 |---|---|---|
-| `plugins/kxm/dist/cli.js`, `server.js`, `runtime-supervisor.js`, `claude-hook.js` | `scripts/build-runtime.mjs` | `kxm`, the hub, the Runtime supervisor, the plugin hook |
-| `plugins/kxm/dist/core.js`, `runtime.js`, `client.js`, `extension.js` | `scripts/build-runtime.mjs` | The package `exports` |
-| `plugins/kxm/dist/mcp-server.js` | `npm run build:mcp` | The Claude plugin and `@kontextmind/kxm/mcp` |
-| `packages/core/tui/dist/index.js` | `npm run build:packages` | `@kontextmind/kxm/tui` |
+| `plugins/kxmd/dist/cli.js`, `server.js`, `runtime-supervisor.js`, `claude-hook.js` | `scripts/build-runtime.mjs` | `kxmd`, the hub, the Runtime supervisor, the plugin hook |
+| `plugins/kxmd/dist/core.js`, `runtime.js`, `client.js`, `extension.js` | `scripts/build-runtime.mjs` | The package `exports` |
+| `plugins/kxmd/dist/mcp-server.js` | `npm run build:mcp` | The Claude plugin and `@kontextmind/kxmd/mcp` |
+| `packages/core/tui/dist/index.js` | `npm run build:packages` | `@kontextmind/kxmd/tui` |
 | `.agents/skills/<name>/…` | `scripts/emit-codex-artifacts.mjs` | Harnesses that read `.agents/skills` |
-| `AGENTS.md` block between the `kxm:codex:commands` markers | `scripts/emit-codex-artifacts.mjs` | Codex and other `AGENTS.md` readers |
-| `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` blocks between the `kxm:memory` markers | `syncHarnessMemory` (same as `kxm memory sync`) | Every harness, from `.kxm/memory/*.md` |
+| `AGENTS.md` block between the `kxmd:codex:commands` markers | `scripts/emit-codex-artifacts.mjs` | Codex and other `AGENTS.md` readers |
+| `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` blocks between the `kxmd:memory` markers | `syncHarnessMemory` (same as `kxmd memory sync`) | Every harness, from `.kxmd/memory/*.md` |
 
 Never edit a generated file by hand. Edit its source and rebuild.
 
 `npm run check:generated` rebuilds, then fails if any artifact is missing, not
 tracked, or different from the staged copy. Stage the rebuilt files
-(`git add plugins/kxm/dist packages/core/tui/dist .agents AGENTS.md CLAUDE.md GEMINI.md`)
+(`git add plugins/kxmd/dist packages/core/tui/dist .agents AGENTS.md CLAUDE.md GEMINI.md`)
 before you run it.
 
 ## The commit gate
@@ -259,7 +259,7 @@ It runs three scripts in order:
 | 3 | `npm run check:generated` | Generated artifacts are tracked and match the staged copy |
 
 Changes to the Python control plane also run its frozen-workspace contract
-suite before the npm gate. The suite drops and recreates `kxm_mg1_test`, so
+suite before the npm gate. The suite drops and recreates `kxmd_mg1_test`, so
 the admin DSN account needs database create and drop privilege. The `postgres`
 superuser in the container below is that account. Run PostgreSQL 17 in a
 disposable container published only on loopback `127.0.0.1:5432`, with
@@ -268,21 +268,21 @@ disposable container published only on loopback `127.0.0.1:5432`, with
 remove the container afterward:
 
 ```bash
-docker rm -f kxm-mg1-pg >/dev/null 2>&1 || true
-docker run --detach --name kxm-mg1-pg \
+docker rm -f kxmd-mg1-pg >/dev/null 2>&1 || true
+docker run --detach --name kxmd-mg1-pg \
   --publish 127.0.0.1:5432:5432 \
   --env POSTGRES_PASSWORD=postgres \
   postgres:17
 for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
-  docker exec kxm-mg1-pg pg_isready -U postgres && break
+  docker exec kxmd-mg1-pg pg_isready -U postgres && break
   sleep 1
 done
-docker exec kxm-mg1-pg pg_isready -U postgres
-export KXM_MG1_ADMIN_DSN='host=127.0.0.1 port=5432 dbname=postgres user=postgres password=postgres'
-export KXM_MG1_TEST_DSN='host=127.0.0.1 port=5432 dbname=kxm_mg1_test user=postgres password=postgres'
-uv run --project python --frozen python -m unittest discover -s python/kxm-control/tests
+docker exec kxmd-mg1-pg pg_isready -U postgres
+export KXMD_MG1_ADMIN_DSN='host=127.0.0.1 port=5432 dbname=postgres user=postgres password=postgres'
+export KXMD_MG1_TEST_DSN='host=127.0.0.1 port=5432 dbname=kxmd_mg1_test user=postgres password=postgres'
+uv run --project python --frozen python -m unittest discover -s python/kxmd-control/tests
 suite_status=$?
-docker rm -f kxm-mg1-pg
+docker rm -f kxmd-mg1-pg
 (exit "$suite_status")
 ```
 
@@ -303,7 +303,7 @@ Other scripts you will use:
 | `npm run test:simulations` | `test/simulations/*.test.ts` |
 | `npm run test:coverage` | Core suite with coverage floors |
 | `npm run test:coverage:complete` | Core plus simulations with the higher nightly floors |
-| `npm run lint:docs` | Markdown lint, the `plans/` relative-link and heading check, and `kxm.doc.v1` frontmatter validation |
+| `npm run lint:docs` | Markdown lint, the `plans/` relative-link and heading check, and `kxmd.doc.v1` frontmatter validation |
 | `npm run e2e` | Start Obscura if needed, then Playwright in `test/e2e/` (`node --test` does not collect that directory) |
 | `npm run validate:pr` | The three-minute CI gate; see [CI and release](ci-and-release.md) |
 | `npm run validate:ci` | Coverage suite, `check` and a package dry run (not run by CI today) |
@@ -320,7 +320,7 @@ refuses one.
 | `test:coverage:core` (pushes to `main`, releases) | 91% | 80% | 92% |
 | `test:coverage:complete` (nightly) | 93% | 80% | 93% |
 
-Coverage measures `plugins/kxm/src/**/*.ts` and `packages/core/*/src/**/*.ts`.
+Coverage measures `plugins/kxmd/src/**/*.ts` and `packages/core/*/src/**/*.ts`.
 The floors only move up. A pull request may raise a floor. No pull request may
 lower one: when coverage drops, add tests.
 
@@ -328,9 +328,9 @@ Three files are excluded because they run only as spawned bundles, so coverage
 would attribute their lines to `dist`, never to the source. Each is exercised
 as a child process instead:
 
-- `plugins/kxm/src/server.ts`, the hub entry;
-- `plugins/kxm/src/mcp-server.ts`, the MCP stdio entry;
-- `plugins/kxm/src/runtime-supervisor.ts`, the Runtime supervisor entry.
+- `plugins/kxmd/src/server.ts`, the hub entry;
+- `plugins/kxmd/src/mcp-server.ts`, the MCP stdio entry;
+- `plugins/kxmd/src/runtime-supervisor.ts`, the Runtime supervisor entry.
 
 An exclusion needs a reason other than "hard to test".
 
@@ -372,9 +372,9 @@ credentials. Use the shared helpers:
 
 | Helper | What it isolates |
 |---|---|
-| `isolateSessionEnvironment()` in `test/helpers/session-env.ts` | Points `KXM_STATE_HOME` and `KXM_USER_CONFIG_DIR` at a temp directory and clears session tokens |
+| `isolateSessionEnvironment()` in `test/helpers/session-env.ts` | Points `KXMD_STATE_HOME` and `KXMD_USER_CONFIG_DIR` at a temp directory and clears session tokens |
 | `createTestMesh(context)` in `test/helpers.ts` | Starts an in-memory hub on port `0` with a test token, closed when the test ends |
-| `committedKxmProject(prefix, …)` in `test/helpers/project.ts` | Creates a committed KXM project and a separate state root in temp directories |
+| `committedKxmdProject(prefix, …)` in `test/helpers/project.ts` | Creates a committed KXMD project and a separate state root in temp directories |
 | `test/helpers/harness-fake.ts` | Fake spawns and auth fixtures for `scripts/harness-run.mjs`, so no real harness or login is needed |
 
 Other rules:
@@ -392,12 +392,12 @@ Routes, request fields, status transitions, delivery modes, limits and
 authentication are the protocol. A change to any of them needs:
 
 - integration tests;
-- an update to `plugins/kxm/skills/kxm/references/protocol.md`;
+- an update to `plugins/kxmd/skills/kxmd/references/protocol.md`;
 - an update to the matching page in `docs/`;
 - a `CHANGELOG.md` entry;
 - a compatibility note when existing clients could break.
 
-Prefer additive changes. KXM does not keep backward-compatible aliases for
+Prefer additive changes. KXMD does not keep backward-compatible aliases for
 retired names: an old name fails closed instead.
 
 ## Refresh model prices and inventory
@@ -411,8 +411,8 @@ node --disable-warning=ExperimentalWarning --experimental-strip-types scripts/re
 ```
 
 `--dry-run` prints models added, removed, and repriced, and writes nothing.
-Drop `--dry-run` to update `.kxm/prices.yaml` and `.kxm/models/inventory.yaml`.
-Exit 2 means a model named by `.kxm/routes.yaml` or a roster left the OpenRouter
+Drop `--dry-run` to update `.kxmd/prices.yaml` and `.kxmd/models/inventory.yaml`.
+Exit 2 means a model named by `.kxmd/routes.yaml` or a roster left the OpenRouter
 catalog; the refresh keeps that inventory row and sets `missingUpstream: true`.
 Review the diff and commit it yourself, or wait for the Monday pull request on
 `automation/model-refresh`. The field reference is
@@ -421,15 +421,15 @@ Review the diff and commit it yourself, or wait for the Monday pull request on
 The Monday job opens that pull request with a GitHub App installation token,
 not the workflow's `GITHUB_TOKEN`. This repository does not permit GitHub
 Actions to create pull requests, and the workflow does not change that
-setting. The App is installed on `kontextmind/kxm` only. Its repository
+setting. The App is installed on `kontextmind/kxmd` only. Its repository
 permissions are Contents read and write, and Pull requests read and write.
 No other repository is installed, and the token asks only for those two
-permissions on `kxm`.
+permissions on `kxmd`.
 
 Create the App as an organization owner:
 
 1. Open [New GitHub App](https://github.com/organizations/kontextmind/settings/apps/new).
-   Set the homepage URL to `https://github.com/kontextmind/kxm`. Uncheck
+   Set the homepage URL to `https://github.com/kontextmind/kxmd`. Uncheck
    Active under Webhook. The workflow only mints an installation token.
 2. Under Repository permissions, set **Contents** to Read and write and
    **Pull requests** to Read and write. Leave every other permission at No
@@ -439,23 +439,23 @@ Create the App as an organization owner:
 4. On the App's settings page, copy the numeric **App ID**. Generate a
    private key and keep the downloaded PEM.
 5. Install the App: **Install App**, then **Only select repositories**,
-   then `kontextmind/kxm`, then Install. Do not install it on any other
+   then `kontextmind/kxmd`, then Install. Do not install it on any other
    repository.
-6. On [Actions secrets](https://github.com/kontextmind/kxm/settings/secrets/actions)
-   for this repository, add `KXM_REFRESH_APP_ID` (the numeric App ID, not
-   the Client ID) and `KXM_REFRESH_APP_PRIVATE_KEY` (the full PEM, including
+6. On [Actions secrets](https://github.com/kontextmind/kxmd/settings/secrets/actions)
+   for this repository, add `KXMD_REFRESH_APP_ID` (the numeric App ID, not
+   the Client ID) and `KXMD_REFRESH_APP_PRIVATE_KEY` (the full PEM, including
    the `BEGIN` and `END` lines).
 
 `actions/create-github-app-token` reads those secrets as `app-id` and
 `private-key`. If either secret is missing, the job fails before it pushes
-and names both `KXM_REFRESH_APP_ID` and `KXM_REFRESH_APP_PRIVATE_KEY`. An
+and names both `KXMD_REFRESH_APP_ID` and `KXMD_REFRESH_APP_PRIVATE_KEY`. An
 unchanged catalog still requires the secrets: a Monday with no diff exits 0
 only after both are set. The workflow `GITHUB_TOKEN` still posts the
 `model-catalog-guard` commit status and dispatches `ci.yml`, because the App
 is not granted statuses or actions. Do not turn on "Allow GitHub Actions to
 create and approve pull requests."
 
-`kxm models inventory-refresh` still rewrites the whole inventory from Pi, Grok,
+`kxmd models inventory-refresh` still rewrites the whole inventory from Pi, Grok,
 agy, OpenRouter, and Nous, including a new `fetchedAt` timestamp. The weekly
 script does not call those local CLIs.
 
@@ -467,12 +467,12 @@ script does not call those local CLIs.
 | `generated artifacts are not tracked by git` | A new bundle or skill file was never added | `git add` the listed paths |
 | `… version … does not match …` from `check:versions` | A version surface was edited by hand | Revert it; releases stamp versions (see [CI and release](ci-and-release.md#versions)) |
 | A doc test fails after a docs move | A test or code path reads that doc | See [pinned paths](writing-docs.md#pinned-paths) |
-| A CLI change has no effect | `node scripts/kxm.mjs` runs the old bundle | `npm run build` |
+| A CLI change has no effect | `node scripts/kxmd.mjs` runs the old bundle | `npm run build` |
 
 ## Next steps
 
 - Understand what CI runs on your pull request: [CI and release](ci-and-release.md)
-- Write or update a docs page: [Write KXM documentation](writing-docs.md)
+- Write or update a docs page: [Write KXMD documentation](writing-docs.md)
 - Find the test that proves a behavior: [Test matrix](test-matrix.md)
 - Add a workspace package: [Packages and workspaces](packages.md)
 - Look up a command: [CLI reference](../reference/cli-reference.md)

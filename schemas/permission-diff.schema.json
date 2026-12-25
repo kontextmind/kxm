@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/permission-diff.schema.json",
-  "title": "KXM permission-diff trust report",
+  "$id": "https://schemas.kxmd.dev/permission-diff.schema.json",
+  "title": "KXMD permission-diff trust report",
   "description": "Structured, deterministic diff of authority-bearing fields between a trusted base bundle and a candidate bundle.",
   "type": "object",
   "required": ["schema", "baseRevision", "candidateRevision", "changes", "expansions", "narrowings", "neutralChanges", "requiresReview"],
   "properties": {
-    "schema": { "const": "kxm.permission-diff.v1" },
+    "schema": { "const": "kxmd.permission-diff.v1" },
     "baseRevision": { "$ref": "common.schema.json#/$defs/sha256" },
     "candidateRevision": { "$ref": "common.schema.json#/$defs/sha256" },
     "changes": {

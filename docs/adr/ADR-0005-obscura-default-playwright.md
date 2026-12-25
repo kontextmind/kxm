@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "ADR-0005"
 type: "adr"
 title: "Obscura is the default browser for Playwright"
-project: "kxm"
+project: "kxmd"
 status: "accepted"
 owner: "@operator"
 created: "2026-09-27"
@@ -43,7 +43,7 @@ Obscura v0.2.3 is a headless Chromium build that speaks the Chrome DevTools Prot
 
 ## Considered options
 
-1. **Pinned Obscura over CDP, Steel only when `KXM_BROWSER=steel`.**
+1. **Pinned Obscura over CDP, Steel only when `KXMD_BROWSER=steel`.**
 2. **Keep Steel as the Playwright default.**
 3. **`playwright install` and `chromium.launch()` on the runner.**
 
@@ -66,13 +66,13 @@ Obscura v0.2.3 is a headless Chromium build that speaks the Chrome DevTools Prot
 
 ## Decision
 
-`resolveBrowserCdpEndpoint()` returns the Obscura CDP URL (`OBSCURA_CDP_URL`, or `http://127.0.0.1:${OBSCURA_PORT:-9222}`). `KXM_BROWSER=steel` returns the existing Steel session URL from `formatCDPEndpoint()`. Any other `KXM_BROWSER` value throws.
+`resolveBrowserCdpEndpoint()` returns the Obscura CDP URL (`OBSCURA_CDP_URL`, or `http://127.0.0.1:${OBSCURA_PORT:-9222}`). `KXMD_BROWSER=steel` returns the existing Steel session URL from `formatCDPEndpoint()`. Any other `KXMD_BROWSER` value throws.
 
 `scripts/obscura.mjs` downloads Obscura v0.2.3 for the current OS and architecture, checks the pinned sha256, and serves with `--allow-private-network`. `npm run e2e` ensures that server is ready and runs `playwright test`. The worker-scoped `browser` fixture connects with `chromium.connectOverCDP()`. `video` is `off`.
 
 ## Consequences
 
-- Playwright tests and verification use Obscura unless the operator sets `KXM_BROWSER=steel`.
+- Playwright tests and verification use Obscura unless the operator sets `KXMD_BROWSER=steel`.
 - Steel session create, release, takeover, and the session viewer are unchanged.
 - CI for this smoke test is `.github/workflows/e2e.yml` on `ubuntu-latest`. The `CI` workflow is on, and `CI / required` is a required check in `protect-main`. `Nightly` and `Real Pi smoke` stay disabled. This ADR does not enable them.
 - The `node --test` globs do not collect `test/e2e/`.

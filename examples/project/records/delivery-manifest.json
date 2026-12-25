@@ -1,5 +1,5 @@
 {
-  "schema": "kxm.delivery-manifest.v1",
+  "schema": "kxmd.delivery-manifest.v1",
   "projectId": "prj_01JPROJECT00000000000000000",
   "runId": "run_01JRUN00000000000000000000",
   "createdAt": "2026-09-01T22:30:00.000Z",

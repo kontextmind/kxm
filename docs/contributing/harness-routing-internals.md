@@ -1,9 +1,9 @@
 # Harness routing internals
 
-This page records how the KXM repository applies [harness routing](../reference/harness-routing.md) to its own work: the routes this checkout admits, its writer roster, its price catalog, and the developer roster policy that `just assign` and the dev helper enforce. It is maintainer material. The route and roster transcripts below were regenerated on 2026-10-17 from this checkout, where `node scripts/kxm.mjs` is the same program as `kxm`. Readiness notes that name a capture machine are from 2026-09-23 and were not re-probed. The transcripts change whenever an admission changes.
+This page records how the KXMD repository applies [harness routing](../reference/harness-routing.md) to its own work: the routes this checkout admits, its writer roster, its price catalog, and the developer roster policy that `just assign` and the dev helper enforce. It is maintainer material. The route and roster transcripts below were regenerated on 2026-10-17 from this checkout, where `node scripts/kxmd.mjs` is the same program as `kxmd`. Readiness notes that name a capture machine are from 2026-09-23 and were not re-probed. The transcripts change whenever an admission changes.
 
 > [!IMPORTANT]
-> The files are the authority, not this page: `.kxm/routes.yaml`, `.kxm/roles/*.yaml`, `.kxm/models/*.yaml`, and `.kxm/prices.yaml`. Product routing decisions are recorded under Tracking → Decided in `plans/implementation-plan.md`.
+> The files are the authority, not this page: `.kxmd/routes.yaml`, `.kxmd/roles/*.yaml`, `.kxmd/models/*.yaml`, and `.kxmd/prices.yaml`. Product routing decisions are recorded under Tracking → Decided in `plans/implementation-plan.md`.
 
 ## Current ids (2026-09-27)
 
@@ -13,10 +13,10 @@ This checkout's admitted routes are `grok-grok-4-7`, `pi-qwen3-7-plus-openrouter
 
 ## This checkout's routes and roster
 
-`node scripts/kxm.mjs role get writer`:
+`node scripts/kxmd.mjs role get writer`:
 
 ```text
-schema: kxm.role.v2
+schema: kxmd.role.v2
 id: writer
 purpose: writer
 permission: edit
@@ -40,7 +40,7 @@ roster:
 
 The writer role lists route ids, in order: `grok-grok-4-7`, then `pi-qwen3-7-plus-openrouter`, then `agy-gemini-4-argon-high`, `agy-gemini-4-argon-medium`, `agy-gemini-3-8-flash-medium`, and `agy-gemini-3-8-flash-high`. `grok-grok-4-7` is harness `grok`, model `grok-4.7`, vendor `xai`. An agent file does not declare `harness:`. Argon is writer #3 and #4. Flash medium is the safety net because Argon needs a paid Google AI Pro, Ultra, or Enterprise plan and `agy -p` exits when the pinned model is missing. Flash high stays on the roster so that admitted model file is still used. The planner roster is `claude-fable`, then `claude-claude-sonnet-5-5` (`anthropic/claude-sonnet-5.5`), then `pi-qwen3-8-flash-openrouter`. Fable stays the primary. The [October 2026 planner bake-off](../evals/planner-bakeoff-2026-10.md) is why Sonnet is the fallback. The CLI critic primary is `codex-gpt-6-1-sol`, then `pi-qwen3-8-flash-openrouter`, then `codex-gpt-5-6-sol`, then `codex-gpt-6-1-terra`. The architecture critic primary stays `claude-fable`, then `pi-glm-5-3-flash-openrouter`. Argon can serve as a planner or architecture-review fallback; it is not on those rosters. GPT-6.1 Sol Pro is the same model with reasoning mode `pro`. The route id does not carry a reasoning mode, role effort has no `pro` value, and codex is limited to `reviewer-cli`, so that mode is not an architecture fallback.
 
-`node scripts/kxm.mjs routes list`:
+`node scripts/kxmd.mjs routes list`:
 
 ```text
 admitted anthropic/claude-sonnet-5.5
@@ -73,17 +73,17 @@ writer agy-gemini-3-8-flash-medium
 writer agy-gemini-3-8-flash-high
 ```
 
-`routes admit --model openrouter/qwen/qwen3.7-plus --dry-run` exits 2 with `select a model from the refreshed inventory` even though that selector is already admitted, because the inventory never carries `openrouter/…` selectors. Selectors like these are admitted by a Git-reviewed edit of `.kxm/routes.yaml`.
+`routes admit --model openrouter/qwen/qwen3.7-plus --dry-run` exits 2 with `select a model from the refreshed inventory` even though that selector is already admitted, because the inventory never carries `openrouter/…` selectors. Selectors like these are admitted by a Git-reviewed edit of `.kxmd/routes.yaml`.
 
-On the capture machine, `kxm harness list` showed `claude` detected but logged out (`dispatch no (not_authenticated)`), `deepseek` not installed, and `grok`, `codex`, `kimi` and `agy` ready.
+On the capture machine, `kxmd harness list` showed `claude` detected but logged out (`dispatch no (not_authenticated)`), `deepseek` not installed, and `grok`, `codex`, `kimi` and `agy` ready.
 
 ### Price catalog and inventory
 
-`.kxm/prices.yaml` is dated `2026-10-21`. A run on that date can record a list estimate. Any other day records `providerMetadata.priceCatalogStale: true` and no list estimate. The list prices below come from `.kxm/models/inventory.yaml`. OpenRouter and Nous were fetched at `2026-10-17T13:45:00.000Z`. The `z-ai/glm-5.3-flash` standard tier was set from the OpenRouter models API on 2026-10-21 ($0.15 input, $0.50 output, $0.03 cache read). Its Nous discount tier is still the 2026-10-17 rate. `pi`, `grok`, and `agy` were not installed for that refresh, so models that exist only in those CLIs stay, including the previous `agy` rows, and the Gemini 4 Argon and Claude 5.5 `agy` rows were added by hand from `agy models`. Prices are USD per 1M tokens. The checkout has no routing records yet, so none of the examples has recorded latency; for latency, run a bounded side-by-side experiment and compare p50 and p95 in `kxm routing report`.
+`.kxmd/prices.yaml` is dated `2026-10-21`. A run on that date can record a list estimate. Any other day records `providerMetadata.priceCatalogStale: true` and no list estimate. The list prices below come from `.kxmd/models/inventory.yaml`. OpenRouter and Nous were fetched at `2026-10-17T13:45:00.000Z`. The `z-ai/glm-5.3-flash` standard tier was set from the OpenRouter models API on 2026-10-21 ($0.15 input, $0.50 output, $0.03 cache read). Its Nous discount tier is still the 2026-10-17 rate. `pi`, `grok`, and `agy` were not installed for that refresh, so models that exist only in those CLIs stay, including the previous `agy` rows, and the Gemini 4 Argon and Claude 5.5 `agy` rows were added by hand from `agy models`. Prices are USD per 1M tokens. The checkout has no routing records yet, so none of the examples has recorded latency; for latency, run a bounded side-by-side experiment and compare p50 and p95 in `kxmd routing report`.
 
 ## The developer roster
 
-The issue-127 runner (`kxm assign`, see the [assignment runner](assignment-runner.md)) reads `.kxm/roles/*.yaml` and `.kxm/models/*.yaml` at `refs/remotes/origin/main`. See [Developer assignment policy](../reference/config-reference.md#developer-assignment-policy). Routes there name the harness, the model and the vendor explicitly:
+The issue-127 runner (`kxmd assign`, see the [assignment runner](assignment-runner.md)) reads `.kxmd/roles/*.yaml` and `.kxmd/models/*.yaml` at `refs/remotes/origin/main`. See [Developer assignment policy](../reference/config-reference.md#developer-assignment-policy). Routes there name the harness, the model and the vendor explicitly:
 
 ```yaml
   grok-grok-4-7:
@@ -116,7 +116,7 @@ The product layers are in [What the brake refuses](../reference/harness-routing.
 | Dev helper | `scripts/harness-run.mjs` | A braked Pi provider, a Pi provider outside the allowlist, a Pi writer other than `openrouter/qwen/qwen3.7-plus`, or an aggregator id whose vendor segment is a native vendor | `pi brake: xai has a native harness; refusing Pi impersonation`, or `… refusing to bill it through openrouter` |
 | Developer roster | `scripts/roster-policy.mjs` | An aggregator route whose vendor segment is a native vendor | `Roster policy refused: native vendor cannot use Pi` |
 
-The dev helper's allowlist (`openrouter`, `nous-portal`, `antigravity`) is a different list from `PI_ALLOWED_PROVIDERS` in `plugins/kxm/src/harness.ts`, which gates nothing. Which of the two should govern is an open decision (Tracking → Still open). Edit permission exists only in the dev helper, and only for admitted writer or experiment routes. The helper accepts only a ChatGPT login for codex, not an API key.
+The dev helper's allowlist (`openrouter`, `nous-portal`, `antigravity`) is a different list from `PI_ALLOWED_PROVIDERS` in `plugins/kxmd/src/harness.ts`, which gates nothing. Which of the two should govern is an open decision (Tracking → Still open). Edit permission exists only in the dev helper, and only for admitted writer or experiment routes. The helper accepts only a ChatGPT login for codex, not an API key.
 
 The product brake, the dev helper and the roster policy now agree on the vendor segment: all three refuse `openrouter/x-ai/…` and `openrouter/anthropic/…`. They refuse the other native-vendor ids for different reasons. The product brake names `openai-codex/…`, `kimi-coding/…`, `claude-bridge/…` and `antigravity/claude-…` as a native vendor's own Pi provider; the helper and `validateRosterDocument` refuse them as unsupported Pi routes, because the provider is off the helper allowlist or `antigravity` is given a non-Gemini id (`unsupported Pi provider/model` in the roster policy). The product brake accepts `qwen-token-plan/…` and `zai-coding-cn/…`, which the developer tools do not allowlist.
 
@@ -159,7 +159,7 @@ Pi's own `xai` provider reported `ready` (OAuth) on the capture machine. When th
 
 `claude` was logged out on the capture machine, so the native route failed closed. Pi's `anthropic` provider reported `ready` (OAuth). The `anthropic/fable` row in `prices.yaml` gives a list estimate only when the catalog is dated today.
 
-The planner fallback is the same harness. `claude-claude-sonnet-5-5` is model `claude-sonnet-5.5`, selector `anthropic/claude-sonnet-5.5`, read-only, effort `medium`, and it sits immediately after Fable. `pi-qwen3-8-flash-openrouter` stays third. The [October 2026 planner bake-off](../evals/planner-bakeoff-2026-10.md) scored Sonnet 126 and Fable 110. OpenRouter listed the standard tier on 2026-10-20 at $2 input and $10 output per 1M tokens (cache read $0.10, cache write $2.50). That row is in `.kxm/prices.yaml`. Architecture review does not use Sonnet.
+The planner fallback is the same harness. `claude-claude-sonnet-5-5` is model `claude-sonnet-5.5`, selector `anthropic/claude-sonnet-5.5`, read-only, effort `medium`, and it sits immediately after Fable. `pi-qwen3-8-flash-openrouter` stays third. The [October 2026 planner bake-off](../evals/planner-bakeoff-2026-10.md) scored Sonnet 126 and Fable 110. OpenRouter listed the standard tier on 2026-10-20 at $2 input and $10 output per 1M tokens (cache read $0.10, cache write $2.50). That row is in `.kxmd/prices.yaml`. Architecture review does not use Sonnet.
 
 ### Gemini 3.8 Flash
 
@@ -177,7 +177,7 @@ The admitted runtime route today is the `agy` selector.
 
 The decision is that Google models run through the `antigravity` Pi provider, never through a shell-out to the `agy` CLI; `agy` stays a harness catalog and helper entry, not the admission path. Pi's `google/*` provider stays braked, and an `antigravity` route needs a signed-in `/login antigravity` inside Pi before it can be admitted. The dev helper and the roster policy accept only `antigravity/gemini-…`.
 
-The code differs from that decision: `.kxm/routes.yaml` admits `google/gemini-3.8-flash-*`, which can run only through `agy`, and the Runtime's Pi one-shot runs with `--no-extensions`, so it cannot reach `antigravity/…`. Until an antigravity route is admitted, do not add one on your own.
+The code differs from that decision: `.kxmd/routes.yaml` admits `google/gemini-3.8-flash-*`, which can run only through `agy`, and the Runtime's Pi one-shot runs with `--no-extensions`, so it cannot reach `antigravity/…`. Until an antigravity route is admitted, do not add one on your own.
 
 ### Vendors with no native harness
 
@@ -198,14 +198,14 @@ The developer runner is stricter. Its only Pi writer is `openrouter/qwen/qwen3.7
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `pi brake: xai has a native harness; refusing Pi impersonation` | A dev-helper request routed a native vendor through Pi. | Use the native harness through `kxm lane run <unit> --brief <file> --workflow review-arch-only`. |
-| `Roster policy refused: native vendor cannot use Pi` | A Pi route in `.kxm/models/*.yaml` names a native vendor, as in `openrouter/x-ai/…` or `nous-portal/anthropic/…`. | Remove the route. Only a native harness route is valid for that vendor. |
+| `pi brake: xai has a native harness; refusing Pi impersonation` | A dev-helper request routed a native vendor through Pi. | Use the native harness through `kxmd lane run <unit> --brief <file> --workflow review-arch-only`. |
+| `Roster policy refused: native vendor cannot use Pi` | A Pi route in `.kxmd/models/*.yaml` names a native vendor, as in `openrouter/x-ai/…` or `nous-portal/anthropic/…`. | Remove the route. Only a native harness route is valid for that vendor. |
 | The dev helper refuses a codex route. | `codex` is logged in with an API key. | Run `codex login` with the ChatGPT flow. |
 
 For example, the native writer recipe:
 
 ```bash
-kxm lane run <unit> --brief <file> --workflow implement-only
+kxmd lane run <unit> --brief <file> --workflow implement-only
 ```
 
 ## Related

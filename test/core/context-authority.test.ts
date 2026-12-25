@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ProtocolError } from "../../plugins/kxm/src/protocol.ts";
+import { ProtocolError } from "../../plugins/kxmd/src/protocol.ts";
 import {
   AUTHORITY_GRANT_FLOOR,
   MAX_CONTEXT_LINEAGE,
@@ -14,16 +14,16 @@ import {
   validateContextPacketContents,
   type ContextItem,
   type ContextPacket,
-} from "../../plugins/kxm/src/context.ts";
-import { createMeshHub } from "../../plugins/kxm/src/hub.ts";
-import { redactSecrets } from "../../plugins/kxm/src/redact.ts";
+} from "../../plugins/kxmd/src/context.ts";
+import { createMeshHub } from "../../plugins/kxmd/src/hub.ts";
+import { redactSecrets } from "../../plugins/kxmd/src/redact.ts";
 import { responseJson } from "../helpers.ts";
 
 function item(overrides: Record<string, unknown> = {}): ContextItem {
   return parseContextItem({
     id: "ctx_sec1",
     kind: "evidence",
-    project: "kxm",
+    project: "kxmd",
     summary: "peer review of the migration branch",
     provenance: { sourceType: "peer", sourceRef: "agent_critic/reply" },
     authority: "evidence",
@@ -92,7 +92,7 @@ test("authority never increases through any number of derivation hops", () => {
   let current = peerContent;
   for (let hop = 0; hop < 50; hop += 1) {
     const derived = deriveContextItem(
-      { project: "kxm", kind: "knowledge", summary: `summary hop ${hop}` },
+      { project: "kxmd", kind: "knowledge", summary: `summary hop ${hop}` },
       "instruction",
       [current],
       `handoff/${hop}`,
@@ -121,7 +121,7 @@ test("a summarized untrusted instruction cannot become an authorized user instru
     authority: "instruction",
   });
   const summary = summarizeContextItems(
-    "kxm",
+    "kxmd",
     "compiled guidance for the fix",
     [untrustedInstruction, gitInstruction],
     "wiki/compiler",
@@ -141,7 +141,7 @@ test("derivation lineage is bounded and fails closed when exceeded", () => {
     item({ id: `ctx_wide_${index}` }),
   );
   assert.throws(
-    () => deriveContextItem({ project: "kxm", kind: "knowledge", summary: "too wide" }, "evidence", wide),
+    () => deriveContextItem({ project: "kxmd", kind: "knowledge", summary: "too wide" }, "evidence", wide),
     (error: unknown) => {
       assert.ok(error instanceof ProtocolError);
       assert.equal(error.code, "context_limits_exceeded");
@@ -150,7 +150,7 @@ test("derivation lineage is bounded and fails closed when exceeded", () => {
   );
   // Exactly at the bound succeeds.
   const bounded = deriveContextItem(
-    { project: "kxm", kind: "knowledge", summary: "at bound" },
+    { project: "kxmd", kind: "knowledge", summary: "at bound" },
     "evidence",
     wide.slice(0, MAX_CONTEXT_LINEAGE),
   );
@@ -173,11 +173,11 @@ test("context items cannot smuggle control-plane fields", () => {
   }
   // Memory/wiki/skill items grant nothing: a packet of them validates fine,
   // and validation never depends on item content expanding permissions.
-  const request = parseContextRequest({ project: "kxm", role: "implementer", task: "apply fix" });
+  const request = parseContextRequest({ project: "kxmd", role: "implementer", task: "apply fix" });
   const packet: ContextPacket = {
     workingState: {},
     currentState: [],
-    knowledge: [summarizeContextItems("kxm", "guidance", [item()])],
+    knowledge: [summarizeContextItems("kxmd", "guidance", [item()])],
     evidence: [],
     episodes: [item({ id: "ctx_ep1", kind: "episode" })],
     skills: [item({ id: "ctx_sk1", kind: "skill", evidenceRefs: ["receipt:run_1"] })],
@@ -196,7 +196,7 @@ test("provenance survives handoffs immutably and secrets stay redacted", () => {
     provenance: { sourceType: "tool", sourceRef: "tool:pytest/run_42" },
   });
   const handed = deriveContextItem(
-    { project: "kxm", kind: "evidence", summary: "test output digest" },
+    { project: "kxmd", kind: "evidence", summary: "test output digest" },
     "evidence",
     [original],
     "handoff/1",
@@ -215,7 +215,7 @@ test("provenance survives handoffs immutably and secrets stay redacted", () => {
     authority: "policy",
   });
   const laundered = deriveContextItem(
-    { project: "kxm", kind: "knowledge", summary: "derived from policy content" },
+    { project: "kxmd", kind: "knowledge", summary: "derived from policy content" },
     "policy",
     [authorizedInstruction],
   );
@@ -242,21 +242,21 @@ test("a state proposal takes its origin from the verified credential, so an agen
     const registered = await fetch(`${url}/v1/agents/register`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: "Bearer admin-token" },
-      body: JSON.stringify({ name: "implementer", project: "kxm" }),
+      body: JSON.stringify({ name: "implementer", project: "kxmd" }),
     });
     const { agent, agentKey } = await responseJson(registered) as { agent: { id: string }; agentKey: string };
     const asAgent = {
       "content-type": "application/json",
       authorization: "Bearer admin-token",
-      "x-kxm-agent-id": agent.id,
-      "x-kxm-agent-key": agentKey,
+      "x-kxmd-agent-id": agent.id,
+      "x-kxmd-agent-key": agentKey,
     };
     const propose = (base: string, headers: Record<string, string>, fields: Record<string, unknown>) =>
       fetch(`${base}/v1/context/state/propose`, {
         method: "POST",
         headers,
         body: JSON.stringify({
-          project: "kxm",
+          project: "kxmd",
           key: "ci.pipeline",
           summary: "pipeline moved to gitlab",
           confidence: "verified",
@@ -272,7 +272,7 @@ test("a state proposal takes its origin from the verified credential, so an agen
     // does not lend the agent that human's origin.
     assert.deepEqual(await refusal(await propose(url, asAgent, { authority: "policy" })), [403, "context_authority_violation"]);
     assert.deepEqual(
-      await refusal(await propose(url, asAgent, { authority: "policy", proposedBy: "kxm-admin" })),
+      await refusal(await propose(url, asAgent, { authority: "policy", proposedBy: "kxmd-admin" })),
       [403, "state_proposer_mismatch"],
     );
     // Without a configured admin token there is no credential that can mint
@@ -285,7 +285,7 @@ test("a state proposal takes its origin from the verified credential, so an agen
     const recalled = await fetch(`${url}/v1/context/recall`, {
       method: "POST",
       headers: asAgent,
-      body: JSON.stringify({ project: "kxm", query: "ci.pipeline", kinds: ["state"] }),
+      body: JSON.stringify({ project: "kxmd", query: "ci.pipeline", kinds: ["state"] }),
     });
     const { items } = await responseJson(recalled) as { items: Array<Record<string, unknown>> };
     assert.deepEqual(

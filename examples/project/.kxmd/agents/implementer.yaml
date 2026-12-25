@@ -1,0 +1,14 @@
+schema: kxmd.agent.v1
+purpose: Implement the approved plan in the assignment-owned repository worktree.
+role: writer
+tools:
+  preset: workspace-writer
+defaultRepositoryAccess: none
+repositories:
+  control: read
+  api: write
+  web: write
+network: provider-only
+resultSchema: kxmd.assignment-result.v1
+session:
+  reuse: compatible-run-scope

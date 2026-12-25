@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/init-operation.schema.json",
-  "title": "KXM Runtime-local initialization operation v1",
+  "$id": "https://schemas.kxmd.dev/init-operation.schema.json",
+  "title": "KXMD Runtime-local initialization operation v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -19,7 +19,7 @@
     "files"
   ],
   "properties": {
-    "schema": { "const": "kxm.init-operation.v1" },
+    "schema": { "const": "kxmd.init-operation.v1" },
     "operationId": { "type": "string", "pattern": "^op_[a-f0-9]{32}$" },
     "kind": { "enum": ["create", "repair"] },
     "phase": { "enum": ["preparing", "prepared", "applying", "verified"] },

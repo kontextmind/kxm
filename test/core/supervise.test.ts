@@ -5,10 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
-import { runCli, type CliIo } from "../../plugins/kxm/src/cli.ts";
-import { loadSupervisorState, supervisorStatePath } from "../../plugins/kxm/src/supervise-state.ts";
+import { runCli, type CliIo } from "../../plugins/kxmd/src/cli.ts";
+import { loadSupervisorState, supervisorStatePath } from "../../plugins/kxmd/src/supervise-state.ts";
 
-const moduleHref = pathToFileURL(join(process.cwd(), "plugins/kxm/src/supervise-state.ts")).href;
+const moduleHref = pathToFileURL(join(process.cwd(), "plugins/kxmd/src/supervise-state.ts")).href;
 const now = "2026-09-28T21:00:00.000Z";
 const duringBackoff = "2026-09-28T21:10:00.000Z";
 const afterBackoff = "2026-09-28T21:30:00.000Z";
@@ -24,11 +24,11 @@ function capture(): CliIo & { read: () => { stdout: string; stderr: string } } {
 }
 
 function makeProject(): string {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-supervise-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-supervise-"));
   const git = spawnSync("git", ["-c", "init.defaultBranch=main", "init", "--quiet", dir], { encoding: "utf8" });
   assert.equal(git.status, 0, git.stderr);
-  mkdirSync(join(dir, ".kxm"), { recursive: true });
-  writeFileSync(join(dir, ".kxm", "project.yaml"), "schema: kxm.project.v1\nname: supervise-fixture\n");
+  mkdirSync(join(dir, ".kxmd"), { recursive: true });
+  writeFileSync(join(dir, ".kxmd", "project.yaml"), "schema: kxmd.project.v1\nname: supervise-fixture\n");
   return dir;
 }
 
@@ -80,7 +80,7 @@ function spawnState(op: string, stateDir: string, clock: string, payload = ""): 
 }
 
 test("a restarted process resumes the same lanes, pull request, CI, and backoff", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-supervise-state-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-supervise-state-"));
   const observation = JSON.stringify({
     unit: "writer-a",
     inFlight: true,
@@ -136,10 +136,10 @@ test("a restarted process resumes the same lanes, pull request, CI, and backoff"
 });
 
 test("an unknown supervisor schema is refused and left on disk", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-supervise-schema-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-supervise-schema-"));
   const path = supervisorStatePath(dir);
   mkdirSync(dir, { recursive: true });
-  const original = `${JSON.stringify({ schema: "kxm.supervisor.v0", lanes: {} })}\n`;
+  const original = `${JSON.stringify({ schema: "kxmd.supervisor.v0", lanes: {} })}\n`;
   writeFileSync(path, original);
   try {
     assert.equal(loadSupervisorState(dir, now), "supervisor_schema_unsupported");
@@ -149,8 +149,8 @@ test("an unknown supervisor schema is refused and left on disk", () => {
   }
 });
 
-test("kxm supervise records state, resumes after backoff, and refuses a missing project", async () => {
-  const outside = mkdtempSync(join(tmpdir(), "kxm-supervise-outside-"));
+test("kxmd supervise records state, resumes after backoff, and refuses a missing project", async () => {
+  const outside = mkdtempSync(join(tmpdir(), "kxmd-supervise-outside-"));
   const project = makeProject();
   try {
     const missing = capture();
@@ -166,7 +166,7 @@ test("kxm supervise records state, resumes after backoff, and refuses a missing 
       "--ci-status", "completed",
       "--ci-conclusion", "failure",
       "--backoff-ms", "1800000",
-    ], { KXM_SUPERVISE_NOW: now }, recorded, project);
+    ], { KXMD_SUPERVISE_NOW: now }, recorded, project);
     assert.equal(recordCode, 0, `${recorded.read().stdout}\n${recorded.read().stderr}`);
     const recordPayload = JSON.parse(recorded.read().stdout) as { ok: boolean; state: { lanes: Record<string, { pr: { mergeState: string }; backoffUntil: string }> } };
     assert.equal(recordPayload.ok, true);
@@ -176,23 +176,23 @@ test("kxm supervise records state, resumes after backoff, and refuses a missing 
     const dry = capture();
     assert.equal(await runCli([
       "supervise", "tick", "--json", "--dry-run",
-    ], { KXM_SUPERVISE_NOW: afterBackoff }, dry, project), 0);
+    ], { KXMD_SUPERVISE_NOW: afterBackoff }, dry, project), 0);
     assert.equal(existsLog(project), false);
-    const still = JSON.parse(readFileSync(supervisorStatePath(join(project, ".kxm", "state")), "utf8")) as { lanes: Record<string, { backoffUntil?: string }> };
+    const still = JSON.parse(readFileSync(supervisorStatePath(join(project, ".kxmd", "state")), "utf8")) as { lanes: Record<string, { backoffUntil?: string }> };
     assert.equal(still.lanes["writer-a"]?.backoffUntil, afterBackoff);
 
     const ticked = capture();
-    assert.equal(await runCli(["supervise", "tick", "--json"], { KXM_SUPERVISE_NOW: afterBackoff }, ticked, project), 0);
+    assert.equal(await runCli(["supervise", "tick", "--json"], { KXMD_SUPERVISE_NOW: afterBackoff }, ticked, project), 0);
     const tickPayload = JSON.parse(ticked.read().stdout) as { resumed: string[]; state: { lanes: Record<string, { backoffUntil?: string; inFlight: boolean; ci: { conclusion: string } }> } };
     assert.deepEqual(tickPayload.resumed, ["writer-a"]);
     assert.equal(tickPayload.state.lanes["writer-a"]?.backoffUntil, undefined);
     assert.equal(tickPayload.state.lanes["writer-a"]?.inFlight, true);
     assert.equal(tickPayload.state.lanes["writer-a"]?.ci.conclusion, "failure");
-    const log = readFileSync(join(project, ".kxm", "logs", "supervisor.log"), "utf8");
+    const log = readFileSync(join(project, ".kxmd", "logs", "supervisor.log"), "utf8");
     assert.match(log, /\[supervisor\]: resumed writer-a\. Acted: resume writer-a\. - \(21:30\)/);
 
     const status = capture();
-    assert.equal(await runCli(["supervise", "status", "--json"], { KXM_SUPERVISE_NOW: afterBackoff }, status, project), 0);
+    assert.equal(await runCli(["supervise", "status", "--json"], { KXMD_SUPERVISE_NOW: afterBackoff }, status, project), 0);
     const statusPayload = JSON.parse(status.read().stdout) as { state: { lanes: Record<string, { pr: { number: number } }> } };
     assert.equal(statusPayload.state.lanes["writer-a"]?.pr.number, 12);
   } finally {
@@ -203,7 +203,7 @@ test("kxm supervise records state, resumes after backoff, and refuses a missing 
 
 function existsLog(project: string): boolean {
   try {
-    readFileSync(join(project, ".kxm", "logs", "supervisor.log"), "utf8");
+    readFileSync(join(project, ".kxmd", "logs", "supervisor.log"), "utf8");
     return true;
   } catch {
     return false;

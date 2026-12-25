@@ -1,7 +1,7 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { KxmRunEventStore, KxmRuntimeRegistry } from "../../../plugins/kxm/src/runtime-store.ts";
+import { KxmdRunEventStore, KxmdRuntimeRegistry } from "../../../plugins/kxmd/src/runtime-store.ts";
 
 const [kind, databasePath, barrierDir, participant] = process.argv.slice(2);
 if ((kind !== "registry" && kind !== "events") || !databasePath || !barrierDir || !participant) {
@@ -27,6 +27,6 @@ DatabaseSync.prototype.exec = function (sql: string): void {
 };
 
 const store = kind === "registry"
-  ? new KxmRuntimeRegistry(databasePath)
-  : new KxmRunEventStore(databasePath);
+  ? new KxmdRuntimeRegistry(databasePath)
+  : new KxmdRunEventStore(databasePath);
 store.close();

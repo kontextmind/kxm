@@ -1,1 +1,1 @@
-../../../plans/kxm-roadmap/phases/09-harness-first-run.md
+../../../plans/kxmd-roadmap/phases/09-harness-first-run.md

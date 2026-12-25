@@ -1,0 +1,14 @@
+schema: kxmd.model.v2
+id: opencode-qwen3-coder-plus-openrouter
+aliases:
+  - pi-qwen3-coder-plus-openrouter
+harness: opencode
+model: openrouter/qwen/qwen3-coder-plus
+vendor: alibaba
+# OpenRouter retired this id (catalog 404) on 2026-10-17. Off every roster.
+status: retired
+permissions:
+  - edit
+origin:
+  source: plans/evidence/route-qwen-openrouter-pi.md
+  sha256: cb2611d7bf54742f914761e01798f51cd4d3b8a59884edbce80b08eceacf475c

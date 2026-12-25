@@ -4,7 +4,7 @@ description: Turn a repository work request into an evidence-based delivery prom
 provenance:
   origin: first-party
   maintainer: KontextMind
-  repository: https://github.com/kontextmind/kxm
+  repository: https://github.com/kontextmind/kxmd
 ---
 
 # Repository Work Delivery
@@ -59,7 +59,7 @@ Read, in priority order when present:
 - Workflow guides, runbooks, architecture docs, ADRs, plan conventions, release documentation, and existing similar work
 - package manifests, lock files, tool versions, build scripts, test configuration, lint/typecheck configuration, CI workflows, branch protection guidance, and PR templates
 
-For KXM repositories, inspect and apply `.agents/skills/kxm-workflow/SKILL.md` and relevant KXM skills. Treat the workflow guide as the first source for workflow selection and role vocabulary.
+For KXMD repositories, inspect and apply `.agents/skills/kxmd-workflow/SKILL.md` and relevant KXMD skills. Treat the workflow guide as the first source for workflow selection and role vocabulary.
 
 Produce an evidence-backed discovery summary:
 
@@ -122,7 +122,7 @@ Do not rely on search snippets, stale memory, unofficial tutorials, generated su
 
 ## Phase 5: plan generation
 
-For phased work, create a living Markdown plan in the repository’s established planning location and naming convention. In KXM, use `plans/` unless a more specific convention applies.
+For phased work, create a living Markdown plan in the repository’s established planning location and naming convention. In KXMD, use `plans/` unless a more specific convention applies.
 
 The plan must contain:
 

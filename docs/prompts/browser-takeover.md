@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "PROMPT-BROWSER-003"
 type: "prompt"
 title: "Request human authentication and resume afterward"
-project: "kxm"
+project: "kxmd"
 status: "accepted"
 owner: "@operator"
 created: "2026-09-14"
@@ -23,9 +23,9 @@ Use this prompt to pause automation and request operator intervention for multi-
 
 ## Canonical skill references
 
-- `kxm-browser-takeover`
-- `kxm-browser-session`
-- `kxm-browser-auth`
+- `kxmd-browser-takeover`
+- `kxmd-browser-session`
+- `kxmd-browser-auth`
 
 ## Parameters and placeholders
 

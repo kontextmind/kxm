@@ -1,11 +1,11 @@
 # Harness first-run research, retrieved 2026-09-27
 
-Evidence for [`plan-kxm-harness-first-run.md`](../plan-kxm-harness-first-run.md).
+Evidence for [`plan-kxmd-harness-first-run.md`](../plan-kxmd-harness-first-run.md).
 This file records what was fetched on 2026-09-27. It does not re-extract the
 omp 18.3.1 settings table. That table stays in
 [`omp-config-settings-18.3.1.md`](omp-config-settings-18.3.1.md).
 
-KXM facts in the plan were read from this checkout at `7a956e0` (`@kontextmind/kxm`
+KXMD facts in the plan were read from this checkout at `7a956e0` (`@kontextmind/kxmd`
 0.7.1). Package versions below are registry or release-page values, not versions
 installed on a developer machine.
 
@@ -50,7 +50,7 @@ adds first-run, auth, and the workflow keywords.
 | A maintainer comment describes wizard order `providers → glyph → theme`, with `SignInTab` and `WebSearchTab` on the providers scene, and `markSetupWizardComplete` bumping `setupVersion` | [issue 1921](https://github.com/can1357/oh-my-pi/issues/1921) | unverified. It is a comment, not a release note |
 | `setupVersion` is a numeric settings key. A worked global config in this repo shows `setupVersion: 2` | [`omp-config-settings-18.3.1.md`](omp-config-settings-18.3.1.md), [`research-omp-config-examples.md`](../research-omp-config-examples.md) | prior |
 
-What KXM should copy: a TTY-only wizard, a non-TTY refusal with a stable
+What KXMD should copy: a TTY-only wizard, a non-TTY refusal with a stable
 sentence, a version integer so a later release can reopen only the new scene,
 and a slash command that re-enters provider setup without replaying theme.
 
@@ -127,7 +127,7 @@ reviewable artifact.
 | Config dir override `PI_CODING_AGENT_DIR`, sessions under the agent dir, extensions as TypeScript | mintlify quick-start mirrors | unverified. Do not design from them. Re-read `packages/coding-agent/docs` at tag v0.87.1 during P4 |
 
 Pi's `!command` pattern is the shape for a 1Password read: the reference stays
-in the harness auth file, the secret is stdout for one process, and KXM does
+in the harness auth file, the secret is stdout for one process, and KXMD does
 not store the stdout.
 
 ## DeepSeek
@@ -166,13 +166,13 @@ Most-used integration path that this repo can already name:
 
 - Pi documents `DEEPSEEK_API_KEY` (verified, pi.dev).
 - This checkout's admitted routes include `qwen-token-plan/deepseek-v4.1-flash`
-  in `.kxm/routes.yaml`. That is a token-plan model id, not a `deepseek` CLI.
-- KXM's harness catalog still probes a binary named `deepseek` and records
-  `auth_unknown` (`plugins/kxm/src/harness.ts`). That binary name is not `dsh`.
+  in `.kxmd/routes.yaml`. That is a token-plan model id, not a `deepseek` CLI.
+- KXMD's harness catalog still probes a binary named `deepseek` and records
+  `auth_unknown` (`plugins/kxmd/src/harness.ts`). That binary name is not `dsh`.
 
 ## Comparable first-run UX
 
-Only the decisions KXM should reuse.
+Only the decisions KXMD should reuse.
 
 | CLI | What was read | Decision it supports | Mark |
 |---|---|---|---|

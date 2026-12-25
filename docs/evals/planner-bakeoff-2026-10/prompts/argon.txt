@@ -1,6 +1,6 @@
 # Task packet
 
-Product: KXM. Future work is not backwards-compatible. Brake old names; do not add dual product aliases.
+Product: KXMD. Future work is not backwards-compatible. Brake old names; do not add dual product aliases.
 
 Role: planner. Permission is read-only. You plan; you do not edit routes in this exercise. The plan may say which files a later writer should change.
 
@@ -17,12 +17,12 @@ Routing rules you must keep:
 - If the native harness is missing or logged out, fail closed. Do not silently use another vendor's key.
 - Planner primary stays claude-fable. Architecture review stays claude-fable. This task does not put Argon on those rosters. Argon may be named only as a possible later fallback.
 - Writer primary stays grok-grok-4-7.
-- Product kxm init defaults stay grok-4.6 and fable. This checkout's writer roster is a separate developer roster from the init template.
-- An admitted model file that is on no roster fails workforce lint. A model file uses schema kxm.model.v2 with harness, model, vendor, status, permissions.
-- Route selectors live in .kxm/routes.yaml (schema kxm.routes.v2). kxm routes admit only accepts an id present in .kxm/models/inventory.yaml.
-- .kxm/prices.yaml is schema kxm.prices.v1, dated, sha256-pinned. The loader refuses a hash mismatch. A row needs id, provider, model, tiers with inputPerMillion and outputPerMillion.
+- Product kxmd init defaults stay grok-4.6 and fable. This checkout's writer roster is a separate developer roster from the init template.
+- An admitted model file that is on no roster fails workforce lint. A model file uses schema kxmd.model.v2 with harness, model, vendor, status, permissions.
+- Route selectors live in .kxmd/routes.yaml (schema kxmd.routes.v2). kxmd routes admit only accepts an id present in .kxmd/models/inventory.yaml.
+- .kxmd/prices.yaml is schema kxmd.prices.v1, dated, sha256-pinned. The loader refuses a hash mismatch. A row needs id, provider, model, tiers with inputPerMillion and outputPerMillion.
 - List price given for this plan: Argon is $2 input and $10 output per 1M tokens through 2026-11-30, then $4 and $20. Batch is $1 and $5. Context is 1,048,576.
-- kxm models inventory-refresh reads OpenRouter and Nous. On this machine pi, grok, and agy may be absent, so a refresh must not drop existing CLI-only inventory rows.
+- kxmd models inventory-refresh reads OpenRouter and Nous. On this machine pi, grok, and agy may be absent, so a refresh must not drop existing CLI-only inventory rows.
 - When a roster or CLI name changes, update Tracking in plans/implementation-plan.md in the same change. Do not enlarge earlier phases.
 - Same-change docs that hardcode the writer rotation must move together: docs/reference/harness-routing.md, the config reference, changelog, and roster policy tests.
 - Do not add a harness preferences overlay. Do not declare agy a long-lived worker. agy is one-shot headless (agy -p).

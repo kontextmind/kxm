@@ -1,11 +1,11 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "PLAN-PYTHON-MIGRATION"
 type: "architecture"
-title: "KXM central platform and Python migration proposal"
-project: "kxm"
+title: "KXMD central platform and Python migration proposal"
+project: "kxmd"
 status: "draft"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-25"
 updated: "2026-10-17"
 authority: "hypothesis"
@@ -18,34 +18,34 @@ related:
   - plan-per-tenant-hosting.md
   - evidence/python-migration-mg0.json
   - plan-greenfield-infra.md
-  - kxm-roadmap/phases/03-python-migration.md
+  - kxmd-roadmap/phases/03-python-migration.md
 depends_on: []
 blocked_by: []
 details:
   describes: "proposed"
 ---
 
-# KXM — migration project plan
+# KXMD — migration project plan
 
 Read [the execution tracker](implementation-plan.md) first. MG0–MG8 describe a proposed route and acceptance gates; they are not a second execution queue. Selected slices, owner, trigger and actual status belong in Tracking.
 
 The open roadmap phase is
-[`kxm-roadmap/phases/03-python-migration.md`](kxm-roadmap/phases/03-python-migration.md).
+[`kxmd-roadmap/phases/03-python-migration.md`](kxmd-roadmap/phases/03-python-migration.md).
 How the Python control API sits beside the Node hub is in the
-[architecture overview](../.kxm/knowledge/architecture/overview.md).
+[architecture overview](../.kxmd/knowledge/architecture/overview.md).
 
 **Prepared:** 2026-09-25
 
-**Status:** Proposed Python migration plan; tracked as a proposed successor in the KXM repository
+**Status:** Proposed Python migration plan; tracked as a proposed successor in the KXMD repository
 
 **Target contract:** The product requirements in §1 and the Python architecture in §3 govern this plan. Earlier TypeScript architecture drafts do not define this migration's implementation stack.
-**Inspected source:** [`kontextmind/kxm`, `6d68e201332bf908667e1d0af8673df4e8e8343e`](https://github.com/kontextmind/kxm/tree/6d68e201332bf908667e1d0af8673df4e8e8343e), package version 0.7.1. Remote HEAD matched this revision during the review.
+**Inspected source:** [`kontextmind/kxmd`, `6d68e201332bf908667e1d0af8673df4e8e8343e`](https://github.com/kontextmind/kxmd/tree/6d68e201332bf908667e1d0af8673df4e8e8343e), package version 0.7.1. Remote HEAD matched this revision during the review.
 
 ## 1. Migration objective and strategy
 
-Reach a Python implementation of the central KXM platform: personal/org tenants, projects with one or multiple repositories, role defaults/fallbacks with account quotas, task-specific agents, guided workflows with required gates, hosted runners, Studio steering and evaluated automatic improvement. Convert the current TypeScript/Node product code, CLI and runner to Python in phases. Keep the browser Studio in TypeScript/React and retain the native Pi/Claude/Codex and other provider CLIs behind Python subprocess adapters; converting KXM does not rewrite those external harnesses.
+Reach a Python implementation of the central KXMD platform: personal/org tenants, projects with one or multiple repositories, role defaults/fallbacks with account quotas, task-specific agents, guided workflows with required gates, hosted runners, Studio steering and evaluated automatic improvement. Convert the current TypeScript/Node product code, CLI and runner to Python in phases. Keep the browser Studio in TypeScript/React and retain the native Pi/Claude/Codex and other provider CLIs behind Python subprocess adapters; converting KXMD does not rewrite those external harnesses.
 
-**Recommended approach:** build the Python control plane alongside the TypeScript KXM installation; connect existing installations through a constrained TypeScript compatibility adapter; port behavior behind language-neutral contracts and fixtures; import definitions/history with provenance; route new runs to Python workers per project; let existing runs complete under their original owner; retire legacy TypeScript executables and write paths after acceptance. Preserve KXM's proven harness behavior, evidence, context and process recovery through tests and semantic ports. New Python modules do not import or execute TypeScript domain logic once their wave is cut over.
+**Recommended approach:** build the Python control plane alongside the TypeScript KXMD installation; connect existing installations through a constrained TypeScript compatibility adapter; port behavior behind language-neutral contracts and fixtures; import definitions/history with provenance; route new runs to Python workers per project; let existing runs complete under their original owner; retire legacy TypeScript executables and write paths after acceptance. Preserve KXMD's proven harness behavior, evidence, context and process recovery through tests and semantic ports. New Python modules do not import or execute TypeScript domain logic once their wave is cut over.
 
 Historical runs stay historical. Do not manufacture Temporal history from old SQLite rows or rewrite old evidence into new approval records. There is always one execution owner for a given run and one publish authority for a given definition. In a pilot, keep the old installation recoverable; do not dual-execute a mutation to compare behavior.
 
@@ -58,10 +58,10 @@ Historical runs stay historical. Do not manufacture Temporal history from old SQ
 | Agents carry model/harness instructions; several role/config surfaces coexist | Agent = system prompt/task contract bound to a role; role owns default and fallback policy | Explicit role binding and precedence resolution during import. |
 | Reviewed step graph and fixed transitions | Guided plans with required/optional/conditional phases and gates | Graph interpreter, plan revision validator and gate equivalence proof. |
 | Learning proposes; published changes use existing manual/Git gates | Automated creation, evaluation, canary, activation and demotion within configured policy | Versioned automation grants, evaluations, audit, kill switch and rollback. |
-| Browser identity lives at edge/portal; hub machine tokens remain local | Authentik identifies user/runner; central API enforces KXM membership and resource permissions | New central API authorization and a constrained legacy adapter. |
-| TypeScript/Node owns KXM CLI, hub, Runtime, extension and tool surfaces | Python owns KXM product services, worker, host runner and CLI | Port behavior with frozen fixtures; maintain thin native host adapters during transition; retire the Node distribution only after replacement is usable. |
+| Browser identity lives at edge/portal; hub machine tokens remain local | Authentik identifies user/runner; central API enforces KXMD membership and resource permissions | New central API authorization and a constrained legacy adapter. |
+| TypeScript/Node owns KXMD CLI, hub, Runtime, extension and tool surfaces | Python owns KXMD product services, worker, host runner and CLI | Port behavior with frozen fixtures; maintain thin native host adapters during transition; retire the Node distribution only after replacement is usable. |
 
-These are proposed successor decisions, not a claim that deployed KXM has already converted. The repository tracker records this plan as proposed scope; activation requires a selected implementation slice and its normal acceptance gates. Where old policy conflicts with a subsequently accepted Python slice, update the active tracker and affected docs in the same implementation change. No deployment has been changed.
+These are proposed successor decisions, not a claim that deployed KXMD has already converted. The repository tracker records this plan as proposed scope; activation requires a selected implementation slice and its normal acceptance gates. Where old policy conflicts with a subsequently accepted Python slice, update the active tracker and affected docs in the same implementation change. No deployment has been changed.
 
 ## 2. Evidence-backed baseline
 
@@ -69,31 +69,31 @@ The current checkout was inspected read-only. Tests were not run for this planni
 
 | Surface | Evidence in this revision | Treatment |
 | --- | --- | --- |
-| Package and integrations | `package.json`; `plugins/kxm/src/extension.ts`, `mcp-server.ts`, `client.ts`, `harness.ts`; Pi extension, Claude plugin and CLI | Preserve client surfaces behind an adapter; reuse harness discovery/auth code after contract tests. |
-| Hub storage | `plugins/kxm/src/store.ts`: schema **5**, synchronous SQLite, HTTP/SSE coordination | Read/import via version-specific code. Do not mechanically change a driver and call it a Postgres migration. |
+| Package and integrations | `package.json`; `plugins/kxmd/src/extension.ts`, `mcp-server.ts`, `client.ts`, `harness.ts`; Pi extension, Claude plugin and CLI | Preserve client surfaces behind an adapter; reuse harness discovery/auth code after contract tests. |
+| Hub storage | `plugins/kxmd/src/store.ts`: schema **5**, synchronous SQLite, HTTP/SSE coordination | Read/import via version-specific code. Do not mechanically change a driver and call it a Postgres migration. |
 | Runtime storage | `runtime-store.ts`: registry **1**, event store **7**, run events, receipts, gate evidence and outbox | Preserve event hashes, ordering, identity and source version. Retain raw archives. |
 | Execution | `engine.ts`, `engine-compile.ts`, `runtime-supervisor.ts`, `pi-producer.ts`, `oneshot-producer.ts`, `external-effects.ts` | Keep gate/effect semantics and child-process findings; transition scheduling to Temporal only for new-owned runs. |
 | Current definitions | `schemas/project.schema.json`, `agent.schema.json`, `model.schema.json`, `role.schema.json`, `workflow.schema.json` | Project already supports repository arrays; agent v1 has instructions/model/harness but no required role reference. Convert deliberately. |
 | Routing and usage | `routing.ts`, model schemas, `docs/reference/harness-routing.md`, active plan | Existing reporting/auth checks are reusable. Central subscription reservations and fallback policy need new implementation. |
 | Peer traffic and sync | Hub peer messages, `sync-transform.ts`, Runtime outbox; `docs/operations/runtime-sync.md` | Reuse durable-ID, cursor, bounded-payload and refusal patterns; bridge messages without recursive redispatch. |
 | Memory and skills | `memory.ts`, `context.ts`, `dispatch-context.ts`, `skills.ts`, `improve.ts`, `wiki.ts` | Import provenance/lifecycle; rebuild indexes; keep verified active revisions separate from candidates. |
-| Portal and VM platform | KXM tracker reports S2/S4 changes across `kxmd-portal` and `dev-vm-platform`; `tenant-status.ts` exposes current read surface | Their repositories/deployed configuration were not inspected here. Inventory and API contract checks are MG0 work. |
+| Portal and VM platform | KXMD tracker reports S2/S4 changes across `kxmd-portal` and `dev-vm-platform`; `tenant-status.ts` exposes current read surface | Their repositories/deployed configuration were not inspected here. Inventory and API contract checks are MG0 work. |
 | Source deployment evidence | Tracker records systemd services, Authentik/Caddy edge and live witnesses; second physical-box and interactive auth witnesses remain partly open | Repeat relevant witnesses on the migration environment; documentation evidence is not a guarantee that every deployed box matches HEAD. |
 
 ### Existing gaps that matter during migration
 
 1. The architecture guide, old phase prose and later tracker corrections do not always describe the same implementation state. Use code + the latest dated tracker correction + a new witness; never infer support solely from a schema enum.
 2. The memory guide documents that a shared hub can attach one checkout's memory/skills to multiple projects, and that the default authored-memory path is wrong for the hub. Treat source ownership as unresolved during import where provenance is insufficient. Do not put such records into tenant-wide memory automatically.
-3. Hub workflow journals and Runtime improvement inputs are separate. `kxm_workflow_record` does not become a Runtime journal simply because the new UI presents one timeline.
+3. Hub workflow journals and Runtime improvement inputs are separate. `kxmd_workflow_record` does not become a Runtime journal simply because the new UI presents one timeline.
 4. The standalone Studio surface and the portal's delivered command path differ. Tracker describes the hosted portal's create/drive/cancel as simulated-only; existing mapping or acceptance is not evidence that a live model executed. New Studio must expose execution mode and show actual receipts.
-5. `kxm backup` does not capture every configuration, artifact, binding and custom state path. Source documentation identifies six roots and a relocated-hub discovery gap. Archive the entire identified state set and verify a restore before importing or cutting over.
+5. `kxmd backup` does not capture every configuration, artifact, binding and custom state path. Source documentation identifies six roots and a relocated-hub discovery gap. Archive the entire identified state set and verify a restore before importing or cutting over.
 
 ## 3. Target reuse and replacement map
 
 | Capability | Reuse | New/replaced responsibility |
 | --- | --- | --- |
 | Pi/native harness execution | Auth probes, exact model checks, structured outcome parsing, isolated sessions and known process cleanup fixes as behavioral fixtures | Python subprocess/RPC adapters, host runner assignment API, capability registry and central account reservation contract. |
-| Tools/MCP/CLI | Tool meaning and bounded inputs/outputs | Python `kxm` CLI and MCP server with central identity, project selection, idempotency and versioned commands. Temporary TypeScript client mode is explicit and removable. |
+| Tools/MCP/CLI | Tool meaning and bounded inputs/outputs | Python `kxmd` CLI and MCP server with central identity, project selection, idempotency and versioned commands. Temporary TypeScript client mode is explicit and removable. |
 | Context | Budgeting, provenance and evidence selection algorithms as test cases | Python context service with tenant/project/repository-scoped storage, explicit role IDs, central revisions and retrieval audit. |
 | Memory/wiki/skills | Authored content, source hashes, valid evaluation receipts and artifact lineage | Python knowledge service, derived wiki correctness and automatic activation/demotion policy. |
 | Receipts and external effects | Exact-input evidence, uncertain-effect states and lease/fencing lessons | Target effect gateway must enforce those conditions where writes actually occur. A database lease alone cannot stop a stale external writer. |
@@ -101,7 +101,7 @@ The current checkout was inspected read-only. Tests were not run for this planni
 | SQLite databases | Immutable source archives, read-only history and local runner spool | PostgreSQL central product state; separate Temporal persistence. |
 | Hosted infrastructure | Reusable VM templates, edge identity and provisioning integration after audit | Central tenant registry, machine enrollment, desired configuration and Studio operations. |
 
-Use a Python workspace for `kxm-core`, `kxm-api`, `kxm-workflows`, `kxm-runner`, `kxm-cli`, `kxm-mcp` and importers; retain a separate React/TypeScript Studio. Use `pyproject.toml` and a committed `uv.lock`, pinned Python and reproducible builds. Publish typed OpenAPI/JSON Schema contracts and generate the Studio client; fixture tests compare serialized wire messages, error codes and outcomes across TypeScript and Python. Extract reusable **contracts and test cases** before porting behavior, not a permanent Node subprocess dependency. Keep legacy build/distribution intact until consumers switch; constrain all old-engine calls to one compatibility boundary.
+Use a Python workspace for `kxmd-core`, `kxmd-api`, `kxmd-workflows`, `kxmd-runner`, `kxmd-cli`, `kxmd-mcp` and importers; retain a separate React/TypeScript Studio. Use `pyproject.toml` and a committed `uv.lock`, pinned Python and reproducible builds. Publish typed OpenAPI/JSON Schema contracts and generate the Studio client; fixture tests compare serialized wire messages, error codes and outcomes across TypeScript and Python. Extract reusable **contracts and test cases** before porting behavior, not a permanent Node subprocess dependency. Keep legacy build/distribution intact until consumers switch; constrain all old-engine calls to one compatibility boundary.
 
 ### Python target architecture and language exit
 
@@ -110,11 +110,11 @@ Use a Python workspace for `kxm-core`, `kxm-api`, `kxm-workflows`, `kxm-runner`,
 | API and identity | FastAPI/Pydantic request validation; explicit tenant/project authorization in service layer; PostgreSQL transactions, outbox and SSE | Existing Node hub remains loopback behind a scoped bridge until per-project admission moves. |
 | Workflow and schedules | Temporal Python SDK workflow interpreter with immutable accepted plans, signals/updates and activities for I/O and model calls | Never replay legacy TypeScript histories as Python Temporal histories. Pin Python worker versions and test replay before upgrading live runs. |
 | Agent runner | Python process supervisor, local SQLite spool, bounded artifact upload, per-attempt idempotency and outbound connection | Python adapter launches installed provider-native binaries; prove RPC streaming, cancellation, restart and process-tree cleanup on supported hosts. |
-| CLI and MCP | Python package exposes the `kxm` command and an MCP surface; thin Pi/Claude host integrations call the versioned API/CLI | Replace each Node entrypoint only when equivalent auth, response framing and exit behavior pass consumer tests. |
+| CLI and MCP | Python package exposes the `kxmd` command and an MCP surface; thin Pi/Claude host integrations call the versioned API/CLI | Replace each Node entrypoint only when equivalent auth, response framing and exit behavior pass consumer tests. |
 | Context and improvement | Python services port retrieval, provenance, evaluation and revision publication | Bring over source content and verifiable observations; preserve uncertainty instead of synthesizing evidence. |
 | Studio | React/TypeScript browser client generated from Python API contracts | Browser JavaScript is a deliberate language boundary; no business authorization or workflow decisions live there. |
 
-Before the first Python deployment, build a **parity corpus** from real redacted requests and deterministic fixtures: role resolution, route admission, gate/effect decisions, receipt hashes, workflow commands, SSE ordering, crash/restart, `kxm` JSON/text/exit codes, and Pi RPC lifecycle. Measure startup, resident memory and throughput of the Python runner against the same task mix; tune concurrency and offload blocking subprocess/database work when measurements justify it. Reject a slice when its Python result changes a permission, receipt, or paid route without an approved contract change. Maintain one published `kxm` user entry point; make the package/installer switch explicit and reversible until old clients retire.
+Before the first Python deployment, build a **parity corpus** from real redacted requests and deterministic fixtures: role resolution, route admission, gate/effect decisions, receipt hashes, workflow commands, SSE ordering, crash/restart, `kxmd` JSON/text/exit codes, and Pi RPC lifecycle. Measure startup, resident memory and throughput of the Python runner against the same task mix; tune concurrency and offload blocking subprocess/database work when measurements justify it. Reject a slice when its Python result changes a permission, receipt, or paid route without an approved contract change. Maintain one published `kxmd` user entry point; make the package/installer switch explicit and reversible until old clients retire.
 
 ## 4. Data and definition conversion
 
@@ -204,15 +204,15 @@ MG1 and MG2 can proceed while MG3's runner adapter is built. Knowledge ownership
 | Python worker upgrade strands long-running work | Replay recorded Temporal histories against the new worker, pin compatible worker versions, test continue-as-new and live cancellation/resume before retiring an older worker. |
 | Python package replaces Node while native integrations still expect it | Install/upgrade/downgrade witness on every supported platform; thin host integration speaks the published Python CLI/API; no Node-only consumer remains at MG8. |
 
-Use existing KXM tests as semantic regression fixtures where reusable; add focused cross-service tests for new ownership boundaries. Run the repository's required gates for implementation changes. This planning deliverable only received document/schema-example and source-reference checks; it has not passed product acceptance.
+Use existing KXMD tests as semantic regression fixtures where reusable; add focused cross-service tests for new ownership boundaries. Run the repository's required gates for implementation changes. This planning deliverable only received document/schema-example and source-reference checks; it has not passed product acceptance.
 
 ## 9. Authentik, SSH CA and 1Password choice
 
-Keep Authentik for user and machine identity. Introduce project/VM authorization in the central KXM API and prove it independently of the current edge's group check. The legacy adapter retains local credentials privately, records the real actor, and accepts only signed/scoped command tickets. Do not expose the existing supervisor on the network or translate every tenant user into unrestricted hub admin access.
+Keep Authentik for user and machine identity. Introduce project/VM authorization in the central KXMD API and prove it independently of the current edge's group check. The legacy adapter retains local credentials privately, records the real actor, and accepts only signed/scoped command tickets. Do not expose the existing supervisor on the network or translate every tenant user into unrestricted hub admin access.
 
 **Recommended default with 1Password:** use Smallstep `step-ca` for SSH user/host certificates and Authentik OIDC for human authentication. Configure automated runner issuance with a separately scoped machine provisioner; browser login is not unattended enrollment. If central dynamic machine secrets are a launch requirement, select **OpenBao** instead to combine secrets management and SSH signing. If an operational Vault already exists, validate and reuse it rather than deploying a second signer. **Teleport** is the broader access-proxy/session-audit option; its generic OIDC integration currently requires Enterprise.
 
-KXM still owns project/VM/effect authorization; a valid Authentik token does not by itself authorize every SSH principal. Use separate user/host CA trust, controlled principals, short certificate lifetime, host-key verification and a tested renewal/rotation path. A CA certificate commonly grants an account/principal, not arbitrary per-command policy; enforce narrow commands through server configuration or a runner/effect gateway. Immediate session revocation needs a separate termination mechanism.
+KXMD still owns project/VM/effect authorization; a valid Authentik token does not by itself authorize every SSH principal. Use separate user/host CA trust, controlled principals, short certificate lifetime, host-key verification and a tested renewal/rotation path. A CA certificate commonly grants an account/principal, not arbitrary per-command policy; enforce narrow commands through server configuration or a runner/effect gateway. Immediate session revocation needs a separate termination mechanism.
 
 CA evaluation witness: Authentik user obtains an allowed certificate; wrong tenant/VM/principal is denied; a headless runner enrolls without a human token; host impersonation is rejected; rotation retains authorized availability; removal blocks new issuance and demonstrates the defined active-session behavior. Deploy the signer only after choosing and testing that integration.
 
@@ -230,8 +230,8 @@ The live service checkout was not switched to `main`.
 
 **MG1 foundation checked in (2026-10-11).** The witnessed Python API,
 registry, identity boundary, OpenAPI document, Studio path inventory, emitted
-revision helper, and control-account proxy are under `python/kxm-control` and
-`plugins/kxm/src/studio-layout.ts`. The package does not change host or guest
+revision helper, and control-account proxy are under `python/kxmd-control` and
+`plugins/kxmd/src/studio-layout.ts`. The package does not change host or guest
 installs.
 The required CI aggregate runs their Python/Postgres and Node contract tests.
 This records the accepted foundation only; MG2–MG8 and the runtime cutover
@@ -239,14 +239,14 @@ remain proposed.
 
 ## Source references
 
-All KXM links below pin the inspected revision. Source documentation can describe goals or historical status; migration witnesses must verify the selected behavior.
+All KXMD links below pin the inspected revision. Source documentation can describe goals or historical status; migration witnesses must verify the selected behavior.
 
-- [Active plan and dated corrections](https://github.com/kontextmind/kxm/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/plans/implementation-plan.md)
-- [Architecture](https://github.com/kontextmind/kxm/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/docs/concepts/architecture.md)
-- [Hub schema](https://github.com/kontextmind/kxm/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/plugins/kxm/src/store.ts), [Runtime schema and receipts](https://github.com/kontextmind/kxm/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/plugins/kxm/src/runtime-store.ts)
-- [Project schema](https://github.com/kontextmind/kxm/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/schemas/project.schema.json), [agent schema](https://github.com/kontextmind/kxm/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/schemas/agent.schema.json), [role schema](https://github.com/kontextmind/kxm/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/schemas/role.schema.json)
-- [Backup coverage and six roots](https://github.com/kontextmind/kxm/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/docs/operations/backup-and-restore.md)
-- [Context/memory behavior and documented gaps](https://github.com/kontextmind/kxm/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/docs/guides/context-and-memory.md)
-- [Current improvement loop](https://github.com/kontextmind/kxm/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/docs/guides/continuous-improvement.md)
+- [Active plan and dated corrections](https://github.com/kontextmind/kxmd/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/plans/implementation-plan.md)
+- [Architecture](https://github.com/kontextmind/kxmd/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/docs/concepts/architecture.md)
+- [Hub schema](https://github.com/kontextmind/kxmd/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/plugins/kxmd/src/store.ts), [Runtime schema and receipts](https://github.com/kontextmind/kxmd/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/plugins/kxmd/src/runtime-store.ts)
+- [Project schema](https://github.com/kontextmind/kxmd/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/schemas/project.schema.json), [agent schema](https://github.com/kontextmind/kxmd/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/schemas/agent.schema.json), [role schema](https://github.com/kontextmind/kxmd/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/schemas/role.schema.json)
+- [Backup coverage and six roots](https://github.com/kontextmind/kxmd/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/docs/operations/backup-and-restore.md)
+- [Context/memory behavior and documented gaps](https://github.com/kontextmind/kxmd/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/docs/guides/context-and-memory.md)
+- [Current improvement loop](https://github.com/kontextmind/kxmd/blob/6d68e201332bf908667e1d0af8673df4e8e8343e/docs/guides/continuous-improvement.md)
 - [uv projects and lockfiles](https://docs.astral.sh/uv/guides/projects/), [FastAPI ASGI deployment](https://fastapi.tiangolo.com/deployment/manually/), [Temporal Python workflows](https://docs.temporal.io/develop/python/workflows), [Python workflow sandbox](https://docs.temporal.io/develop/python/best-practices/python-sdk-sandbox), [replay testing](https://docs.temporal.io/develop/python/best-practices/testing-suite) and [worker versioning](https://docs.temporal.io/develop/python/workflows/versioning)
 - [Smallstep SSH CA](https://smallstep.com/docs/tutorials/ssh-certificate-login/), [provisioners](https://smallstep.com/docs/step-ca/provisioners/), [OpenBao SSH signing](https://openbao.org/docs/secrets/ssh/signed-ssh-certificates/), [JWT/OIDC auth](https://openbao.org/docs/auth/jwt/), [Vault SSH signing](https://developer.hashicorp.com/vault/docs/secrets/ssh/signed-ssh-certificates), [Teleport OIDC](https://goteleport.com/docs/zero-trust-access/sso/integrate-idp/oidc/)

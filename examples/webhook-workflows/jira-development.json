@@ -25,7 +25,7 @@
       {
         "id": "plan",
         "label": "Plan and review",
-        "instructions": "Write a bounded plan with file ownership. Ask one peer to review it with kxm_send, record contradictions and decisions with kxm_workflow_record, and revise the plan before implementing.",
+        "instructions": "Write a bounded plan with file ownership. Ask one peer to review it with kxmd_send, record contradictions and decisions with kxmd_workflow_record, and revise the plan before implementing.",
         "requiredEvidence": ["plan", "plan review"],
         "maxAttempts": 3,
         "area": "workflow"
@@ -41,7 +41,7 @@
       {
         "id": "checks",
         "label": "Pull request checks",
-        "instructions": "Push the branch and open or update the pull request. Then call kxm_workflow_wait on this stage with signal key github-pr-<number>-checks and settle your turn. An operator or CI job runs kxm gate github watch, which posts the signed result.",
+        "instructions": "Push the branch and open or update the pull request. Then call kxmd_workflow_wait on this stage with signal key github-pr-<number>-checks and settle your turn. An operator or CI job runs kxmd gate github watch, which posts the signed result.",
         "requiredEvidence": ["github.check:ci"],
         "maxAttempts": 3,
         "area": "gates"
@@ -49,7 +49,7 @@
       {
         "id": "report",
         "label": "Update Jira and record lessons",
-        "instructions": "Comment on the Jira issue with the pull request link and the evidence summary, using your own authorized Jira tool. Record at least one lesson with kxm_workflow_record. Do not merge the pull request.",
+        "instructions": "Comment on the Jira issue with the pull request link and the evidence summary, using your own authorized Jira tool. Record at least one lesson with kxmd_workflow_record. Do not merge the pull request.",
         "requiredEvidence": ["jira comment", "lessons"],
         "maxAttempts": 2,
         "area": "documentation"

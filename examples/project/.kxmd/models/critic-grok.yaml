@@ -1,0 +1,16 @@
+schema: kxmd.model.v2
+harness: grok
+model: grok-4.6
+vendor: xai
+status: admitted
+permissions:
+  - read-only
+thinking: high
+tags:
+  - critic
+capabilities:
+  - tools
+  - structured-output
+priority: 90
+limits:
+  timeoutMs: 1800000

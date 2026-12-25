@@ -24,8 +24,8 @@ Do this:
    the invariants it must not weaken — authority, recovery, isolation,
    synchronization, and fail-closed identity checks.
 3. **Launch in the background, read-only.** Prefer the one-step workflows:
-   - architecture / permissions: `kxm lane run <unit> --brief <file> --workflow review-arch-only`
-   - CLI / docs: `kxm lane run <unit> --brief <file> --workflow review-cli-only`
+   - architecture / permissions: `kxmd lane run <unit> --brief <file> --workflow review-arch-only`
+   - CLI / docs: `kxmd lane run <unit> --brief <file> --workflow review-cli-only`
    Run both when the answer is `both`.
 4. **Triage the findings yourself.** Verify each one against the code before
    passing it on; a critic being confident is not evidence. Say plainly which

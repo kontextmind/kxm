@@ -7,6 +7,6 @@ const payload = {
   argv: process.argv.slice(2),
   stdin,
 };
-const dest = process.env.KXM_CAPTURE;
+const dest = process.env.KXMD_CAPTURE;
 if (dest) writeFileSync(dest, `${JSON.stringify(payload)}\n`);
 process.stdout.write(`${JSON.stringify({ ok: true, captured: true })}\n`);

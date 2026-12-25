@@ -1,6 +1,6 @@
-# KXM documentation
+# KXMD documentation
 
-KXM connects coding agents through a durable, authenticated [hub](glossary.md#hub) and runs workflows in a local [Runtime](glossary.md#runtime). Start with a quick start, use the guides for tasks, and use the reference for exact commands, files, tools and endpoints. The [glossary](glossary.md) defines every term these pages use.
+KXMD connects coding agents through a durable, authenticated [hub](glossary.md#hub) and runs workflows in a local [Runtime](glossary.md#runtime). Start with a quick start, use the guides for tasks, and use the reference for exact commands, files, tools and endpoints. The [glossary](glossary.md) defines every term these pages use.
 
 **Groups:** [Start here](#start-here) · [Guides](#guides) · [Reference](#reference) · [Concepts](#concepts) · [Operations](#operations) · [Contributing](#contributing)
 
@@ -8,11 +8,11 @@ KXM connects coding agents through a durable, authenticated [hub](glossary.md#hu
 
 | Page | For | What you get |
 |---|---|---|
-| [Install KXM](start/install.md) | Everyone | The `kxm` CLI from npm, the Claude Code plugin, the Pi package, or a source checkout |
+| [Install KXMD](start/install.md) | Everyone | The `kxmd` CLI from npm, the Claude Code plugin, the Pi package, or a source checkout |
 | [Quick start: Claude Code](start/quickstart-claude-code.md) | Claude Code users | A new or existing project connected to a local hub, and how to update the CLI and plugin |
 | [Run your first workflow](start/first-workflow.md) | Project owners | A workflow written, trust-reviewed, run and driven to a verified receipt |
 | [Quick start: Pi](start/quickstart-pi.md) | Pi users | Two Pi agents, or Pi and Claude Code, exchanging peer requests |
-| [Glossary](glossary.md) | Everyone | Every KXM term, including the ones that are easy to confuse |
+| [Glossary](glossary.md) | Everyone | Every KXMD term, including the ones that are easy to confuse |
 
 ## Guides
 
@@ -48,7 +48,7 @@ KXM connects coding agents through a durable, authenticated [hub](glossary.md#hu
 
 | Page | For | What you get |
 |---|---|---|
-| [Task template: start browser work in a KXM project](prompts/browser-start.md) | Agent operators | A prompt that opens browser work in a KXM project |
+| [Task template: start browser work in a KXMD project](prompts/browser-start.md) | Agent operators | A prompt that opens browser work in a KXMD project |
 | [Task template: explore an application with an authenticated session](prompts/browser-explore.md) | Agent operators | A prompt for exploring with an authenticated session |
 | [Task template: reproduce a UI bug and produce a Playwright regression test](prompts/browser-repro-fix.md) | Agent operators | A prompt that ends in a Playwright regression test |
 | [Task template: capture UI section annotations and send changes to an agent](prompts/browser-annotate-feedback.md) | Agent operators | A prompt that turns section annotations into changes |
@@ -59,25 +59,25 @@ KXM connects coding agents through a durable, authenticated [hub](glossary.md#hu
 
 | Page | For | What you get |
 |---|---|---|
-| [KXM CLI reference](reference/cli-reference.md) | Operators, agent authors | Every `kxm` command with its options, output and examples |
-| [KXM configuration file reference](reference/config-reference.md) | Project and workflow authors | Every `.kxm` file field by field, the workspace layout and configuration layers |
+| [KXMD CLI reference](reference/cli-reference.md) | Operators, agent authors | Every `kxmd` command with its options, output and examples |
+| [KXMD configuration file reference](reference/config-reference.md) | Project and workflow authors | Every `.kxmd` file field by field, the workspace layout and configuration layers |
 | [Environment variables and limits](reference/configuration.md) | Operators | Environment variables, limits and defaults for the hub, agents and workers |
 | [Harness routing: native harness or Pi aggregator](reference/harness-routing.md) | Operators choosing models | Native harness or Pi route for a model, admission, and how to check the route used |
-| [Agent tools reference](reference/tools.md) | Agent authors | The `kxm_*` MCP and Pi tools, `/kxm` commands, plugin hooks and plugin options |
+| [Agent tools reference](reference/tools.md) | Agent authors | The `kxmd_*` MCP and Pi tools, `/kxmd` commands, plugin hooks and plugin options |
 | [Hub HTTP API reference](reference/http-api.md) | Integrators, operators | Hub endpoints for health, metrics, operations, messages, webhooks, signals, leases and sync |
-| [Workflow definition reference](reference/workflow-definitions.md) | Workflow authors | Webhook definition fields, evidence policies and `kxm.workflow.v1` steps |
+| [Workflow definition reference](reference/workflow-definitions.md) | Workflow authors | Webhook definition fields, evidence policies and `kxmd.workflow.v1` steps |
 | [Workflow catalog](reference/workflow-catalog.md) | Workflow designers | The area, workflow, stage and role taxonomy, with the docs each workflow relies on |
-| [KXM Claude Code plugin](../plugins/kxm/README.md) | Claude Code users | Plugin options, tokens, the SessionStart hook, tools, channel mode and fixes |
+| [KXMD Claude Code plugin](../plugins/kxmd/README.md) | Claude Code users | Plugin options, tokens, the SessionStart hook, tools, channel mode and fixes |
 
 ## Concepts
 
 | Page | For | What you get |
 |---|---|---|
-| [Architecture](concepts/architecture.md) | Integrators, maintainers | The components, message and workflow lifecycles, and KXM's limits |
+| [Architecture](concepts/architecture.md) | Integrators, maintainers | The components, message and workflow lifecycles, and KXMD's limits |
 | [Trust model](concepts/trust-model.md) | Operators, security reviewers | Who holds which credential, project boundaries, and what provenance proves |
 | [Data and storage](concepts/data-and-storage.md) | Operators, security reviewers | What each store holds, where it lives and how long it is kept |
 | [Architecture decision records](adr/README.md) | Maintainers | The decision records: [browser automation](adr/ADR-0002-browser-automation-steel-doks.md), [Steel through Caddy](adr/ADR-0007-steel-caddy-authentik.md), [Obscura for Playwright](adr/ADR-0005-obscura-default-playwright.md), [machine account names](adr/ADR-0006-machine-account-names.md), [SQLite-only store](adr/ADR-0003-sqlite-only-store.md), [edge identity](adr/ADR-0004-edge-identity-authentik.md) |
-| [KXM contract package](contracts/README.md) | Maintainers, reviewers | The normative specifications for the local-first architecture, listed below |
+| [KXMD contract package](contracts/README.md) | Maintainers, reviewers | The normative specifications for the local-first architecture, listed below |
 
 ### Contracts
 
@@ -90,39 +90,39 @@ KXM connects coding agents through a durable, authenticated [hub](glossary.md#hu
 | [Hub synchronization contract](contracts/synchronization.md) | Maintainers | What the Runtime sends the hub, and how the hub accepts it |
 | [Routing and cost telemetry](contracts/routing.md) | Maintainers | Routing records, cost bases and the routing report |
 | [Configuration and contract validation](contracts/validation.md) | Maintainers | The YAML parser profile, the validation pipeline, schema evolution and the gate registry |
-| [Migration and compatibility](contracts/migration.md) | Maintainers, operators | What KXM refuses rather than converts, and why |
+| [Migration and compatibility](contracts/migration.md) | Maintainers, operators | What KXMD refuses rather than converts, and why |
 
 ## Operations
 
 | Page | For | What you get |
 |---|---|---|
-| [Operate a KXM hub](operations.md) | Hub operators | Index of the operations guides, and cross-box attach over an SSH forward |
-| [Deploy KXM](operations/deploy.md) | Hub operators | Deployment classes, supervision, and hosted per-tenant hubs behind a proxy |
-| [Monitor KXM](operations/monitoring.md) | Hub operators | `kxm dash`, health and readiness, metrics, logs and alerts |
-| [Back up and restore KXM](operations/backup-and-restore.md) | Hub operators | `kxm backup` and `kxm restore`, the state roots, and a stopped-hub recipe |
-| [Upgrade KXM](operations/upgrade.md) | Operators | `kxm update`, the plugin reinstall, rollback and schema ceilings |
-| [Operate Runtime sync and leases](operations/runtime-sync.md) | Operators | The Runtime-to-hub outbox, refusals, `kxm runtime sync-retry` and leases |
-| [Troubleshoot KXM](operations/troubleshooting.md) | Everyone | Symptoms, causes and fixes, grouped by area |
+| [Operate a KXMD hub](operations.md) | Hub operators | Index of the operations guides, and cross-box attach over an SSH forward |
+| [Deploy KXMD](operations/deploy.md) | Hub operators | Deployment classes, supervision, and hosted per-tenant hubs behind a proxy |
+| [Monitor KXMD](operations/monitoring.md) | Hub operators | `kxmd dash`, health and readiness, metrics, logs and alerts |
+| [Back up and restore KXMD](operations/backup-and-restore.md) | Hub operators | `kxmd backup` and `kxmd restore`, the state roots, and a stopped-hub recipe |
+| [Upgrade KXMD](operations/upgrade.md) | Operators | `kxmd update`, the plugin reinstall, rollback and schema ceilings |
+| [Operate Runtime sync and leases](operations/runtime-sync.md) | Operators | The Runtime-to-hub outbox, refusals, `kxmd runtime sync-retry` and leases |
+| [Troubleshoot KXMD](operations/troubleshooting.md) | Everyone | Symptoms, causes and fixes, grouped by area |
 
 ## Contributing
 
 | Page | For | What you get |
 |---|---|---|
-| [Develop KXM](contributing/development.md) | Contributors | Setup, build and verify, packaging, and the repository layout |
+| [Develop KXMD](contributing/development.md) | Contributors | Setup, build and verify, packaging, and the repository layout |
 | [CI and release](contributing/ci-and-release.md) | Maintainers | What CI runs on each change and how releases ship |
-| [Project knowledge wiki](../.kxm/knowledge/index.md) | Maintainers | Authored notes on architecture, routing, release, and CI, with file-path sources |
-| [Write KXM documentation](contributing/writing-docs.md) | Contributors | The style rules, the page template and the docs checks |
+| [Project knowledge wiki](../.kxmd/knowledge/index.md) | Maintainers | Authored notes on architecture, routing, release, and CI, with file-path sources |
+| [Write KXMD documentation](contributing/writing-docs.md) | Contributors | The style rules, the page template and the docs checks |
 | [Test matrix](contributing/test-matrix.md) | Maintainers | Features and use cases mapped to automated evidence |
 | [Assignment runner](contributing/assignment-runner.md) | Maintainers | Developer assignments, witness verification and dual-critic acceptance |
 | [Harness routing internals](contributing/harness-routing-internals.md) | Maintainers | Admitted routes, writer roster, and price catalog for this checkout |
 | [Packages and workspaces](contributing/packages.md) | Maintainers | Workspace layout, Nx targets, Bun task running and the layer gate |
-| [KXM terminal components](contributing/tui-components.md) | Maintainers, integrators | The panel kit behind `kxm dash` |
+| [KXMD terminal components](contributing/tui-components.md) | Maintainers, integrators | The panel kit behind `kxmd dash` |
 | [Repository work delivery skill](contributing/repo-work-delivery.md) | Contributors | The repository-local skill for delivering a change |
-| [Review a third-party skill or plugin](contributing/third-party-skills.md) | Contributors | Intake review and `kxm skills audit` before importing an outside skill or plugin |
+| [Review a third-party skill or plugin](contributing/third-party-skills.md) | Contributors | Intake review and `kxmd skills audit` before importing an outside skill or plugin |
 | [Operating rules](contributing/operating-rules.md) | Agents, maintainers | The operator's standing instructions, dated, and where each is enforced |
 | [Decisions](contributing/decisions.md) | Agents, maintainers | Medium-or-higher decisions from automated work, with weights and evidence |
 | [Learnings](contributing/learnings.md) | Agents, maintainers | Durable lessons from running the writer, landing, and docs loops |
-| [Planner bake-off, October 2026](evals/planner-bakeoff-2026-10.md) | Maintainers | Scored plans from two planner models on six KXM tasks, with cost and time |
+| [Planner bake-off, October 2026](evals/planner-bakeoff-2026-10.md) | Maintainers | Scored plans from two planner models on six KXMD tasks, with cost and time |
 | [Writer bake-off, October 2026](evals/writer-bakeoff-2026-10.md) | Maintainers | Unscored comparison of Beam 1.0, Mercury 3, and Qwen3.7 Plus for writer number two |
 | [October 2026 gap audit](audits/2026-10-gap-audit.md) | Maintainers | What the 2026-10-21 pass fixed, and the decisions still waiting on the operator |
 | [Artifact templates](templates/README.md) | Workflow authors | Document templates and where workflows use them |
@@ -136,7 +136,7 @@ The templates: [feature](templates/feature.md) · [bug fix](templates/bug-fix.md
 - **Honest boundaries.** Wherever a feature could be over-read, the page says what is not guaranteed: single node, at-least-once delivery, no sandboxing, provenance rather than truth.
 - **One vocabulary.** Pages use the [glossary](glossary.md) terms and qualify overloaded words such as run, session, gate, skill and project.
 - **Bash first.** Examples show Bash; PowerShell appears only where the syntax differs.
-- **Docs change with code.** A change to user-visible behavior updates the relevant page in the same pull request. [Write KXM documentation](contributing/writing-docs.md) has the full style guide.
+- **Docs change with code.** A change to user-visible behavior updates the relevant page in the same pull request. [Write KXMD documentation](contributing/writing-docs.md) has the full style guide.
 
 ## Related
 

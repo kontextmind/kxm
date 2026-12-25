@@ -1,38 +1,38 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "FEAT-WORKFLOW-MODES"
 type: "feature"
-title: "Declarative workflow modes, domain isolation, and kxm explain"
-project: "kxm"
-status: "draft"
-owner: "kxm"
+title: "Declarative workflow modes, domain isolation, and kxmd explain"
+project: "kxmd"
+status: "accepted"
+owner: "kxmd"
 created: "2026-09-11"
-updated: "2026-10-12"
-authority: "hypothesis"
-confidence: "uncertain"
-summary: "Technical reference for actual mode activation and selective loading over existing mode parsing and kxm explain."
+updated: "2026-12-24"
+authority: "decision"
+confidence: "high"
+summary: "Delivered 2026-12-24: declarative .kxmd/modes.yaml major modes and domains now map to real kxmd_* MCP tools and portable skill bundles intersected strictly with kxmd.role.v2 ceilings, and kxmd explain reports role provenance, loaded vs omitted skills, estimator identity, and price catalog status."
 tags: ["modes", "context"]
 related:
   - implementation-plan.md
-  - plan-unified-kxm-milestones.md
+  - plan-unified-kxmd-milestones.md
   - history/plan-role-configuration-governance.md
   - plan-token-reduction-rtk-ai.md
   - plan-omp-config-alignment.md
   - research-omp-config-schema.md
-  - kxm-roadmap/phases/07-workflow-modes.md
+  - kxmd-roadmap/phases/07-workflow-modes.md
 depends_on: []
 blocked_by: []
 details:
-  delivery_status: "proposed"
+  delivery_status: "implemented"
 ---
 
-# Plan: Declarative Workflow Modes, Domain Isolation, and `kxm explain`
+# Plan: Declarative Workflow Modes, Domain Isolation, and `kxmd explain`
 
 Task Reference: `task_workflow_modes_explain`  
 Status: Draft / Proposed  
 Tracking: [`plans/implementation-plan.md`](implementation-plan.md)
 
-**Design reference.** This document retains mode/domain composition and selective activation contracts. The [implementation plan](implementation-plan.md) owns decisions, status, owners and phase gates; the [unified plan](plan-unified-kxm-milestones.md) supplies proposed M1/M6 scope/order with M5 context accounting. Existing parser/explain code is a foundation, not evidence of host tool enforcement. This is not an independent backlog or permission authority.
+**Design reference.** This document retains mode/domain composition and selective activation contracts. The [implementation plan](implementation-plan.md) owns decisions, status, owners and phase gates; the [unified plan](plan-unified-kxmd-milestones.md) supplies proposed M1/M6 scope/order with M5 context accounting. Existing parser/explain code is a foundation, not evidence of host tool enforcement. This is not an independent backlog or permission authority.
 
 **Related plans:** [`implementation-plan.md`](implementation-plan.md) (execution tracker);
 archived [`plan-role-configuration-governance.md`](history/plan-role-configuration-governance.md)
@@ -41,19 +41,19 @@ archived [`plan-role-configuration-governance.md`](history/plan-role-configurati
 (shell-output compression).
 
 The roadmap phase is
-[`kxm-roadmap/phases/07-workflow-modes.md`](kxm-roadmap/phases/07-workflow-modes.md).
+[`kxmd-roadmap/phases/07-workflow-modes.md`](kxmd-roadmap/phases/07-workflow-modes.md).
 
 ## 1. Objective
 
-Connect existing declarative major modes and domains (`.kxm/modes.yaml`) to actual host tool, skill and resource activation. Retain `doompi`'s explicit composition idea and improve existing `kxm explain` so its estimates and omissions describe the effective session. Selective loading must preserve mandatory policy and cannot expand inherited permissions.
+Connect existing declarative major modes and domains (`.kxmd/modes.yaml`) to actual host tool, skill and resource activation. Retain `doompi`'s explicit composition idea and improve existing `kxmd explain` so its estimates and omissions describe the effective session. Selective loading must preserve mandatory policy and cannot expand inherited permissions.
 
 ---
 
 ## 2. Background and Architectural Gap
 
-In KXM today:
+In KXMD today:
 
-- `plugins/kxm/src/modes.ts` and `schemas/modes.schema.json` already define major modes/domains and resolve tools, context files and prompt snippets. `kxm explain` is registered in `plugins/kxm/src/cli.ts`; the CLI implementation uses the current `cli/` module layout.
+- `plugins/kxmd/src/modes.ts` and `schemas/modes.schema.json` already define major modes/domains and resolve tools, context files and prompt snippets. `kxmd explain` is registered in `plugins/kxmd/src/cli.ts`; the CLI implementation uses the current `cli/` module layout.
 - Existing context arbitration and packet assembly also provide bounded context mechanisms; the gap is not the complete absence of scoping or pre-flight inspection.
 - **Remaining gap:** metadata composition and explain output do not prove that each native host registers only the intended tools or loads only the selected bundles. M1/M6 must test actual activation and enforcement, while M5 accounts for evidence, omitted context and estimates.
 - Unnecessary context can increase token use and obscure instructions. Measure representative tasks rather than asserting a universal quality or cost improvement.
@@ -65,17 +65,17 @@ In KXM today:
 `doompi` addresses this exact problem with an Emacs-inspired configuration model:
 
 - **"Loads only the skills and tools you name."**
-- **Major Modes:** Define the operational role (e.g. `coder`, `planner`, `auditor`), requested prompt and tool surface. In KXM, a mode can only narrow the inherited permission floor.
+- **Major Modes:** Define the operational role (e.g. `coder`, `planner`, `auditor`), requested prompt and tool surface. In KXMD, a mode can only narrow the inherited permission floor.
 - **Minor Modes / Domains:** Modular, stackable toolkits switched on only when required by the task (e.g. `git`, `docker`, `k8s`, `database`).
-- **Pre-Flight inspection:** Explain-style output exposes selected context and schemas before launch. Exact provider token counts and cost require more evidence than configuration inspection; KXM must label estimates and their assumptions.
+- **Pre-Flight inspection:** Explain-style output exposes selected context and schemas before launch. Exact provider token counts and cost require more evidence than configuration inspection; KXMD must label estimates and their assumptions.
 
 ---
 
-## 4. Proposed Changes in KXM
+## 4. Proposed Changes in KXMD
 
 ```mermaid
 flowchart TD
-    Config[".kxm/modes.yaml Configuration"] --> Engine[KXM Context Assembly Engine]
+    Config[".kxmd/modes.yaml Configuration"] --> Engine[KXMD Context Assembly Engine]
     
     subgraph ModeSelection["Mode Composition"]
         Major[Major Mode: coder / planner / auditor]
@@ -90,20 +90,20 @@ flowchart TD
     Policy --> CleanContext[Effective Tools and Required Context]
     
     subgraph Explain["Pre-Flight Inspection"]
-        CleanContext --> KxmExplain["kxm explain Command"]
-        KxmExplain --> AuditReport["Output: Token Footprint, Active Tools, Projected Cost"]
+        CleanContext --> KxmdExplain["kxmd explain Command"]
+        KxmdExplain --> AuditReport["Output: Token Footprint, Active Tools, Projected Cost"]
     end
     
     CleanContext --> Dispatch[Dispatch Model Turn]
 ```
 
-### 1. Declarative Mode Configuration (`.kxm/modes.yaml`)
+### 1. Declarative Mode Configuration (`.kxmd/modes.yaml`)
 
-The existing `kxm.modes.v1` shape defines major roles and stackable domains. This illustrative configuration is not a guarantee that these tool names exist on every host; activation must map them to admitted host capabilities:
+The existing `kxmd.modes.v1` shape defines major roles and stackable domains. This illustrative configuration is not a guarantee that these tool names exist on every host; activation must map them to admitted host capabilities:
 
 ```yaml
-# .kxm/modes.yaml
-schema: kxm.modes.v1
+# .kxmd/modes.yaml
+schema: kxmd.modes.v1
 majorModes:
   coder:
     description: "First-pass implementation and bug fixing"
@@ -137,18 +137,18 @@ domains:
     promptSnippet: "Use the configured project database through admitted read-only tools."
 ```
 
-### 2. Selective Context Assembly (`plugins/kxm/src/context-packet.ts`)
+### 2. Selective Context Assembly (`plugins/kxmd/src/context-packet.ts`)
 
 Connect existing mode resolution to host registration and context assembly so selected tools, skill bundles and resources match the effective session. Omit unused optional schemas/context, but retain mandatory instructions, policy and required evidence. `context-packet.ts` handles context; actual tool availability and native restrictions must also be enforced at the adapter boundary. Record unsupported selections and bundle revisions rather than silently pretending they loaded.
 
-### 3. Pre-Flight `kxm explain` CLI Command
+### 3. Pre-Flight `kxmd explain` CLI Command
 
-Extend existing `kxm explain` through its current CLI owner to describe effective activation, omitted/unsupported resources, estimator identity and price-catalog provenance. The following is an illustrative report shape, not captured output or a verified model price. Counts and costs are estimates; cache savings depend on actual hits and provider rates:
+Extend existing `kxmd explain` through its current CLI owner to describe effective activation, omitted/unsupported resources, estimator identity and price-catalog provenance. The following is an illustrative report shape, not captured output or a verified model price. Counts and costs are estimates; cache savings depend on actual hits and provider rates:
 
 ```bash
-$ kxm explain --mode coder --domains git,database
+$ kxmd explain --mode coder --domains git,database
 ============================================================
-KXM PRE-FLIGHT CONTEXT EXPLAIN
+KXMD PRE-FLIGHT CONTEXT EXPLAIN
 ============================================================
 Major Mode:      coder
 Enabled Domains: git, database

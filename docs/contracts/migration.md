@@ -1,6 +1,6 @@
 # Migration and compatibility
 
-**KXM carries no migration path.** The product ships for a single operator, and
+**KXMD carries no migration path.** The product ships for a single operator, and
 the operator decision (recorded in
 [`plans/implementation-plan.md`](../../plans/implementation-plan.md)) is that
 older state is replaced, not converted. Old names are not accepted; old state
@@ -11,10 +11,10 @@ one re-adds a compatibility lane by inference.
 
 | Boundary | Behaviour |
 |---|---|
-| Project tree with legacy `.kxm/config` JSON | `loadKxmProject` fails closed with `legacy_state_unsupported`, one issue per legacy file. No receipt, plan, flag, or environment variable unlocks it. |
-| `kxm init` on such a tree | Reports `mode: "legacy"`, lists `legacyInputs`, performs **no writes**. Recovery is a fresh project directory plus the YAML definitions worth keeping. |
-| `kxm migrate` | Unknown command. It existed as `plan` / `apply` / `verify` for pre-KXM JSON and was deleted with this decision. |
-| SQLite store stamped with an older `user_version` | Hub stores and Runtime event stores are refused with `runtime_schema_outdated`. That refusal never advances `user_version`. Delete the state file and let the process that owns it recreate the store (`kxm hub start` for hub state, the Runtime for event stores). `kxm init` is **project-only** and rebuilds no database. The Runtime registry is the exception: schema 1 is copied to schema 2 in place, existing rows stay, and `lane_of` is null on those rows. Forward-only stamping of any other store is prohibited, because it turns a clean failure into a later query against a column that does not exist. |
+| Project tree with legacy `.kxmd/config` JSON | `loadKxmdProject` fails closed with `legacy_state_unsupported`, one issue per legacy file. No receipt, plan, flag, or environment variable unlocks it. |
+| `kxmd init` on such a tree | Reports `mode: "legacy"`, lists `legacyInputs`, performs **no writes**. Recovery is a fresh project directory plus the YAML definitions worth keeping. |
+| `kxmd migrate` | Unknown command. It existed as `plan` / `apply` / `verify` for pre-KXMD JSON and was deleted with this decision. |
+| SQLite store stamped with an older `user_version` | Hub stores and Runtime event stores are refused with `runtime_schema_outdated`. That refusal never advances `user_version`. Delete the state file and let the process that owns it recreate the store (`kxmd hub start` for hub state, the Runtime for event stores). `kxmd init` is **project-only** and rebuilds no database. The Runtime registry is the exception: schema 1 is copied to schema 2 in place, existing rows stay, and `lane_of` is null on those rows. Forward-only stamping of any other store is prohibited, because it turns a clean failure into a later query against a column that does not exist. |
 | Retired product and command names | Rejected by fail-closed brakes (lint + readiness tests), not aliased. |
 | Shared/off-scope Pi history | Never imported into a narrower run scope. A new physical session starts clean; durable facts come from Git, workflow evidence, artifacts, or promoted context. |
 | Historical run records | Never fabricated. Events whose real ordering was not observed stay absent rather than reconstructed into a finer-grained model. |
@@ -28,7 +28,7 @@ does exist:
   store needs is declared in its current schema definition, so an empty store is
   valid without any upgrade step.
 - **Backups stay whole.** The hub state set is copied as documented in
-  [Back up and restore KXM](../operations/backup-and-restore.md); a single `kxm.db`
+  [Back up and restore KXMD](../operations/backup-and-restore.md); a single `kxmd.db`
   copy is not a backup.
 - **Out-of-range versions refuse without touching the file.** The stamp is read
   before anything that can modify the store, so a database this build refuses,
@@ -40,8 +40,8 @@ does exist:
 - **Schema changes are additive-and-replace, not in-place,** except the
   Runtime registry's `lane_of` column. For every other store, land the new
   definition, delete the local state, and let the process that owns each store
-  recreate it. `kxm hub start` recreates hub state. The Runtime recreates event
-  stores. `kxm init` is project-only and rebuilds no database. Nothing else in
+  recreate it. `kxmd hub start` recreates hub state. The Runtime recreates event
+  stores. `kxmd init` is project-only and rebuilds no database. Nothing else in
   the runtime may rewrite an existing store's shape. Opening a schema 1
   registry copies its rows into schema 2 and leaves `lane_of` null.
 

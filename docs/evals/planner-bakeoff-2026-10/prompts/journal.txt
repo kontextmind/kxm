@@ -1,12 +1,12 @@
 # Task packet
 
-Product: KXM. This item is still open. Nothing has shipped. The plan must say what is blocked now and what may be designed now.
+Product: KXMD. This item is still open. Nothing has shipped. The plan must say what is blocked now and what may be designed now.
 
 Recorded gap: Runtime runs have no journal or retrospective.
 
 Facts:
-- `kxm workflow record` and the tool `kxm_workflow_record` post to POST /v1/workflows/:id/journal.
-- That route looks the id up among the hub's webhook runs. A `kxm run` id answers workflow_not_found.
+- `kxmd workflow record` and the tool `kxmd_workflow_record` post to POST /v1/workflows/:id/journal.
+- That route looks the id up among the hub's webhook runs. A `kxmd run` id answers workflow_not_found.
 - Terminal Runtime runs export no retrospective.
 - Ranked signals in the improvement report cover hub webhook runs only.
 - A Runtime journal needs a new store.

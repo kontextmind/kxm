@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/prices.schema.json",
-  "title": "KXM price catalog",
+  "$id": "https://schemas.kxmd.dev/prices.schema.json",
+  "title": "KXMD price catalog",
   "type": "object",
   "required": [
     "schema",
@@ -11,7 +11,7 @@
   ],
   "properties": {
     "schema": {
-      "const": "kxm.prices.v1"
+      "const": "kxmd.prices.v1"
     },
     "date": {
       "type": "string",

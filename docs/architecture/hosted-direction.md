@@ -3,7 +3,7 @@
 Target. This page is a direction, not a live deployment.
 
 Read from `plans/plan-per-tenant-hosting.md`.
-`plans/plan-greenfield-infra.md` is in this checkout as a `kxm.doc.v1`
+`plans/plan-greenfield-infra.md` is in this checkout as a `kxmd.doc.v1`
 stub committed in #373 (status draft, authority instruction). The
 long-form proposal is not in this repository. The canonical facts below
 come from the implementation-plan greenfield bullets.
@@ -27,7 +27,7 @@ flowchart LR
 `plans/plan-per-tenant-hosting.md` frontmatter says `status: "draft"` and
 `blocked_by: []`.
 
-The file's own summary says it is the rationale and boundary for hosting KXM
+The file's own summary says it is the rationale and boundary for hosting KXMD
 beside the portal: one tenant per box, Authentik at the edge, existing
 static-token auth unchanged, hub state stays SQLite, and the portal backend
 is the hosted client of the loopback hub. It says delivery order lives only
@@ -47,18 +47,20 @@ roadmap question. The tracker wins.
 
 ## Greenfield infra plan
 
-`plans/plan-greenfield-infra.md` is a `kxm.doc.v1` stub committed in #373
+`plans/plan-greenfield-infra.md` is a `kxmd.doc.v1` stub committed in #373
 (status draft, authority instruction, updated 2026-09-28). The long-form
 proposal is not in this repository. Its delivery position is unchanged:
 none of the delivery is scheduled there.
 
-Today the Node hub and Runtime still write local SQLite and local files. The
-checked-in MG1 Python control API is the narrow exception: it owns only central
-registration and bounded tenant artifacts in the fixed `kxmd` PostgreSQL
-account. Temporal is provisioned for `kxmd`, but no production workflow cutover
-is selected. Redis Streams, NATS, raw WebSockets, the A2A Python SDK, and S3
-remain backlog. The rest of this page remains a target, not a live deployment
-description.
+Today the local single-project engine and Runtime write local SQLite and local
+files, embedded behind the unified Python CLI. OpenCode replaces both legacy
+harnesses alongside native vendor CLIs. The checked-in MG1 Python control API
+owns central registration and bounded tenant artifacts in the fixed `kxmd`
+PostgreSQL account, with Temporal provisioned for future schedule-to-Runtime
+bridging and hosted multi-workspace hub route consolidation (MG4 and MG5).
+Redis Streams, NATS, raw WebSockets, the A2A Python SDK, and S3 remain excluded
+unless multi-node scale triggers fire. The rest of this page remains a target,
+not a live deployment description.
 
 ## Related
 

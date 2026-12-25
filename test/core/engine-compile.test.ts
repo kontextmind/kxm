@@ -7,34 +7,34 @@ import { API } from "typescript/unstable/sync";
 import type { Node } from "typescript/unstable/ast";
 import * as is from "typescript/unstable/ast/is";
 import { visitEachChild } from "typescript/unstable/ast/visitor";
-import { parseRestrictedYaml, kxmCanonicalJson, type JsonObject, type JsonValue } from "../../plugins/kxm/src/project-config.ts";
+import { parseRestrictedYaml, kxmdCanonicalJson, type JsonObject, type JsonValue } from "../../plugins/kxmd/src/project-config.ts";
 import {
-  KXM_COMPILED_WORKFLOW_SCHEMA,
-  KXM_RESERVED_STEP_KINDS,
-  KxmEngineCompileError,
-  compileKxmWorkflow,
-  type KxmCompiledPlan,
-  type KxmCompiledStep,
-  type KxmEngineCompileIssue,
-} from "../../plugins/kxm/src/engine-compile.ts";
+  KXMD_COMPILED_WORKFLOW_SCHEMA,
+  KXMD_RESERVED_STEP_KINDS,
+  KxmdEngineCompileError,
+  compileKxmdWorkflow,
+  type KxmdCompiledPlan,
+  type KxmdCompiledStep,
+  type KxmdEngineCompileIssue,
+} from "../../plugins/kxmd/src/engine-compile.ts";
 
 // Loader validation of these fixtures is covered in test/project-config.test.ts.
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const defaultPath = resolve(repoRoot, "examples/project/.kxm/workflows/default.yaml");
-const fixPath = resolve(repoRoot, "examples/project/.kxm/workflows/fix.yaml");
-const compileModulePath = resolve(repoRoot, "plugins/kxm/src/engine-compile.ts");
+const defaultPath = resolve(repoRoot, "examples/project/.kxmd/workflows/default.yaml");
+const fixPath = resolve(repoRoot, "examples/project/.kxmd/workflows/fix.yaml");
+const compileModulePath = resolve(repoRoot, "plugins/kxmd/src/engine-compile.ts");
 
 function loadWorkflow(file: string): JsonObject {
   return parseRestrictedYaml(readFileSync(file), file);
 }
 
-function compileFixture(id: "default" | "fix"): KxmCompiledPlan {
+function compileFixture(id: "default" | "fix"): KxmdCompiledPlan {
   const file = id === "default" ? defaultPath : fixPath;
-  return compileKxmWorkflow({ id, value: loadWorkflow(file), logicalPath: file });
+  return compileKxmdWorkflow({ id, value: loadWorkflow(file), logicalPath: file });
 }
 
 function document(steps: JsonObject[], extra: JsonObject = {}): JsonObject {
-  return { schema: "kxm.workflow.v1", steps, ...extra };
+  return { schema: "kxmd.workflow.v1", steps, ...extra };
 }
 
 function terminal(status: string, extra: JsonObject = {}): JsonObject {
@@ -45,15 +45,15 @@ function passedTerminal(): JsonObject {
   return { passed: terminal("completed") };
 }
 
-function compile(value: JsonObject, id = "case"): KxmCompiledPlan {
-  return compileKxmWorkflow({ id, value });
+function compile(value: JsonObject, id = "case"): KxmdCompiledPlan {
+  return compileKxmdWorkflow({ id, value });
 }
 
-function issuesOf(value: JsonObject, id = "case"): KxmEngineCompileIssue[] {
+function issuesOf(value: JsonObject, id = "case"): KxmdEngineCompileIssue[] {
   try {
     compile(value, id);
   } catch (error) {
-    assert(error instanceof KxmEngineCompileError, `expected KxmEngineCompileError, received ${String(error)}`);
+    assert(error instanceof KxmdEngineCompileError, `expected KxmdEngineCompileError, received ${String(error)}`);
     return [...error.issues];
   }
   assert.fail("expected compile to fail");
@@ -68,7 +68,7 @@ function asJson(value: unknown): JsonValue {
 }
 
 function canonical(value: unknown): string {
-  return kxmCanonicalJson(asJson(value));
+  return kxmdCanonicalJson(asJson(value));
 }
 
 function assertFrozenGraph(value: unknown, seen = new Set<object>()): void {
@@ -85,7 +85,7 @@ function assertFrozenGraph(value: unknown, seen = new Set<object>()): void {
   for (const entry of Object.values(value)) assertFrozenGraph(entry, seen);
 }
 
-function stepOf(plan: KxmCompiledPlan, id: string): KxmCompiledStep {
+function stepOf(plan: KxmdCompiledPlan, id: string): KxmdCompiledStep {
   const step = plan.steps[id];
   assert.ok(step, `missing compiled step ${id}`);
   return step;
@@ -93,7 +93,7 @@ function stepOf(plan: KxmCompiledPlan, id: string): KxmCompiledStep {
 
 test("default.yaml compiles to the slim four-step plan", () => {
   const plan = compileFixture("default");
-  assert.equal(plan.schema, KXM_COMPILED_WORKFLOW_SCHEMA);
+  assert.equal(plan.schema, KXMD_COMPILED_WORKFLOW_SCHEMA);
   assert.equal(plan.workflowId, "default");
   assert.equal(plan.sourcePath, defaultPath);
   assert.equal(plan.coordinator, "coordinator");
@@ -241,7 +241,7 @@ test("empty validated description, instructions, and logicalPath stay present; o
   assert.equal(Object.hasOwn(omittedStep, "description"), false);
   assert.equal(Object.hasOwn(omittedStep, "instructions"), false);
 
-  const emptyPath = compileKxmWorkflow({
+  const emptyPath = compileKxmdWorkflow({
     id: "case",
     value: document([
       {
@@ -256,7 +256,7 @@ test("empty validated description, instructions, and logicalPath stay present; o
   assert.equal(Object.hasOwn(emptyPath, "sourcePath"), true);
   assert.equal(emptyPath.sourcePath, "");
 
-  const omittedPath = compileKxmWorkflow({
+  const omittedPath = compileKxmdWorkflow({
     id: "case",
     value: document([
       {
@@ -272,8 +272,8 @@ test("empty validated description, instructions, and logicalPath stay present; o
 
 test("compile is deterministic and serializes by canonical JSON", () => {
   const value = loadWorkflow(fixPath);
-  const first = compileKxmWorkflow({ id: "fix", value });
-  const second = compileKxmWorkflow({ id: "fix", value });
+  const first = compileKxmdWorkflow({ id: "fix", value });
+  const second = compileKxmdWorkflow({ id: "fix", value });
   assert.equal(canonical(first), canonical(second));
   assert.notEqual(first.steps, second.steps);
   assert.deepEqual([...first.order], Object.keys(first.steps));
@@ -284,7 +284,7 @@ test("compile is deterministic and serializes by canonical JSON", () => {
 
 test("compiled plans are frozen, null-prototype, and unaliased", () => {
   const value = loadWorkflow(defaultPath);
-  const plan = compileKxmWorkflow({ id: "default", value });
+  const plan = compileKxmdWorkflow({ id: "default", value });
   assert.equal(Object.getPrototypeOf(plan.steps), null);
   assertFrozenGraph(plan);
   assert.throws(() => {
@@ -494,7 +494,7 @@ test("back edges require per-edge and global transition budgets", () => {
 });
 
 test("duplicate, empty, and unsupported workflow envelopes fail closed", () => {
-  assert.ok(codesOf({ schema: "kxm.workflow.v1", steps: [] }).includes("steps_empty"));
+  assert.ok(codesOf({ schema: "kxmd.workflow.v1", steps: [] }).includes("steps_empty"));
   assert.ok(codesOf({ schema: "other.workflow.v1", steps: [
     { id: "plan", kind: "agent", agent: "planner", on: passedTerminal() },
   ] }).includes("workflow_schema_unsupported"));
@@ -531,7 +531,7 @@ test("workflow outputStyle is terse or default and omitted plans stay unset", ()
 });
 
 test("kind workflow is reserved and unknown kinds are rejected", () => {
-  assert.deepEqual([...KXM_RESERVED_STEP_KINDS], ["workflow"]);
+  assert.deepEqual([...KXMD_RESERVED_STEP_KINDS], ["workflow"]);
   const reserved = issuesOf(document([
     { id: "nested", kind: "workflow", on: passedTerminal() },
   ]));

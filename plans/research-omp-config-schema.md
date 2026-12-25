@@ -1,21 +1,21 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "RESEARCH-OMP-CONFIG-SCHEMA"
 type: "research"
-title: "oh-my-pi (omp) configuration surfaces: roles, rosters, models, agents, and everything else, compared with KXM"
-project: "kxm"
+title: "oh-my-pi (omp) configuration surfaces: roles, rosters, models, agents, and everything else, compared with KXMD"
+project: "kxmd"
 status: "draft"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-25"
 updated: "2026-12-11"
 authority: "hypothesis"
 confidence: "verified"
-summary: "Reference for omp 18.3.1 config: config.yml settings (modelRoles, retry.fallbackChains, task.*, plan, prewalk, advisor, providers), models.yml provider and model schema, agent markdown frontmatter, rules, commands, prompts, hooks, mcp.json, plugin.json, and the absence of a declarative workflow file. Each surface is explained key by key with an example and mapped onto the KXM file that plays the same part. Read from the installed package source, not from docs."
+summary: "Reference for omp 18.3.1 config: config.yml settings (modelRoles, retry.fallbackChains, task.*, plan, prewalk, advisor, providers), models.yml provider and model schema, agent markdown frontmatter, rules, commands, prompts, hooks, mcp.json, plugin.json, and the absence of a declarative workflow file. Each surface is explained key by key with an example and mapped onto the KXMD file that plays the same part. Read from the installed package source, not from docs."
 tags: ["research", "omp", "roles", "roster", "models", "agents", "config"]
 related:
   - plan-omp-config-alignment.md
   - implementation-plan.md
-  - plan-kxm-harness-first-run.md
+  - plan-kxmd-harness-first-run.md
   - research-omp-config-examples.md
   - evidence/omp-config-settings-18.3.1.md
   - plan-usage-cost-quota-tracking.md
@@ -30,7 +30,7 @@ details:
   extracted_keys: 509
 ---
 
-# oh-my-pi configuration surfaces, with KXM equivalents
+# oh-my-pi configuration surfaces, with KXMD equivalents
 
 This is a reference, not a plan. The migration proposal that uses it is
 [`plan-omp-config-alignment.md`](plan-omp-config-alignment.md). Everything below
@@ -152,17 +152,17 @@ defaultThinkingLevel: medium
 Provider ids `xai-oauth`, `anthropic` and `alibaba-coding-plan` are confirmed in
 this machine's omp config and models file. Others need checking in `/models`.
 
-### KXM equivalent
+### KXMD equivalent
 
-`.kxm/roles/<id>.yaml` (`kxm.role.v1`) is the role document. Differences:
+`.kxmd/roles/<id>.yaml` (`kxmd.role.v1`) is the role document. Differences:
 
-- KXM role ids are free (`writer`, `planner`, `reviewer-arch`, `reviewer-cli`);
+- KXMD role ids are free (`writer`, `planner`, `reviewer-arch`, `reviewer-cli`);
   omp built-ins carry meaning (`smol` is the cheap model, `plan` the architect).
-- KXM roster entries are objects with a separate `effort` field limited to
+- KXMD roster entries are objects with a separate `effort` field limited to
   `low medium high xhigh`; omp puts the level in the string and also has
   `minimal`, `max`, `off`, `auto`.
-- KXM has no role alias; omp roles can point at other roles.
-- KXM matches exact ids; omp fuzzy-matches. KXM admission depends on exact ids.
+- KXMD has no role alias; omp roles can point at other roles.
+- KXMD matches exact ids; omp fuzzy-matches. KXMD admission depends on exact ids.
 
 ## 3. Retry and fallback chains (`retry.*`)
 
@@ -209,12 +209,12 @@ retry:
   modelFallback: true
   fallbackRevertPolicy: cooldown-expiry
   fallbackChains:
-    default:                                   # KXM writer roster order
+    default:                                   # KXMD writer roster order
       - openrouter/qwen/qwen3-coder-plus
       - zai-coding-cn/glm-5.3-flash
       - alibaba-coding-plan/qwen3.8-flash
       - google/gemini-3.8-flash-high:off
-    plan:                                      # KXM planner roster
+    plan:                                      # KXMD planner roster
       - alibaba-coding-plan/qwen3.8-max
     "xai-oauth/grok-4.7:high":                 # step effort down inside the vendor first
       - xai-oauth/grok-4.7:medium
@@ -226,25 +226,25 @@ retry:
   waitForUsageReset: false
 ```
 
-### KXM equivalent
+### KXMD equivalent
 
-KXM has three files that look like a roster and none of them is a fallback chain:
+KXMD has three files that look like a roster and none of them is a fallback chain:
 
-- `.kxm/roles/<id>.yaml` `roster[]`: ordered, with `enabled`. Used by
+- `.kxmd/roles/<id>.yaml` `roster[]`: ordered, with `enabled`. Used by
   `engine.ts` around line 1427 only as a **membership check**: the agent's pinned
   model must appear in the role's roster or the step is refused.
-- `.kxm/routes.yaml` (`kxm.routes.v2`): `admitted[]`, `disabled[]`, and a second
+- `.kxmd/routes.yaml` (`kxmd.routes.v2`): `admitted[]`, `disabled[]`, and a second
   `roles:` map with different role names (`implementer`, `critic-arch`,
   `critic-cli`).
-- `.kxm/roster.yaml` (`kxm.developer-roster.v1`): named routes with harness,
+- `.kxmd/roster.yaml` (`kxmd.developer-roster.v1`): named routes with harness,
   model, vendor, roles, permissions, status, plus `lineup.<role>[]`. Live write
   steps must find their route in `lineup.writer` with `status: admitted` and an
   `edit` permission (`engine.ts` around line 2890).
 
-The model that actually runs is pinned in `.kxm/agents/<id>.yaml`. Nothing walks
+The model that actually runs is pinned in `.kxmd/agents/<id>.yaml`. Nothing walks
 the roster before or during a run; a 429 ends the attempt. `schemas/model.schema.json`
-(`kxm.model.v1`) already declares `priority` and `fallbacks[]` per model, but no
-model files exist under `.kxm/models/` (only `inventory.yaml`) and the engine does
+(`kxmd.model.v1`) already declares `priority` and `fallbacks[]` per model, but no
+model files exist under `.kxmd/models/` (only `inventory.yaml`) and the engine does
 not read those fields.
 
 ## 4. Subagent settings (`task.*`)
@@ -296,12 +296,12 @@ task:
   isolation: { enabled: true, apply: true, merge: patch, commits: generic }
 ```
 
-### KXM equivalent
+### KXMD equivalent
 
-`.kxm/agents/<id>.yaml` (`kxm.agent.v1`) holds `harness`, `model`, `tools`,
+`.kxmd/agents/<id>.yaml` (`kxmd.agent.v1`) holds `harness`, `model`, `tools`,
 repository access, network, and `resultSchema`. Concurrency and isolation live in
 the workflow (`maxAttempts`, `repositories`) and project limits
-(`maxConcurrentRuns`). KXM has no per-agent advisor or prewalk, and no effort
+(`maxConcurrentRuns`). KXMD has no per-agent advisor or prewalk, and no effort
 ceiling.
 
 ## 5. Plan, prewalk, advisor, providers
@@ -328,7 +328,7 @@ ceiling.
 The remaining groups (`compaction`, `memories`, `hindsight`, `mnemopi`, `tui`,
 `images`, `skills`, `mcp`, `eval`, `commit`, `gc`, `worktree`, `secrets`,
 `security`, `goal`, `loop`, `startup`) are listed in the evidence file with
-descriptions. Notable for KXM: `secrets.enabled` redacts credential-shaped
+descriptions. Notable for KXMD: `secrets.enabled` redacts credential-shaped
 tokens before requests; `worktree.base` and `worktree.clone` govern
 copy-on-write worktrees; `compaction.*` has 19 keys including remote
 compaction; `eval.*` is the Python and JavaScript kernel behind workpools.
@@ -362,14 +362,14 @@ structured verdict), `security-reviewer` (read-only, findings schema), `init`
 
 ```markdown
 ---
-name: kxm-critic-arch
-description: "Read-only architecture critic for a KXM implementation diff"
+name: kxmd-critic-arch
+description: "Read-only architecture critic for a KXMD implementation diff"
 tools: read, find, grep, glob, lsp, ast_grep
 spawns: scout
 model: "@slow"
 thinking-level: high
 readSummarize: true
-autoloadSkills: kxm, kxm-protocol
+autoloadSkills: kxmd, kxmd-protocol
 output:
   properties:
     verdict: { enum: [passed, failed] }
@@ -384,20 +384,20 @@ Review the diff for architectural integrity. Cite `path:line` for every finding.
 Never edit files. Return the schema above and nothing else.
 ```
 
-### KXM equivalent
+### KXMD equivalent
 
-`.kxm/agents/<id>.yaml` (`kxm.agent.v1`, `schemas/agent.schema.json`):
+`.kxmd/agents/<id>.yaml` (`kxmd.agent.v1`, `schemas/agent.schema.json`):
 
-| omp | KXM | Note |
+| omp | KXMD | Note |
 |---|---|---|
 | `name` | filename | |
 | `description` | `purpose` | |
 | body | `instructions` | |
-| `tools` | `tools.preset` / `allow` / `deny` | KXM presets: `coordinator`, `read-only`, `workspace-writer`, `tests-writer`. Enforced at dispatch through `oneShotPermissionArgs` and `enforceToolPolicy` in `commands.ts` |
-| `model` | `model: {provider, model}` | KXM pins one model; no `@role` alias, no list |
+| `tools` | `tools.preset` / `allow` / `deny` | KXMD presets: `coordinator`, `read-only`, `workspace-writer`, `tests-writer`. Enforced at dispatch through `oneShotPermissionArgs` and `enforceToolPolicy` in `commands.ts` |
+| `model` | `model: {provider, model}` | KXMD pins one model; no `@role` alias, no list |
 | `thinking-level` | none | `effort` lives on the role roster entry, not the agent |
-| `output` | `resultSchema` | KXM points at a named schema; omp inlines Typedef |
-| `spawns` | none | KXM sequencing is the workflow file |
+| `output` | `resultSchema` | KXMD points at a named schema; omp inlines Typedef |
+| `spawns` | none | KXMD sequencing is the workflow file |
 | `autoloadSkills` | none on agent; `skills[]` on the role | |
 | `prewalk`, `advisor`, `blocking`, `readSummarize` | none | |
 | none | `harness`, `executor`, `repositories`, `defaultRepositoryAccess`, `network`, `secrets`, `session` | omp is single-harness and has no repository or network scoping per agent |
@@ -477,23 +477,23 @@ providers:
         compat: { supportsForcedToolChoice: false, supportsNamedToolChoice: false }
 ```
 
-### KXM equivalent
+### KXMD equivalent
 
-Three KXM files cover this, none with the same shape:
+Three KXMD files cover this, none with the same shape:
 
-- `.kxm/models/inventory.yaml` (`kxm.model-inventory.v1`): fetched catalog with
+- `.kxmd/models/inventory.yaml` (`kxmd.model-inventory.v1`): fetched catalog with
   `contextLength` and `capabilities.thinking.supported`. It records **no effort
-  levels**; omp's `thinking.efforts[]` is the thing KXM lacks for validating a
+  levels**; omp's `thinking.efforts[]` is the thing KXMD lacks for validating a
   roster entry's `effort`.
-- `.kxm/prices.yaml` (`kxm.prices.v1`): per-model tiers with input, output, cache
+- `.kxmd/prices.yaml` (`kxmd.prices.v1`): per-model tiers with input, output, cache
   read and cache write per million, with aliases and a content hash. omp's `cost`
   block is the equivalent, less structured.
-- `schemas/model.schema.json` (`kxm.model.v1`): provider, model, thinking string,
-  tags, capabilities, `priority`, `fallbacks[]`, limits. This is the closest KXM
+- `schemas/model.schema.json` (`kxmd.model.v1`): provider, model, thinking string,
+  tags, capabilities, `priority`, `fallbacks[]`, limits. This is the closest KXMD
   schema to a roster entry with fallbacks, and it is currently unused.
 
-Provider wire compat, discovery, and auth modes have no KXM equivalent because
-KXM delegates all of that to the native harness.
+Provider wire compat, discovery, and auth modes have no KXMD equivalent because
+KXMD delegates all of that to the native harness.
 
 ## 8. Rules, commands, prompts, hooks, MCP, plugins
 
@@ -503,19 +503,19 @@ Frontmatter (`src/capability/rule.ts`): `enabled`, `description`, `globs[]`,
 `alwaysApply`, `agents` (agent name globs; `main` is the top session), and TTSR
 keys `condition`, `astCondition`, `question`, `scope`, `interruptMode`
 (`never`, `prose-only`, `tool-only`, `always`). A top-level `RULES.md` is forced
-to `alwaysApply` and carried on every request. KXM has no rule surface; the
+to `alwaysApply` and carried on every request. KXMD has no rule surface; the
 nearest is `AGENTS.md` plus the tool policy.
 
 ### Slash commands and prompts
 
 Plain markdown; the name is the filename. Commands are `/name`; prompts are
-templates for `prompt-templates.ts`. KXM equivalents are the plugin skills
-under `plugins/kxm/skills/`.
+templates for `prompt-templates.ts`. KXMD equivalents are the plugin skills
+under `plugins/kxmd/skills/`.
 
 ### Hooks
 
 `hooks/pre/<tool>` and `hooks/post/<tool>`; the basename is the tool name or
-`*`. Any executable. KXM's `gates.yaml` (`kxm.gate-registry.v1`) is a workflow
+`*`. Any executable. KXMD's `gates.yaml` (`kxmd.gate-registry.v1`) is a workflow
 gate registry, not a per-tool hook.
 
 ### MCP (`mcp.json`)
@@ -523,7 +523,7 @@ gate registry, not a per-tool hook.
 Top level `mcpServers`, `disabledServers`, `enabledServers`. A server is stdio
 (`type`, `command`, `args`, `env`, `cwd`) or remote (`type`, `url`, `headers`),
 with `enabled`, `timeout`, and `oauth`. Governed by `mcp.enableProjectConfig`,
-`mcp.startupTimeoutMs`, `mcp.notifications`. KXM ships its own MCP server via
+`mcp.startupTimeoutMs`, `mcp.notifications`. KXMD ships its own MCP server via
 the plugin; it does not consume an MCP config.
 
 ### Plugins (`plugin.json`)
@@ -532,13 +532,13 @@ Agent Plugins 1.0.0 manifest: `$schema`, `name`, `version`, `description`,
 `author {name,email,url}`, `homepage`, `repository`, `license`, `keywords`,
 `extensions`. A plugin root may carry `skills/`, `commands/`, `rules/`,
 `prompts/`, `hooks/`, `agents/`, and `mcp.json`. `${PLUGIN_ROOT}` and
-`${PLUGIN_DATA}` are reserved env names. This is the format `kxm plugin install
+`${PLUGIN_DATA}` are reserved env names. This is the format `kxmd plugin install
 --omp` targets.
 
 ## 9. Is there a workflow config?
 
 No. omp has no declarative workflow file and no equivalent of
-`kxm.workflow.v1`. What it has instead:
+`kxmd.workflow.v1`. What it has instead:
 
 - **`workflowz` magic keyword** (`src/modes/magic-keywords.ts`, notice in
   `src/prompts/system/workflow-notice.md`): a hidden system notice that tells the
@@ -554,26 +554,26 @@ No. omp has no declarative workflow file and no equivalent of
 - **`/loop`** (`loop.mode`: `prompt`, `compact`, `reset`; `loop.conditionTimeoutMs`):
   re-submit a prompt until a `--while` or `--until` command condition changes.
 
-So omp's workflow is a prompt contract over a code kernel, not data. KXM's
-`.kxm/workflows/default.yaml` (steps, `on.passed` / `on.failed` transitions,
+So omp's workflow is a prompt contract over a code kernel, not data. KXMD's
+`.kxmd/workflows/default.yaml` (steps, `on.passed` / `on.failed` transitions,
 `maxAttempts`, `maxTransitions`, gates, repository scopes, plan hash oracles) has
 no omp counterpart, and nothing in omp should replace it. The one idea worth
 noting is the token budget with advisory versus hard semantics, which maps onto
 `plan-usage-cost-quota-tracking.md`.
 
-## 10. KXM state observed on 2026-09-27
+## 10. KXMD state observed on 2026-09-27
 
 P1 (#337) and P2 (#343) landed. The 2026-09-25 notes above them described the
 pre-cutover tree. This is the tree those phases left, plus the workforce-id
 pass on this branch.
 
-- **One authority.** `.kxm/roles/*.yaml` (`kxm.role.v2`) and
-  `.kxm/models/*.yaml` (`kxm.model.v2`) are the role and route files.
-  `.kxm/routes.yaml` keeps `admitted` and `disabled` only. `.kxm/roster.yaml`
+- **One authority.** `.kxmd/roles/*.yaml` (`kxmd.role.v2`) and
+  `.kxmd/models/*.yaml` (`kxmd.model.v2`) are the role and route files.
+  `.kxmd/routes.yaml` keeps `admitted` and `disabled` only. `.kxmd/roster.yaml`
   is deleted and a leftover is refused. Agent files bind `role:` and do not
   carry `harness` or `model`. `DEFAULT_ROLES` and `DEFAULT_ROLE_SEATS` are
   gone. `scripts/roster-policy.mjs` and `engine.ts` read the v2 files.
-  The justfile recipes impl, plan, and review-arch are gone; `kxm lane run`
+  The justfile recipes impl, plan, and review-arch are gone; `kxmd lane run`
   is transport and does not mint assignment proof.
 - **Ids.** Role, agent, and agent-step ids share one vocabulary:
   `planner`, `writer`, `reviewer-arch`, `reviewer-cli`. Route ids are
@@ -593,10 +593,10 @@ pass on this branch.
   `medium`, `high`, `xhigh`, `max`. Every entry in this checkout sets one.
   The engine still leaves thinking unset when a user project omits it.
 - **Still unread at dispatch.** Role `tools`, `skills`, `produces`,
-  `consumes`, and `policy` are schema-checked and counted in `kxm role list`.
+  `consumes`, and `policy` are schema-checked and counted in `kxmd role list`.
   Agent `tools.preset` is what the step enforces. P3 and P6 are still open:
   this lint is not the effort catalog or the tool-policy gate.
 - **omp on this machine, unchanged.** `modelRoles.default` is grok-4.7 at
-  `high` through omp's `xai-oauth` provider and `plan` is Opus 5.5. KXM's
+  `high` through omp's `xai-oauth` provider and `plan` is Opus 5.5. KXMD's
   writer runs grok-4.7 at `medium` through the native grok harness and its
   planner is Fable. The two configs are not derived from each other.

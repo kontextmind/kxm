@@ -1,25 +1,18 @@
-# Pull request
+# PR Checklist — KXMD Architecture, Roadmap & Flags Review
 
 Slice issue: #N
 
 Which code change aged the plan (or none):
 
-## What changed
+Before pushing or marking this PR ready for review, verify and update every impacted surface:
 
-Describe the user or maintainer problem and the solution.
+- [ ] **Documents** reviewed & updated (`docs/`, `README.md`, and `kxmd-infra/docs/architecture/*.md` if interfaces change)
+- [ ] **Roadmaps & plans** reviewed & updated (`plans/kxmd-roadmap/state.json`, `MASTER_EXECUTION_WAVES`)
+- [ ] **Live state & topology** reviewed & updated (`architectureData.js` if runtimes, CLIs, or versions change)
+- [ ] **Decisions (ADRs & open questions)** reviewed & updated (`ONBOARDING_DECISIONS`, Cortex `mind_decisions`)
+- [ ] **Flags** reviewed & updated (contradictions, stale/orphan docs, overlaps, drift register, recommended improvements)
+- [ ] **Checks green**: `npm run verify` (plus `kxmd-infra` `check-kxmd-lockstep.py` on CLI/version changes)
 
-## Scope
+## Summary of Changes
 
-- Included:
-- Not included:
-
-## Validation
-
-- [ ] `npm run verify` before push
-- [ ] CI validate legs green (plugin validation is a CI job, not a local extra npm script)
-
-## Documentation and compatibility
-
-- [ ] User-facing documentation is updated, or no documentation change is needed
-- [ ] `CHANGELOG.md` is updated for user-visible behavior
-- [ ] Security and compatibility effects are described
+## Verification Run

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/intake-message.schema.json",
-  "title": "KXM internal intake message",
+  "$id": "https://schemas.kxmd.dev/intake-message.schema.json",
+  "title": "KXMD internal intake message",
   "description": "One durable internal message at the Runtime intake boundary. Receipts stay separate facts: received, persisted, and dispatch-intent are different states, and content classified secret is never persisted — only its hash.",
   "type": "object",
   "required": [
@@ -17,7 +17,7 @@
     "dispatch"
   ],
   "properties": {
-    "schema": { "const": "kxm.intake-message.v1" },
+    "schema": { "const": "kxmd.intake-message.v1" },
     "messageId": { "$ref": "common.schema.json#/$defs/opaqueId" },
     "projectId": { "$ref": "common.schema.json#/$defs/opaqueId" },
     "coordinatorId": { "$ref": "common.schema.json#/$defs/opaqueId" },

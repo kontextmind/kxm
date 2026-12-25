@@ -1,35 +1,35 @@
 {
   "v1": {
-    "revision": "sha256:1f2aa2b555cc7bff70dc8d739fe9125cde3cde62deeb648ce41293bd272c0269",
+    "revision": "sha256:37a1a773fa5941a282c27ec12685ff9f5474df3c0416518a8c50a108ade7de65",
     "files": {
-      ".kxm/agents/coordinator.yaml": "sha256:d89b7680bd7606d9d01439997ad46dcc5406db1168b64dc43e65b89a407106fd",
-      ".kxm/agents/implementer.yaml": "sha256:ac382d34ab14be12deeadf61d22609a4598ae8aaeadcf5436d751f4d4cc80bd6",
-      ".kxm/project.yaml": "sha256:d0899be827d3bd66b13cf3f3694b9d1ddd4d3bf27dc7912c9a2954349b68cd54",
-      ".kxm/repo/repo.yaml": "sha256:dee91f083aa5c45e7360f404a21c88a3478a6db1abe054a3081065381c8edd01",
-      ".kxm/template-provenance.yaml": "sha256:98db979d0096f11e29eddc982127d24f7e01b0f9efe54ba2bee9dcfef5fe0609",
-      ".kxm/workflows/default.yaml": "sha256:84caa75036d511d391b54d67eedcdfa227a3b724a2bc09de9a7382fdcac14d1e"
+      ".kxmd/agents/coordinator.yaml": "sha256:0bb1ba5efc7b41c4a370cd4e99fccac059db7b7cdfa5d181ac31e86fb25d8efb",
+      ".kxmd/agents/implementer.yaml": "sha256:90fc91bc97498b9bc4964919942d223438e30603cfad348b2072ccb3ff92acf3",
+      ".kxmd/project.yaml": "sha256:bfc798fdbe365465b32be8f74490dbecca534aad841a6760cfb6178911501ba9",
+      ".kxmd/repo/repo.yaml": "sha256:fd3b67bb718e779ac90f9925d3e39b08082013edf9054f84d87a49c80b48d671",
+      ".kxmd/template-provenance.yaml": "sha256:2b34e8fee82eaad8ca6aa12aa95b4eff11f4d2538a61578447bbe129e2347a3b",
+      ".kxmd/workflows/default.yaml": "sha256:9a85db33675f5d54eb01da02116c4bc0775e40598a7b46da5219c6a327bc4d06"
     }
   },
   "v2": {
-    "revision": "sha256:4ff22e3c2e871cc70ceb67731e1d7eb79daf05929bde8757eba89eb9387ce087",
+    "revision": "sha256:8acdce1b1afed5282fa51e141e9c5e6f5684b4fb9b52c1f9985050dac657e673",
     "files": {
-      ".kxm/agents/coordinator.yaml": "sha256:fbfc8c425effd54dfeb0a0eccc2f3c5b9316ef2a84e630c23b83c40e20d51b14",
-      ".kxm/agents/implementer.yaml": "sha256:ac382d34ab14be12deeadf61d22609a4598ae8aaeadcf5436d751f4d4cc80bd6",
-      ".kxm/project.yaml": "sha256:d0899be827d3bd66b13cf3f3694b9d1ddd4d3bf27dc7912c9a2954349b68cd54",
-      ".kxm/repo/repo.yaml": "sha256:dee91f083aa5c45e7360f404a21c88a3478a6db1abe054a3081065381c8edd01",
-      ".kxm/template-provenance.yaml": "sha256:3524901a2b85409ea32abdfda9240628961e5344b1efd538d90788f839f8bab7",
-      ".kxm/workflows/default.yaml": "sha256:84caa75036d511d391b54d67eedcdfa227a3b724a2bc09de9a7382fdcac14d1e"
+      ".kxmd/agents/coordinator.yaml": "sha256:7af301a664fd5c63e6fecac16db288fa0bc072121c9730671570a3d2506403f4",
+      ".kxmd/agents/implementer.yaml": "sha256:90fc91bc97498b9bc4964919942d223438e30603cfad348b2072ccb3ff92acf3",
+      ".kxmd/project.yaml": "sha256:bfc798fdbe365465b32be8f74490dbecca534aad841a6760cfb6178911501ba9",
+      ".kxmd/repo/repo.yaml": "sha256:fd3b67bb718e779ac90f9925d3e39b08082013edf9054f84d87a49c80b48d671",
+      ".kxmd/template-provenance.yaml": "sha256:f893063dfb0478e95098f166027da631d7127263883edf0f1115a04fd4c51eb8",
+      ".kxmd/workflows/default.yaml": "sha256:9a85db33675f5d54eb01da02116c4bc0775e40598a7b46da5219c6a327bc4d06"
     }
   },
   "v3-policy": {
-    "revision": "sha256:d229ca2e0192ad72cb30b41798c86b12ed151cdece9621c757526582ffc73b57",
+    "revision": "sha256:80bda30b1cdb68908c5f24a49583f23ac08a36f2162562821e89b31188dd9f95",
     "files": {
-      ".kxm/agents/coordinator.yaml": "sha256:66e78ad48c82d8c41e7d8978ed71c60953ad1efb80318686100071f73fdb242d",
-      ".kxm/agents/implementer.yaml": "sha256:ac382d34ab14be12deeadf61d22609a4598ae8aaeadcf5436d751f4d4cc80bd6",
-      ".kxm/project.yaml": "sha256:d0899be827d3bd66b13cf3f3694b9d1ddd4d3bf27dc7912c9a2954349b68cd54",
-      ".kxm/repo/repo.yaml": "sha256:dee91f083aa5c45e7360f404a21c88a3478a6db1abe054a3081065381c8edd01",
-      ".kxm/template-provenance.yaml": "sha256:6d8c483a9bdf8c423a86c92dc167322ee9f2cd72bef0d05b09183d9bdcc16fa7",
-      ".kxm/workflows/default.yaml": "sha256:84caa75036d511d391b54d67eedcdfa227a3b724a2bc09de9a7382fdcac14d1e"
+      ".kxmd/agents/coordinator.yaml": "sha256:6616ef5fecbc232c853a92b9d83bbc41de2fde9c5fe03651374cd5fc5deb1edb",
+      ".kxmd/agents/implementer.yaml": "sha256:90fc91bc97498b9bc4964919942d223438e30603cfad348b2072ccb3ff92acf3",
+      ".kxmd/project.yaml": "sha256:bfc798fdbe365465b32be8f74490dbecca534aad841a6760cfb6178911501ba9",
+      ".kxmd/repo/repo.yaml": "sha256:fd3b67bb718e779ac90f9925d3e39b08082013edf9054f84d87a49c80b48d671",
+      ".kxmd/template-provenance.yaml": "sha256:54c18300e0aa3fc2a38e4b5d1fd04e5acb24a9710822ed9765eb9943234a5dbd",
+      ".kxmd/workflows/default.yaml": "sha256:9a85db33675f5d54eb01da02116c4bc0775e40598a7b46da5219c6a327bc4d06"
     }
   }
 }

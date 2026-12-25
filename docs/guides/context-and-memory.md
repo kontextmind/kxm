@@ -1,6 +1,6 @@
 # Context and memory
 
-KXM gives every agent the same deterministic answer to "what does this project know?": a token-budgeted context packet assembled from durable records, temporal state that only changes through evidence-bound promotion, and memory authored in Git. This page is for operators and agent authors. After reading it you can assemble and inspect packets, promote state, write memory, and predict exactly what a Runtime agent receives.
+KXMD gives every agent the same deterministic answer to "what does this project know?": a token-budgeted context packet assembled from durable records, temporal state that only changes through evidence-bound promotion, and memory authored in Git. This page is for operators and agent authors. After reading it you can assemble and inspect packets, promote state, write memory, and predict exactly what a Runtime agent receives.
 
 What sets this apart:
 
@@ -12,19 +12,19 @@ What sets this apart:
 
 ## Before you begin
 
-- The `kxm` CLI. See [Install](../start/install.md).
-- A running [hub](../glossary.md#hub) for the `kxm context` commands. `kxm memory` and `kxm skills` need no hub.
-- The hub admin token in `KXM_AUTH_TOKEN`. `kxm context` authenticates as the control plane. Agents use their own project credentials through tools instead, never the admin token.
+- The `kxmd` CLI. See [Install](../start/install.md).
+- A running [hub](../glossary.md#hub) for the `kxmd context` commands. `kxmd memory` and `kxmd skills` need no hub.
+- The hub admin token in `KXMD_AUTH_TOKEN`. `kxmd context` authenticates as the control plane. Agents use their own project credentials through tools instead, never the admin token.
 
 ```bash
 # Load the admin token from your secret manager; never commit it.
-export KXM_AUTH_TOKEN="replace-with-admin-token"
+export KXMD_AUTH_TOKEN="replace-with-admin-token"
 ```
 
 <details><summary>PowerShell</summary>
 
 ```powershell
-$env:KXM_AUTH_TOKEN = "replace-with-admin-token"
+$env:KXMD_AUTH_TOKEN = "replace-with-admin-token"
 ```
 
 </details>
@@ -35,10 +35,10 @@ $env:KXM_AUTH_TOKEN = "replace-with-admin-token"
 |---|---|---|---|
 | Temporal state | Hub SQLite | Agents propose; operators promote | `state` items |
 | Workflow [journal](../glossary.md#journal) | Hub SQLite | Coordinators and the hub | `knowledge`, `evidence` or `skill` items |
-| Authored memory | `.kxm/memory/*.md` in Git | People, through a reviewed PR | `knowledge` items |
-| Promoted skills | `.kxm/skills/promoted/` in Git | `kxm skills promote`, then a PR | `skill` items |
+| Authored memory | `.kxmd/memory/*.md` in Git | People, through a reviewed PR | `knowledge` items |
+| Promoted skills | `.kxmd/skills/promoted/` in Git | `kxmd skills promote`, then a PR | `skill` items |
 
-The journal only exists for hub workflow runs. Runs started with `kxm run` have no journal; see [Continuous improvement](continuous-improvement.md).
+The journal only exists for hub workflow runs. Runs started with `kxmd run` have no journal; see [Continuous improvement](continuous-improvement.md).
 
 ## Context items
 
@@ -73,10 +73,10 @@ Only `implementer` asks for the `skill` kind, so only that role receives promote
 
 ## Assemble a context packet
 
-Operators use `kxm context get`. Agents call the `kxm_context` tool, which fills in their project from their credentials.
+Operators use `kxmd context get`. Agents call the `kxmd_context` tool, which fills in their project from their credentials.
 
 ```bash
-kxm context get demo --role planner --task "Which branch do we release from?" --json \
+kxmd context get demo --role planner --task "Which branch do we release from?" --json \
   | jq -c '{state: [.packet.currentState[].summary], gaps: .packet.unresolvedGaps, relevance: .audit.relevance}'
 ```
 
@@ -134,10 +134,10 @@ The `audit` object lists `selectedIds`, `candidateCount`, `excludedSuperseded`, 
 
 ## Recall records
 
-Recall searches the live pool and returns metadata, never summaries. Operators use `kxm context recall`; agents call `kxm_recall`.
+Recall searches the live pool and returns metadata, never summaries. Operators use `kxmd context recall`; agents call `kxmd_recall`.
 
 ```bash
-kxm context recall demo --query "release branch" --json | jq -c '.items[] | {kind, status, origin: .sourceType, relevance}'
+kxmd context recall demo --query "release branch" --json | jq -c '.items[] | {kind, status, origin: .sourceType, relevance}'
 ```
 
 Expected output:
@@ -150,7 +150,7 @@ Items whose summary or state key contains the whole query, ignoring case, come f
 
 ## Manage temporal state
 
-Temporal state holds one authoritative value per key, such as `release.branch`, with its full history. Agents propose a value with the `kxm_promote` tool; despite its name, the tool only proposes. An operator promotes the proposal with evidence.
+Temporal state holds one authoritative value per key, such as `release.branch`, with its full history. Agents propose a value with the `kxmd_promote` tool; despite its name, the tool only proposes. An operator promotes the proposal with evidence.
 
 ```json
 {"key": "release.branch", "summary": "Releases are cut from the main branch", "authority": "evidence", "confidence": "verified", "evidenceRefs": ["pr:12"]}
@@ -159,7 +159,7 @@ Temporal state holds one authoritative value per key, such as `release.branch`, 
 The hub answers with a `proposalId`. Review the evidence, then promote it:
 
 ```bash
-kxm context promote demo <proposal-id> --evidence review:pr-12 --json \
+kxmd context promote demo <proposal-id> --evidence review:pr-12 --json \
   | jq -c '.state | {status, authority, origin: .provenance.sourceType, evidenceRefs}'
 ```
 
@@ -172,8 +172,8 @@ Expected output:
 Read the value now, or as it was at an earlier time:
 
 ```bash
-kxm context state demo release.branch --json | jq -c '.state | {summary, status, authority}'
-kxm context state demo release.branch --as-of 2026-09-01T00:00:00Z --json
+kxmd context state demo release.branch --json | jq -c '.state | {summary, status, authority}'
+kxmd context state demo release.branch --as-of 2026-09-01T00:00:00Z --json
 ```
 
 The state diagram shows the lifecycle, and the flowchart shows the highest authority each origin can grant.
@@ -203,16 +203,16 @@ The rules the hub enforces:
 
 - **Origin follows the credential, never a name.** A proposal made with an agent key is `peer` origin and capped at `evidence`; claiming `instruction` or `policy` is refused with `context_authority_violation`. A proposal made with the admin token is `human` origin, which can claim up to `policy`, and needs a configured admin token.
 - **`proposedBy` must name the caller**, or the hub refuses with `state_proposer_mismatch` and logs a security alert.
-- **Promotion is control plane only.** It needs a configured `KXM_AUTH_TOKEN` with no loopback bypass; without one the hub answers 503 `admin_auth_not_configured`.
-- **The author cannot promote.** `state_promotion_invalid` refuses it. `kxm context promote` promotes as `kxm-admin`, which is also the author of any proposal made with the admin token; the check separates agents from operators, not one operator from another.
+- **Promotion is control plane only.** It needs a configured `KXMD_AUTH_TOKEN` with no loopback bypass; without one the hub answers 503 `admin_auth_not_configured`.
+- **The author cannot promote.** `state_promotion_invalid` refuses it. `kxmd context promote` promotes as `kxmd-admin`, which is also the author of any proposal made with the admin token; the check separates agents from operators, not one operator from another.
 - **Promotion keeps the origin.** A promoted agent proposal stays `peer` origin at `evidence` authority.
-- **Contradictions stay visible.** Competing proposals for one key are open contradictions and appear in every packet's `contradictions` section. Two current values for one key make `kxm context state` answer 409 `state_contradiction`.
+- **Contradictions stay visible.** Competing proposals for one key are open contradictions and appear in every packet's `contradictions` section. Two current values for one key make `kxmd context state` answer 409 `state_contradiction`.
 
 ## Read episodes and explain an item
 
-`kxm context episode <project>` (tool `kxm_episode`) returns journal errors, lessons, observations and experiments for the project's retained runs as full items, oldest first, at most 50. Add `--run <run-id>` to limit it to one run.
+`kxmd context episode <project>` (tool `kxmd_episode`) returns journal errors, lessons, observations and experiments for the project's retained runs as full items, oldest first, at most 50. Add `--run <run-id>` to limit it to one run.
 
-`kxm context explain <project> <item-id>` returns whether the item exists, its derivation lineage, its evidence references and the source of each ancestor. It is an operator query; there is no `kxm_explain` tool. `kxm explain` (without `context`) is a different command: it estimates a mode's prompt footprint.
+`kxmd context explain <project> <item-id>` returns whether the item exists, its derivation lineage, its evidence references and the source of each ancestor. It is an operator query; there is no `kxmd_explain` tool. `kxmd explain` (without `context`) is a different command: it estimates a mode's prompt footprint.
 
 ## Compile the knowledge wiki
 
@@ -223,24 +223,24 @@ The wiki is a reviewable Markdown view of the pool, never the authoritative stor
 
 ```bash
 # Preview the pages, then write them under the repository root.
-kxm context wiki-compile demo
-kxm context wiki-compile demo --out .
-kxm context wiki-lint demo
+kxmd context wiki-compile demo
+kxmd context wiki-compile demo --out .
+kxmd context wiki-lint demo
 ```
 
-Pages land under `.kxm/knowledge/wiki/`: one page per section (`architecture`, `decisions`, `incidents`, `patterns`), a temporal-state page that keeps superseded values visible, a contradictions page, a superseded-history page and `index.md`. Every claim links its record id and source. Compilation never resolves a contradiction. Output is deterministic except the timestamp in `index.md`, so diffs stay small. `wiki-lint` checks for broken references, orphan pages, stale state links and hidden contradictions, and exits 1 on an error.
+Pages land under `.kxmd/knowledge/wiki/`: one page per section (`architecture`, `decisions`, `incidents`, `patterns`), a temporal-state page that keeps superseded values visible, a contradictions page, a superseded-history page and `index.md`. Every claim links its record id and source. Compilation never resolves a contradiction. Output is deterministic except the timestamp in `index.md`, so diffs stay small. `wiki-lint` checks for broken references, orphan pages, stale state links and hidden contradictions, and exits 1 on an error.
 
-This repository also keeps an authored project wiki at [`.kxm/knowledge/`](../../.kxm/knowledge/index.md). Those pages are maintainer notes with file-path sources. `kxm context wiki-compile` does not read them. With `--out`, the compiled view is still written under `.kxm/knowledge/wiki/`.
+This repository also keeps an authored project wiki at [`.kxmd/knowledge/`](../../.kxmd/knowledge/index.md). Those pages are maintainer notes with file-path sources. `kxmd context wiki-compile` does not read them. With `--out`, the compiled view is still written under `.kxmd/knowledge/wiki/`.
 
 ## Author Git memory
 
-Git memory is the durable, reviewed layer: facts a person has approved, versioned with the code. Each fact is a Markdown file with `kxm.memory.v1` front matter.
+Git memory is the durable, reviewed layer: facts a person has approved, versioned with the code. Each fact is a Markdown file with `kxmd.memory.v1` front matter.
 
-`.kxm/memory/test-runner.md`:
+`.kxmd/memory/test-runner.md`:
 
 ```yaml
 ---
-schema: kxm.memory.v1
+schema: kxmd.memory.v1
 id: test-runner
 scope: project            # agent, project, run or operator
 kind: convention          # free-form label
@@ -259,37 +259,37 @@ evidenceRefs: []
 
 The workflow:
 
-1. Record a candidate. It lands in `.kxm/memory/candidates/cand_<scope>_<hex>.md` at `evidence` authority and is never loaded from there.
+1. Record a candidate. It lands in `.kxmd/memory/candidates/cand_<scope>_<hex>.md` at `evidence` authority and is never loaded from there.
 
    ```bash
-   kxm memory note "Use pnpm, not npm, in this repository" --kind convention
+   kxmd memory note "Use pnpm, not npm, in this repository" --kind convention
    ```
 
-2. Promote it by pull request: move the file into `.kxm/memory/`, give it a stable id and the authority reviewers agree on, and merge.
+2. Promote it by pull request: move the file into `.kxmd/memory/`, give it a stable id and the authority reviewers agree on, and merge.
 3. Check what agents will see, then refresh the projection blocks:
 
    ```bash
-   kxm memory brief
-   kxm memory sync --dry-run
-   kxm memory sync
+   kxmd memory brief
+   kxmd memory sync --dry-run
+   kxmd memory sync
    ```
 
-`kxm memory sync` writes only the project's memory block, the active facts from `.kxm/memory/`, between `<!-- kxm:memory:start -->` and `<!-- kxm:memory:end -->`. It updates whichever of `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` already exist, appends the block to a file that has no markers, and changes nothing outside them. It never creates one of these files or copies KXM's own instructions into it, and it exits 1 when none of the three exists. Create the file your harness reads yourself.
+`kxmd memory sync` writes only the project's memory block, the active facts from `.kxmd/memory/`, between `<!-- kxmd:memory:start -->` and `<!-- kxmd:memory:end -->`. It updates whichever of `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` already exist, appends the block to a file that has no markers, and changes nothing outside them. It never creates one of these files or copies KXMD's own instructions into it, and it exits 1 when none of the three exists. Create the file your harness reads yourself.
 
 Sync also refuses malformed markers rather than guess which text is yours. Each file must hold exactly one start marker followed by one end marker, or neither. For an orphan marker, an end before its start or a second block, sync names the file and the problem, exits 1 and writes no file at all. Keep one pair, or delete both so sync appends a fresh block.
 
 | Where memory reaches agents | How |
 |---|---|
-| Any harness that reads `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` | The projection block, after `kxm memory sync` and a commit |
-| Claude Code with the KXM plugin | The SessionStart hook adds the same text `kxm memory brief` prints |
-| Pi with the KXM extension | `/kxm memory` shows the brief |
+| Any harness that reads `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` | The projection block, after `kxmd memory sync` and a commit |
+| Claude Code with the KXMD plugin | The SessionStart hook adds the same text `kxmd memory brief` prints |
+| Pi with the KXMD extension | `/kxmd memory` shows the brief |
 | Runtime agent steps | Dispatch context, below |
 
 ## Context for Runtime agents
 
-When `kxm run` dispatches an agent step, the Runtime adds project memory and promoted skills to the agent's prompt. It reads only local Git and the project tree, never the hub, so dispatch works with the hub down.
+When `kxmd run` dispatches an agent step, the Runtime adds project memory and promoted skills to the agent's prompt. It reads only local Git and the project tree, never the hub, so dispatch works with the hub down.
 
-- **Sources.** Active `.kxm/memory/*.md` facts with `project` or `operator` scope, and promoted skills whose content hash verifies. Candidates are never read. `agent` and `run` scopes are skipped because nothing binds them to one agent or run.
+- **Sources.** Active `.kxmd/memory/*.md` facts with `project` or `operator` scope, and promoted skills whose content hash verifies. Candidates are never read. `agent` and `run` scopes are skipped because nothing binds them to one agent or run.
 - **Committed content only.** The memory and promoted-skill files must be tracked and clean at `HEAD`, and the memory revision (a hash over those files) must match the one the run pinned when it was created.
 - **Selection.** The same arbiter picks items, with the step instructions and prompt as the task and a budget of 4,000 tokens. The role comes from the agent id: an exact role name, or a role followed by a hyphen (`critic-arch` is a critic); any other id is a custom role.
 - **Rendering.** Items appear under **Environment & Memory**: shared defaults, then at most five project items, then **Active Skills**. A skill is delivered as its name, description and pinned hash reference, not its full `SKILL.md`.
@@ -325,9 +325,9 @@ The objective, the plan pointer and the acceptance criteria are never removed. I
 
 ## Limits and known issues
 
-- **The hub misses authored memory with the default layout.** The hub looks for `.kxm/memory` two directories above its database file. With the default `.kxm/state/kxm.db` that resolves inside `.kxm/`, so `kxm context get`, `recall`, `explain` and `wiki-compile` see no memory facts. Runtime dispatch context reads memory correctly.
-- **A multi-project hub shares one checkout's memory and skills.** The hub reads authored memory from its own checkout and promoted skills from `.kxm/skills` in the directory it started in, and attaches both to every project that asks, labeled as that project's. Do not rely on a shared hub to keep memory or skills apart between projects.
-- **The `episodes` section is usually empty.** No record in the hub pool has the `episode` kind today. Use `kxm context episode` for episodic records.
+- **The hub misses authored memory with the default layout.** The hub looks for `.kxmd/memory` two directories above its database file. With the default `.kxmd/state/kxmd.db` that resolves inside `.kxmd/`, so `kxmd context get`, `recall`, `explain` and `wiki-compile` see no memory facts. Runtime dispatch context reads memory correctly.
+- **A multi-project hub shares one checkout's memory and skills.** The hub reads authored memory from its own checkout and promoted skills from `.kxmd/skills` in the directory it started in, and attaches both to every project that asks, labeled as that project's. Do not rely on a shared hub to keep memory or skills apart between projects.
+- **The `episodes` section is usually empty.** No record in the hub pool has the `episode` kind today. Use `kxmd context episode` for episodic records.
 - **`--run` and `--stage` do not filter.** They are recorded in the audit only.
 - **History is short.** The hub purges superseded state and closed proposals 7 days after they end, so `--as-of` only reaches back that far. Terminal runs and their journal are purged on the same schedule.
 - **The wiki compiles every retained journal entry and pending proposal**, not only reviewed ones. Its index links the temporal-state page at the wrong path, and `wiki-lint` can report a false `stale_state_link` on that page when a superseded value sits close to the Current heading.
@@ -336,12 +336,12 @@ The objective, the plan pointer and the acceptance criteria are never removed. I
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `kxm context` answers 401 `invalid_auth` | `KXM_AUTH_TOKEN` is unset or wrong | Export the hub admin token |
-| Promotion answers 503 `admin_auth_not_configured` | The hub started without `KXM_AUTH_TOKEN` | Restart the hub with an admin token |
+| `kxmd context` answers 401 `invalid_auth` | `KXMD_AUTH_TOKEN` is unset or wrong | Export the hub admin token |
+| Promotion answers 503 `admin_auth_not_configured` | The hub started without `KXMD_AUTH_TOKEN` | Restart the hub with an admin token |
 | Promotion answers `state_promotion_invalid` | The promoter is the proposal's author | Promote as a different identity |
 | A proposal answers `context_authority_violation` | An agent claimed `instruction` or `policy` | Propose at `evidence` or `hypothesis` |
 | An agent request answers `context_isolation_violation` | It named a project other than its own | Use the agent's own project |
-| `kxm context state` answers 409 `state_contradiction` | Two current values exist for one key | Promote one value with evidence |
+| `kxmd context state` answers 409 `state_contradiction` | Two current values exist for one key | Promote one value with evidence |
 | A Runtime step lacks expected memory | A dispatch gap withheld it | Commit the memory files and start a new run |
 | `memory sync failed: none of AGENTS.md, CLAUDE.md, GEMINI.md exists` | Sync never creates an instruction file | Create the file your harness reads, then sync again |
 | `memory sync failed: <file> has …; wrote no file` | The file has an orphan marker, an end before its start, or a second block | Keep one marker pair, or delete both, then sync again |
@@ -351,4 +351,4 @@ The objective, the plan pointer and the acceptance criteria are never removed. I
 - Turn run evidence into ranked improvements: [Continuous improvement](continuous-improvement.md)
 - Govern reusable procedures: [Governed skills](governed-skills.md)
 - Understand who may do what: [Trust model](../concepts/trust-model.md)
-- Every flag and output key: [CLI reference](../reference/cli-reference.md#kxm-context) and [MCP and Pi tools](../reference/tools.md)
+- Every flag and output key: [CLI reference](../reference/cli-reference.md#kxmd-context) and [MCP and Pi tools](../reference/tools.md)

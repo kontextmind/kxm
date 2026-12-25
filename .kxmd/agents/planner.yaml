@@ -1,0 +1,12 @@
+schema: kxmd.agent.v1
+purpose: Coordinate the pinned workflow and emit schema-validated commands.
+role: planner
+aliases:
+  - coordinator
+tools:
+  preset: coordinator
+defaultRepositoryAccess: read
+repositories:
+  control: read
+network: provider-only
+resultSchema: kxmd.assignment-result.v1

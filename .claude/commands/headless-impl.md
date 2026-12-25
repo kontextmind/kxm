@@ -29,7 +29,7 @@ Do this:
    Include the reading and diff budgets from the unit.
 4. **Launch in the background**, logging to the scratchpad. Prefer the one-step
    workflow so the run is recorded like every other dispatch:
-   `kxm lane run <unit> --brief <file> --workflow implement-only`
+   `kxmd lane run <unit> --brief <file> --workflow implement-only`
 5. **Verify independently when it returns.** Check `git status`, `git log`, and
    the actual diff yourself, and confirm the gates (`npm run verify`, then
    `npm run check:generated`) really passed. The writer's summary is a claim,

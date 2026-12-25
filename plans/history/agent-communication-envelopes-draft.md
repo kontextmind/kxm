@@ -1,6 +1,6 @@
 # Agent Communication Envelopes, Quality Gates, and Workflow Loops
 
-This guide specifies the standard communication envelopes, quality gates, work loop topologies, and structural components used for deterministic agent-to-agent (A2A) handoffs within KXM.
+This guide specifies the standard communication envelopes, quality gates, work loop topologies, and structural components used for deterministic agent-to-agent (A2A) handoffs within KXMD.
 
 ## Table of Contents
 
@@ -63,16 +63,16 @@ A production multi-agent system is composed of five distinct subsystem layers. F
 
 In multi-agent systems and production workflow orchestrators, agent handoffs require structured, validated, and deterministic communication envelopes. Passing unstructured text between agents leads to context loss, untracked spend, unprovable reviews, and broken automation loops.
 
-### 1. Task Delegation & Context Assignment Envelope (`kxm.assignment-request.v1`)
+### 1. Task Delegation & Context Assignment Envelope (`kxmd.assignment-request.v1`)
 
 Used by a **Planner / Coordinator** to hand off bounded, non-overlapping work to an **Implementer / Writer Agent**. It encapsulates repository state, strict tool/permission boundaries, and verifiable acceptance criteria.
 
 ```json
 {
-  "schema": "kxm.assignment-request.v1",
+  "schema": "kxmd.assignment-request.v1",
   "assignmentId": "asgn_01J7N8K4D9W2X0B6",
   "runId": "run_01J7N8J0P4K7M8Q1",
-  "projectId": "proj_kxm_core",
+  "projectId": "proj_kxmd_core",
   "stepId": "implement-auth-contracts",
   "attempt": 1,
   "createdAt": "2026-09-06T22:50:00.000Z",
@@ -119,15 +119,15 @@ Used by a **Planner / Coordinator** to hand off bounded, non-overlapping work to
 }
 ```
 
-### 2. Standard Worker Result & Execution Envelope (`kxm.worker-result.v1`)
+### 2. Standard Worker Result & Execution Envelope (`kxmd.worker-result.v1`)
 
 Emitted by an **Implementer / Gate Worker** back to the orchestrator upon completion. It couples the outcome with artifact references and deterministic verification evidence.
 
 ```json
 {
-  "schema": "kxm.worker-result.v1",
+  "schema": "kxmd.worker-result.v1",
   "worker": {
-    "schema": "kxm.worker.v1",
+    "schema": "kxmd.worker.v1",
     "kind": "agent",
     "driver": "ai",
     "name": "grok-writer-01",
@@ -171,13 +171,13 @@ Emitted by an **Implementer / Gate Worker** back to the orchestrator upon comple
 }
 ```
 
-### 3. Independent Critic & Quorum Review Envelope (`kxm.review-envelope.v1`)
+### 3. Independent Critic & Quorum Review Envelope (`kxmd.review-envelope.v1`)
 
 Used in multi-agent critic loops (e.g., dual-critic acceptance between **Claude Fable** and **Codex Sol**). It records structured pass/fail decisions, non-negotiable blockers, and rubric criteria.
 
 ```json
 {
-  "schema": "kxm.review-envelope.v1",
+  "schema": "kxmd.review-envelope.v1",
   "reviewId": "rev_01J7N93M2P8Q4R6T",
   "assignmentId": "asgn_01J7N8K4D9W2X0B6",
   "reviewer": {
@@ -212,14 +212,14 @@ Used in multi-agent critic loops (e.g., dual-critic acceptance between **Claude 
 }
 ```
 
-### 4. Peer Request & Workflow Message Context Envelope (`kxm.message-record.v1`)
+### 4. Peer Request & Workflow Message Context Envelope (`kxmd.message-record.v1`)
 
 When agents communicate across a central hub (HTTP/SSE), this envelope ensures message delivery, correlation, hop limits, and cryptographic tie-in to the active workflow stage.
 
 ```json
 {
   "id": "msg_01J7N98K12L3M4N5",
-  "project": "proj_kxm_core",
+  "project": "proj_kxmd_core",
   "from": "agent_coordinator_main",
   "fromName": "Lead Orchestrator",
   "to": "agent_critic_sol",
@@ -242,13 +242,13 @@ When agents communicate across a central hub (HTTP/SSE), this envelope ensures m
 }
 ```
 
-### 5. Multi-Stage Incident Diagnostic & RCA Envelope (`kxm.diagnostic-handoff.v1`)
+### 5. Multi-Stage Incident Diagnostic & RCA Envelope (`kxmd.diagnostic-handoff.v1`)
 
 Used in debugging pipelines where Tier-0 ingestion models (e.g., `deepseek-v4-flash`) distill huge telemetry dumps before handing off to deep forensic reasoners (e.g., `openai/o3` or `claude-opus-5`).
 
 ```json
 {
-  "schema": "kxm.diagnostic-handoff.v1",
+  "schema": "kxmd.diagnostic-handoff.v1",
   "incidentId": "inc_20260906_db_deadlock",
   "timestamp": "2026-09-06T23:15:00.000Z",
   "triageLevel": "SEV-1",
@@ -306,7 +306,7 @@ Used for new feature development, code refactoring, and bug patching.
        +---------------+
   +--->| 2. Implement  | (Grok 4.6 / Qwen Coder)
   |    +-------┬-------+
-  |            | [Emits: kxm.worker-result.v1 + Git Commit]
+  |            | [Emits: kxmd.worker-result.v1 + Git Commit]
   |            v
   |    +---------------+  Passed
   |    | 3. Code Gate  +-------------> [Step Completed]
@@ -467,8 +467,8 @@ for (const check of checks) {
 }
 
 const gateResultEnvelope = {
-  schema: "kxm.worker-result.v1",
-  worker: { schema: "kxm.worker.v1", kind: "gate", driver: "code", name: "deterministic-verify-gate" },
+  schema: "kxmd.worker-result.v1",
+  worker: { schema: "kxmd.worker.v1", kind: "gate", driver: "code", name: "deterministic-verify-gate" },
   command: "npm run verify",
   ok: gatePassed,
   outcome: gatePassed ? "passed" : "failed",
@@ -477,7 +477,7 @@ const gateResultEnvelope = {
   checks: results
 };
 
-writeFileSync(".kxm/state/gate-result.json", JSON.stringify(gateResultEnvelope, null, 2));
+writeFileSync(".kxmd/state/gate-result.json", JSON.stringify(gateResultEnvelope, null, 2));
 process.exit(gatePassed ? 0 : 1);
 ```
 
@@ -485,7 +485,7 @@ process.exit(gatePassed ? 0 : 1);
 
 Verifies that required review evidence originates from **eligible independent producers** without relying on self-reported agent summaries.
 
-#### Quorum Evaluation Logic (`plugins/kxm/src/arbiter.ts` snippet)
+#### Quorum Evaluation Logic (`plugins/kxmd/src/arbiter.ts` snippet)
 
 ```typescript
 export interface QuorumRequirement {

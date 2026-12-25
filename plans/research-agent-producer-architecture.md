@@ -1,11 +1,11 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "RES-AGENT-PRODUCER"
 type: "research"
 title: "Agent, producer, writer, and Pi architecture"
-project: "kxm"
+project: "kxmd"
 status: "draft"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-11"
 updated: "2026-09-23"
 authority: "hypothesis"
@@ -13,9 +13,9 @@ confidence: "uncertain"
 summary: "Open research on agent/producer/harness/writer boundaries; not an execution tracker."
 tags: ["research", "producers"]
 related:
-  - research-kxm-harness-strategy.md
+  - research-kxmd-harness-strategy.md
   - implementation-plan.md
-  - plan-unified-kxm-milestones.md
+  - plan-unified-kxmd-milestones.md
   - plan-additional-providers-agy-kimi.md
   - plan-ssh-remote-execution.md
   - research-a2a-cross-host.md
@@ -32,7 +32,7 @@ Task: `task_f2d22a9993e4`
 Tracking: [`implementation-plan.md`](implementation-plan.md)
 
 **Related plans:** [`implementation-plan.md`](implementation-plan.md) (execution tracker);
-[`plan-unified-kxm-milestones.md`](plan-unified-kxm-milestones.md)
+[`plan-unified-kxmd-milestones.md`](plan-unified-kxmd-milestones.md)
 (proposed shared-capability scope);
 [`plan-additional-providers-agy-kimi.md`](plan-additional-providers-agy-kimi.md)
 (native harness and explicitly hosted provider routes);
@@ -43,14 +43,14 @@ Tracking: [`implementation-plan.md`](implementation-plan.md)
 
 ## Objective
 
-The [harness strategy report](research-kxm-harness-strategy.md) supplies a pinned
+The [harness strategy report](research-kxmd-harness-strategy.md) supplies a pinned
 Pi/OpenCode/DSH comparison, workflow ownership diagrams, native-session and input
 receipt requirements, and proposed decision experiments. Its recommendation is
-to extend KXM's existing Runtime and compare embedded execution hosts before a
+to extend KXMD's existing Runtime and compare embedded execution hosts before a
 deeper engine choice. Multi-host execution, comparative measurements and route
 admission evidence below remain open; this research is not fully accepted.
 
-The [unified plan](plan-unified-kxm-milestones.md) owns the single proposed
+The [unified plan](plan-unified-kxmd-milestones.md) owns the single proposed
 M0–M9 scope and sequence. This document retains research questions and evidence
 criteria; [Tracking](implementation-plan.md) alone records decisions, execution
 status, accountable owners and phase-gate acceptance. The current baseline is

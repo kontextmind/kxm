@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "KB-BROWSER-008"
 type: "kb"
 title: "How do I recover an expired session or remove an orphaned browser?"
-project: "kxm"
+project: "kxmd"
 status: "accepted"
 owner: "@operator"
 created: "2026-09-14"
@@ -42,7 +42,7 @@ printf 'Authorization: %s\n' "$header" \
   | curl -sS -X POST -H @- "${STEEL_API_URL:-https://steel.kontextmind.com}/v1/sessions/<session-id>/release"
 ```
 
-## 3. Sweep orphans with the KXM client
+## 3. Sweep orphans with the KXMD client
 
 `checkOrphanedSessions(maxIdleMs)` returns two kinds of session: live or idle
 sessions this client does not track that have run longer than the limit, and
@@ -50,7 +50,7 @@ tracked sessions idle longer than the limit, unless a person has taken over.
 `releaseSession()` releases one:
 
 ```typescript
-import { SteelClient } from "@kontextmind/kxm/runtime";
+import { SteelClient } from "@kontextmind/kxmd/runtime";
 
 const client = new SteelClient();
 const orphans = await client.checkOrphanedSessions(600000); // idle over 10 minutes

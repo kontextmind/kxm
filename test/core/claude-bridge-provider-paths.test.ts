@@ -8,7 +8,7 @@ import {
   claudeBridgeRegistrationNotice,
   claudeBridgeStandaloneToolsPresent,
   registerClaudeBridgeProvider,
-} from "../../plugins/kxm/src/providers/claude-bridge/register.ts";
+} from "../../plugins/kxmd/src/providers/claude-bridge/register.ts";
 import {
   describeRateLimitFailure,
   finalizeCurrentStream,
@@ -18,28 +18,28 @@ import {
   resultErrorText,
   consumeQuery,
   updateUsage,
-} from "../../plugins/kxm/src/providers/claude-bridge/stream.ts";
-import { QueryContext, ctx, resetCtx } from "../../plugins/kxm/src/providers/claude-bridge/query-state.ts";
+} from "../../plugins/kxmd/src/providers/claude-bridge/stream.ts";
+import { QueryContext, ctx, resetCtx } from "../../plugins/kxmd/src/providers/claude-bridge/query-state.ts";
 import {
   CLAUDE_BRIDGE_API,
   PROVIDER_ID,
   resolveClaudeCodeRuntimeModel,
-} from "../../plugins/kxm/src/providers/claude-bridge/models.ts";
-import type { Model } from "../../plugins/kxm/src/providers/claude-bridge/pi-compat.ts";
+} from "../../plugins/kxmd/src/providers/claude-bridge/models.ts";
+import type { Model } from "../../plugins/kxmd/src/providers/claude-bridge/pi-compat.ts";
 import {
   createAssistantMessageEventStream,
   emptyUsage,
-} from "../../plugins/kxm/src/providers/claude-bridge/pi-compat.ts";
+} from "../../plugins/kxmd/src/providers/claude-bridge/pi-compat.ts";
 import {
   streamClaudeBridge,
   resetClaudeBridgeSession,
   setAgentSdkQueryForTests,
-} from "../../plugins/kxm/src/providers/claude-bridge/provider.ts";
-import { dispatchToolCall, TOOL_USE_ID_META } from "../../plugins/kxm/src/providers/claude-bridge/mcp-server.ts";
-import { makePromptStream, userMessage } from "../../plugins/kxm/src/providers/claude-bridge/prompt-stream.ts";
-import { convertPiMessages, alreadySdkToolName, messageContentToText } from "../../plugins/kxm/src/providers/claude-bridge/convert.ts";
-import { globalConfigPath, projectConfigPath } from "../../plugins/kxm/src/providers/claude-bridge/config.ts";
-import { MCP_TOOL_PREFIX } from "../../plugins/kxm/src/providers/claude-bridge/tools.ts";
+} from "../../plugins/kxmd/src/providers/claude-bridge/provider.ts";
+import { dispatchToolCall, TOOL_USE_ID_META } from "../../plugins/kxmd/src/providers/claude-bridge/mcp-server.ts";
+import { makePromptStream, userMessage } from "../../plugins/kxmd/src/providers/claude-bridge/prompt-stream.ts";
+import { convertPiMessages, alreadySdkToolName, messageContentToText } from "../../plugins/kxmd/src/providers/claude-bridge/convert.ts";
+import { globalConfigPath, projectConfigPath } from "../../plugins/kxmd/src/providers/claude-bridge/config.ts";
+import { MCP_TOOL_PREFIX } from "../../plugins/kxmd/src/providers/claude-bridge/tools.ts";
 
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures", "claude-bridge");
 

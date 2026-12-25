@@ -10,12 +10,12 @@ on:
 
 jobs:
   # Readiness is Pi credentials provisioned into ephemeral ARC pods and
-  # passing `pi auth check`, not general CI readiness. KXM_SMOKE_RUNNER is
+  # passing `pi auth check`, not general CI readiness. KXMD_SMOKE_RUNNER is
   # currently unset, so this job is skipped. Do not dispatch until that
   # credential path exists.
   smoke:
     name: Real Pi smoke
-    if: ${{ vars.KXM_SMOKE_RUNNER == 'kontextmind-doks' }}
+    if: ${{ vars.KXMD_SMOKE_RUNNER == 'kontextmind-doks' }}
     runs-on: kontextmind-doks
     timeout-minutes: 20
     steps:
@@ -27,5 +27,5 @@ jobs:
       - run: npm ci
       - run: node scripts/smoke-multi-pi.mjs
         env:
-          KXM_SMOKE: "1"
-          KXM_SMOKE_MODELS: ${{ inputs.models || vars.KXM_SMOKE_MODELS }}
+          KXMD_SMOKE: "1"
+          KXMD_SMOKE_MODELS: ${{ inputs.models || vars.KXMD_SMOKE_MODELS }}

@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "KB-BROWSER-001"
 type: "kb"
 title: "How do I take over a browser session to log in?"
-project: "kxm"
+project: "kxmd"
 status: "accepted"
 owner: "@operator"
 created: "2026-09-14"
@@ -18,7 +18,7 @@ related: ["docs/guides/browser-automation.md", "docs/kb/how-to-resume-after-mfa.
 # How do I take over a browser session to log in?
 
 When an agent reaches a login screen, an OAuth prompt or a security challenge,
-it stops and asks you to take over, following the `kxm-browser-takeover` skill.
+it stops and asks you to take over, following the `kxmd-browser-takeover` skill.
 
 ## Steps
 

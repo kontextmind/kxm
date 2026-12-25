@@ -6,7 +6,7 @@ import test from "node:test";
 
 const FORBIDDEN = [
   "mesh:offline",
-  "`kxm mesh`",
+  "`kxmd mesh`",
   "/mesh-status",
   "MeshClient",
   "MeshDashboard",
@@ -16,17 +16,17 @@ const FORBIDDEN = [
   "openrouter-model-workforce-guide",
   "docs/contracts/implementation-plan.md",
   "docs/v05-context-os.md",
-  ".kxm/assets/reviews/",
+  ".kxmd/assets/reviews/",
   "your-mesh-host",
 ];
 
-const BINARY_NAME_RE = /(^|[^A-Za-z0-9._/-])(kxm-hub|kxm-worker)(?![A-Za-z0-9._-])/;
+const BINARY_NAME_RE = /(^|[^A-Za-z0-9._/-])(kxmd-hub|kxmd-worker)(?![A-Za-z0-9._-])/;
 
 /**
  * Other registered git worktrees of this repository.
  *
  * The brake polices the copy an operator reads in *this* checkout. A nested
- * worktree (`.claude/worktrees/<session>`, `.kxm/worktrees/<run>`) is a separate
+ * worktree (`.claude/worktrees/<session>`, `.kxmd/worktrees/<run>`) is a separate
  * checkout on its own branch, so its files are another tree's business: judging
  * them here would make the gate depend on which old sessions happen to be on
  * disk. This is a scope correction, not an exemption: the same tokens are still
@@ -99,7 +99,7 @@ test("operator docs do not keep removed Mesh product names", () => {
     ...markdownFiles("docs"),
     ...markdownFiles(".claude"),
     ...pluginReadmes("plugins"),
-    ...skillFiles(join("plugins", "kxm", "skills")),
+    ...skillFiles(join("plugins", "kxmd", "skills")),
   ].filter((file) => !inAnotherWorktree(file));
   assert.ok(files.length > 20, "the docs brake found almost nothing to scan; its scope is broken");
   const hits: string[] = [];
@@ -108,7 +108,7 @@ test("operator docs do not keep removed Mesh product names", () => {
     for (const token of FORBIDDEN) {
       if (text.includes(token)) hits.push(`${file}: ${token}`);
     }
-    if (BINARY_NAME_RE.test(text)) hits.push(`${file}: kxm-hub|kxm-worker`);
+    if (BINARY_NAME_RE.test(text)) hits.push(`${file}: kxmd-hub|kxmd-worker`);
   }
   assert.equal(hits.length, 0, hits.join("\n"));
 });

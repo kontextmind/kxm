@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { HubClient } from "../plugins/kxm/dist/client.js";
+import { HubClient } from "../plugins/kxmd/dist/client.js";
 import { buildArgv } from "./harness-run.mjs";
 
 // Launch intent only: these labels are not observed model identity or admission.
@@ -31,10 +31,10 @@ async function main() {
   }
   const { model, command, args } = launch;
   const env = process.env;
-  const serverUrl = env.KXM_SERVER_URL || "http://127.0.0.1:7331";
-  const outDir = env.KXM_CRITIC_DIR || join(process.cwd(), ".kxm", "assets", "critic-reviews");
+  const serverUrl = env.KXMD_SERVER_URL || "http://127.0.0.1:7331";
+  const outDir = env.KXMD_CRITIC_DIR || join(process.cwd(), ".kxmd", "assets", "critic-reviews");
   mkdirSync(outDir, { recursive: true });
-  const client = new HubClient({ serverUrl, authToken: env.KXM_AUTH_TOKEN, name: `${harness}-critic`, purpose: "independent CLI critic", project: env.KXM_PROJECT || ".kxm", model });
+  const client = new HubClient({ serverUrl, authToken: env.KXMD_AUTH_TOKEN, name: `${harness}-critic`, purpose: "independent CLI critic", project: env.KXMD_PROJECT || ".kxmd", model });
   const prompt = promptParts.join(" ");
   const agent = await client.start(() => { });
   const result = await new Promise((resolve) => {
@@ -48,8 +48,8 @@ async function main() {
   });
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const path = join(outDir, `${harness}-${stamp}.json`);
-  writeFileSync(path, JSON.stringify({ schema: "kxm.native-critic-review.v1", harness, model, agentId: agent.id, completedAt: new Date().toISOString(), ...result }, null, 2) + "\n", { mode: 0o600 });
-  try { await client.send({ target: env.KXM_REVIEW_TARGET || agent.id, content: `${harness} review completed; artifact=${path}; exit=${String(result.code)}`, delivery: "followUp", idempotencyKey: `critic:${harness}:${stamp}` }); } catch { /* Transport artifact remains, not approval or hub peer-reply evidence. */ }
+  writeFileSync(path, JSON.stringify({ schema: "kxmd.native-critic-review.v1", harness, model, agentId: agent.id, completedAt: new Date().toISOString(), ...result }, null, 2) + "\n", { mode: 0o600 });
+  try { await client.send({ target: env.KXMD_REVIEW_TARGET || agent.id, content: `${harness} review completed; artifact=${path}; exit=${String(result.code)}`, delivery: "followUp", idempotencyKey: `critic:${harness}:${stamp}` }); } catch { /* Transport artifact remains, not approval or hub peer-reply evidence. */ }
   await client.stop();
   if (result.code !== 0) process.exit(result.code ?? 1);
   console.log(path);

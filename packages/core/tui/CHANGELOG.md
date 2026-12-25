@@ -7,7 +7,7 @@ keeps one version across every package, checked by `npm run check:versions`.
 
 ### Added
 
-- Surface contract `kxm.tui-contract.v1`: sections, fields, selectable choices
+- Surface contract `kxmd.tui-contract.v1`: sections, fields, selectable choices
   with `ready|available|blocked` status, owner actions, steps, progress, an
   output tail, and bounded validation that refuses an oversized or malformed
   published surface.
@@ -16,4 +16,4 @@ keeps one version across every package, checked by `npm run check:versions`.
   `ctx.ui.custom` adapter.
 - Contribution registry: owners publish sections and handle their own writes; a
   failed write returns as the old value plus the owner's reason.
-- CLI palette shared with `kxm dash`, so one colour cannot mean two things.
+- CLI palette shared with `kxmd dash`, so one colour cannot mean two things.

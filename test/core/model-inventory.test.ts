@@ -7,10 +7,10 @@ import { parse } from "yaml";
 import {
   refreshModelInventory,
   type ModelInventory,
-} from "../../plugins/kxm/src/model-inventory.ts";
+} from "../../plugins/kxmd/src/model-inventory.ts";
 
 test("refreshModelInventory parses aggregator feeds and writes valid inventory YAML", async () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-models-test-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-models-test-"));
   try {
     const mockOpenRouter = {
       data: [
@@ -54,8 +54,8 @@ test("refreshModelInventory parses aggregator feeds and writes valid inventory Y
     // Use a custom local mock server or override URLs
     const env = {
       ...process.env,
-      KXM_OPENROUTER_MODELS_URL: `data:application/json,${encodeURIComponent(JSON.stringify(mockOpenRouter))}`,
-      KXM_NOUS_MODELS_URL: `data:application/json,${encodeURIComponent(JSON.stringify(mockNous))}`,
+      KXMD_OPENROUTER_MODELS_URL: `data:application/json,${encodeURIComponent(JSON.stringify(mockOpenRouter))}`,
+      KXMD_NOUS_MODELS_URL: `data:application/json,${encodeURIComponent(JSON.stringify(mockNous))}`,
     };
 
     const inventory = await refreshModelInventory({
@@ -64,15 +64,15 @@ test("refreshModelInventory parses aggregator feeds and writes valid inventory Y
       now: new Date("2026-09-14T19:00:00.000Z"),
     });
 
-    assert.equal(inventory.schema, "kxm.model-inventory.v1");
+    assert.equal(inventory.schema, "kxmd.model-inventory.v1");
     assert.equal(inventory.currency, "USD");
     assert.equal(inventory.fetchedAt, "2026-09-14T19:00:00.000Z");
 
-    const outputPath = join(root, ".kxm", "models", "inventory.yaml");
+    const outputPath = join(root, ".kxmd", "models", "inventory.yaml");
     assert.ok(existsSync(outputPath), "inventory.yaml should exist");
 
     const yamlContent = parse(readFileSync(outputPath, "utf8")) as ModelInventory;
-    assert.equal(yamlContent.schema, "kxm.model-inventory.v1");
+    assert.equal(yamlContent.schema, "kxmd.model-inventory.v1");
 
     const sonnet = inventory.models.find((m) => m.id === "anthropic/claude-3.7-sonnet");
     assert.ok(sonnet, "Sonnet should be present in inventory");

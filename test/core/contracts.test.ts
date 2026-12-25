@@ -108,19 +108,19 @@ function validateResource(
 ): void {
   const identity = stringValue(resource.value.schema, `${resource.file}.schema`);
   const schemaName: Record<string, string> = {
-    "kxm.project.v1": "project",
-    "kxm.repository.v1": "repository",
-    "kxm.agent.v1": "agent",
-    "kxm.model.v2": "model",
-    "kxm.role.v2": "role",
-    "kxm.environment.v1": "environment",
-    "kxm.workflow.v1": "workflow",
-    "kxm.gate-registry.v1": "gate-registry",
-    "kxm.prices.v1": "prices",
+    "kxmd.project.v1": "project",
+    "kxmd.repository.v1": "repository",
+    "kxmd.agent.v1": "agent",
+    "kxmd.model.v2": "model",
+    "kxmd.role.v2": "role",
+    "kxmd.environment.v1": "environment",
+    "kxmd.workflow.v1": "workflow",
+    "kxmd.gate-registry.v1": "gate-registry",
+    "kxmd.prices.v1": "prices",
   };
   const name = schemaName[identity];
   assert(name, `unknown resource schema ${identity} in ${relative(root, resource.file)}`);
-  const validate = ajv.getSchema(`https://schemas.kxm.dev/${name}.schema.json`);
+  const validate = ajv.getSchema(`https://schemas.kxmd.dev/${name}.schema.json`);
   assert(validate, `missing validator for ${identity}`);
   assert(
     validate(resource.value),
@@ -144,7 +144,7 @@ function transitionTarget(value: unknown): { target: string; maxTransitions?: nu
 }
 
 function validateExampleSemantics(resources: LoadedResource[]): void {
-  const project = resources.find((resource) => resource.value.schema === "kxm.project.v1");
+  const project = resources.find((resource) => resource.value.schema === "kxmd.project.v1");
   assert(project, "example must contain one project");
 
   const repositoryEntries = arrayValue(project.value.repositories, "project.repositories").map((value) => asObject(value, "repository"));
@@ -152,7 +152,7 @@ function validateExampleSemantics(resources: LoadedResource[]): void {
   assert.equal(new Set(repositoryIds).size, repositoryIds.length, "repository IDs must be unique");
   assert.equal(repositoryEntries.filter((entry) => entry.role === "control").length, 1, "exactly one control repository is required");
 
-  const repositoryResources = resources.filter((resource) => resource.value.schema === "kxm.repository.v1");
+  const repositoryResources = resources.filter((resource) => resource.value.schema === "kxmd.repository.v1");
   for (const resource of repositoryResources) {
     assert(repositoryIds.includes(stringValue(resource.value.repositoryId, "repository.repositoryId")));
     assert.equal(resource.value.projectId, project.value.id);
@@ -164,14 +164,14 @@ function validateExampleSemantics(resources: LoadedResource[]): void {
   );
 
   const agents = new Set(resources
-    .filter((resource) => resource.value.schema === "kxm.agent.v1")
+    .filter((resource) => resource.value.schema === "kxmd.agent.v1")
     .map(pathIdentity));
   const workflows = new Map(resources
-    .filter((resource) => resource.value.schema === "kxm.workflow.v1")
+    .filter((resource) => resource.value.schema === "kxmd.workflow.v1")
     .map((resource) => [pathIdentity(resource), resource]));
-  const agentResources = resources.filter((resource) => resource.value.schema === "kxm.agent.v1");
+  const agentResources = resources.filter((resource) => resource.value.schema === "kxmd.agent.v1");
   const models = resources
-    .filter((resource) => resource.value.schema === "kxm.model.v2")
+    .filter((resource) => resource.value.schema === "kxmd.model.v2")
     .map((resource) => ({ id: pathIdentity(resource), value: resource.value }));
   const modelProfiles = new Set(models.map((model) => model.id));
   const modelTags = new Set(models.flatMap((model) => arrayValue(model.value.tags ?? [], "model.tags").map(String)));
@@ -280,7 +280,7 @@ function validateExampleSemantics(resources: LoadedResource[]): void {
   }
 }
 
-test("KXM JSON Schemas compile with unique identities", () => {
+test("KXMD JSON Schemas compile with unique identities", () => {
   const { schemas } = createValidator();
   const ids = schemas.map(schemaIdentity);
   assert.equal(new Set(ids).size, ids.length);
@@ -298,7 +298,7 @@ test("restricted YAML profile rejects aliases, custom tags, duplicates, depth, a
   assert.throws(() => parseRestrictedYaml(`${nested}\n`, "deep-document"));
 });
 
-test("KXM YAML project fixture validates and resolves semantically", () => {
+test("KXMD YAML project fixture validates and resolves semantically", () => {
   const { ajv } = createValidator();
   const resources = filesUnder(exampleDir, ".yaml").map(parseYamlResource);
   assert(resources.length >= 10);
@@ -306,8 +306,8 @@ test("KXM YAML project fixture validates and resolves semantically", () => {
   validateExampleSemantics(resources);
 });
 
-test("KXM fix fixture preserves current oracle, plan-hash, and producer controls", () => {
-  const target = parseYamlResource(resolve(exampleDir, ".kxm/workflows/fix.yaml")).value;
+test("KXMD fix fixture preserves current oracle, plan-hash, and producer controls", () => {
+  const target = parseYamlResource(resolve(exampleDir, ".kxmd/workflows/fix.yaml")).value;
   assert.equal(typeof target.reproOracle, "object");
   assert.equal(typeof target.planHash, "object");
   assert(Array.isArray(target.requirePlanHash));
@@ -318,15 +318,15 @@ test("KXM fix fixture preserves current oracle, plan-hash, and producer controls
   assert(stages.some((step) => step.kind === "agent"));
   assert(stages.some((step) => step.kind === "gate"));
 });
-test("KXM representative durable records validate", () => {
+test("KXMD representative durable records validate", () => {
   const { ajv } = createValidator();
   const recordFiles = filesUnder(resolve(exampleDir, "records"), ".json");
   const schemaByIdentity: Record<string, string> = {
-    "kxm.run-event.v1": "run-event",
-    "kxm.sync-event.v1": "sync-event",
-    "kxm.assignment-result.v1": "assignment-result",
-    "kxm.delivery-manifest.v1": "delivery-manifest",
-    "kxm.context-candidate.v1": "context-candidate",
+    "kxmd.run-event.v1": "run-event",
+    "kxmd.sync-event.v1": "sync-event",
+    "kxmd.assignment-result.v1": "assignment-result",
+    "kxmd.delivery-manifest.v1": "delivery-manifest",
+    "kxmd.context-candidate.v1": "context-candidate",
   };
 
   assert(recordFiles.length >= Object.keys(schemaByIdentity).length);
@@ -337,21 +337,21 @@ test("KXM representative durable records validate", () => {
     seenIdentities.add(identity);
     const schemaName = schemaByIdentity[identity];
     assert(schemaName, `unknown record schema ${identity}`);
-    const validate = ajv.getSchema(`https://schemas.kxm.dev/${schemaName}.schema.json`);
+    const validate = ajv.getSchema(`https://schemas.kxmd.dev/${schemaName}.schema.json`);
     assert(validate);
     assert(validate(value), `${relative(root, file)}: ${ajv.errorsText(validate.errors, { separator: "\n" })}`);
   }
   assert.deepEqual([...seenIdentities].sort(), Object.keys(schemaByIdentity).sort());
 });
 
-test("KXM records preserve source-event identity and complete repository pins", () => {
+test("KXMD records preserve source-event identity and complete repository pins", () => {
   const localEvents = filesUnder(resolve(exampleDir, "records"), ".json")
     .map((file) => asObject(JSON.parse(readFileSync(file, "utf8")), file))
-    .filter((value) => value.schema === "kxm.run-event.v1");
+    .filter((value) => value.schema === "kxmd.run-event.v1");
   const byId = new Map(localEvents.map((event) => [stringValue(event.eventId, "eventId"), event]));
   const syncEvents = filesUnder(resolve(exampleDir, "records"), ".json")
     .map((file) => asObject(JSON.parse(readFileSync(file, "utf8")), file))
-    .filter((value) => value.schema === "kxm.sync-event.v1");
+    .filter((value) => value.schema === "kxmd.sync-event.v1");
   for (const sync of syncEvents) {
     const source = byId.get(stringValue(sync.sourceEventId, "sync.sourceEventId"));
     assert(source, "sync event must reference a committed local event");
@@ -368,7 +368,7 @@ test("KXM records preserve source-event identity and complete repository pins", 
     ]) assert.equal(sync[field], source[field], `sync field ${field} must match its source event`);
   }
 
-  const project = parseYamlResource(resolve(exampleDir, ".kxm/project.yaml")).value;
+  const project = parseYamlResource(resolve(exampleDir, ".kxmd/project.yaml")).value;
   const projectRepositories = new Set(arrayValue(project.repositories, "project.repositories")
     .map((entry) => stringValue(asObject(entry, "repository").id, "repository.id")));
   const created = localEvents.find((event) => event.eventType === "run.created");
@@ -382,14 +382,14 @@ test("KXM records preserve source-event identity and complete repository pins", 
 
 test("schemas reject unsafe effects, inconsistent delivery, unbounded snapshots, and ambiguous terminals", () => {
   const { ajv } = createValidator();
-  const validateEffect = ajv.compile({ $ref: "https://schemas.kxm.dev/common.schema.json#/$defs/effectPolicy" });
+  const validateEffect = ajv.compile({ $ref: "https://schemas.kxmd.dev/common.schema.json#/$defs/effectPolicy" });
   assert.equal(validateEffect({ class: "external-idempotent", sharedMutable: false }), false);
   assert.equal(validateEffect({ class: "receipt-queryable", sharedMutable: false }), false);
   assert.equal(validateEffect({ class: "read-only", sharedMutable: true }), false);
   assert.equal(validateEffect({ class: "unknown", sharedMutable: false, receiptQuery: "guess" }), false);
 
   const delivery = JSON.parse(readFileSync(resolve(exampleDir, "records/delivery-manifest.json"), "utf8")) as JsonObject;
-  const validateDelivery = ajv.getSchema("https://schemas.kxm.dev/delivery-manifest.schema.json");
+  const validateDelivery = ajv.getSchema("https://schemas.kxmd.dev/delivery-manifest.schema.json");
   assert(validateDelivery);
   const inconsistent = structuredClone(delivery);
   asObject(arrayValue(inconsistent.repositories, "repositories")[0], "repository").status = "failed";
@@ -403,38 +403,38 @@ test("schemas reject unsafe effects, inconsistent delivery, unbounded snapshots,
     assert.equal(validateDelivery(hiddenSuccess), false, `${status} delivery cannot hide delivered repositories`);
   }
 
-  const project = parseYamlResource(resolve(exampleDir, ".kxm/project.yaml")).value;
+  const project = parseYamlResource(resolve(exampleDir, ".kxmd/project.yaml")).value;
   const dirtySnapshot = asObject(asObject(project.workspace, "workspace").dirtySnapshot, "dirtySnapshot");
   delete dirtySnapshot.maxUntrackedFileBytes;
-  const validateProject = ajv.getSchema("https://schemas.kxm.dev/project.schema.json");
+  const validateProject = ajv.getSchema("https://schemas.kxmd.dev/project.schema.json");
   assert(validateProject);
   assert.equal(validateProject(project), false, "bounded untracked policy requires explicit limits");
 
-  const workflow = parseYamlResource(resolve(exampleDir, ".kxm/workflows/fix.yaml")).value;
+  const workflow = parseYamlResource(resolve(exampleDir, ".kxmd/workflows/fix.yaml")).value;
   const ready = arrayValue(workflow.steps, "steps").map((step) => asObject(step, "step"))
     .find((step) => step.id === "ready-for-human-acceptance");
   assert(ready);
   asObject(ready.on, "ready.on").passed = "$terminal";
-  const validateWorkflow = ajv.getSchema("https://schemas.kxm.dev/workflow.schema.json");
+  const validateWorkflow = ajv.getSchema("https://schemas.kxmd.dev/workflow.schema.json");
   assert(validateWorkflow);
   assert.equal(validateWorkflow(workflow), false, "terminal transition requires an explicit terminal status");
-  const undefinedQuorum = parseYamlResource(resolve(exampleDir, ".kxm/workflows/default.yaml")).value;
+  const undefinedQuorum = parseYamlResource(resolve(exampleDir, ".kxmd/workflows/default.yaml")).value;
   const plan = asObject(arrayValue(undefinedQuorum.steps, "steps")[0], "plan");
   plan.join = { strategy: "quorum" };
   assert.equal(validateWorkflow(undefinedQuorum), false, "quorum requires minimumPassed");
-  const unsafeSpeculation = parseYamlResource(resolve(exampleDir, ".kxm/workflows/default.yaml")).value;
+  const unsafeSpeculation = parseYamlResource(resolve(exampleDir, ".kxmd/workflows/default.yaml")).value;
   asObject(arrayValue(unsafeSpeculation.steps, "steps")[0], "plan").join = { strategy: "first-success" };
   assert.equal(validateWorkflow(unsafeSpeculation), false, "first-success requires safeSpeculation");
 
-  const environment = parseYamlResource(resolve(exampleDir, ".kxm/project/env.yaml")).value;
+  const environment = parseYamlResource(resolve(exampleDir, ".kxmd/project/env.yaml")).value;
   asObject(environment.values, "environment.values").API_TOKEN = "not-allowed-inline";
-  const validateEnvironment = ajv.getSchema("https://schemas.kxm.dev/environment.schema.json");
+  const validateEnvironment = ajv.getSchema("https://schemas.kxmd.dev/environment.schema.json");
   assert(validateEnvironment);
   assert.equal(validateEnvironment(environment), false, "secret-bearing environment names require secret refs");
 
   const localEvent = JSON.parse(readFileSync(resolve(exampleDir, "records/run-created.json"), "utf8")) as JsonObject;
   asObject(localEvent.payload, "payload").status = "takeover-complete";
-  const validateRunEvent = ajv.getSchema("https://schemas.kxm.dev/run-event.schema.json");
+  const validateRunEvent = ajv.getSchema("https://schemas.kxmd.dev/run-event.schema.json");
   assert(validateRunEvent);
   assert.equal(validateRunEvent(localEvent), false, "lifecycle status must be closed");
 
@@ -458,7 +458,7 @@ test("schemas reject unsafe effects, inconsistent delivery, unbounded snapshots,
 
   const assignmentResult = JSON.parse(readFileSync(resolve(exampleDir, "records/assignment-result.json"), "utf8")) as JsonObject;
   assignmentResult.status = "partial";
-  const validateResult = ajv.getSchema("https://schemas.kxm.dev/assignment-result.schema.json");
+  const validateResult = ajv.getSchema("https://schemas.kxmd.dev/assignment-result.schema.json");
   assert(validateResult);
   assert.equal(validateResult(assignmentResult), false, "partial is a panel/delivery state, not an assignment result state");
 
@@ -502,7 +502,7 @@ test("schemas reject unsafe effects, inconsistent delivery, unbounded snapshots,
 
 test("portable path schema rejects traversal and destination-incompatible names", () => {
   const { ajv } = createValidator();
-  const validate = ajv.compile({ $ref: "https://schemas.kxm.dev/common.schema.json#/$defs/relativePath" });
+  const validate = ajv.compile({ $ref: "https://schemas.kxmd.dev/common.schema.json#/$defs/relativePath" });
   for (const candidate of ["tools", "repositories/api", ".", ".well-known/config"]) assert.equal(validate(candidate), true, candidate);
   for (const candidate of [
     "../outside",
@@ -531,7 +531,7 @@ test("portable path schema rejects traversal and destination-incompatible names"
 test("sync-safe schema rejects raw or host-sensitive escape fields", () => {
   const { ajv } = createValidator();
   const source = JSON.parse(readFileSync(resolve(exampleDir, "records/sync-event.json"), "utf8")) as JsonObject;
-  const validate = ajv.getSchema("https://schemas.kxm.dev/sync-event.schema.json");
+  const validate = ajv.getSchema("https://schemas.kxmd.dev/sync-event.schema.json");
   assert(validate);
 
   for (const mutate of [
@@ -581,11 +581,11 @@ test("permission-diff contracts validate and reject unknown versions, fields, di
   // They guard the trust report itself, so they stand alone now.
   const { ajv } = createValidator();
   const permissionDiff = {
-    schema: "kxm.permission-diff.v1",
+    schema: "kxmd.permission-diff.v1",
     baseRevision: `sha256:${"a".repeat(64)}`,
     candidateRevision: `sha256:${"b".repeat(64)}`,
     changes: [{
-      resource: ".kxm/agents/coordinator.yaml",
+      resource: ".kxmd/agents/coordinator.yaml",
       path: "/network",
       field: "network",
       direction: "expansion",
@@ -594,7 +594,7 @@ test("permission-diff contracts validate and reject unknown versions, fields, di
       candidateValueSha256: `sha256:${"d".repeat(64)}`,
     }],
     expansions: [{
-      resource: ".kxm/agents/coordinator.yaml",
+      resource: ".kxmd/agents/coordinator.yaml",
       path: "/network",
       field: "network",
       direction: "expansion",
@@ -604,11 +604,11 @@ test("permission-diff contracts validate and reject unknown versions, fields, di
     neutralChanges: [],
     requiresReview: true,
   };
-  const validatePermissionDiff = ajv.getSchema("https://schemas.kxm.dev/permission-diff.schema.json");
+  const validatePermissionDiff = ajv.getSchema("https://schemas.kxmd.dev/permission-diff.schema.json");
   assert(validatePermissionDiff);
   assert(validatePermissionDiff(permissionDiff), ajv.errorsText(validatePermissionDiff.errors));
   for (const mutate of [
-    (value: JsonObject): void => { value.schema = "kxm.permission-diff.v2"; },
+    (value: JsonObject): void => { value.schema = "kxmd.permission-diff.v2"; },
     (value: JsonObject): void => { (value.changes as JsonObject[])[0]!.field = "invented"; },
     (value: JsonObject): void => { (value.changes as JsonObject[])[0]!.direction = "sideways"; },
     (value: JsonObject): void => { (value.changes as JsonObject[])[0]!.path = "not-a-pointer"; },

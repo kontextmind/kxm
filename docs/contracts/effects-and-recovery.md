@@ -3,7 +3,7 @@
 > [!IMPORTANT]
 > Planned: this contract is the target design. Today only Runtime gate steps record effect intents, observations and settlements, and a gate outcome that cannot be proven blocks the run as `blocked_uncertain`; the effect registry, adapters, receipt queries and leases around external effects are not wired.
 
-KXM provides at-least-once command delivery with effect-aware recovery. It does
+KXMD provides at-least-once command delivery with effect-aware recovery. It does
 not claim exactly-once external execution.
 
 ## Effect declaration
@@ -111,7 +111,7 @@ For isolated workspaces, recovery compares:
 - child process identity and open file/process handles where available;
 - produced artifacts and hashes.
 
-KXM applies no patch a second time merely because the prior tool result is
+KXMD applies no patch a second time merely because the prior tool result is
 missing. If intent cannot be compared deterministically with state, the effect
 is uncertain.
 
@@ -158,7 +158,7 @@ made cosmetically cancelled.
 
 A shared mutable operation records lease identity and fencing token with its
 dispatch intent. If the lease expires before dispatch, the operation is not
-started. If it expires after dispatch, recovery queries the receipt; KXM never
+started. If it expires after dispatch, recovery queries the receipt; KXMD never
 assumes expiry rolled the external action back.
 
 ## User interface

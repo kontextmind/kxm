@@ -1,4 +1,4 @@
-import { parseRestrictedYaml } from "../../../plugins/kxm/src/restricted-yaml.mjs";
+import { parseRestrictedYaml } from "../../../plugins/kxmd/src/restricted-yaml.mjs";
 import "./side-effect.mjs";
 export { probeReexport } from "./reexport-target.mjs";
 

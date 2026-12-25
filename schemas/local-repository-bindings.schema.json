@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.kxm.dev/local-repository-bindings.schema.json",
-  "title": "KXM Runtime-local repository bindings",
+  "$id": "https://schemas.kxmd.dev/local-repository-bindings.schema.json",
+  "title": "KXMD Runtime-local repository bindings",
   "type": "object",
   "required": ["schema", "projectId", "projectRoot", "repositories"],
   "properties": {
-    "schema": { "const": "kxm.local-repository-bindings.v1" },
+    "schema": { "const": "kxmd.local-repository-bindings.v1" },
     "projectId": { "$ref": "common.schema.json#/$defs/opaqueId" },
     "projectRoot": {
       "type": "string",

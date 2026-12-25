@@ -7,21 +7,21 @@ import { isolateSessionEnvironment } from "../helpers/session-env.ts";
 let restoreSession: () => void;
 before(() => { restoreSession = isolateSessionEnvironment(); });
 after(() => { restoreSession(); });
-import { createKxmOneShotProducer, defaultSpawn, type KxmOneShotProcessResult } from "../../plugins/kxm/src/oneshot-producer.ts";
-import type { KxmProducerRequest } from "../../plugins/kxm/src/engine.ts";
+import { createKxmdOneShotProducer, defaultSpawn, type KxmdOneShotProcessResult } from "../../plugins/kxmd/src/oneshot-producer.ts";
+import type { KxmdProducerRequest } from "../../plugins/kxmd/src/engine.ts";
 
 function parsePrintedPid(text: string): number {
   return Number(text.replace(/\u001b\[[0-9;]*m/g, "").trim());
 }
 
-function request(overrides: Partial<KxmProducerRequest> = {}): KxmProducerRequest {
+function request(overrides: Partial<KxmdProducerRequest> = {}): KxmdProducerRequest {
   return { runId: "run_safety", stepId: "review", stepAttempt: 1, assignmentId: "asg_safety", attemptId: "att_safety", agentId: "critic", capability: "test-only", allowedOutcomes: ["passed", "failed", "cancelled"], signal: new AbortController().signal, ...overrides };
 }
 const authenticated = () => ({ id: "claude", label: "Claude", default: false, mode: "either" as const,
   detected: true, authenticated: true, canUpdate: { self: false, extensions: false, models: false }, issues: [] });
 const reply = (text = '{"outcome":"passed"}') => JSON.stringify({ result: text, usage: { input_tokens: 12, output_tokens: 8, cache_read_input_tokens: 2, cache_creation_input_tokens: 3 } });
-async function produce(processResult: KxmOneShotProcessResult, overrides: Partial<KxmProducerRequest> = {}) {
-  const producer = createKxmOneShotProducer({
+async function produce(processResult: KxmdOneShotProcessResult, overrides: Partial<KxmdProducerRequest> = {}) {
+  const producer = createKxmdOneShotProducer({
     projectRoot: resolve("examples/project"), defaultModel: "fable",
     probeHarness: authenticated,
     spawnProcess: async () => processResult,
@@ -56,17 +56,17 @@ test("one-shot cancellation preserves reported usage and does not invent effecti
   assert.equal(res.effectiveModel, "unknown");
 });
 
-// pi is now audited (no tools at all + ephemeral session); deepseek remains unaudited.
+// Removed fictional deepseek harness fails closed before authentication and execution.
 for (const harness of ["deepseek"]) {
-  test(`unaudited ${harness} one-shot permissions refuse before authentication and execution`, async () => {
+  test(`removed ${harness} harness refuses before authentication and execution`, async () => {
     let probes = 0;
     let spawns = 0;
-    const producer = createKxmOneShotProducer({ defaultModel: "deepseek-v4",
+    const producer = createKxmdOneShotProducer({ defaultModel: "deepseek-v4",
       probeHarness: () => { probes++; return authenticated(); },
       spawnProcess: async () => { spawns++; return { stdout: reply(), stderr: "", code: 0 }; },
     });
     try {
-      await assert.rejects(producer.produce(request({ harness })), /permission_profile_unaudited/);
+      await assert.rejects(producer.produce(request({ harness })), /oneshot_harness_unsupported|harness_unknown/);
       assert.equal(probes, 0);
       assert.equal(spawns, 0);
     } finally { await producer.close(); }
@@ -75,7 +75,7 @@ for (const harness of ["deepseek"]) {
 
 test("audited agy and kimi one-shot dispatches apply sandboxed read-only flags", async () => {
   let capturedAgyArgs: readonly string[] = [];
-  const agyProducer = createKxmOneShotProducer({
+  const agyProducer = createKxmdOneShotProducer({
     probeHarness: () => ({
       id: "agy", label: "AGY", default: false, mode: "either" as const,
       detected: true, authenticated: true as const, authMethod: "antigravity-oauth",
@@ -98,7 +98,7 @@ test("audited agy and kimi one-shot dispatches apply sandboxed read-only flags",
   }
 
   let capturedKimiArgs: readonly string[] = [];
-  const kimiProducer = createKxmOneShotProducer({
+  const kimiProducer = createKxmdOneShotProducer({
     probeHarness: () => ({
       id: "kimi", label: "Kimi", default: false, mode: "either" as const,
       detected: true, authenticated: true as const,
@@ -124,7 +124,7 @@ test("audited agy and kimi one-shot dispatches apply sandboxed read-only flags",
 
 test("pre-aborted producer performs no authentication or execution", async () => {
   let probes = 0;
-  const producer = createKxmOneShotProducer({
+  const producer = createKxmdOneShotProducer({
     defaultModel: "fable",
     probeHarness: () => { probes++; return authenticated(); },
     spawnProcess: async () => { throw new Error("must not spawn"); },
@@ -135,12 +135,12 @@ test("pre-aborted producer performs no authentication or execution", async () =>
 });
 
 test("native auth preflight yields to sibling timers", { skip: process.platform === "win32", timeout: 5000 }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-async-auth-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-async-auth-"));
   // A fake native command on a private PATH: no provider/authentication calls.
   writeFileSync(join(dir, "claude"), '#!/bin/sh\nsleep 0.15\nif [ "$1" = "--version" ]; then echo "fixture-cli"; else echo \'{"loggedIn":true,"authMethod":"claude.ai"}\'; fi\n', { mode: 0o700 });
   let progressed = false;
   const timer = setTimeout(() => { progressed = true; }, 20);
-  const producer = createKxmOneShotProducer({
+  const producer = createKxmdOneShotProducer({
     projectRoot: dir, defaultModel: "fable",
     env: { ...process.env, PATH: `${dir}:${process.env.PATH ?? ""}` },
     spawnProcess: async () => {
@@ -156,7 +156,7 @@ test("close cancels and drains pending async authentication before model spawn",
   let entered!: () => void;
   const probing = new Promise<void>((resolve) => { entered = resolve; });
   let spawned = 0;
-  const producer = createKxmOneShotProducer({
+  const producer = createKxmdOneShotProducer({
     defaultModel: "fable",
     probeHarness: async (options) => {
       entered();
@@ -176,7 +176,7 @@ test("close cancels and drains pending async authentication before model spawn",
 });
 
 test("process pre-abort cannot execute the child", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-preabort-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-preabort-"));
   const marker = join(dir, "spawned");
   try {
     const res = await defaultSpawn(process.execPath, ["-e", `require('fs').writeFileSync(${JSON.stringify(marker)}, 'bad')`], { signal: AbortSignal.abort() });
@@ -196,7 +196,7 @@ test("process escalates ignored SIGTERM within a bounded grace", { timeout: 5000
 
 for (const detached of [false, true]) {
   test(`parent close cannot establish descendant quiescence (detached=${detached})`, { skip: process.platform === "win32", timeout: 7000 }, async () => {
-    const dir = mkdtempSync(join(tmpdir(), "kxm-stop-close-"));
+    const dir = mkdtempSync(join(tmpdir(), "kxmd-stop-close-"));
     const marker = join(dir, "late-effect");
     let descendant = 0;
     try {
@@ -271,7 +271,7 @@ test("unverified descendants are recorded without forged success, failure, or se
 });
 
 test("SIGTERM-to-SIGKILL escalation stays alive after the direct child closes", { skip: process.platform === "win32", timeout: 7000 }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-escalation-close-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-escalation-close-"));
   const marker = join(dir, "late-effect");
   let descendant = 0;
   try {
@@ -293,7 +293,7 @@ test("SIGTERM-to-SIGKILL escalation stays alive after the direct child closes", 
 test("closing a producer cancels and drains its active subprocesses", { timeout: 5000 }, async () => {
   let started!: () => void;
   const launched = new Promise<void>((resolve) => { started = resolve; });
-  const producer = createKxmOneShotProducer({
+  const producer = createKxmdOneShotProducer({
     projectRoot: resolve("examples/project"), defaultModel: "fable", probeHarness: authenticated,
     spawnProcess: (_command, _args, options) => {
       const work = defaultSpawn(process.execPath, ["-e", "setInterval(()=>{},1000)"], options);
@@ -308,64 +308,67 @@ test("closing a producer cancels and drains its active subprocesses", { timeout:
   await assert.rejects(producer.produce(request({ harness: "claude" })), /oneshot_producer_closed/);
 });
 
-test("audited pi one-shot dispatches toolless, ephemeral, with the qualified model id, and parses the NDJSON stream", async () => {
+test("audited opencode one-shot dispatches standalone, archived, with the qualified model id, and parses the NDJSON stream", async () => {
   let capturedArgs: readonly string[] = [];
-  const piStream = [
-    JSON.stringify({ type: "message_start", message: { role: "user", content: [{ type: "text", text: "prompt" }] } }),
-    JSON.stringify({ type: "message_update", usage: { input: 0 }, assistantMessageEvent: { type: "text_delta", delta: "ignored delta" } }),
-    JSON.stringify({ type: "turn_end", message: { role: "assistant", content: [
-      { type: "thinking", thinking: "internal reasoning" },
-      { type: "text", text: '{"outcome":"passed","summary":"live witness"}' },
-    ], provider: "qwen-token-plan", model: "qwen3.8-flash", usage: { input: 456, output: 28, cacheRead: 0, cacheWrite: 0 } } }),
+  const opencodeStream = [
+    JSON.stringify({ type: "text", part: { text: '{"outcome":"passed","summary":"live witness"}' } }),
+    JSON.stringify({
+      type: "step_finish",
+      part: {
+        reason: "stop",
+        modelID: "qwen3.8-flash",
+        tokens: { input: 456, output: 28, cache: { read: 0, write: 0 } },
+      },
+    }),
   ].join("\n");
-  const producer = createKxmOneShotProducer({
+  const producer = createKxmdOneShotProducer({
     probeHarness: () => ({
-      id: "pi", label: "Pi", default: true, mode: "headless" as const,
+      id: "opencode", label: "OpenCode", default: true, mode: "either" as const,
       detected: true, authenticated: true, canUpdate: { self: false, extensions: false, models: false }, issues: [],
     }),
     spawnProcess: async (_command, args) => {
       capturedArgs = args;
-      return { stdout: piStream, stderr: "", code: 0 };
+      return { stdout: opencodeStream, stderr: "", code: 0 };
     },
   });
   try {
-    const res = await producer.produce(request({ harness: "pi", provider: "qwen-token-plan", model: "qwen3.8-flash", prompt: "witness" }));
+    const res = await producer.produce(request({ harness: "opencode", provider: "qwen-token-plan", model: "qwen3.8-flash", prompt: "witness" }));
     assert.equal(res.outcome, "passed", JSON.stringify(res));
-    assert.equal(res.tokensIn, 456, "usage comes from the final assistant message, not the deltas");
+    assert.equal(res.tokensIn, 456, "usage comes from step_finish tokens");
     assert.equal(res.tokensOut, 28);
     assert.equal(res.effectiveModel, "qwen3.8-flash");
-    assert.ok(capturedArgs.includes("--no-tools"), "no tools at all — narrower than a read allowlist");
-    assert.ok(capturedArgs.includes("--no-extensions"), "no ambient extension/hook discovery");
-    assert.ok(capturedArgs.includes("--no-skills"), "no skill discovery");
-    assert.ok(capturedArgs.includes("--no-context-files"), "no AGENTS.md/CLAUDE.md discovery");
-    assert.ok(capturedArgs.includes("--no-session"), "ephemeral session");
+    assert.ok(capturedArgs.includes("run"), "opencode run subcommand");
+    assert.ok(capturedArgs.includes("--standalone"), "isolated standalone mode");
+    assert.ok(capturedArgs.includes("--archived"), "ephemeral archived session");
+    assert.ok(capturedArgs.includes("--format") && capturedArgs.includes("json"), "json format output");
+    assert.equal(capturedArgs.includes("--auto"), false, "read-only must not pass --auto");
     const modelIndex = capturedArgs.indexOf("--model");
     assert.equal(capturedArgs[modelIndex + 1], "qwen-token-plan/qwen3.8-flash", "the spawn carries the provider-qualified id");
 
   // Provider-local namespaces survive the resolver: openrouter's qwen/qwen3-coder-plus
   // spawns as the full three-part id, not openrouter/qwen3-coder-plus.
   {
-    const nsProducer = createKxmOneShotProducer({
+    const nsProducer = createKxmdOneShotProducer({
       probeHarness: () => ({
-        id: "pi", label: "Pi", default: true, mode: "headless" as const,
+        id: "opencode", label: "OpenCode", default: true, mode: "either" as const,
         detected: true, authenticated: true, canUpdate: { self: false, extensions: false, models: false }, issues: [],
       }),
       spawnProcess: async (_command, args) => {
         capturedArgs = args;
         const nsStream = [
-          JSON.stringify({ type: "turn_end", message: { role: "assistant", content: [{ type: "text", text: '{"outcome":"passed"}' }], model: "qwen3-coder-plus", usage: { input: 1, output: 1 } } }),
+          JSON.stringify({ type: "text", part: { text: '{"outcome":"passed"}' } }),
+          JSON.stringify({ type: "step_finish", part: { reason: "stop", modelID: "qwen3-coder-plus", tokens: { input: 1, output: 1 } } }),
         ].join("\n");
         return { stdout: nsStream, stderr: "", code: 0 };
       },
     });
     try {
-      const ns = await nsProducer.produce(request({ harness: "pi", provider: "openrouter", model: "qwen/qwen3-coder-plus", prompt: "witness" }));
+      const ns = await nsProducer.produce(request({ harness: "opencode", provider: "openrouter", model: "qwen/qwen3-coder-plus", prompt: "witness" }));
       assert.equal(ns.outcome, "passed", JSON.stringify(ns));
       const idx = capturedArgs.indexOf("--model");
       assert.equal(capturedArgs[idx + 1], "openrouter/qwen/qwen3-coder-plus", "provider-local namespaces survive the resolver and the spawn");
     } finally { await nsProducer.close(); }
   }
-    assert.ok(capturedArgs.includes("-p") && capturedArgs.includes("--mode") && capturedArgs.includes("json"), "one-shot json mode");
     assert.ok(!JSON.stringify(res).includes("internal reasoning"), "thinking never leaks into the result");
   } finally { await producer.close(); }
 });

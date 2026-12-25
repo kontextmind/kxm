@@ -1,4 +1,4 @@
-# KXM plan review, part 2, 2026-09-04
+# KXMD plan review, part 2, 2026-09-04
 
 Reviewer: Claude Fable, with nine independent critic and research passes
 (improvement cycle, memory and wiki, multi-repository setup, telemetry and
@@ -11,7 +11,7 @@ human signoff, not peer-reply evidence.
 
 Two repository settings were changed at the owner's explicit request:
 
-- `allow_auto_merge` enabled on `kontextmind/kxm`.
+- `allow_auto_merge` enabled on `kontextmind/kxmd`.
 - Ruleset `protect-main` (id 22251971) created on the default branch: no
   deletion, no force push, pull request required with zero approvals, the four
   `Validate (os, Node)` checks required and up to date.
@@ -46,7 +46,7 @@ agree, with three conditions and one gap.
 **Why agree.** Every harness can run a shell command. Only Claude Code and
 Gemini have a plugin mechanism; Codex, Kimi, and Copilot have none. Skills are
 the forty-product standard. The token-delivery problem from part 1 dissolves
-because the CLI reads `KXM_*` from the environment. The CLI is already testable
+because the CLI reads `KXMD_*` from the environment. The CLI is already testable
 without a harness. Skills are Git-reviewed text, which fits "gates, not
 memory".
 
@@ -54,13 +54,13 @@ memory".
 
 1. `--json` on every agent-facing command, with a `schema` tag and errors on
    stderr. Without that the CLI is worse than MCP for a model.
-2. Per-operation permission is coarser under Bash (`kxm *`). Compensate inside
-   KXM: the assignment's tool policy is enforced by the CLI reading an attempt
-   token from the environment, so `kxm cancel` from an agent whose policy lacks
+2. Per-operation permission is coarser under Bash (`kxmd *`). Compensate inside
+   KXMD: the assignment's tool policy is enforced by the CLI reading an attempt
+   token from the environment, so `kxmd cancel` from an agent whose policy lacks
    cancel fails closed on every harness. That is stronger than harness
-   allowlists, and prefix rules like `Bash(kxm send:*)` are string matching,
+   allowlists, and prefix rules like `Bash(kxmd send:*)` are string matching,
    not a contract.
-3. Long waits are workflow `wait` steps, not agent tool calls. `kxm await`
+3. Long waits are workflow `wait` steps, not agent tool calls. `kxmd await`
    with a timeout is fine for short polls.
 
 **The gap.** The CLI has none of the agent operations. `send`, `get`, `await`,
@@ -74,11 +74,11 @@ first" is a plan, not a state.
 | F1 | No CLI messaging surface. | high | Add the six peer commands and three workflow commands as thin client callers. |
 | F2 | Duplication is MCP versus Pi: identical option building in both. | medium | One command table (name, parameter schema, handler). |
 | F3 | Two schema systems: JSON Schema in MCP, TypeBox in Pi. | medium | Generate both from the table. |
-| F4 | MCP registers 19 tools, Pi 17, missing `kxm_inbox` and `kxm_reply`. | medium | A test that fails when the lists disagree. |
+| F4 | MCP registers 19 tools, Pi 17, missing `kxmd_inbox` and `kxmd_reply`. | medium | A test that fails when the lists disagree. |
 | F5 | vNext `wait` steps have no signal path; `gate signal` and `github watch` post to the legacy engine. | high | Bind a signal command to vNext runs before any CI-wait tier ships. |
 | F6 | MCP server is 606 lines, roughly 85 percent schema and dispatch; logic is in the client. | low | Keep it as the generated wrapper: transport plus the inbox bridge only. |
 
-Recommended shape: `kxm <verb> --json` is the one API. The command table
+Recommended shape: `kxmd <verb> --json` is the one API. The command table
 generates the MCP tool list and the Pi tool registrations. The Pi extension
 becomes chrome that calls the same handlers. The skill teaches the CLI. The hub
 HTTP API is for programs and other machines; agents never call it directly.
@@ -127,7 +127,7 @@ MOA `target` values from 3 to 2 while keeping `maximum: 3` and
 change is auth, workflow policy, or multi-package; keep the repro oracle, plan
 hash, `requirePlanHash`, human approval, and bounded back-edges.
 
-**Templates.** `kxm init` ships simple plus the agents coordinator, planner,
+**Templates.** `kxmd init` ships simple plus the agents coordinator, planner,
 implementer. Mid and full are `--template mid|fix`. One divergence to fix
 first: the init template's `default.yaml` is three steps, uses the coordinator
 as planner, ships no planner agent, and binds one repository, while the
@@ -136,14 +136,14 @@ repositories. The template is the one that is wrong.
 
 **Legacy JSON workflows** (jira-development, provenance-quorum, v04-dogfood):
 keep as migration fixtures only. Migrate none, delete none. The
-`kxm-moa-review` asset is findings markdown, not a workflow.
+`kxmd-moa-review` asset is findings markdown, not a workflow.
 
 ## 4. Improvement cycle: gates, skills, workflow steps
 
 | # | Finding | Severity | Fix |
 |---|---|---|---|
-| M1 | Nothing writes a routing record. The only writer of telemetry never sets `routing`. `kxm routing report` always takes the empty branch. | critical | The engine emits one record per assignment attempt. |
-| M2 | `kxm improve` reads only gate command envelopes. Proposals are counts of `gate validate ok`; five of seven areas unreachable. | critical | Read routing records and the retrospective. |
+| M1 | Nothing writes a routing record. The only writer of telemetry never sets `routing`. `kxmd routing report` always takes the empty branch. | critical | The engine emits one record per assignment attempt. |
+| M2 | `kxmd improve` reads only gate command envelopes. Proposals are counts of `gate validate ok`; five of seven areas unreachable. | critical | Read routing records and the retrospective. |
 | M3 | `kind: gate` steps have no runner. Built-in gates are `test` and `scm-delivery` as names only; nothing execs anything; `artifacts-exist` cannot be referenced. | high | Engine gate registry mapping id to argv and timeout; exit code is pass or fail. |
 | M4 | No way to register a project-local gate. `registeredGates` is internal; `gates.json` is legacy; migration marks non-builtin gates report-only. | high | Non-legacy gates registry loaded by validation and the runner. The promotion target for "code the repeats" must exist. |
 | M5 | Skill "protected evaluations" are operator-typed booleans; promoter identity is a free string. | high | Evaluation bound to a command exit code; promotion identity bound to the Git commit author on the PR. |
@@ -160,7 +160,7 @@ keep as migration fixtures only. Migrate none, delete none. The
    without this producer.
 2. A gate registry (id, argv, timeout) read by validation and executed by the
    engine. Exit code is the result. Only gates block.
-3. `kxm improve report` groups routing records by workflow hash, step, agent
+3. `kxmd improve report` groups routing records by workflow hash, step, agent
    role, and prompt hash. Each row: recurrence, mean cost, mean latency,
    verify-pass rate, rework count. High recurrence with high pass rate is a
    coded-repeat candidate.
@@ -225,11 +225,11 @@ fails closed; the wiki surfacing contradictions rather than resolving them.
 |---|---|---|---|
 | R1 | The only portable member layout is Git submodules (path hints must resolve inside the control root; trust diff needs a tracked gitlink), yet the project schema pins `dirtySubmodules` to `fail`. The Phase 5 gate, a dirty two-repository workflow, cannot run on the only reviewable layout. | critical | Decide: support tracked non-submodule members in trust diff with the member's reviewed branch as base, or make submodules explicit and replace `fail` with a bounded dirty-submodule snapshot. |
 | R2 | `configRevision` hashes `repo.yaml` read from member worktrees, and an absent optional member is skipped silently. Two machines at the same control commit get different revisions. Breaks the Phase 1 gate and `migrate verify`. | high | Split into a control revision plus per-repository content hashes pinned on the run; absent members are a recorded state. |
-| R3 | `remoteIdentity` and `defaultBranch` are never read. A second machine gets `repository_binding_unavailable` and no clone command. | high | Print the remote and the exact clone and bind commands; `kxm repo clone` behind a flag. |
-| R4 | Adding a second repository is seven manual steps across two Git histories with no `kxm repo` command, and the error names a path that exists nowhere on disk. | high | The UX below; print physical paths. |
+| R3 | `remoteIdentity` and `defaultBranch` are never read. A second machine gets `repository_binding_unavailable` and no clone command. | high | Print the remote and the exact clone and bind commands; `kxmd repo clone` behind a flag. |
+| R4 | Adding a second repository is seven manual steps across two Git histories with no `kxmd repo` command, and the error names a path that exists nowhere on disk. | high | The UX below; print physical paths. |
 | R5 | Out-of-tree members are trust-diffed against their own HEAD, so an expansion already committed there is invisible. | high | Refuse out-of-tree members for trust diff unless the project pins a reviewed member commit; add that pin per member. |
 | R6 | No cross-project member index; two projects can claim the same repository; the one-writer lease has no subject. | medium | Repository-binding table in the Runtime registry keyed by canonical member path, which becomes the lease subject. |
-| R7 | Discovery never finds the control root from inside a member; `kxm init` there creates a competing project. | medium | Consult the binding index; fail closed naming the owner. |
+| R7 | Discovery never finds the control root from inside a member; `kxmd init` there creates a competing project. | medium | Consult the binding index; fail closed naming the owner. |
 | R8 | No path-scoped sub-repository, so a monorepo cannot be split. | medium | Optional sub-path on the project entry; worktree root stays the identity anchor. |
 | R9 | Phase 5 is wholly unimplemented and capability validation checks declared ids, not resolved bindings. | expected | Binding resolution as a pre-run capability check. |
 
@@ -243,14 +243,14 @@ provenance and repair are control-root-only, so a repo-owned workflow is
 permanently provenance-free and the design says so.
 
 **Proposed UX for the Phase 5 gate.** The minimum a member repository contains
-is one file, `.kxm/repo/repo.yaml`, with schema, project id, repository id.
-`kxm repo add <path|url> [--id] [--nested|--sibling]` clones when given a URL,
+is one file, `.kxmd/repo/repo.yaml`, with schema, project id, repository id.
+`kxmd repo add <path|url> [--id] [--nested|--sibling]` clones when given a URL,
 writes the member file, adds the project entry, adds the gitlink or records the
 binding, and prints both pull requests. It is the sole writer of the project's
 repositories array and of member files, so the opaque project id is never
-retyped. `kxm repo list [--json]` shows id, role, resolved path, bound or
+retyped. `kxmd repo list [--json]` shows id, role, resolved path, bound or
 portable, reviewed commit, drift, and doubles as the second-machine checklist.
-`kxm repo bind|unbind` touch Runtime-local state only. `--repository` stays as
+`kxmd repo bind|unbind` touch Runtime-local state only. `--repository` stays as
 the scriptable alias for bind.
 
 Keep: Git logical ids versus Runtime-local paths; the hashed control-root
@@ -268,10 +268,10 @@ root. Fix discovery with an index, not by relaxing that boundary.
 | T4 | `routing report` prints 64-character hashes with no model, harness, or thinking label, sorted by run count. | high | Label tuple per group; sort quality then cost. |
 | T5 | `verifierOutcome` is recorded then dropped; rework rate conflates retries with legitimate transitions. | medium | Fix the aggregation. |
 | T6 | Telemetry captures CLI envelopes only; the worker emits only in dry run; quota failover in the worker rotates models and writes no record. | high | Same producer fix. |
-| T7 | Prometheus mixes twelve `pi_mesh_*` and four `pi_kxm_*` names; one counter is incremented at nine sites and never exported; no latency or cost metric. | medium | Rename to `kxm_*`; add attempt latency and metered cost. |
+| T7 | Prometheus mixes twelve `pi_mesh_*` and four `pi_kxmd_*` names; one counter is incremented at nine sites and never exported; no latency or cost metric. | medium | Rename to `kxmd_*`; add attempt latency and metered cost. |
 | T8 | The report slurps the whole JSONL each time; no rotation. `limits.maxModelCost` is enforced nowhere. | medium | Move records into the event store; enforce the cap in the engine. |
 
-**Record `kxm.routing-record.v2`.** Required unless noted: schema, recordedAt;
+**Record `kxmd.routing-record.v2`.** Required unless noted: schema, recordedAt;
 projectId, runId, stageId, assignmentId, attempt; harness (enum), provider;
 requestedModel, effectiveModel (differ on failover); thinking (`none` when
 unset, never omitted); agentRole; behavioralSha256; contextTokens actually
@@ -284,7 +284,7 @@ Stored as event `routing.attempt.recorded` in the per-project event store in
 the same transaction that settles the attempt. The engine refuses to settle an
 attempt with no `costBasis`.
 
-**Report.** `kxm routing report [--since 7d] [--project] [--stage] [--json]`.
+**Report.** `kxmd routing report [--since 7d] [--project] [--stage] [--json]`.
 Group by harness, model, thinking, role, hash as tiebreak. Per group: attempts,
 verify-pass rate, rework rate, p50 and p95 latency, median context tokens,
 metered cost, cost per accepted attempt, and separate counts of unmetered,
@@ -315,7 +315,7 @@ Validate contexts plus a standalone `generated` job (done except the job).
 Concurrency keyed on workflow and ref, cancel in progress on PRs only. Split
 `check:generated` into its own job. A `plugin` job running `validate:claude`;
 drop the checkbox. `release.yml` on `v*` tags: assert tag equals the package
-version, run `validate`, pack, rename, upload `kxm-<v>.tgz` with
+version, run `validate`, pack, rename, upload `kxmd-<v>.tgz` with
 `contents: write`; npm publish in the same job behind a disabled environment
 gate. Link checker non-blocking at first.
 
@@ -340,22 +340,22 @@ separate signal secret; pending and timeout treated as failure.
 | # | Finding | Severity | Fix |
 |---|---|---|---|
 | D1 | Two oracles for "hub up": Pi uses the in-process client handle, the CLI probes `/health`. The bar can say on while the CLI says off. | high | One resolver reporting on, off, or unknown with the evidence kind. |
-| D2 | `kxm session brief` blocks on the network with no timeout. It is the only Claude, Codex, and Gemini path the skill documents. | high | 300 ms abort, then `hub:unknown`. |
+| D2 | `kxmd session brief` blocks on the network with no timeout. It is the only Claude, Codex, and Gemini path the skill documents. | high | 300 ms abort, then `hub:unknown`. |
 | D3 | The ship hint's "N local" arm is dead on a fresh branch: no upstream, so ahead falls to zero and the bar says ship clean. | high | Count against the default-branch merge base when no upstream exists. |
 | D4 | Dash and brief read the legacy database; vNext runs live elsewhere. Active tasks read zero during a vNext run. | high | Phase 4 union reader; until then a `source: legacy` marker so zero reads as not wired. |
-| D5 | No in-harness status for Claude Code at all; the manifest declares only MCP and user config. | medium | `statusLine` entry pointing at `kxm session brief --status` plus a session-start hook. Same one-liner is the portable surface for Codex, Kimi, Gemini. |
+| D5 | No in-harness status for Claude Code at all; the manifest declares only MCP and user config. | medium | `statusLine` entry pointing at `kxmd session brief --status` plus a session-start hook. Same one-liner is the portable surface for Codex, Kimi, Gemini. |
 | D6 | No cost, model, harness, or quota on any HUD surface. | medium | `$0.42 sess · $0.08 run · claude/fable`, with `unknown` when unmetered. |
 | D7 | No freshness field, no cache; every call opens SQLite and spawns two git processes; Pi chrome repaints only on startup, new, and fork. | medium | Cache file with a 5 s TTL; `generatedAt` and staleness on the brief; repaint on turn end. |
-| D8 | Three formats for the same facts across the brief line, `hub view`, and `/kxm hub`. | medium | One renderer, three callers. |
-| D9 | A second status segment `mesh:offline` on failure, and the `kxm` key is never cleared. | medium | Retire the second key. |
+| D8 | Three formats for the same facts across the brief line, `hub view`, and `/kxmd hub`. | medium | One renderer, three callers. |
+| D9 | A second status segment `mesh:offline` on failure, and the `kxmd` key is never cleared. | medium | Retire the second key. |
 
-**HUD contract.** `kxm.session-brief.v1` with schema, generatedAt,
+**HUD contract.** `kxmd.session-brief.v1` with schema, generatedAt,
 staleSeconds, hub state and evidence kind, work counts, ship, cost, update
 notice, and `source` (legacy, vnext, both). One `renderStatusLine` capped at
-80 columns. Three callers only: the Pi status slot, `/kxm status`, and
-`kxm session brief --status`. Bar carries hub, counts, ship, spend, age. The
+80 columns. Three callers only: the Pi status slot, `/kxmd status`, and
+`kxmd session brief --status`. Bar carries hub, counts, ship, spend, age. The
 widget adds the current item, latest plan, ship sentence, update notice.
-`kxm dash` owns everything else including a spend tab. Never block.
+`kxmd dash` owns everything else including a spend tab. Never block.
 
 Keep: the brief's split into stats, items, status line, widget; the 80-column
 cap; the `--status` flag; the dash key model and split pane at 76 columns; SSE
@@ -369,7 +369,7 @@ with snapshot fallback; metadata only, no message bodies.
 | S2 | The hub loads the entire database into memory at boot and scans all messages every cleanup tick; no LIMIT anywhere. | high | Query SQLite for hot paths; keep agents and open messages resident. |
 | S3 | Journal, workflow runs, and context items are never deleted; retention covers terminal messages only. | high | Retention sweeps keyed on run terminal time. |
 | S4 | No log rotation; the hub writes every line twice. | high | One logger with size-capped rotation; stdout only when not daemonized. |
-| S5 | The migration doc's database rules have no code and there is no backup command. | high | `kxm backup` and `kxm restore` before any schema change. |
+| S5 | The migration doc's database rules have no code and there is no backup command. | high | `kxmd backup` and `kxmd restore` before any schema change. |
 | S6 | The legacy store stamps `user_version = 3` unconditionally with no migration steps; an older database is silently relabelled. | high | Stepwise migrations; refuse unknown versions. |
 | S7 | Delivery is fire-and-forget SSE: backpressure ignored, reconnect replays everything, no cursor, no per-agent sequence, ordering by map insertion. | high | Per-agent monotonic sequence and a persisted client cursor. |
 | S8 | Ack flips a status but the message is redelivered on the next flush. | medium | Ack is a cursor advance. |
@@ -445,7 +445,7 @@ reproduces. A projection is never an authority because it is easier to query.
 The Tracking section, the hub's in-memory maps, the dash snapshot, and the
 wiki all fail that test today.
 
-## 12. KXM Studio: proposed Phase 10
+## 12. KXMD Studio: proposed Phase 10
 
 A local web studio is the right post-MVP milestone and Phase 10 already
 reserves it. The research pass, verified against current releases on
@@ -462,8 +462,8 @@ Tailwind 4 plus shadcn/ui copied in as source
 (<https://ui.shadcn.com/docs/installation>), CodeMirror 6 for YAML text, and
 the `yaml` package's comment-preserving document API for round-trip
 (<https://eemeli.org/yaml/#documents>). Ship as a separate
-`@kontextmind/kxm-studio` package; the built bundle is well under a megabyte
-gzipped, but separation keeps the CLI lean and lets `kxm studio` fail closed
+`@kontextmind/kxmd-studio` package; the built bundle is well under a megabyte
+gzipped, but separation keeps the CLI lean and lets `kxmd studio` fail closed
 when absent. Skip AI gateways, edge runtimes, and server components.
 
 **Canvas.** If a graph is drawn, draw it with React Flow, which is MIT with a
@@ -477,13 +477,13 @@ is a stepper with a per-step inspector for kind, agent, assignments, join,
 evidence, limits, and transitions. Beside it, a read-only auto-laid-out graph
 for comprehension and live run overlay, positions always derived. Temporal's
 UI is the model to copy: no editor at all, an excellent run history. That is
-KXM's asymmetry: edit as text-shaped forms, watch as a timeline.
+KXMD's asymmetry: edit as text-shaped forms, watch as a timeline.
 
 **YAML round-trip.** The browser never touches the filesystem. An edit is a
 command with an id: patch, apply to the parsed document, validate against the
-workflow schema, write to `.kxm/drafts/<workflow>.yaml` (gitignored, never
+workflow schema, write to `.kxmd/drafts/<workflow>.yaml` (gitignored, never
 browser storage, never SQLite), return the YAML plus a diff. Promotion is
-draft, then `kxm trust diff` rendered as a review, then a branch and PR
+draft, then `kxmd trust diff` rendered as a review, then a branch and PR
 through the existing delivery gate. Studio never writes a workflow file on
 `main`. Two mutations only: draft write and draft discard. Guardrail test:
 re-emitting both example workflows with zero edits is byte-identical.
@@ -504,7 +504,7 @@ CLI-installed tool.
 **Panels beyond the six tabs.** A run timeline swimlane of steps, attempts,
 and transitions with back-edge budget consumption and run limits, which is the
 single highest-value screen and one the TUI cannot draw. Spend and quality
-straight off routing records. A permission-diff viewer for `kxm trust diff`.
+straight off routing records. A permission-diff viewer for `kxmd trust diff`.
 Plan and candidate review with quorum state and preserved dissent, plus the
 approval screen. An evidence inspector per step.
 
@@ -521,7 +521,7 @@ records with cost, a versioned read-model contract.
 1. Read-only shell: the six dash screens as panels. Gate: every value comes
    from an existing read model; no new server projection.
 2. Run timeline and evidence inspector. Gate: matches the database and
-   `kxm dash` exactly for a completed run.
+   `kxmd dash` exactly for a completed run.
 3. Workflow reader: stepper plus derived graph. Gate: both examples render;
    no layout data written anywhere.
 4. Draft editing round-trip through two audited commands. Gate: no-op edit is
@@ -536,7 +536,7 @@ records with cost, a versioned read-model contract.
 Non-goals: free-form canvas authoring or persisted coordinates; non-loopback,
 TLS, multi-user, RBAC; voice in this milestone; any behavior that exists only
 in the web app, including run-time overrides; replacing or freezing
-`kxm dash`; model calls originating in the browser.
+`kxmd dash`; model calls originating in the browser.
 
 ## 13. Refinement cycle: additions to the slices
 
@@ -550,7 +550,7 @@ mark `synchronization.md` not implemented.
 **Slice C (plan patch), add:** decisions log; Still open replaced by the issue
 query; milestones and labels; reconcile #59; Phase 2 text says outbox deferred
 to Phase 8 and worktrees to Phase 5; Phase 5 R1 decision recorded; Phase 10
-retitled KXM Studio with the six slices and non-goals; `scm` and `tracker`
+retitled KXMD Studio with the six slices and non-goals; `scm` and `tracker`
 fields noted for Phase 4.
 
 **Slice D (Phase 3a), add as gate conditions:** the engine emits
@@ -564,13 +564,13 @@ peer commands and three workflow commands on the CLI; one command table;
 generated MCP tool list; Pi extension calls the same handlers; drift test;
 attempt-token tool-policy enforcement in the CLI; vNext signal path.
 
-**Slice E (Phase 4), add:** `kxm.session-brief.v1` with one renderer and three
+**Slice E (Phase 4), add:** `kxmd.session-brief.v1` with one renderer and three
 callers, cache and abort; Claude `statusLine` and session-start hook; the
 union reader for dash and brief; `routing report` labels and quality-then-cost
 sort; one logger module; hub admin check for promotion (K1); memory revision
-set at run creation (K4); `kxm backup` and `restore`.
+set at run creation (K4); `kxmd backup` and `restore`.
 
-**Slice F (after 0.6.0), add:** `kxm repo add|list|bind`, the control revision
+**Slice F (after 0.6.0), add:** `kxmd repo add|list|bind`, the control revision
 split (R2), the reviewed member-commit pin (R5), the binding index (R6); the
 `ci-check` receipt and `wait` binding; the improvement report and candidate
 format; agent-scoped memory; message queue cursor and dead letter; then Phase

@@ -6,11 +6,11 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test, { afterEach, beforeEach } from "node:test";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import piMeshExtension, { bindingForMessage, workflowRunIdForMessage } from "../../plugins/kxm/src/extension.ts";
-import { recoveryEnvelopePath, workerStateKey } from "../../plugins/kxm/src/recovery.ts";
-import { SESSION_BRIEF_SKIP_LABEL } from "../../plugins/kxm/src/session-work.ts";
-import { HUB_ENV_SCHEMA, writeHubEnvRecord } from "../../plugins/kxm/src/hub-env.ts";
-import { workflowWebhookHeaders } from "../../plugins/kxm/src/workflow.ts";
+import piMeshExtension, { bindingForMessage, workflowRunIdForMessage } from "../../plugins/kxmd/src/extension.ts";
+import { recoveryEnvelopePath, workerStateKey } from "../../plugins/kxmd/src/recovery.ts";
+import { SESSION_BRIEF_SKIP_LABEL } from "../../plugins/kxmd/src/session-work.ts";
+import { HUB_ENV_SCHEMA, writeHubEnvRecord } from "../../plugins/kxmd/src/hub-env.ts";
+import { workflowWebhookHeaders } from "../../plugins/kxmd/src/workflow.ts";
 import { createTestMesh, removeTempDir, waitFor } from "../helpers.ts";
 import { isolateSessionEnvironment } from "../helpers/session-env.ts";
 
@@ -135,26 +135,26 @@ test("Pi extension registers tools, exchanges work, queues inbound turns, and re
   });
 
   const previous = {
-    url: process.env.KXM_SERVER_URL,
-    token: process.env.KXM_AUTH_TOKEN,
-    project: process.env.KXM_PROJECT,
-    name: process.env.KXM_AGENT_NAME,
-    purpose: process.env.KXM_AGENT_PURPOSE,
+    url: process.env.KXMD_SERVER_URL,
+    token: process.env.KXMD_AUTH_TOKEN,
+    project: process.env.KXMD_PROJECT,
+    name: process.env.KXMD_AGENT_NAME,
+    purpose: process.env.KXMD_AGENT_PURPOSE,
   };
   Object.assign(process.env, {
-    KXM_SERVER_URL: mesh.address.url,
-    KXM_AUTH_TOKEN: mesh.token,
-    KXM_PROJECT: "test-project",
-    KXM_AGENT_NAME: "pi-under-test",
-    KXM_AGENT_PURPOSE: "Tests native Pi integration",
+    KXMD_SERVER_URL: mesh.address.url,
+    KXMD_AUTH_TOKEN: mesh.token,
+    KXMD_PROJECT: "test-project",
+    KXMD_AGENT_NAME: "pi-under-test",
+    KXMD_AGENT_PURPOSE: "Tests native Pi integration",
   });
   context.after(() => {
     for (const [key, value] of Object.entries({
-      KXM_SERVER_URL: previous.url,
-      KXM_AUTH_TOKEN: previous.token,
-      KXM_PROJECT: previous.project,
-      KXM_AGENT_NAME: previous.name,
-      KXM_AGENT_PURPOSE: previous.purpose,
+      KXMD_SERVER_URL: previous.url,
+      KXMD_AUTH_TOKEN: previous.token,
+      KXMD_PROJECT: previous.project,
+      KXMD_AGENT_NAME: previous.name,
+      KXMD_AGENT_PURPOSE: previous.purpose,
     })) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
@@ -164,37 +164,37 @@ test("Pi extension registers tools, exchanges work, queues inbound turns, and re
   const fake = fakePi();
   piMeshExtension(fake.api);
   assert.deepEqual([...fake.tools.keys()], [
-    "kxm_list",
-    "kxm_send",
-    "kxm_get",
-    "kxm_fanout",
-    "kxm_await",
-    "kxm_cancel",
-    "kxm_inbox",
-    "kxm_reply",
-    "kxm_workflow_list",
-    "kxm_workflow_get",
-    "kxm_workflow_checkpoint",
-    "kxm_workflow_record",
-    "kxm_workflow_wait",
-    "kxm_improvement_report",
-    "kxm_context",
-    "kxm_recall",
-    "kxm_state",
-    "kxm_episode",
-    "kxm_promote",
-    "kxm_browser_status",
-    "kxm_browser_tabs",
-    "kxm_browser_navigate",
-    "kxm_browser_snapshot",
-    "kxm_browser_interact",
-    "kxm_browser_eval",
-    "kxm_browser_screenshot",
-    "kxm_browser_console",
-    "kxm_browser_network",
-    "kxm_browser_cdp",
+    "kxmd_list",
+    "kxmd_send",
+    "kxmd_get",
+    "kxmd_fanout",
+    "kxmd_await",
+    "kxmd_cancel",
+    "kxmd_inbox",
+    "kxmd_reply",
+    "kxmd_workflow_list",
+    "kxmd_workflow_get",
+    "kxmd_workflow_checkpoint",
+    "kxmd_workflow_record",
+    "kxmd_workflow_wait",
+    "kxmd_improvement_report",
+    "kxmd_context",
+    "kxmd_recall",
+    "kxmd_state",
+    "kxmd_episode",
+    "kxmd_promote",
+    "kxmd_browser_status",
+    "kxmd_browser_tabs",
+    "kxmd_browser_navigate",
+    "kxmd_browser_snapshot",
+    "kxmd_browser_interact",
+    "kxmd_browser_eval",
+    "kxmd_browser_screenshot",
+    "kxmd_browser_console",
+    "kxmd_browser_network",
+    "kxmd_browser_cdp",
   ]);
-  const sendTool = fake.tools.get("kxm_send")!;
+  const sendTool = fake.tools.get("kxmd_send")!;
   const sendProperties = (sendTool.parameters as {
     properties: Record<string, Record<string, unknown>>;
   }).properties;
@@ -203,7 +203,7 @@ test("Pi extension registers tools, exchanges work, queues inbound turns, and re
     ["runId", "stageId", "requirementKey", "attempt"],
   );
   assert.match(String(sendProperties.idempotencyKey!.description), /not a workflow security or evidence binding/);
-  const checkpointProperties = (fake.tools.get("kxm_workflow_checkpoint")!.parameters as {
+  const checkpointProperties = (fake.tools.get("kxmd_workflow_checkpoint")!.parameters as {
     properties: Record<string, Record<string, unknown>>;
   }).properties;
   const evidenceRefValue = checkpointProperties.evidenceRefs!.patternProperties as Record<
@@ -211,7 +211,7 @@ test("Pi extension registers tools, exchanges work, queues inbound turns, and re
     { properties: { messageIds: { maxItems: number } } }
   >;
   assert.equal(Object.values(evidenceRefValue)[0]!.properties.messageIds.maxItems, 16);
-  assert.ok(fake.commands.has("kxm"));
+  assert.ok(fake.commands.has("kxmd"));
   assert.equal(fake.commands.has("mesh-status"), false);
 
   const statuses: string[] = [];
@@ -229,12 +229,12 @@ test("Pi extension registers tools, exchanges work, queues inbound turns, and re
     model: { provider: "test", id: "model" },
     ui,
   });
-  assert.ok(statuses.some((status) => status.startsWith("kxm") && !/hub:(?:off|unknown)/.test(status)));
+  assert.ok(statuses.some((status) => status.startsWith("kxmd") && !/hub:(?:off|unknown)/.test(status)));
   await waitFor(async () => (await peer.listAgents()).some((agent) => agent.name === "pi-under-test"));
 
-  const listed = await fake.tools.get("kxm_list")!.execute("call-list", {});
+  const listed = await fake.tools.get("kxmd_list")!.execute("call-list", {});
   assert.match(JSON.stringify(listed.details), /reviewer/);
-  const sent = await fake.tools.get("kxm_send")!.execute("call-send", {
+  const sent = await fake.tools.get("kxmd_send")!.execute("call-send", {
     target: "reviewer",
     content: "outbound review",
     delivery: "followUp",
@@ -243,11 +243,11 @@ test("Pi extension registers tools, exchanges work, queues inbound turns, and re
     ttlMs: 5_000,
   });
   const sentId = (sent.details as { messageId: string }).messageId;
-  const awaited = await fake.tools.get("kxm_await")!.execute("call-await", { messageId: sentId, timeoutMs: 2_000 });
+  const awaited = await fake.tools.get("kxmd_await")!.execute("call-await", { messageId: sentId, timeoutMs: 2_000 });
   assert.match(JSON.stringify(awaited.details), /outbound approved/);
-  const fetched = await fake.tools.get("kxm_get")!.execute("call-get", { messageId: sentId });
+  const fetched = await fake.tools.get("kxmd_get")!.execute("call-get", { messageId: sentId });
   assert.match(JSON.stringify(fetched.details), /replied/);
-  const panel = await fake.tools.get("kxm_fanout")!.execute("call-fanout", {
+  const panel = await fake.tools.get("kxmd_fanout")!.execute("call-fanout", {
     targets: ["reviewer"],
     content: "outbound review",
     correlationId: "extension-panel",
@@ -257,7 +257,7 @@ test("Pi extension registers tools, exchanges work, queues inbound turns, and re
   assert.match(JSON.stringify(panel.details), /outbound approved/);
   const fanoutAbort = new AbortController();
   setTimeout(() => fanoutAbort.abort(), 30).unref();
-  const interruptedPanel = await fake.tools.get("kxm_fanout")!.execute("call-fanout-abort", {
+  const interruptedPanel = await fake.tools.get("kxmd_fanout")!.execute("call-fanout-abort", {
     targets: ["reviewer"],
     content: "continue this review after prompt interruption",
     correlationId: "extension-panel-abort",
@@ -334,18 +334,18 @@ test("Pi extension registers tools, exchanges work, queues inbound turns, and re
     isError: true,
     text: "ENOENT command not found",
   });
-  const afterToolFailure = await fake.tools.get("kxm_workflow_get")!.execute("workflow-get-after-tool", { runId: workflowRunId });
+  const afterToolFailure = await fake.tools.get("kxmd_workflow_get")!.execute("workflow-get-after-tool", { runId: workflowRunId });
   assert.match(JSON.stringify(afterToolFailure.details), /Tool bash failed: command_not_found/);
   assert.doesNotMatch(JSON.stringify(afterToolFailure.details), /sk-|ghp_|Bearer |prompt body|stdout dump/);
-  assert.match(JSON.stringify((await fake.tools.get("kxm_workflow_list")!.execute("workflow-list", {})).details), /TASK|extension-workflow/);
-  assert.match(JSON.stringify((await fake.tools.get("kxm_workflow_get")!.execute("workflow-get", { runId: workflowRunId })).details), /in_progress/);
+  assert.match(JSON.stringify((await fake.tools.get("kxmd_workflow_list")!.execute("workflow-list", {})).details), /TASK|extension-workflow/);
+  assert.match(JSON.stringify((await fake.tools.get("kxmd_workflow_get")!.execute("workflow-get", { runId: workflowRunId })).details), /in_progress/);
   const provenanceContext = {
     runId: workflowRunId,
     stageId: "work",
     requirementKey: "test",
     attempt: 1,
   };
-  const provenanceSend = await fake.tools.get("kxm_send")!.execute("workflow-provenance-send", {
+  const provenanceSend = await fake.tools.get("kxmd_send")!.execute("workflow-provenance-send", {
     target: "reviewer",
     content: "workflow provenance send",
     correlationId: workflowRunId,
@@ -353,11 +353,11 @@ test("Pi extension registers tools, exchanges work, queues inbound turns, and re
     workflowContext: provenanceContext,
   });
   const provenanceSendId = (provenanceSend.details as { messageId: string }).messageId;
-  await fake.tools.get("kxm_await")!.execute("workflow-provenance-send-await", {
+  await fake.tools.get("kxmd_await")!.execute("workflow-provenance-send-await", {
     messageId: provenanceSendId,
     timeoutMs: 2_000,
   });
-  const provenanceMessage = await fake.tools.get("kxm_get")!.execute("workflow-provenance-send-get", {
+  const provenanceMessage = await fake.tools.get("kxmd_get")!.execute("workflow-provenance-send-get", {
     messageId: provenanceSendId,
   });
   const provenanceMessageDetails = provenanceMessage.details as {
@@ -369,7 +369,7 @@ test("Pi extension registers tools, exchanges work, queues inbound turns, and re
     schema: "pi-mesh.workflow-message-context.v1",
     ...provenanceContext,
   });
-  const provenanceFanout = await fake.tools.get("kxm_fanout")!.execute("workflow-provenance-fanout", {
+  const provenanceFanout = await fake.tools.get("kxmd_fanout")!.execute("workflow-provenance-fanout", {
     targets: ["reviewer"],
     content: "workflow provenance fanout",
     correlationId: workflowRunId,
@@ -380,7 +380,7 @@ test("Pi extension registers tools, exchanges work, queues inbound turns, and re
   const [provenanceFanoutResult] = (provenanceFanout.details as {
     responses: Array<{ messageId: string }>;
   }).responses;
-  const provenanceFanoutMessage = await fake.tools.get("kxm_get")!.execute("workflow-provenance-fanout-get", {
+  const provenanceFanoutMessage = await fake.tools.get("kxmd_get")!.execute("workflow-provenance-fanout-get", {
     messageId: provenanceFanoutResult!.messageId,
   });
   const provenanceFanoutDetails = provenanceFanoutMessage.details as {
@@ -392,20 +392,20 @@ test("Pi extension registers tools, exchanges work, queues inbound turns, and re
     schema: "pi-mesh.workflow-message-context.v1",
     ...provenanceContext,
   });
-  await fake.tools.get("kxm_workflow_record")!.execute("workflow-record", {
+  await fake.tools.get("kxmd_workflow_record")!.execute("workflow-record", {
     runId: workflowRunId,
     category: "decision",
     area: "implementation",
     summary: "Use the smallest safe change",
   });
-  await assert.rejects(() => fake.tools.get("kxm_workflow_wait")!.execute("workflow-wait-invalid", {
+  await assert.rejects(() => fake.tools.get("kxmd_workflow_wait")!.execute("workflow-wait-invalid", {
     runId: workflowRunId,
     stageId: "work",
     signalKey: "external-check",
     summary: "Wait for external check",
     evidenceRefs: { test: { messageIds: ["msg_missing_surface_reference"] } },
   }), /peer evidence message not found/);
-  const checkpoint = await fake.tools.get("kxm_workflow_checkpoint")!.execute("workflow-checkpoint", {
+  const checkpoint = await fake.tools.get("kxmd_workflow_checkpoint")!.execute("workflow-checkpoint", {
     runId: workflowRunId,
     stageId: "work",
     status: "passed",
@@ -413,7 +413,7 @@ test("Pi extension registers tools, exchanges work, queues inbound turns, and re
     evidenceRefs: { test: { messageIds: [provenanceSendId] } },
   });
   assert.equal((checkpoint.details as { completed: boolean }).completed, true);
-  assert.match(JSON.stringify((await fake.tools.get("kxm_improvement_report")!.execute("improvements", {})).details), /implementation/);
+  assert.match(JSON.stringify((await fake.tools.get("kxmd_improvement_report")!.execute("improvements", {})).details), /implementation/);
   await fake.emit("agent_end", { messages: [{ role: "assistant", content: "workflow complete" }] });
   await fake.emit("agent_settled");
 
@@ -443,21 +443,21 @@ test("Pi extension registers tools, exchanges work, queues inbound turns, and re
   assert.equal(boundedReply.length, 32_000);
   assert.match(boundedReply, /response truncated from 32001 characters to fit the message limit/);
 
-  const cancellable = await fake.tools.get("kxm_send")!.execute("call-send-cancel", {
+  const cancellable = await fake.tools.get("kxmd_send")!.execute("call-send-cancel", {
     target: "reviewer",
     content: "do not complete",
   });
-  const cancelled = await fake.tools.get("kxm_cancel")!.execute("call-cancel", {
+  const cancelled = await fake.tools.get("kxmd_cancel")!.execute("call-cancel", {
     messageId: (cancellable.details as { messageId: string }).messageId,
   });
   assert.match(JSON.stringify(cancelled.details), /cancelled/);
 
-  await fake.commands.get("kxm")!.handler("hub", { ui });
+  await fake.commands.get("kxmd")!.handler("hub", { ui });
   assert.ok(notices.some((notice) => notice.message.includes("pi-under-test") && notice.type === "info"));
   await fake.emit("session_shutdown");
-  await fake.commands.get("kxm")!.handler("hub", { ui });
+  await fake.commands.get("kxmd")!.handler("hub", { ui });
   assert.ok(notices.some((notice) => notice.message.includes("no agent connected") && notice.type === "warning"));
-  await assert.rejects(() => fake.tools.get("kxm_list")!.execute("offline", {}), /not connected/);
+  await assert.rejects(() => fake.tools.get("kxmd_list")!.execute("offline", {}), /not connected/);
 });
 
 test("fresh Pi session receives a durable workflow recovery turn", async (context) => {
@@ -505,14 +505,14 @@ test("fresh Pi session receives a durable workflow recovery turn", async (contex
     stageId: "implement",
     pendingMessageIds: [],
   }));
-  const keys = ["KXM_SERVER_URL", "KXM_AUTH_TOKEN", "KXM_PROJECT", "KXM_AGENT_NAME", "KXM_STATE_DIR"] as const;
+  const keys = ["KXMD_SERVER_URL", "KXMD_AUTH_TOKEN", "KXMD_PROJECT", "KXMD_AGENT_NAME", "KXMD_STATE_DIR"] as const;
   const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
   Object.assign(process.env, {
-    KXM_SERVER_URL: mesh.address.url,
-    KXM_AUTH_TOKEN: mesh.token,
-    KXM_PROJECT: "recovery-project",
-    KXM_AGENT_NAME: "recovering-agent",
-    KXM_STATE_DIR: stateDir,
+    KXMD_SERVER_URL: mesh.address.url,
+    KXMD_AUTH_TOKEN: mesh.token,
+    KXMD_PROJECT: "recovery-project",
+    KXMD_AGENT_NAME: "recovering-agent",
+    KXMD_STATE_DIR: stateDir,
   });
   context.after(() => {
     for (const key of keys) {
@@ -525,13 +525,13 @@ test("fresh Pi session receives a durable workflow recovery turn", async (contex
   piMeshExtension(fake.api);
   const ui = { setStatus() {}, notify() {} };
   await fake.emit("session_start", {}, { cwd: process.cwd(), model: { provider: "test", id: "model" }, ui });
-  await waitFor(() => fake.sent.some(({ message }) => message.customType === "kxm-recovery"));
-  const recovered = fake.sent.find(({ message }) => message.customType === "kxm-recovery")!;
+  await waitFor(() => fake.sent.some(({ message }) => message.customType === "kxmd-recovery"));
+  const recovered = fake.sent.find(({ message }) => message.customType === "kxmd-recovery")!;
   assert.match(String(recovered.message.content), new RegExp(runId));
   assert.match(String(recovered.message.content), /Last recorded stage: implement/);
   assert.equal(recovered.options.triggerTurn, true);
   assert.equal(existsSync(envelopePath), false);
-  const workflow = await fake.tools.get("kxm_workflow_get")!.execute("recovered-run", { runId });
+  const workflow = await fake.tools.get("kxmd_workflow_get")!.execute("recovered-run", { runId });
   assert.match(JSON.stringify(workflow.details), /Worker recovered with unresumable_session/);
   await fake.emit("session_shutdown");
 });
@@ -586,14 +586,14 @@ test("fresh tool-timeout recovery relies on one durable inbound replay", async (
     pendingMessageIds: [run.messageId],
   }));
 
-  const keys = ["KXM_SERVER_URL", "KXM_AUTH_TOKEN", "KXM_PROJECT", "KXM_AGENT_NAME", "KXM_STATE_DIR"] as const;
+  const keys = ["KXMD_SERVER_URL", "KXMD_AUTH_TOKEN", "KXMD_PROJECT", "KXMD_AGENT_NAME", "KXMD_STATE_DIR"] as const;
   const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
   Object.assign(process.env, {
-    KXM_SERVER_URL: mesh.address.url,
-    KXM_AUTH_TOKEN: mesh.token,
-    KXM_PROJECT: "tool-timeout-recovery-project",
-    KXM_AGENT_NAME: "tool-timeout-agent",
-    KXM_STATE_DIR: stateDir,
+    KXMD_SERVER_URL: mesh.address.url,
+    KXMD_AUTH_TOKEN: mesh.token,
+    KXMD_PROJECT: "tool-timeout-recovery-project",
+    KXMD_AGENT_NAME: "tool-timeout-agent",
+    KXMD_STATE_DIR: stateDir,
   });
   context.after(() => {
     for (const key of keys) {
@@ -607,15 +607,15 @@ test("fresh tool-timeout recovery relies on one durable inbound replay", async (
   piMeshExtension(fake.api);
   const ui = { setStatus() {}, notify() {} };
   await fake.emit("session_start", {}, { cwd: process.cwd(), model: { provider: "test", id: "model" }, ui });
-  await waitFor(() => fake.sent.some(({ message }) => message.customType === "kxm-inbound"));
-  assert.equal(fake.sent.filter(({ message }) => message.customType === "kxm-inbound").length, 1);
-  assert.equal(fake.sent.some(({ message }) => message.customType === "kxm-recovery"), false);
+  await waitFor(() => fake.sent.some(({ message }) => message.customType === "kxmd-inbound"));
+  assert.equal(fake.sent.filter(({ message }) => message.customType === "kxmd-inbound").length, 1);
+  assert.equal(fake.sent.some(({ message }) => message.customType === "kxmd-recovery"), false);
   assert.equal(
-    (fake.sent.find(({ message }) => message.customType === "kxm-inbound")?.message.details as { messageId?: string } | undefined)?.messageId,
+    (fake.sent.find(({ message }) => message.customType === "kxmd-inbound")?.message.details as { messageId?: string } | undefined)?.messageId,
     run.messageId,
   );
   assert.equal(existsSync(envelopePath), false);
-  const workflow = await fake.tools.get("kxm_workflow_get")!.execute("tool-timeout-recovered-run", { runId: run.id });
+  const workflow = await fake.tools.get("kxmd_workflow_get")!.execute("tool-timeout-recovered-run", { runId: run.id });
   assert.match(JSON.stringify(workflow.details), /Worker recovered with tool_timeout/);
   await fake.emit("session_shutdown");
 });
@@ -649,14 +649,14 @@ test("Pi extension preserves workflow work after a settled provider error and al
     runId: "run_stale_legacy",
   }));
   context.after(() => rmSync(stateDir, { recursive: true, force: true }));
-  const keys = ["KXM_SERVER_URL", "KXM_AUTH_TOKEN", "KXM_PROJECT", "KXM_AGENT_NAME", "KXM_STATE_DIR"] as const;
+  const keys = ["KXMD_SERVER_URL", "KXMD_AUTH_TOKEN", "KXMD_PROJECT", "KXMD_AGENT_NAME", "KXMD_STATE_DIR"] as const;
   const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
   Object.assign(process.env, {
-    KXM_SERVER_URL: mesh.address.url,
-    KXM_AUTH_TOKEN: mesh.token,
-    KXM_PROJECT: "provider-recovery-project",
-    KXM_AGENT_NAME: "provider-recovery-agent",
-    KXM_STATE_DIR: stateDir,
+    KXMD_SERVER_URL: mesh.address.url,
+    KXMD_AUTH_TOKEN: mesh.token,
+    KXMD_PROJECT: "provider-recovery-project",
+    KXMD_AGENT_NAME: "provider-recovery-agent",
+    KXMD_STATE_DIR: stateDir,
   });
   context.after(() => {
     for (const key of keys) {
@@ -709,7 +709,7 @@ test("Pi extension preserves workflow work after a settled provider error and al
   };
   assert.ok(recoveryContext.pendingMessageIds.includes(message.id));
   assert.equal(existsSync(legacyContextPath), false);
-  const afterFailure = await fake.tools.get("kxm_workflow_get")!.execute("provider-error-run", { runId });
+  const afterFailure = await fake.tools.get("kxmd_workflow_get")!.execute("provider-error-run", { runId });
   const serialized = JSON.stringify(afterFailure.details);
   assert.match(serialized, /Tool provider failed: quota/);
   assert.match(serialized, /nextAction:switch_model_or_retry/);
@@ -721,7 +721,7 @@ test("Pi extension preserves workflow work after a settled provider error and al
   await fake.emit("agent_end", {
     messages: [{ role: "assistant", content: "recovered response", stopReason: "stop" }],
   });
-  await fake.tools.get("kxm_workflow_checkpoint")!.execute("provider-recovery-checkpoint", {
+  await fake.tools.get("kxmd_workflow_checkpoint")!.execute("provider-recovery-checkpoint", {
     runId,
     stageId: "review",
     status: "passed",
@@ -740,14 +740,14 @@ test("Pi extension drops terminal work, advances its queue, and exposes transien
   await peer.start(() => undefined);
   const stateDir = mkdtempSync(join(tmpdir(), "pi-mesh-extension-queue-"));
   context.after(() => rmSync(stateDir, { recursive: true, force: true }));
-  const keys = ["KXM_SERVER_URL", "KXM_AUTH_TOKEN", "KXM_PROJECT", "KXM_AGENT_NAME", "KXM_STATE_DIR"] as const;
+  const keys = ["KXMD_SERVER_URL", "KXMD_AUTH_TOKEN", "KXMD_PROJECT", "KXMD_AGENT_NAME", "KXMD_STATE_DIR"] as const;
   const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
   Object.assign(process.env, {
-    KXM_SERVER_URL: mesh.address.url,
-    KXM_AUTH_TOKEN: mesh.token,
-    KXM_PROJECT: "test-project",
-    KXM_AGENT_NAME: "queue-worker",
-    KXM_STATE_DIR: stateDir,
+    KXMD_SERVER_URL: mesh.address.url,
+    KXMD_AUTH_TOKEN: mesh.token,
+    KXMD_PROJECT: "test-project",
+    KXMD_AGENT_NAME: "queue-worker",
+    KXMD_STATE_DIR: stateDir,
   });
   context.after(() => {
     for (const key of keys) {
@@ -947,30 +947,30 @@ test("supervised Pi routes a workflow prompt before acknowledgement and replays 
   const stateDir = mkdtempSync(join(tmpdir(), "pi-mesh-extension-session-route-"));
   context.after(() => rmSync(stateDir, { recursive: true, force: true }));
   const keys = [
-    "KXM_SERVER_URL",
-    "KXM_AUTH_TOKEN",
-    "KXM_PROJECT",
-    "KXM_AGENT_NAME",
-    "KXM_STATE_DIR",
-    "KXM_WORKER_IDENTITY_KEY",
-    "KXM_WORKER_GENERATION",
-    "KXM_WORKER_CHILD_INCARCATION",
-    "KXM_WORKER_SESSION_ISOLATION",
-    "KXM_WORKER_SESSION_SCOPE",
+    "KXMD_SERVER_URL",
+    "KXMD_AUTH_TOKEN",
+    "KXMD_PROJECT",
+    "KXMD_AGENT_NAME",
+    "KXMD_STATE_DIR",
+    "KXMD_WORKER_IDENTITY_KEY",
+    "KXMD_WORKER_GENERATION",
+    "KXMD_WORKER_CHILD_INCARCATION",
+    "KXMD_WORKER_SESSION_ISOLATION",
+    "KXMD_WORKER_SESSION_SCOPE",
   ] as const;
   const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
   const identityKey = workerStateKey("test-project", "isolation-worker");
   Object.assign(process.env, {
-    KXM_SERVER_URL: mesh.address.url,
-    KXM_AUTH_TOKEN: mesh.token,
-    KXM_PROJECT: "test-project",
-    KXM_AGENT_NAME: "isolation-worker",
-    KXM_STATE_DIR: stateDir,
-    KXM_WORKER_IDENTITY_KEY: identityKey,
-    KXM_WORKER_GENERATION: "generation-one",
-    KXM_WORKER_CHILD_INCARCATION: "1",
-    KXM_WORKER_SESSION_ISOLATION: "workflow",
-    KXM_WORKER_SESSION_SCOPE: "default",
+    KXMD_SERVER_URL: mesh.address.url,
+    KXMD_AUTH_TOKEN: mesh.token,
+    KXMD_PROJECT: "test-project",
+    KXMD_AGENT_NAME: "isolation-worker",
+    KXMD_STATE_DIR: stateDir,
+    KXMD_WORKER_IDENTITY_KEY: identityKey,
+    KXMD_WORKER_GENERATION: "generation-one",
+    KXMD_WORKER_CHILD_INCARCATION: "1",
+    KXMD_WORKER_SESSION_ISOLATION: "workflow",
+    KXMD_WORKER_SESSION_SCOPE: "default",
   });
   context.after(() => {
     for (const key of keys) {
@@ -1014,7 +1014,7 @@ test("supervised Pi routes a workflow prompt before acknowledgement and replays 
   await first.emit("session_shutdown");
 
   rmSync(requestPath, { force: true });
-  process.env.KXM_WORKER_SESSION_SCOPE = `workflow:${started.run.id}`;
+  process.env.KXMD_WORKER_SESSION_SCOPE = `workflow:${started.run.id}`;
   const replacement = fakePi();
   piMeshExtension(replacement.api);
   await replacement.emit("session_start", {}, {
@@ -1051,7 +1051,7 @@ test("supervised Pi routes a workflow prompt before acknowledgement and replays 
   await replacement.emit("session_shutdown");
 
   rmSync(requestPath, { force: true });
-  process.env.KXM_WORKER_SESSION_SCOPE = "default";
+  process.env.KXMD_WORKER_SESSION_SCOPE = "default";
   const defaultReplacement = fakePi();
   piMeshExtension(defaultReplacement.api);
   await defaultReplacement.emit("session_start", {}, {
@@ -1079,23 +1079,23 @@ test("Pi extension defers activation during shutdown and replays unacked message
   const stateDir = mkdtempSync(join(tmpdir(), "pi-mesh-extension-shutdown-ack-"));
   context.after(() => rmSync(stateDir, { recursive: true, force: true }));
   const keys = [
-    "KXM_SERVER_URL",
-    "KXM_AUTH_TOKEN",
-    "KXM_PROJECT",
-    "KXM_AGENT_NAME",
-    "KXM_STATE_DIR",
-    "KXM_WORKER_IDENTITY_KEY",
-    "KXM_WORKER_ACTIVATION_TIMEOUT_MS",
+    "KXMD_SERVER_URL",
+    "KXMD_AUTH_TOKEN",
+    "KXMD_PROJECT",
+    "KXMD_AGENT_NAME",
+    "KXMD_STATE_DIR",
+    "KXMD_WORKER_IDENTITY_KEY",
+    "KXMD_WORKER_ACTIVATION_TIMEOUT_MS",
   ] as const;
   const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
   Object.assign(process.env, {
-    KXM_SERVER_URL: mesh.address.url,
-    KXM_AUTH_TOKEN: mesh.token,
-    KXM_PROJECT: "test-project",
-    KXM_AGENT_NAME: "shutdown-ack-worker",
-    KXM_STATE_DIR: stateDir,
-    KXM_WORKER_IDENTITY_KEY: "shutdown-ack-test-worker",
-    KXM_WORKER_ACTIVATION_TIMEOUT_MS: "1000",
+    KXMD_SERVER_URL: mesh.address.url,
+    KXMD_AUTH_TOKEN: mesh.token,
+    KXMD_PROJECT: "test-project",
+    KXMD_AGENT_NAME: "shutdown-ack-worker",
+    KXMD_STATE_DIR: stateDir,
+    KXMD_WORKER_IDENTITY_KEY: "shutdown-ack-test-worker",
+    KXMD_WORKER_ACTIVATION_TIMEOUT_MS: "1000",
   });
   context.after(() => {
     for (const key of keys) {
@@ -1172,14 +1172,14 @@ test("Pi extension retries activation when sendMessage throws", async (context) 
   await peer.start(() => undefined);
   const stateDir = mkdtempSync(join(tmpdir(), "pi-mesh-extension-send-retry-"));
   context.after(() => rmSync(stateDir, { recursive: true, force: true }));
-  const keys = ["KXM_SERVER_URL", "KXM_AUTH_TOKEN", "KXM_PROJECT", "KXM_AGENT_NAME", "KXM_STATE_DIR"] as const;
+  const keys = ["KXMD_SERVER_URL", "KXMD_AUTH_TOKEN", "KXMD_PROJECT", "KXMD_AGENT_NAME", "KXMD_STATE_DIR"] as const;
   const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
   Object.assign(process.env, {
-    KXM_SERVER_URL: mesh.address.url,
-    KXM_AUTH_TOKEN: mesh.token,
-    KXM_PROJECT: "test-project",
-    KXM_AGENT_NAME: "send-retry-worker",
-    KXM_STATE_DIR: stateDir,
+    KXMD_SERVER_URL: mesh.address.url,
+    KXMD_AUTH_TOKEN: mesh.token,
+    KXMD_PROJECT: "test-project",
+    KXMD_AGENT_NAME: "send-retry-worker",
+    KXMD_STATE_DIR: stateDir,
   });
   context.after(() => {
     for (const key of keys) {
@@ -1230,14 +1230,14 @@ test("Pi extension drops a message when acknowledgement is already terminal", as
   await peer.start(() => undefined);
   const stateDir = mkdtempSync(join(tmpdir(), "pi-mesh-extension-terminal-ack-"));
   context.after(() => rmSync(stateDir, { recursive: true, force: true }));
-  const keys = ["KXM_SERVER_URL", "KXM_AUTH_TOKEN", "KXM_PROJECT", "KXM_AGENT_NAME", "KXM_STATE_DIR"] as const;
+  const keys = ["KXMD_SERVER_URL", "KXMD_AUTH_TOKEN", "KXMD_PROJECT", "KXMD_AGENT_NAME", "KXMD_STATE_DIR"] as const;
   const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
   Object.assign(process.env, {
-    KXM_SERVER_URL: mesh.address.url,
-    KXM_AUTH_TOKEN: mesh.token,
-    KXM_PROJECT: "test-project",
-    KXM_AGENT_NAME: "terminal-ack-worker",
-    KXM_STATE_DIR: stateDir,
+    KXMD_SERVER_URL: mesh.address.url,
+    KXMD_AUTH_TOKEN: mesh.token,
+    KXMD_PROJECT: "test-project",
+    KXMD_AGENT_NAME: "terminal-ack-worker",
+    KXMD_STATE_DIR: stateDir,
   });
   context.after(() => {
     for (const key of keys) {
@@ -1288,14 +1288,14 @@ test("Pi extension drops a message when acknowledgement is already terminal", as
 });
 
 const SESSION_ENV_KEYS = [
-  "KXM_SERVER_URL",
-  "KXM_AUTH_TOKEN",
-  "KXM_PROJECT",
-  "KXM_AGENT_NAME",
-  "KXM_AGENT_PURPOSE",
-  "KXM_STATE_DIR",
-  "KXM_DATA_PATH",
-  "KXM_SESSION_BRIEF",
+  "KXMD_SERVER_URL",
+  "KXMD_AUTH_TOKEN",
+  "KXMD_PROJECT",
+  "KXMD_AGENT_NAME",
+  "KXMD_AGENT_PURPOSE",
+  "KXMD_STATE_DIR",
+  "KXMD_DATA_PATH",
+  "KXMD_SESSION_BRIEF",
 ] as const;
 
 function swapSessionEnv(context: { after: (fn: () => void) => void }, next: Record<string, string | undefined>): void {
@@ -1361,15 +1361,15 @@ async function shutdownExtension(fake: ReturnType<typeof fakePi>, timeoutMs = 5_
   }
 }
 
-function lastKxmStatus(statuses: Array<{ key: string; value: string | undefined }>): string {
-  const hit = [...statuses].reverse().find((item) => item.key === "kxm");
-  assert.ok(typeof hit?.value === "string", "expected kxm status");
+function lastKxmdStatus(statuses: Array<{ key: string; value: string | undefined }>): string {
+  const hit = [...statuses].reverse().find((item) => item.key === "kxmd");
+  assert.ok(typeof hit?.value === "string", "expected kxmd status");
   return hit.value;
 }
 
-function lastKxmWidget(widgets: Array<{ key: string; lines: string[] | undefined }>): string[] {
-  const hit = [...widgets].reverse().find((item) => item.key === "kxm-work");
-  assert.ok(Array.isArray(hit?.lines) && hit.lines.length > 0, "expected kxm-work widget");
+function lastKxmdWidget(widgets: Array<{ key: string; lines: string[] | undefined }>): string[] {
+  const hit = [...widgets].reverse().find((item) => item.key === "kxmd-work");
+  assert.ok(Array.isArray(hit?.lines) && hit.lines.length > 0, "expected kxmd-work widget");
   return hit.lines;
 }
 
@@ -1395,9 +1395,9 @@ async function closedLoopbackPort(): Promise<number> {
 }
 
 function seedSessionSnapshot(root: string): void {
-  const stateDir = join(root, ".kxm", "state");
+  const stateDir = join(root, ".kxmd", "state");
   mkdirSync(stateDir, { recursive: true });
-  const database = new DatabaseSync(join(stateDir, "kxm.db"));
+  const database = new DatabaseSync(join(stateDir, "kxmd.db"));
   try {
     database.exec("CREATE TABLE agents (record TEXT NOT NULL); CREATE TABLE messages (record TEXT NOT NULL); CREATE TABLE workflow_runs (record TEXT NOT NULL); CREATE TABLE workflow_journal (category TEXT, record TEXT NOT NULL);");
     database.prepare("INSERT INTO workflow_runs(record) VALUES (?)").run(JSON.stringify({
@@ -1426,27 +1426,27 @@ function seedSessionSnapshot(root: string): void {
 }
 
 function assertOnlineChrome(rec: ReturnType<typeof recordingUi>): void {
-  assert.match(lastKxmStatus(rec.statuses), /^kxm(?: ·|$)/);
-  assert.doesNotMatch(lastKxmStatus(rec.statuses), /hub:(?:off|unknown)/);
-  assert.match(lastKxmWidget(rec.widgets)[0]!, /hub:on/);
+  assert.match(lastKxmdStatus(rec.statuses), /^kxmd(?: ·|$)/);
+  assert.doesNotMatch(lastKxmdStatus(rec.statuses), /hub:(?:off|unknown)/);
+  assert.match(lastKxmdWidget(rec.widgets)[0]!, /hub:on/);
 }
 
 test("Pi extension session readiness keeps a single hub registration across startup, new, and fork", async (context) => {
   const mesh = await createTestMesh(context);
   const peer = mesh.makeClient("session-ready-observer");
   await peer.start(() => undefined);
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-session-ready-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-session-ready-"));
   const fake = fakePi();
   context.after(async () => {
     await shutdownExtension(fake);
     rmSync(cwd, { recursive: true, force: true });
   });
   swapSessionEnv(context, {
-    KXM_SERVER_URL: mesh.address.url,
-    KXM_AUTH_TOKEN: mesh.token,
-    KXM_PROJECT: "test-project",
-    KXM_AGENT_NAME: "pi-session-ready",
-    KXM_AGENT_PURPOSE: "Session readiness",
+    KXMD_SERVER_URL: mesh.address.url,
+    KXMD_AUTH_TOKEN: mesh.token,
+    KXMD_PROJECT: "test-project",
+    KXMD_AGENT_NAME: "pi-session-ready",
+    KXMD_AGENT_PURPOSE: "Session readiness",
   });
 
   piMeshExtension(fake.api);
@@ -1478,23 +1478,23 @@ test("Pi tools send one hop past the active inbound request, so the hub hop limi
   await downstream.start((event) => {
     if (event.type === "message") forwarded.push(event.message);
   });
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-pi-hops-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-pi-hops-"));
   const fake = fakePi();
   context.after(async () => {
     await shutdownExtension(fake);
     rmSync(cwd, { recursive: true, force: true });
   });
   swapSessionEnv(context, {
-    KXM_SERVER_URL: mesh.address.url,
-    KXM_AUTH_TOKEN: mesh.token,
-    KXM_PROJECT: "test-project",
-    KXM_AGENT_NAME: "pi-hop-relay",
-    KXM_SESSION_BRIEF: "off",
+    KXMD_SERVER_URL: mesh.address.url,
+    KXMD_AUTH_TOKEN: mesh.token,
+    KXMD_PROJECT: "test-project",
+    KXMD_AGENT_NAME: "pi-hop-relay",
+    KXMD_SESSION_BRIEF: "off",
   });
   piMeshExtension(fake.api);
   await fake.emit("session_start", { reason: "startup" }, sessionCtx(cwd, recordingUi().ui));
   await waitFor(async () => (await upstream.listAgents()).some((agent) => agent.name === "pi-hop-relay"));
-  const forward = (callId: string) => fake.tools.get("kxm_send")!.execute(callId, { target: "hop-downstream", content: callId });
+  const forward = (callId: string) => fake.tools.get("kxmd_send")!.execute(callId, { target: "hop-downstream", content: callId });
 
   // Three hops into a five-hop chain, the relay forwards as hop four.
   await upstream.send({ target: "pi-hop-relay", content: "relay this", hops: 3, maxHops: 5 });
@@ -1515,18 +1515,18 @@ test("Pi tools send one hop past the active inbound request, so the hub hop limi
 });
 
 test("Pi extension never registers with the persisted admin token", async (context) => {
-  const adminToken = "kxm_admin_pi-must-not-use-this";
+  const adminToken = "kxmd_admin_pi-must-not-use-this";
   const mesh = await createTestMesh(context, { authToken: adminToken });
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-pi-admin-fallback-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-pi-admin-fallback-"));
   const fake = fakePi();
   context.after(async () => {
     await shutdownExtension(fake);
     rmSync(cwd, { recursive: true, force: true });
   });
   swapSessionEnv(context, {
-    KXM_SERVER_URL: mesh.address.url,
-    KXM_PROJECT: "test-project",
-    KXM_AGENT_NAME: "pi-admin-fallback",
+    KXMD_SERVER_URL: mesh.address.url,
+    KXMD_PROJECT: "test-project",
+    KXMD_AGENT_NAME: "pi-admin-fallback",
   });
   writeHubEnvRecord({
     schema: HUB_ENV_SCHEMA,
@@ -1540,43 +1540,43 @@ test("Pi extension never registers with the persisted admin token", async (conte
   await fake.emit("session_start", { reason: "startup" }, sessionCtx(cwd, refused.ui));
   const refusal = refused.notices.find((notice) => notice.type === "error");
   assert.match(refusal?.message ?? "", /no project token for project test-project/);
-  assert.match(refusal?.message ?? "", /Set KXM_AUTH_TOKEN/);
+  assert.match(refusal?.message ?? "", /Set KXMD_AUTH_TOKEN/);
   assert.doesNotMatch(JSON.stringify(refused.notices), new RegExp(`${adminToken}|other-project-token`));
   assert.equal([...mesh.hub.state.agents.values()].some((agent) => agent.name === "pi-admin-fallback"), false);
 });
 
-test("Pi extension session readiness reports offline chrome and reapplies /kxm", async (context) => {
+test("Pi extension session readiness reports offline chrome and reapplies /kxmd", async (context) => {
   const port = await closedLoopbackPort();
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-session-offline-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-session-offline-"));
   const fake = fakePi();
   context.after(async () => {
     await shutdownExtension(fake);
     removeTempDir(cwd);
   });
   swapSessionEnv(context, {
-    KXM_SERVER_URL: `http://127.0.0.1:${port}`,
-    KXM_AUTH_TOKEN: "offline-project-token",
-    KXM_PROJECT: "test-project",
-    KXM_AGENT_NAME: "pi-session-offline",
+    KXMD_SERVER_URL: `http://127.0.0.1:${port}`,
+    KXMD_AUTH_TOKEN: "offline-project-token",
+    KXMD_PROJECT: "test-project",
+    KXMD_AGENT_NAME: "pi-session-offline",
   });
 
   piMeshExtension(fake.api);
   const offline = recordingUi();
   const ctx = sessionCtx(cwd, offline.ui);
   await fake.emit("session_start", { reason: "new" }, ctx);
-  assert.match(lastKxmStatus(offline.statuses), /^kxm · hub:off/);
-  assert.match(lastKxmWidget(offline.widgets)[0]!, /hub:off/);
-  assert.ok(offline.notices.some((notice) => notice.type === "error" && /kxm connection failed/.test(notice.message)));
+  assert.match(lastKxmdStatus(offline.statuses), /^kxmd · hub:off/);
+  assert.match(lastKxmdWidget(offline.widgets)[0]!, /hub:off/);
+  assert.ok(offline.notices.some((notice) => notice.type === "error" && /kxmd connection failed/.test(notice.message)));
 
-  await fake.commands.get("kxm")!.handler("", ctx);
-  assert.match(lastKxmStatus(offline.statuses), /^kxm · hub:off/);
-  assert.match(lastKxmWidget(offline.widgets)[0]!, /hub:off/);
+  await fake.commands.get("kxmd")!.handler("", ctx);
+  assert.match(lastKxmdStatus(offline.statuses), /^kxmd · hub:off/);
+  assert.match(lastKxmdWidget(offline.widgets)[0]!, /hub:off/);
   await shutdownExtension(fake);
 });
 
 test("Pi extension TUI picker can skip or select a populated snapshot, writes editor text, and skips RPC and opt-out", async (context) => {
   const mesh = await createTestMesh(context);
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-session-picker-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-session-picker-"));
   seedSessionSnapshot(cwd);
   const fake = fakePi();
   context.after(async () => {
@@ -1584,10 +1584,10 @@ test("Pi extension TUI picker can skip or select a populated snapshot, writes ed
     rmSync(cwd, { recursive: true, force: true });
   });
   swapSessionEnv(context, {
-    KXM_SERVER_URL: mesh.address.url,
-    KXM_AUTH_TOKEN: mesh.token,
-    KXM_PROJECT: "test-project",
-    KXM_AGENT_NAME: "pi-session-picker",
+    KXMD_SERVER_URL: mesh.address.url,
+    KXMD_AUTH_TOKEN: mesh.token,
+    KXMD_PROJECT: "test-project",
+    KXMD_AGENT_NAME: "pi-session-picker",
   });
 
   piMeshExtension(fake.api);
@@ -1602,18 +1602,18 @@ test("Pi extension TUI picker can skip or select a populated snapshot, writes ed
   assert.equal(skipped.selects.length, 1);
   assert.equal(skipped.editors.length, 0);
   assertOnlineChrome(skipped);
-  assert.doesNotMatch(lastKxmWidget(skipped.widgets).join("\n"), /now  task/);
-  assert.doesNotMatch(lastKxmStatus(skipped.statuses), /default\/implement/);
+  assert.doesNotMatch(lastKxmdWidget(skipped.widgets).join("\n"), /now  task/);
+  assert.doesNotMatch(lastKxmdStatus(skipped.statuses), /default\/implement/);
   await shutdownExtension(fake);
 
   const selected = recordingUi(async (_title, options) => options.find((option) => option.startsWith("Task")));
   await fake.emit("session_start", { reason: "new" }, sessionCtx(cwd, selected.ui));
   assert.equal(selected.selects.length, 1);
   assertOnlineChrome(selected);
-  assert.match(lastKxmStatus(selected.statuses), /default\/(?:-|implement)/);
-  assert.match(lastKxmWidget(selected.widgets).join("\n"), /now  task/);
+  assert.match(lastKxmdStatus(selected.statuses), /default\/(?:-|implement)/);
+  assert.match(lastKxmdWidget(selected.widgets).join("\n"), /now  task/);
   assert.equal(selected.editors.length, 1);
-  assert.match(selected.editors[0]!, /Continue KXM task `default`/);
+  assert.match(selected.editors[0]!, /Continue KXMD task `default`/);
   await shutdownExtension(fake);
 
   const rpc = recordingUi();
@@ -1624,11 +1624,11 @@ test("Pi extension TUI picker can skip or select a populated snapshot, writes ed
   await shutdownExtension(fake);
 
   swapSessionEnv(context, {
-    KXM_SERVER_URL: mesh.address.url,
-    KXM_AUTH_TOKEN: mesh.token,
-    KXM_PROJECT: "test-project",
-    KXM_AGENT_NAME: "pi-session-picker",
-    KXM_SESSION_BRIEF: "off",
+    KXMD_SERVER_URL: mesh.address.url,
+    KXMD_AUTH_TOKEN: mesh.token,
+    KXMD_PROJECT: "test-project",
+    KXMD_AGENT_NAME: "pi-session-picker",
+    KXMD_SESSION_BRIEF: "off",
   });
   const optedOut = recordingUi();
   await fake.emit("session_start", { reason: "fork" }, sessionCtx(cwd, optedOut.ui));

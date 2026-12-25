@@ -14,13 +14,13 @@ to the [work plan](2026-09-04-work-plan.md).
 
 **Decided.** MVP is not a phase number. It is the gate: on a fresh machine
 with Pi, Claude CLI, and Codex CLI installed and logged in, `npm install`,
-`kxm init`, then `kxm run default "prompt"` completes the simple workflow with
+`kxmd init`, then `kxmd run default "prompt"` completes the simple workflow with
 the planner and reviewer roles dispatched through at least two authenticated
 one-shot harnesses (Claude and Codex) and the implementer through Pi on Grok
 or GLM. Every attempt leaves a routing record with harness, provider, model,
-tokens, latency, and cost basis. `kxm routing report` ranks routes by quality
-then cost. `kxm improve report` shows recurrence, cost, and pass rate per step
-and emits at least one candidate. `kxm dash` and the session brief show the
+tokens, latency, and cost basis. `kxmd routing report` ranks routes by quality
+then cost. `kxmd improve report` shows recurrence, cost, and pass rate per step
+and emits at least one candidate. `kxmd dash` and the session brief show the
 run and its spend. A logged-out harness fails closed at assignment.
 
 Phase 3 splits into 3a (`default.yaml`) and 3b (`fix.yaml`, before Phase 7).
@@ -44,7 +44,7 @@ about 120k), E1, E2, E7.
 
 **Decided.** Unit B0 adds tests for the update-notice paths so `main` is green
 without touching the threshold or the include list. Unit B1 then inverts the
-include to all of `plugins/kxm/src` with an explicit, reasoned exclude list,
+include to all of `plugins/kxmd/src` with an explicit, reasoned exclude list,
 sets the threshold at the measured whole-tree value, and adds a ratchet rule:
 the threshold never goes down and any PR may raise it. Ninety-five percent
 becomes a milestone, not a fiction.
@@ -57,36 +57,36 @@ ids, host-mode values, and metric names are deleted or renamed outright in
 the same PR, with a CHANGELOG entry. No pointer messages, no header version
 checks, no transition release; hub and workers ship in one package and
 upgrade together. Unknown-command exit from commander is sufficient for
-`kxm mesh`. Units A1 and A2 shrink to deletions and renames; the C1 plan
+`kxmd mesh`. Units A1 and A2 shrink to deletions and renames; the C1 plan
 patch replaces "brakes" with "breaking changes are fixed in tree".
 
 ## D4. Hub binding and update safety
 
-**Decided (5a).** Remove `--hub existing|new` from `kxm init`. Project init
+**Decided (5a).** Remove `--hub existing|new` from `kxmd init`. Project init
 is project init. Hub binding is a separate host-level command,
-`kxm hub bind <url>`, which writes Runtime-local state (never Git), probes
-`/health` with a short abort, and reports on, off, or unknown. `kxm hub
+`kxmd hub bind <url>`, which writes Runtime-local state (never Git), probes
+`/health` with a short abort, and reports on, off, or unknown. `kxmd hub
 start` stays foreground until a post-MVP operations unit adds detach. The
-first-run doc reads: `kxm init`, `kxm hub start` in another terminal, `kxm
-hub bind <url>`, `kxm session brief`. Unit A3 changes accordingly.
+first-run doc reads: `kxmd init`, `kxmd hub start` in another terminal, `kxmd
+hub bind <url>`, `kxmd session brief`. Unit A3 changes accordingly.
 
 **Decided (5b).** `auto` is read only from user state, never from the
-project working directory. `kxm update --kxm` verifies the release asset
+project working directory. `kxmd update --kxmd` verifies the release asset
 digest before install and detects the install kind (npm global, Pi git
 install, Claude marketplace); any kind other than npm global fails closed
 with the correct instruction. Unit A4.
 
 ## D5. Standard workflows
 
-**Decided.** `kxm init` materializes four intent-named workflows; tier is a
+**Decided.** `kxmd init` materializes four intent-named workflows; tier is a
 property, not the name. `quick` (simple: plan, implement, verify, ready; 5
-USD cap; `kxm run` default). `feature` (mid: adds an `agent` review step on a
+USD cap; `kxmd run` default). `feature` (mid: adds an `agent` review step on a
 different harness with a `plan_invalidated` back-edge, `delivery`, and a
 `ci-watch` wait; 15 USD cap). `bugfix` (mid plus repro: intake from prompt or
 `--ticket`, repro-write, repro-check as gate `test` with `expect: fail`,
 plan, implement, verify with `expect: pass`, delivery, ready; runs on Phase
 3a; `--ticket` fails closed until a tracker is bound). `improve` (simple:
-report from `kxm improve report --json`, candidate artifact in the tracked
+report from `kxmd improve report --json`, candidate artifact in the tracked
 candidates directory, delivery opens the PR; lands with unit E8).
 
 The full tier is `fix.yaml` with `intake` deleted (folded into
@@ -95,22 +95,22 @@ passed 2); it ships as `bugfix --template full` at Phase 7, and the Phase 7
 gate uses target 3 as an explicit test fixture, not the default.
 
 Legacy JSON workflows stay as migration fixtures only. The init template and
-the fixtures are the same bytes, enforced by test. Gate and `kxm run` docs
+the fixtures are the same bytes, enforced by test. Gate and `kxmd run` docs
 reference `quick` instead of `default`; the rename is a breaking change per
 D3.
 
 ## D6. Agent tool surface
 
-**Decided.** `kxm <verb> --json` is the one agent API. Commands: `kxm peer
-send|get|await|cancel|fanout|inbox|reply` and `kxm workflow
+**Decided.** `kxmd <verb> --json` is the one agent API. Commands: `kxmd peer
+send|get|await|cancel|fanout|inbox|reply` and `kxmd workflow
 checkpoint|record|wait`. One command table module (name, description,
 parameter schema, handler over the client) generates the CLI subcommands,
 the MCP tool list, and the Pi tool registrations; a drift test fails when
 they disagree; the TypeBox block and duplicated option builders are deleted.
-KXM enforces the assignment's tool policy itself: the engine issues
-`KXM_ATTEMPT_TOKEN` per attempt, `kxm session brief` issues a session token
+KXMD enforces the assignment's tool policy itself: the engine issues
+`KXMD_ATTEMPT_TOKEN` per attempt, `kxmd session brief` issues a session token
 for interactive use, and a command the policy does not grant fails closed
-on every harness. `kxm peer await` is capped at 60 seconds; longer waits are
+on every harness. `kxmd peer await` is capped at 60 seconds; longer waits are
 workflow `wait` steps. MCP stays as the generated wrapper (transport plus
 inbox bridge only). Unit D6.
 
@@ -140,7 +140,7 @@ child-run model and the non-atomic delivery manifest.
 anywhere on disk as Runtime-local bindings. The project file records a
 `reviewedCommit` per member, updated only by review (the delivery manifest
 records the member commit and the merging PR bumps the pin), never by init.
-`kxm trust diff` uses the pin as its base. The configuration revision splits
+`kxmd trust diff` uses the pin as its base. The configuration revision splits
 into a control revision (control-tree bytes only) plus per-member content
 hashes pinned on the run; an absent member is a recorded state, never a
 silent omission. Submodules become a later special case where the pin
@@ -156,18 +156,18 @@ as identity anchor. Phase 5 gate unchanged.
 validation rejecting it as not yet supported; built as Phase 5b after the
 reviewed commit pin (D8) lands. Identity stays the filename; the parent step
 names `repository` and `workflow`; qualification appears only in run events.
-The child definition (`.kxm/repo/workflows/<id>.yaml` in the member) is
+The child definition (`.kxmd/repo/workflows/<id>.yaml` in the member) is
 pinned per run by the member's reviewed commit and content hash, never in
 the control revision. Trust diff uses the pin as base; a member without a
 pin fails closed. Member workflows are authored, never templated; no
-provenance, no repair; `kxm repo list` shows drift by hash. The child is a
+provenance, no repair; `kxmd repo list` shows drift by hash. The child is a
 real run whose ceilings only narrow; depth two, no cycles, one active child
 per step, child transitions count against the parent's limits. Fan-out over
 every member that defines a sub-workflow is Phase 7.
 
 ## D10. Telemetry and cost
 
-**Decided.** `kxm.routing-record.v2` per the part 2 schema. `costBasis:
+**Decided.** `kxmd.routing-record.v2` per the part 2 schema. `costBasis:
 metered | unmetered | unknown` required; `costUsd` required when metered;
 reports show metered cost, unmetered attempts, and unknown-cost attempts as
 three numbers, never one total; unknown is flagged and never ranked
@@ -177,28 +177,28 @@ engine refuses to settle without a cost basis; the JSONL reader remains for
 legacy records only. Subscription routes are `unmetered` with a `priceRef`
 to the dated catalog row; an "equivalent list cost" column is off by default
 and enabled by a flag. MVP price catalog is a hand-maintained, dated, hashed
-`.kxm/prices.yaml` with context tiers, input, output, cache read and write;
+`.kxmd/prices.yaml` with context tiers, input, output, cache read and write;
 no row means `unknown`; the automatic feed is post-MVP. `maxModelCost` is
 enforced by the engine before each dispatch on metered cost; unmetered and
 unknown attempts count toward a separate attempt cap. Report groups by
 harness, model, thinking, role; quality first, then cost per accepted
 attempt; rework counts only back-edge re-entries. Prometheus metrics renamed
-to `kxm_*` with attempt latency and metered cost added.
+to `kxmd_*` with attempt latency and metered cost added.
 
 ## D11. Storage, queue, logging
 
-**Decided.** The legacy `kxm.db` is bounded to peer messaging through MVP,
+**Decided.** The legacy `kxmd.db` is bounded to peer messaging through MVP,
 with retention sweeps and query-on-demand replacing the boot-time in-memory
 load; runs, routing records, and memory revisions live only in the
 per-project event store; dash and brief read both through one union reader;
-`kxm.db` is retired in Phase 8. Messaging gains a per-agent monotonic
+`kxmd.db` is retired in Phase 8. Messaging gains a per-agent monotonic
 sequence, a persisted consumer cursor, at-least-once delivery with dedupe on
 event id, ack as cursor advance, and `UNIQUE(from, idempotency_key)` as MVP
 because the D6 CLI surface depends on them; the dead-letter table and
 operator view are post-MVP; SSE is notification only. One logger module
 (level, timestamp, component, correlation fields, JSONL, size-capped
 rotation, redaction on write, stdout only when not daemonized) used by hub,
-worker, supervisor, and telemetry. `kxm backup` and `kxm restore` via the
+worker, supervisor, and telemetry. `kxmd backup` and `kxmd restore` via the
 SQLite backup API with a manifest, one shared `openDatabase`, and stepwise
 migrations replacing the unconditional version stamp; no schema change
 lands before them. `node:sqlite` stays.
@@ -206,7 +206,7 @@ lands before them. `node:sqlite` stays.
 ## D12. Memory
 
 **Decided.** Scopes agent, project, run, operator on the record; agent
-scope first. Git holds what is authored and reviewed (`.kxm/memory/`,
+scope first. Git holds what is authored and reviewed (`.kxmd/memory/`,
 promoted skills, project knowledge, policy) and is the activation boundary;
 SQLite holds only what a rebuild reproduces (journal, episodes, evidence,
 candidates, session cache). One schema-tagged record format (id, scope,
@@ -217,8 +217,8 @@ snapshot and reads only that revision; it writes back only candidates at
 evidence authority. Three rules become failing tests first (unit E5):
 promotion requires a configured admin token with no loopback bypass; a
 proposed item never reaches a packet; no record carries a control-plane
-field. Harness views (unit E5b): `kxm memory brief --json` for any harness,
-`kxm memory note` writes candidates only, `kxm memory sync` regenerates
+field. Harness views (unit E5b): `kxmd memory brief --json` for any harness,
+`kxmd memory note` writes candidates only, `kxmd memory sync` regenerates
 marker-delimited blocks in `CLAUDE.md` and `AGENTS.md` and a `GEMINI.md`,
 drift fails the generated-file check; the Claude session-start hook runs the
 brief and there is no mirrored copy in the Claude memory directory. The wiki
@@ -231,24 +231,24 @@ are gated behind it.
 runtime, hub, cli, surfaces) is held by an import-boundary test; `exports`
 subpaths for core, runtime, client, extension, mcp; `peerDependenciesMeta`
 marks the Pi peers optional. Split only when a second consumer exists.
-Studio ships as `@kontextmind/kxm-studio` from the start (Phase 10) and
-`kxm studio` fails closed when absent. One authored skill tree; a generator
-driven by `.kxm/harness.yaml` emits `.agents/skills`, the Claude plugin
+Studio ships as `@kontextmind/kxmd-studio` from the start (Phase 10) and
+`kxmd studio` fails closed when absent. One authored skill tree; a generator
+driven by `.kxmd/harness.yaml` emits `.agents/skills`, the Claude plugin
 manifests, a Gemini extension directory, the Codex TOML and `AGENTS.md`
 block, and the `pi` fields in `package.json`; drift fails the generated-file
 check. Order: `.agents/skills` and the Codex block are MVP (unit E4b); the
 MCP registry manifest after public npm; the Gemini extension after that.
-Per-harness enablement stays in committed KXM YAML; home-directory harness
+Per-harness enablement stays in committed KXMD YAML; home-directory harness
 configs are MCP install targets only. A logged-out harness may receive
 install files but is not a routing target until its auth probe returns
 true. Token delivery is closed by D6: the CLI reads the token from the
 environment, so no harness config carries it.
 
-## D14. KXM Studio (Phase 10)
+## D14. KXMD Studio (Phase 10)
 
 **Decided.** Canvas for layout and structure, forms for contents, YAML never
 carries layout. Coordinates live in a gitignored per-user sidecar
-`.kxm/studio/layout/<workflow>.json` keyed by step id; ELK auto-layout is
+`.kxmd/studio/layout/<workflow>.json` keyed by step id; ELK auto-layout is
 the fallback when the sidecar is missing; on load, unknown step ids are
 dropped and new steps are auto-placed, so a stale sidecar degrades to
 auto-layout rather than lying. Canvas gestures: drag, zoom, group, collapse
@@ -260,7 +260,7 @@ the full-fidelity keyboard equivalent of every gesture. Stack: Vite, React
 the `yaml` document API, served by the hub on loopback with origin checks
 and a session token, separate package. Round-trip: browser never touches
 the filesystem; edits are commands applied to the parsed document,
-validated, written to gitignored `.kxm/drafts/`; promotion is `kxm trust
+validated, written to gitignored `.kxmd/drafts/`; promotion is `kxmd trust
 diff` rendered as a review then a branch and PR through the delivery gate;
 two mutations only; byte-identical no-op round-trip test enforces "no
 coordinates in YAML, ever". AI assist returns a schema-valid patch applied
@@ -273,13 +273,13 @@ layout sidecar and slice 4 the three structural gestures.
 **Decided.** The engine loop is run-scoped: N runs advance concurrently up
 to the project's `maxConcurrentRuns`, and runs in different projects never
 contend. Each run executes in its own Git worktree created from HEAD on
-branch `kxm/run-<id>`, located under the user state root, never inside the
+branch `kxmd/run-<id>`, located under the user state root, never inside the
 repository. Dirty snapshots, multi-repository coordination, and delivery
 manifests stay Phase 5; parallel assignments inside one step stay Phase 7.
 Durable state (registry, event stores, bindings, hub state, caches) always
 resolves through the main worktree, never a run worktree's path; a test in
-unit D4 proves `kxm` inside a run worktree sees the same project and runs
-as the main checkout. Git-tracked `.kxm` configuration travels with the
+unit D4 proves `kxmd` inside a run worktree sees the same project and runs
+as the main checkout. Git-tracked `.kxmd` configuration travels with the
 branch and a run pins its configuration revision at creation; a run branch
 editing a workflow file is a permission diff. SSH and exe.dev executors
 remain Phase 6, off the critical path: the Runtime stays local, the remote
@@ -313,7 +313,7 @@ Verified before switching: `grok` writes files headlessly in a given `cwd`,
 reports `modelUsage` and `total_cost_usd` in a shape near-identical to the
 Claude CLI's, and resolves `grok-4.6` to the `grok-4.6-build` effective model.
 
-**Scope limit.** This changes the writer's harness only. `kxm agent worker` /
+**Scope limit.** This changes the writer's harness only. `kxmd agent worker` /
 `pi --mode rpc` stays Pi-only: `grok` is a one-shot headless writer, not a
 supervised long-lived worker. D1's MVP gate is otherwise unchanged, except that
 the implementer arm now reads "through the Grok CLI" rather than "through Pi on

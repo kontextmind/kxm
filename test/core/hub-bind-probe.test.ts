@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { runCli, type CliIo } from "../../plugins/kxm/src/cli.ts";
+import { runCli, type CliIo } from "../../plugins/kxmd/src/cli.ts";
 import {
   hubBindingCloudFile,
   hubBindingFile,
@@ -13,7 +13,7 @@ import {
   readLegacyV1HubBinding,
   writeHubBinding,
   type HubBindingRecord,
-} from "../../plugins/kxm/src/hub-binding.ts";
+} from "../../plugins/kxmd/src/hub-binding.ts";
 
 function capture(): CliIo & { read(): { stdout: string; stderr: string } } {
   let stdout = "";
@@ -49,12 +49,12 @@ test("hub view and bind reject an HTML 200 login page and a 302", async () => {
     res.writeHead(302, { location: "http://127.0.0.1/login", "content-type": "text/html" });
     res.end("<html>redirect</html>");
   });
-  const state = mkdtempSync(join(tmpdir(), "kxm-hub-probe-state-"));
-  const project = mkdtempSync(join(tmpdir(), "kxm-hub-probe-project-"));
-  const env: NodeJS.ProcessEnv = { KXM_STATE_HOME: state, PATH: process.env.PATH, HOME: process.env.HOME };
+  const state = mkdtempSync(join(tmpdir(), "kxmd-hub-probe-state-"));
+  const project = mkdtempSync(join(tmpdir(), "kxmd-hub-probe-project-"));
+  const env: NodeJS.ProcessEnv = { KXMD_STATE_HOME: state, PATH: process.env.PATH, HOME: process.env.HOME };
   try {
     const view = capture();
-    assert.equal(await runCli(["hub", "--json", "view"], { ...env, KXM_SERVER_URL: html.url }, view, project), 1);
+    assert.equal(await runCli(["hub", "--json", "view"], { ...env, KXMD_SERVER_URL: html.url }, view, project), 1);
     const viewed = JSON.parse(view.read().stderr) as { ok?: boolean; health?: { error?: string; detail?: string } };
     assert.equal(viewed.ok, false);
     assert.equal(viewed.health?.error, "auth_proxy");
@@ -70,14 +70,14 @@ test("hub view and bind reject an HTML 200 login page and a 302", async () => {
       project,
     ), 2);
     const refused = JSON.parse(bind.read().stderr) as { error?: string; detail?: string; kind?: string };
-    assert.equal(refused.error, "hub_not_kxm");
+    assert.equal(refused.error, "hub_not_kxmd");
     assert.equal(refused.kind, "auth_proxy");
     assert.match(refused.detail ?? "", /auth proxy/);
     assert.equal(existsSync(hubBindingFile(env)), false);
     assert.equal(existsSync(hubBindingCloudFile(env)), false);
 
     const redirectView = capture();
-    assert.equal(await runCli(["hub", "--json", "view"], { ...env, KXM_SERVER_URL: redirect.url }, redirectView, project), 1);
+    assert.equal(await runCli(["hub", "--json", "view"], { ...env, KXMD_SERVER_URL: redirect.url }, redirectView, project), 1);
     const redirected = JSON.parse(redirectView.read().stderr) as { health?: { error?: string; detail?: string } };
     assert.equal(redirected.health?.error, "auth_proxy");
     assert.match(redirected.health?.detail ?? "", /HTTP 302/);
@@ -86,7 +86,7 @@ test("hub view and bind reject an HTML 200 login page and a 302", async () => {
     const redirectBind = capture();
     assert.equal(await runCli(["hub", "--json", "bind", redirect.url], env, redirectBind, project), 2);
     const redirectRefused = JSON.parse(redirectBind.read().stderr) as { error?: string; kind?: string; detail?: string };
-    assert.equal(redirectRefused.error, "hub_not_kxm");
+    assert.equal(redirectRefused.error, "hub_not_kxmd");
     assert.equal(redirectRefused.kind, "redirect");
     assert.match(redirectRefused.detail ?? "", /redirect/);
     assert.equal(existsSync(hubBindingFile(env)), false);
@@ -104,21 +104,21 @@ test("hub view and bind reject an HTML 200 login page and a 302", async () => {
   }
 });
 
-test("hub view names kxm hub start when nothing is listening on loopback", async () => {
-  const state = mkdtempSync(join(tmpdir(), "kxm-hub-down-state-"));
-  const project = mkdtempSync(join(tmpdir(), "kxm-hub-down-project-"));
-  const env: NodeJS.ProcessEnv = { KXM_STATE_HOME: state, PATH: process.env.PATH, HOME: process.env.HOME };
+test("hub view names kxmd hub start when nothing is listening on loopback", async () => {
+  const state = mkdtempSync(join(tmpdir(), "kxmd-hub-down-state-"));
+  const project = mkdtempSync(join(tmpdir(), "kxmd-hub-down-project-"));
+  const env: NodeJS.ProcessEnv = { KXMD_STATE_HOME: state, PATH: process.env.PATH, HOME: process.env.HOME };
   const url = "http://127.0.0.1:1";
   try {
     const json = capture();
-    assert.equal(await runCli(["hub", "--json", "view"], { ...env, KXM_SERVER_URL: url }, json, project), 1);
+    assert.equal(await runCli(["hub", "--json", "view"], { ...env, KXMD_SERVER_URL: url }, json, project), 1);
     const viewed = JSON.parse(json.read().stderr) as { ok?: boolean; hint?: string; health?: { error?: string } };
     assert.equal(viewed.ok, false);
     assert.equal(viewed.health?.error, "hub_unreachable");
-    assert.match(viewed.hint ?? "", /Start a local hub with kxm hub start/);
+    assert.match(viewed.hint ?? "", /Start a local hub with kxmd hub start/);
 
     const text = capture();
-    assert.equal(await runCli(["hub", "view"], { ...env, KXM_SERVER_URL: url }, text, project), 1);
+    assert.equal(await runCli(["hub", "view"], { ...env, KXMD_SERVER_URL: url }, text, project), 1);
     assert.match(text.read().stderr, /hub health=false ready=false/);
     assert.match(text.read().stderr, /Nothing is listening on this loopback URL/);
   } finally {
@@ -128,15 +128,15 @@ test("hub view names kxm hub start when nothing is listening on loopback", async
 });
 
 test("a cloud bind stays readable by a 0.7.159 three-key reader and a newer schema falls back", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-hub-legacy-"));
-  const env: NodeJS.ProcessEnv = { KXM_STATE_HOME: root };
+  const root = mkdtempSync(join(tmpdir(), "kxmd-hub-legacy-"));
+  const env: NodeJS.ProcessEnv = { KXMD_STATE_HOME: root };
   const local: HubBindingRecord = {
-    schema: "kxm.hub-binding.v1",
+    schema: "kxmd.hub-binding.v1",
     url: "http://127.0.0.1:7331",
     boundAt: "2026-09-04T12:00:00.000Z",
   };
   const cloud: HubBindingRecord = {
-    schema: "kxm.hub-binding.v1",
+    schema: "kxmd.hub-binding.v1",
     url: "http://127.0.0.1:17331",
     boundAt: "2026-09-28T00:00:00.000Z",
     cloud: true,
@@ -155,7 +155,7 @@ test("a cloud bind stays readable by a 0.7.159 three-key reader and a newer sche
     assert.equal(readFileSync(hubBindingCloudFile(env), "utf8").includes("admin-token-value"), false);
 
     writeFileSync(hubBindingFile(env), JSON.stringify({
-      schema: "kxm.hub-binding.v2",
+      schema: "kxmd.hub-binding.v2",
       url: "http://127.0.0.1:7331",
       boundAt: "2026-09-28T00:00:00.000Z",
     }));

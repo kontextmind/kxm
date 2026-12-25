@@ -1,4 +1,4 @@
-schema: kxm.workflow.v1
+schema: kxmd.workflow.v1
 description: Gate step with two attempts.
 coordinator: coordinator
 limits:

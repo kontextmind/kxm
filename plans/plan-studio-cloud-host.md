@@ -1,30 +1,30 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "PLAN-STUDIO-CLOUD-HOST"
 type: "architecture"
 title: "Studio screens for the shared kxmd hub: TUI parity, live work, and reviewed configuration"
-project: "kxm"
+project: "kxmd"
 status: "draft"
-owner: "kxm"
+owner: "kxmd"
 created: "2026-09-27"
 updated: "2026-10-12"
 authority: "hypothesis"
 confidence: "medium"
-summary: "Draft companion to plan-kxm-harness-first-run.md. KXM Studio on the kxmd host should set up and show the shared hub: the seven dash TUI screens, the setup wizard, policy editors that open pull requests, and a live workflow view. Humans authenticate with Authentik at the edge. The browser never holds a hub token. Policy files stay on origin/main. Hub bind --cloud (#348), the naming validator, omp P3 (#378), and P4 are on main. The shared gate that remains is omp-alignment P5 through P7. Execution tracking stays in implementation-plan.md."
+summary: "Draft companion to plan-kxmd-harness-first-run.md. KXMD Studio on the kxmd host should set up and show the shared hub: the seven dash TUI screens, the setup wizard, policy editors that open pull requests, and a live workflow view. Humans authenticate with Authentik at the edge. The browser never holds a hub token. Policy files stay on origin/main. Hub bind --cloud (#348), the naming validator, omp P3 (#378), and P4 are on main. The shared gate that remains is omp-alignment P5 through P7. Execution tracking stays in implementation-plan.md."
 tags: ["studio", "hub", "tui", "authentik", "sse", "onboarding", "a11y"]
 related:
-  - plan-kxm-harness-first-run.md
+  - plan-kxmd-harness-first-run.md
   - evidence/harness-first-run-2026-09-27.md
   - plan-omp-config-alignment.md
   - plan-per-tenant-hosting.md
   - implementation-plan.md
-  - kxm-roadmap/phases/10-studio-cloud-host.md
+  - kxmd-roadmap/phases/10-studio-cloud-host.md
 depends_on:
-  - plan-kxm-harness-first-run.md
+  - plan-kxmd-harness-first-run.md
 blocked_by: []
 details:
   describes: "proposed"
-  observed_at: "7a956e0 on 2026-09-27, package @kontextmind/kxm 0.7.1"
+  observed_at: "7a956e0 on 2026-09-27, package @kontextmind/kxmd 0.7.1"
   decisions: "proposed, not taken"
 ---
 
@@ -32,12 +32,12 @@ details:
 
 Read [the execution tracker](implementation-plan.md) first. This file is
 proposed work, not scheduled work. It is the web companion to
-[`plan-kxm-harness-first-run.md`](plan-kxm-harness-first-run.md). That plan
+[`plan-kxmd-harness-first-run.md`](plan-kxmd-harness-first-run.md). That plan
 owns the CLI and TTY wizard. This plan owns the same jobs on Studio. Neither
 plan starts until section 6 of the first-run plan is true.
 
 The roadmap phase is
-[`kxm-roadmap/phases/10-studio-cloud-host.md`](kxm-roadmap/phases/10-studio-cloud-host.md).
+[`kxmd-roadmap/phases/10-studio-cloud-host.md`](kxmd-roadmap/phases/10-studio-cloud-host.md).
 
 Operator request, 2026-09-27: Studio, the web UI, should support setup and
 configuration of the cloud host, the shared kxmd hub.
@@ -57,24 +57,24 @@ Code at `7a956e0`:
 
 | Piece | Where | What it does |
 |---|---|---|
-| Studio listener | `createStudioServer` in `plugins/kxm/src/studio-layout.ts`, default `127.0.0.1:4242` | One HTML page. `GET /api/layout` returns `kxm.studio-layout.v1` (stepper, DAG nodes and edges, swimlanes). `GET /health`. `POST /api/mutate` allow-lists CLI-shaped command names and returns 501 `mutation_handler_missing` when no handler is passed. The CLI serve path does not pass one. The tracker already records that the old "mapped to CLI" success claim was false. |
+| Studio listener | `createStudioServer` in `plugins/kxmd/src/studio-layout.ts`, default `127.0.0.1:4242` | One HTML page. `GET /api/layout` returns `kxmd.studio-layout.v1` (stepper, DAG nodes and edges, swimlanes). `GET /health`. `POST /api/mutate` allow-lists CLI-shaped command names and returns 501 `mutation_handler_missing` when no handler is passed. The CLI serve path does not pass one. The tracker already records that the old "mapped to CLI" success claim was false. |
 | Page behavior | same file, inline script | Polls `/api/layout` every 3 seconds. No hub client. CORS is `Access-Control-Allow-Origin: *`. |
 | Visual system | same file, `:root` | Dark tokens: `--bg #0b0f19`, `--panel-bg #111827`, `--card-bg #1f2937`, `--border #374151`, `--text #f9fafb`, `--text-muted #9ca3af`, `--primary #38bdf8`, `--success #10b981`, `--warning #f59e0b`, `--danger #ef4444`. System font stack. A viewport meta tag is present. One column layout, `height: 100vh`, `overflow: hidden`. |
-| Dash TUI | `plugins/kxm/src/tui.ts` | Seven panels. Live data prefers hub SSE, then a snapshot. |
-| Hub SSE | `plugins/kxm/src/hub.ts` | `GET /v1/ops/events?project=` requires the admin credential, `text/event-stream`, 15 second heartbeat. `GET /v1/events?agentId=` requires the project credential. `presenceOnly=true` is only for an observer whose model is `tui`. |
+| Dash TUI | `plugins/kxmd/src/tui.ts` | Seven panels. Live data prefers hub SSE, then a snapshot. |
+| Hub SSE | `plugins/kxmd/src/hub.ts` | `GET /v1/ops/events?project=` requires the admin credential, `text/event-stream`, 15 second heartbeat. `GET /v1/events?agentId=` requires the project credential. `presenceOnly=true` is only for an observer whose model is `tui`. |
 | WebSocket | hub and Studio | None. Browser CDP sockets in `browser.ts` are for Obscura and Steel, not for Studio. |
 | Identity | [ADR-0004](../docs/adr/ADR-0004-edge-identity-authentik.md) | Authentik at the proxy for browsers. The hub never reads a browser identity header. Machine clients use the admin token and project tokens. A timing-safe compare for the Studio session token is still an open hardening note in that ADR. |
 
 `packages/core/tui` is a component library the dash theme already imports.
 It is not a second set of product screens. The Pi extension progress view
-is `plugins/kxm/src/workflow-tui.ts`.
+is `plugins/kxmd/src/workflow-tui.ts`.
 
 ## 2. Screen map
 
 ### 2.1 Dash panels, one Studio route each
 
 `MESH_TUI_PANELS` in `tui.ts` is the inventory. Studio routes use the same
-ids so a deep link and `kxm dash --screen` name the same thing.
+ids so a deep link and `kxmd dash --screen` name the same thing.
 
 | TUI panel | What the TUI shows | Studio route | Notes |
 |---|---|---|---|
@@ -115,9 +115,9 @@ reimplement them.
 | `/roles` | Role, route, and model files. The naming validator from the in-flight naming work is the checker. | A pull request. Not a live file on the runner's checkout. |
 | `/routes` | Admitted and disabled routes, and `prices.yaml` acknowledgement state. | A pull request to change admission. Acknowledge stays the existing CLI. |
 | `/gates` | `gates.yaml` entries and the last result per gate. | A pull request to add or edit a gate. Results are read-only. |
-| `/bind` | Hub binding scope, project id, client bindings. `kxm hub bind --cloud` is on main (#348, #375, #376). Token values are never rendered. The page shows "present" or "missing". | Calls `kxm hub bind` / `unbind`. Does not write `hub-env.json` by hand. |
+| `/bind` | Hub binding scope, project id, client bindings. `kxmd hub bind --cloud` is on main (#348, #375, #376). Token values are never rendered. The page shows "present" or "missing". | Calls `kxmd hub bind` / `unbind`. Does not write `hub-env.json` by hand. |
 | `/peers` | Hosts and peer presence beyond the agent table: binding scope, last seen, stale, offline. | Read-only. |
-| `/doctor` | The `kxm doctor` report, including repair. | Repair calls `kxm doctor --repair` from the first-run plan. |
+| `/doctor` | The `kxmd doctor` report, including repair. | Repair calls `kxmd doctor --repair` from the first-run plan. |
 
 `/setup` is the Studio face of the first-run wizard. It does not grow a
 second questionnaire.
@@ -197,7 +197,7 @@ listener and that header is not forwarded to the hub. If that header is
 absent, the page says the operator is signed in at the edge and does not
 invent a name.
 
-A machine call from CI uses `kxm` and the hub token, not Studio.
+A machine call from CI uses `kxmd` and the hub token, not Studio.
 
 ## 6. What an edit is allowed to change
 
@@ -205,13 +205,13 @@ Two stores, two gestures.
 
 | Store | Examples | Gesture |
 |---|---|---|
-| Project policy, read by the runner from `origin/main` | `.kxm/roles`, `.kxm/models`, `.kxm/routes.yaml`, `.kxm/gates.yaml`, `.kxm/workflows`, `prices.yaml` | Studio writes a branch and opens a pull request. The editor shows the validator result before the PR exists. The live runner does not read the branch. |
+| Project policy, read by the runner from `origin/main` | `.kxmd/roles`, `.kxmd/models`, `.kxmd/routes.yaml`, `.kxmd/gates.yaml`, `.kxmd/workflows`, `prices.yaml` | Studio writes a branch and opens a pull request. The editor shows the validator result before the PR exists. The live runner does not read the branch. |
 | This host | Onboarding marker, user config effort, hub binding, doctor repair | The same CLI the first-run plan specifies, including `--yes` when the page has already confirmed. Output is the CLI envelope. Secrets and `op://` values are not echoed. |
 
 A text box that saves YAML straight into the working tree is not a
 feature. The first-run plan's hybrid composer, if the operator accepts
 it, persists a workflow file through that same PR gesture when the run is
-an assignment. A local `kxm run` file is labeled worktree, as that plan
+an assignment. A local `kxmd run` file is labeled worktree, as that plan
 requires.
 
 `/api/mutate` stays fail-closed. New handlers are named routes (`POST
@@ -262,7 +262,7 @@ Desktop shell:
 
 ```text
 +------------------------------------------------------------------+
-| KXM Studio          hub ok · sse · loopback            Doctor    |
+| KXMD Studio          hub ok · sse · loopback            Doctor    |
 +--------+-------------------------------------------+-------------+
 | Agents |  workflows                                | inspector   |
 | Tasks  |  running  default   review-arch   2/4     | step        |
@@ -301,7 +301,7 @@ Wizard, first scene after a signed-in load:
 +----------------------------------+
 | Setup · 1 of 7 · Git project     |
 | This directory is a Git worktree |
-| .kxm/project.yaml is absent      |
+| .kxmd/project.yaml is absent      |
 | [ Create project ]  [ Skip ]     |
 | Next scenes: harness, auth,      |
 | defaults, hub, doctor            |
@@ -326,7 +326,7 @@ Roles editor, before a pull request exists:
 
 This plan uses the first-run plan's section 6 as its entry gate:
 
-1. `kxm hub bind --cloud` and the unified project id are on main (#348,
+1. `kxmd hub bind --cloud` and the unified project id are on main (#348,
    #375, #376). Clients reach the kxmd hub over the SSH forward at
    `127.0.0.1:17331` because `hub.kxmd.dev` sits behind Authentik.
 2. The agent, role, and route naming validator is on main
@@ -391,7 +391,7 @@ Suggested commits, when a phase is selected:
   a hub admin. Section 5 forbids it. The S1 test searches responses.
 - A hosted page with `Access-Control-Allow-Origin: *` accepts other
   origins. S1 removes it.
-- Writing `.kxm` on the live checkout would bypass `origin/main`. S4's
+- Writing `.kxmd` on the live checkout would bypass `origin/main`. S4's
   test is the brake.
 - Drawing `approval` and `wait` as running overclaims the engine. Section
   3 draws them blocked when the prerequisite says `step_unsupported`.
@@ -404,9 +404,9 @@ Suggested commits, when a phase is selected:
 
 ## 13. Open questions
 
-- Does the hosted Studio process stay `kxm studio serve` inside the guest,
+- Does the hosted Studio process stay `kxmd studio serve` inside the guest,
   or does the portal keep rendering and call the CLI over guest exec, as
-  S2 and S4 of the hosting plan did? This draft extends `kxm studio serve`
+  S2 and S4 of the hosting plan did? This draft extends `kxmd studio serve`
   on 4242, because that is the listener the proxy already reaches. The
   portal can keep its read-only status page.
 - Should `/setup` on the shared host be limited to the tenant-admin group

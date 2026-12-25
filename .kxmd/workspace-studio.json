@@ -1,0 +1,158 @@
+{
+  "schema": "kxmd.workspace-studio.v1",
+  "workspaceName": "KXMD",
+  "projectId": "prj_kxmd_project",
+  "overview": "Tailored architecture, roadmap, bot harness, and Git-backed memory control plane for KXMD. Fleet metrics, usage, and insights live on kxmd.dev; everything specific to this computer and its coding bot lives here at /_studio/.",
+  "subsystems": [
+    {
+      "name": "Control Repository",
+      "role": "Git-reviewed .kxmd/, AGENTS.md, CLAUDE.md, and wiki/ docs",
+      "boundary": "/workspace/project",
+      "status": "active"
+    },
+    {
+      "name": "Firecracker Bot MicroVM",
+      "role": "Isolated hardware-virtualized coding worker with dedicated /dev/vdb project drive",
+      "boundary": "kxmd-fcd vsock + secret-stripping sync",
+      "status": "active"
+    },
+    {
+      "name": "Agent CLI Harnesses",
+      "role": "OpenCode (oc), Claude, Antigravity (agy), Grok, and Codex (latest official web installs)",
+      "boundary": "/usr/local/bin/*",
+      "status": "active"
+    },
+    {
+      "name": "Verification Gates",
+      "role": "Command and browser checks gating every workflow completion",
+      "boundary": ".kxmd/gates.yaml",
+      "status": "active"
+    },
+    {
+      "name": "Cortex Memory Projection",
+      "role": "Read-only projection of Git rules & wiki pages into Engram",
+      "boundary": "Git → Cortex (one-way)",
+      "status": "active"
+    }
+  ],
+  "overlaps": [
+    {
+      "boundary": "Fleet Portal ↔ Instance Studio",
+      "overlap": "Shared visibility into workspace status and plans.",
+      "canonical": "Metrics, usage, insights, and active fleet plans live on kxmd.dev. Per-VM architecture, workflows, DAGs, bot harnesses, and roadmap live here at /_studio/."
+    },
+    {
+      "boundary": "Git .kxmd/ ↔ Cortex Engram",
+      "overlap": "Both provide context to assistants and agents.",
+      "canonical": "Author rules, architecture, and roadmap in Git (AGENTS.md, CLAUDE.md, wiki/). Project read-only into Cortex on sync/deploy."
+    },
+    {
+      "boundary": "Human Workspace ↔ Bot MicroVM",
+      "overlap": "Shared source tree for collaboration.",
+      "canonical": "Secret-stripping chunked sync copies source & .kxmd/ to /dev/vdb while excluding .env, .ssh, auth.json, and git credentials."
+    }
+  ],
+  "harnesses": [
+    {
+      "name": "OpenCode",
+      "binary": "opencode / oc",
+      "source": "https://opencode.ai/install",
+      "status": "default"
+    },
+    {
+      "name": "Claude Code",
+      "binary": "claude",
+      "source": "https://claude.ai/install.sh",
+      "status": "installed"
+    },
+    {
+      "name": "Antigravity CLI",
+      "binary": "agy",
+      "source": "https://antigravity.google/cli/install.sh",
+      "status": "installed"
+    },
+    {
+      "name": "Grok CLI",
+      "binary": "grok",
+      "source": "https://x.ai/cli/install.sh",
+      "status": "installed"
+    },
+    {
+      "name": "Codex CLI",
+      "binary": "codex",
+      "source": "https://chatgpt.com/codex/install.sh",
+      "status": "installed"
+    }
+  ],
+  "roadmap": [
+    {
+      "wave": "Wave 1",
+      "title": "Foundation & Workspace Isolation",
+      "status": "done",
+      "steps": [
+        {
+          "id": "W1.1",
+          "status": "done",
+          "title": "Initialize .kxmd/ project & workflow definitions",
+          "detail": "Project configuration, roles, models, and verification gates bootstrapped."
+        },
+        {
+          "id": "W1.2",
+          "status": "done",
+          "title": "Attach isolated Firecracker bot runtime & 1Password Environment",
+          "detail": "Per-bot scoped kxmd_env_* key materialized without placing master 1Password key in guest."
+        },
+        {
+          "id": "W1.3",
+          "status": "done",
+          "title": "Seed starter Architecture, Roadmap & Wiki docs",
+          "detail": "Workspace Studio (/_studio/) and Git-to-Cortex projection ready."
+        }
+      ]
+    },
+    {
+      "wave": "Wave 2",
+      "title": "Feature Build & Verification Gates",
+      "status": "next",
+      "steps": [
+        {
+          "id": "W2.1",
+          "status": "open",
+          "title": "Customize AGENTS.md and .kxmd/gates.yaml commands",
+          "detail": "Define repository lint, build, and test verification commands."
+        },
+        {
+          "id": "W2.2",
+          "status": "open",
+          "title": "Connect primary repository and run smoke workflow",
+          "detail": "Confirm end-to-end bot execution, receipt verification, and secret-free sync."
+        },
+        {
+          "id": "W2.3",
+          "status": "open",
+          "title": "Update wiki/architecture.md with service boundaries",
+          "detail": "Document APIs, data stores, and integration contracts for agents."
+        }
+      ]
+    },
+    {
+      "wave": "Wave 3",
+      "title": "Production Readiness & Observability",
+      "status": "planned",
+      "steps": [
+        {
+          "id": "W3.1",
+          "status": "open",
+          "title": "Configure preview port & custom domain",
+          "detail": "Default preview routes on port 8000 (fallback 3000); additional ports on /p/<port>/."
+        },
+        {
+          "id": "W3.2",
+          "status": "open",
+          "title": "Add dual-critic review & browser verification gates",
+          "detail": "Require independent review and CDP checks before production deploys."
+        }
+      ]
+    }
+  ]
+}

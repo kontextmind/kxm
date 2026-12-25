@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { loadKxmProject, KxmConfigError } from "../../plugins/kxm/src/project-config.ts";
-import { initializeKxmProject } from "../../plugins/kxm/src/init.ts";
-import * as kxmHarness from "../../plugins/kxm/src/harness.ts";
+import { loadKxmdProject, KxmdConfigError } from "../../plugins/kxmd/src/project-config.ts";
+import { initializeKxmdProject } from "../../plugins/kxmd/src/init.ts";
+import * as kxmdHarness from "../../plugins/kxmd/src/harness.ts";
 import {
   BUILTIN_HARNESS_IDS,
   BUILTIN_HARNESSES,
@@ -29,8 +29,8 @@ import {
   type HarnessCommandResult,
   type HarnessInventory,
   type HarnessStatus,
-} from "../../plugins/kxm/src/harness.ts";
-import { computeKxmResourcePermissionDiff } from "../../plugins/kxm/src/permission.ts";
+} from "../../plugins/kxmd/src/harness.ts";
+import { computeKxmdResourcePermissionDiff } from "../../plugins/kxmd/src/permission.ts";
 import { makeGitRoot } from "../helpers/git-root.ts";
 
 function runner(handlers: Record<string, HarnessCommandResult>): (command: string, args: readonly string[], timeoutMs: number) => HarnessCommandResult {
@@ -67,13 +67,13 @@ const grokLoginFixture = JSON.parse(readFileSync(join(repoRoot, "test/fixtures/h
 };
 
 function issueCodes(error: unknown): string[] {
-  assert(error instanceof KxmConfigError, `expected KxmConfigError, received ${String(error)}`);
+  assert(error instanceof KxmdConfigError, `expected KxmdConfigError, received ${String(error)}`);
   return error.issues.map((candidate) => candidate.code);
 }
 
-test("builtin catalog defaults to headless Pi and lists known harnesses", () => {
-  assert.equal(DEFAULT_HARNESS, "pi");
-  assert.deepEqual([...BUILTIN_HARNESS_IDS], ["pi", "omp", "claude", "kimi", "codex", "deepseek", "grok", "agy"]);
+test("builtin catalog defaults to OpenCode and lists known harnesses", () => {
+  assert.equal(DEFAULT_HARNESS, "opencode");
+  assert.deepEqual([...BUILTIN_HARNESS_IDS], ["opencode", "claude", "kimi", "codex", "grok", "agy"]);
 });
 
 test("Claude catalog pins documented read-only one-shot flags without write-capable tools", () => {
@@ -153,18 +153,19 @@ test("win32 harness probe tries .exe then npm .cmd after a missing bare command"
   assert.equal(claude.authenticated, true);
   assert.equal(claude.dispatch?.status, "yes");
   assert(claude.issues.includes("windows_shim"));
-  const piShim = probeHarnesses({
+  const opencodeShim = probeHarnesses({
     platform: "win32",
     runCommand: runner({
-      "pi --version": { ok: false, code: null, stdout: "", stderr: "", error: "ENOENT" },
-      "pi.exe --version": { ok: false, code: null, stdout: "", stderr: "", error: "ENOENT" },
-      "pi.cmd --version": { ok: true, code: 0, stdout: "0.85.1\n", stderr: "" },
+      "opencode --version": { ok: false, code: null, stdout: "", stderr: "", error: "ENOENT" },
+      "opencode.exe --version": { ok: false, code: null, stdout: "", stderr: "", error: "ENOENT" },
+      "opencode.cmd --version": { ok: true, code: 0, stdout: "2.6.7\n", stderr: "" },
+      "opencode.cmd auth list --format json --standalone": { ok: true, code: 0, stdout: "[]\n", stderr: "" },
     }),
   });
-  assert.equal(status(piShim, "pi").detected, true);
-  assert.equal(status(piShim, "pi").command, "pi.cmd");
-  assert.equal(status(piShim, "pi").dispatch?.reason, "auth_context_required");
-  assert(status(piShim, "pi").issues.includes("windows_shim"));
+  assert.equal(status(opencodeShim, "opencode").detected, true);
+  assert.equal(status(opencodeShim, "opencode").command, "opencode.cmd");
+  assert.equal(status(opencodeShim, "opencode").dispatch?.reason, "not_authenticated");
+  assert(status(opencodeShim, "opencode").issues.includes("windows_shim"));
   assert.deepEqual(recorded.calls.filter((call) => call.startsWith("claude")), [
     "claude --version",
     "claude.exe --version",
@@ -183,18 +184,18 @@ test("win32 harness probe tries .exe then npm .cmd after a missing bare command"
 });
 
 test("win32 probe does not treat cmd.exe's missing-shim message as a detected harness", () => {
-  const missing = "'omp.cmd' is not recognized as an internal or external command,\r\noperable program or batch file.\r\n";
+  const missing = "'opencode.cmd' is not recognized as an internal or external command,\r\noperable program or batch file.\r\n";
   const inventory = probeHarnesses({
     platform: "win32",
     runCommand: runner({
-      "omp --version": { ok: false, code: null, stdout: "", stderr: "", error: "ENOENT" },
-      "omp.exe --version": { ok: false, code: null, stdout: "", stderr: "", error: "ENOENT" },
-      "omp.cmd --version": { ok: false, code: 1, stdout: "", stderr: missing },
+      "opencode --version": { ok: false, code: null, stdout: "", stderr: "", error: "ENOENT" },
+      "opencode.exe --version": { ok: false, code: null, stdout: "", stderr: "", error: "ENOENT" },
+      "opencode.cmd --version": { ok: false, code: 1, stdout: "", stderr: missing },
     }),
   });
-  assert.equal(status(inventory, "omp").detected, false);
-  assert.equal(status(inventory, "omp").command, undefined);
-  assert.equal(status(inventory, "omp").dispatch?.reason, "not_detected");
+  assert.equal(status(inventory, "opencode").detected, false);
+  assert.equal(status(inventory, "opencode").command, undefined);
+  assert.equal(status(inventory, "opencode").dispatch?.reason, "not_detected");
 });
 
 test("win32 assignment probe uses the npm .cmd shim for Claude Code", () => {
@@ -274,23 +275,23 @@ test("win32 probe prefers the npm-package claude.exe over the .cmd shim", () => 
 test("probe reports detect/auth without a preferences overlay", () => {
   const inventory = probeHarnesses({
     runCommand: runner({
-      "pi --version": { ok: true, code: 0, stdout: "pi 0.84.4\n", stderr: "" },
+      "opencode --version": { ok: true, code: 0, stdout: "opencode 2.6.7\n", stderr: "" },
+      "opencode auth list --format json --standalone": { ok: true, code: 0, stdout: '[{"id":"openrouter"}]\n', stderr: "" },
       "claude --version": { ok: true, code: 0, stdout: "2.1.260\n", stderr: "" },
       "claude auth status": { ok: false, code: 1, stdout: "", stderr: "logged out" },
     }),
   });
-  const pi = inventory.harnesses.find((entry) => entry.id === "pi");
+  const opencode = inventory.harnesses.find((entry) => entry.id === "opencode");
   const claude = inventory.harnesses.find((entry) => entry.id === "claude");
   const kimi = inventory.harnesses.find((entry) => entry.id === "kimi");
-  assert.equal(pi?.detected, true);
-  assert.equal(pi?.authenticated, null);
-  assert(pi?.issues.includes("auth_context_required"));
-  assert.equal(pi?.mode, "headless");
+  assert.equal(opencode?.detected, true);
+  assert.equal(opencode?.authenticated, true);
+  assert.equal(opencode?.mode, "either");
   assert.equal(claude?.detected, true);
   assert.equal(claude?.authenticated, null);
   assert(claude?.issues.includes("auth_unparsed"));
   assert.equal(kimi?.detected, false);
-  assert.match(formatHarnessInventory(inventory), /default harness: pi/);
+  assert.match(formatHarnessInventory(inventory), /default harness: opencode/);
   assert(!JSON.stringify(inventory).includes("preferences"));
 });
 
@@ -298,7 +299,7 @@ test("inventory selects the requested project default even when that harness is 
   const inventory = await probeHarnessesAsync({
     defaultHarness: "claude",
     runCommand: runner({
-      "pi --version": { ok: true, code: 0, stdout: "pi\n", stderr: "" },
+      "opencode --version": { ok: true, code: 0, stdout: "opencode\n", stderr: "" },
     }),
   });
   assert.equal(inventory.defaultHarness, "claude");
@@ -310,25 +311,23 @@ test("inventory selects the requested project default even when that harness is 
 test("update plans native commands and dry-run does not spawn", () => {
   const inventory = probeHarnesses({
     runCommand: runner({
-      "pi --version": { ok: true, code: 0, stdout: "pi\n", stderr: "" },
+      "opencode --version": { ok: true, code: 0, stdout: "opencode\n", stderr: "" },
     }),
   });
   const planned = planHarnessUpdate(inventory, { scope: "all" });
-  assert(planned.some((step) => step.harness === "pi" && step.scope === "self" && step.args.includes("--self")));
-  assert(planned.some((step) => step.harness === "pi" && step.scope === "extensions"));
-  assert(planned.some((step) => step.harness === "pi" && step.scope === "models"));
+  assert(planned.some((step) => step.harness === "opencode" && step.scope === "self" && step.args.includes("upgrade")));
+  assert(planned.some((step) => step.harness === "opencode" && step.scope === "extensions" && step.args[0] === "plugin"));
   assert(planned.every((step) => step.harness !== "claude"), "absent harnesses are not updated");
   const selfIdx = planned.findIndex((step) => step.scope === "self");
   const extIdx = planned.findIndex((step) => step.scope === "extensions");
-  const modelIdx = planned.findIndex((step) => step.scope === "models");
-  assert.ok(selfIdx >= 0 && selfIdx < extIdx && extIdx < modelIdx, "--all runs --self first, then extensions, then models");
+  assert.ok(selfIdx >= 0 && selfIdx < extIdx, "--all runs self before extensions");
   const dry = runHarnessUpdate(planned, { dryRun: true, runCommand: () => { throw new Error("spawned"); } });
   assert(dry.every((step) => step.outcome === "would"));
 });
 
 test("update --all plans default harness --self before other harnesses and scopes", () => {
   const inventory: HarnessInventory = {
-    defaultHarness: "pi",
+    defaultHarness: "opencode",
     harnesses: [
       {
         id: "claude",
@@ -342,25 +341,24 @@ test("update --all plans default harness --self before other harnesses and scope
         issues: [],
       },
       {
-        id: "pi",
-        label: "Pi",
+        id: "opencode",
+        label: "OpenCode",
         default: true,
-        mode: "headless",
+        mode: "either",
         detected: true,
-        authenticated: null,
-        command: "pi",
-        canUpdate: { self: true, extensions: true, models: true },
+        authenticated: true,
+        command: "opencode",
+        canUpdate: { self: true, extensions: true, models: false },
         issues: [],
       },
     ],
   };
   const planned = planHarnessUpdate(inventory, { scope: "all" });
   assert.deepEqual(planned.map((step) => `${step.harness}:${step.scope}`), [
-    "pi:self",
+    "opencode:self",
     "claude:self",
-    "pi:extensions",
+    "opencode:extensions",
     "claude:extensions",
-    "pi:models",
   ]);
 });
 
@@ -371,17 +369,17 @@ test("unknown harness update is skipped fail-closed", () => {
 });
 
 test("fresh template names admitted harnesses; omitted harness still loads; unknown ids fail closed", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-harness-config-"));
-  const stateRoot = mkdtempSync(join(tmpdir(), "kxm-harness-state-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-harness-config-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "kxmd-harness-state-"));
   try {
     makeGitRoot(root);
-    initializeKxmProject(root, { projectId: "prj_01JHARNESSTEST00000000000", projectName: "Harness", localStateRoot: stateRoot });
-    const bundle = loadKxmProject(root);
-    assert.equal(bundle.project.value.defaultHarness, "pi");
+    initializeKxmdProject(root, { projectId: "prj_01JHARNESSTEST00000000000", projectName: "Harness", localStateRoot: stateRoot });
+    const bundle = loadKxmdProject(root);
+    assert.equal(bundle.project.value.defaultHarness, "opencode");
     assert.equal(bundle.agents.get("writer")?.value.role, "writer");
     assert.equal(bundle.agents.get("planner")?.value.role, "planner");
-    writeFileSync(join(root, ".kxm", "agents", "coordinator.yaml"), [
-      "schema: kxm.agent.v1",
+    writeFileSync(join(root, ".kxmd", "agents", "coordinator.yaml"), [
+      "schema: kxmd.agent.v1",
       "purpose: Coordinate the pinned workflow and emit schema-validated commands.",
       "tools:",
       "  preset: coordinator",
@@ -389,14 +387,14 @@ test("fresh template names admitted harnesses; omitted harness still loads; unkn
       "repositories:",
       "  control: read",
       "network: provider-only",
-      "resultSchema: kxm.assignment-result.v1",
+      "resultSchema: kxmd.assignment-result.v1",
       "",
     ].join("\n"));
-    const omitted = loadKxmProject(root);
+    const omitted = loadKxmdProject(root);
     assert.equal(omitted.agents.get("coordinator")?.value.harness, undefined);
 
-    writeFileSync(join(root, ".kxm", "agents", "implementer.yaml"), [
-      "schema: kxm.agent.v1",
+    writeFileSync(join(root, ".kxmd", "agents", "implementer.yaml"), [
+      "schema: kxmd.agent.v1",
       "purpose: Implement the approved change within the declared repository scope.",
       "harness: nope",
       "tools:",
@@ -405,21 +403,21 @@ test("fresh template names admitted harnesses; omitted harness still loads; unkn
       "repositories:",
       "  control: write",
       "network: provider-only",
-      "resultSchema: kxm.assignment-result.v1",
+      "resultSchema: kxmd.assignment-result.v1",
       "",
     ].join("\n"));
-    assert.throws(() => loadKxmProject(root), (error: unknown) => error instanceof KxmConfigError && error.issues.some((issue) => issue.code === "retired_agent_routing_fields"));
+    assert.throws(() => loadKxmdProject(root), (error: unknown) => error instanceof KxmdConfigError && error.issues.some((issue) => issue.code === "retired_agent_routing_fields"));
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(stateRoot, { recursive: true, force: true });
   }
 });
 
-test("changing harness away from pi is a permission expansion; explicit pi matches omit", () => {
-  const base = { schema: "kxm.agent.v1", purpose: "x" };
-  const same = computeKxmResourcePermissionDiff("agent", ".kxm/agents/a.yaml", base, { ...base, harness: "pi" });
+test("changing harness away from opencode is a permission expansion; explicit opencode matches omit", () => {
+  const base = { schema: "kxmd.agent.v1", purpose: "x" };
+  const same = computeKxmdResourcePermissionDiff("agent", ".kxmd/agents/a.yaml", base, { ...base, harness: "opencode" });
   assert.equal(same.filter((change) => change.field === "harness").length, 0);
-  const expanded = computeKxmResourcePermissionDiff("agent", ".kxm/agents/a.yaml", base, { ...base, harness: "claude" });
+  const expanded = computeKxmdResourcePermissionDiff("agent", ".kxmd/agents/a.yaml", base, { ...base, harness: "claude" });
   assert.equal(expanded[0]?.field, "harness");
   assert.equal(expanded[0]?.direction, "expansion");
 });
@@ -624,19 +622,25 @@ test("codex login status matches only known ChatGPT and API-key shapes", () => {
   assert(status(errorWithLogout, "codex").issues.includes("auth_probe_error"));
 });
 
-test("pi inventory without a named provider or model is unknown and skips global auth check", () => {
+test("opencode auth list parses JSON credentials and fails closed when empty", () => {
   const recorded = recordingRunner({
-    "pi --version": { ok: true, code: 0, stdout: "pi 0.84.4\n", stderr: "" },
-    "pi auth check": { ok: true, code: 0, stdout: "openrouter  ready\n", stderr: "" },
+    "opencode --version": { ok: true, code: 0, stdout: "2.6.7\n", stderr: "" },
+    "opencode auth list --format json --standalone": { ok: true, code: 0, stdout: '[{"id":"openrouter"}]\n', stderr: "" },
   });
   const inventory = probeHarnesses({ runCommand: recorded.runCommand });
-  const pi = status(inventory, "pi");
-  assert.equal(pi.detected, true);
-  assert.equal(pi.authenticated, null);
-  assert(pi.issues.includes("auth_context_required"));
-  assert(!recorded.calls.includes("pi auth check"));
-  assert.match(formatHarnessInventory(inventory), /^pi\s+yes\s+yes\s+unknown\b/m);
-  assert.doesNotMatch(JSON.stringify(inventory), /openrouter  ready/);
+  const opencode = status(inventory, "opencode");
+  assert.equal(opencode.detected, true);
+  assert.equal(opencode.authenticated, true);
+  assert.match(formatHarnessInventory(inventory), /^opencode\s+yes\s+yes\s+yes\b/m);
+
+  const empty = probeHarnesses({
+    runCommand: runner({
+      "opencode --version": { ok: true, code: 0, stdout: "2.6.7\n", stderr: "" },
+      "opencode auth list --format json --standalone": { ok: true, code: 0, stdout: "[]\n", stderr: "" },
+    }),
+  });
+  assert.equal(status(empty, "opencode").authenticated, false);
+  assert(status(empty, "opencode").issues.includes("not_authenticated"));
 });
 
 test("grok catalog is observational either-mode and parses the confirmed login line", () => {
@@ -729,17 +733,17 @@ test("agy catalog is observational either-mode and parses the committed models p
   assert.equal(status(garbage, "agy").authenticated, null);
   assert(status(garbage, "agy").issues.includes("auth_unparsed"));
 
-  const eligible = kxmHarness.eligibleHarnesses({
-    defaultHarness: "pi",
+  const eligible = kxmdHarness.eligibleHarnesses({
+    defaultHarness: "opencode",
     harnesses: [
-      { id: "pi", label: "Pi", default: true, mode: "headless", detected: true, authenticated: null, canUpdate: { self: true, extensions: true, models: true }, issues: ["auth_context_required"] },
+      { id: "opencode", label: "OpenCode", default: true, mode: "either", detected: true, authenticated: null, canUpdate: { self: true, extensions: true, models: false }, issues: ["auth_unparsed"] },
       { id: "agy", label: "Antigravity CLI", default: false, mode: "either", detected: true, authenticated: true, canUpdate: { self: true, extensions: false, models: false }, issues: [] },
     ],
   });
   assert.deepEqual([...eligible], ["agy"]);
 });
 
-test("deepseek stays unknown without a secret-bearing config-list command", () => {
+test("kimi authenticates without a secret-bearing config-list command and retired deepseek probe is removed", () => {
   const recorded = recordingRunner({
     "kimi --version": { ok: true, code: 0, stdout: "kimi 0.1\n", stderr: "" },
     "deepseek --version": { ok: true, code: 0, stdout: "deepseek 0.1\n", stderr: "" },
@@ -751,24 +755,18 @@ test("deepseek stays unknown without a secret-bearing config-list command", () =
   assert.equal(kimiEntry.detected, true);
   assert.equal(kimiEntry.authenticated, true);
   assert.match(formatHarnessInventory(inventory), /^kimi\s+no\s+yes\s+yes\b/m);
-
-  for (const id of ["deepseek"] as const) {
-    const entry = status(inventory, id);
-    assert.equal(entry.detected, true);
-    assert.equal(entry.authenticated, null);
-    assert(entry.issues.includes("auth_unknown"));
-    assert.match(formatHarnessInventory(inventory), new RegExp(`^${id}\\s+no\\s+yes\\s+unknown\\b`, "m"));
-  }
-  assert(!recorded.calls.some((call) => call.includes("--json") || call.includes("doctor") || call === "gemini"));
+  assert.equal(inventory.harnesses.find((entry) => entry.id === "deepseek"), undefined);
+  assert.equal(validateHarnessModelPair("deepseek", "deepseek-v4").issue, "harness_unknown");
+  assert(!recorded.calls.some((call) => call.includes("--json") || call.includes("doctor") || call === "gemini" || call.startsWith("deepseek")));
   assert.doesNotMatch(JSON.stringify(inventory), /sk-secret|apiKey/);
 });
 
 test("eligibleHarnesses is pure inventory filtering and fail-closes when empty", () => {
-  assert.equal(typeof kxmHarness.eligibleHarnesses, "function");
-  const eligible = kxmHarness.eligibleHarnesses({
-    defaultHarness: "pi",
+  assert.equal(typeof kxmdHarness.eligibleHarnesses, "function");
+  const eligible = kxmdHarness.eligibleHarnesses({
+    defaultHarness: "opencode",
     harnesses: [
-      { id: "pi", label: "Pi", default: true, mode: "headless", detected: true, authenticated: null, canUpdate: { self: true, extensions: true, models: true }, issues: ["auth_context_required"] },
+      { id: "opencode", label: "OpenCode", default: true, mode: "either", detected: true, authenticated: null, canUpdate: { self: true, extensions: true, models: false }, issues: ["auth_unparsed"] },
       { id: "claude", label: "Claude Code", default: false, mode: "either", detected: true, authenticated: true, canUpdate: { self: true, extensions: true, models: false }, issues: [] },
       { id: "codex", label: "Codex", default: false, mode: "either", detected: true, authenticated: false, canUpdate: { self: true, extensions: false, models: false }, issues: ["not_authenticated"] },
       { id: "kimi", label: "Kimi Code", default: false, mode: "either", detected: true, authenticated: null, canUpdate: { self: true, extensions: false, models: false }, issues: ["auth_unknown"] },
@@ -779,10 +777,10 @@ test("eligibleHarnesses is pure inventory filtering and fail-closes when empty",
   assert.deepEqual([...eligible], ["claude", "grok"]);
 
   assert.throws(
-    () => kxmHarness.eligibleHarnesses({
-      defaultHarness: "pi",
+    () => kxmdHarness.eligibleHarnesses({
+      defaultHarness: "opencode",
       harnesses: [
-        { id: "pi", label: "Pi", default: true, mode: "headless", detected: true, authenticated: null, canUpdate: { self: true, extensions: true, models: true }, issues: ["auth_context_required"] },
+        { id: "opencode", label: "OpenCode", default: true, mode: "either", detected: true, authenticated: null, canUpdate: { self: true, extensions: true, models: false }, issues: ["auth_unparsed"] },
         { id: "claude", label: "Claude Code", default: false, mode: "either", detected: true, authenticated: false, canUpdate: { self: true, extensions: true, models: false }, issues: ["not_authenticated"] },
       ],
     }),
@@ -811,15 +809,15 @@ test("harness inventory JSON and text never echo raw auth output", () => {
 });
 
 test("config with a Grok model under harness claude is rejected at validation", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-harness-matrix-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-harness-matrix-"));
   try {
     cpSync(join(repoRoot, "examples/project"), root, { recursive: true });
     makeGitRoot(root);
     makeGitRoot(join(root, "repositories", "api"));
     makeGitRoot(join(root, "repositories", "web"));
-    const agentFile = join(root, ".kxm", "agents", "critic-2.yaml");
+    const agentFile = join(root, ".kxmd", "agents", "critic-2.yaml");
     writeFileSync(agentFile, `${readFileSync(agentFile, "utf8").trimEnd()}\nharness: claude\nmodel:\n  profile: critic-grok\n`);
-    assert.throws(() => loadKxmProject(root), (error: unknown) => issueCodes(error).includes("retired_agent_routing_fields"));
+    assert.throws(() => loadKxmdProject(root), (error: unknown) => issueCodes(error).includes("retired_agent_routing_fields"));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -855,19 +853,19 @@ test("validateHarnessModelPair rejects unhosted models and native Pi impersonati
   assert.equal(validateHarnessModelPair("agy", { provider: "openai", model: "gpt-5.6-sol" }).valid, false);
   assert.equal(validateHarnessModelPair("agy", "gpt-5.6-sol").valid, false);
 
-  // Pi: allowed aggregators vs native brake
-  assert.equal(validateHarnessModelPair("pi", { provider: "openrouter", model: "qwen/qwen3-coder-plus" }).valid, true);
-  assert.equal(validateHarnessModelPair("pi", "openrouter/qwen/qwen3-coder-plus").valid, true);
-  assert.equal(validateHarnessModelPair("pi", { provider: "nous-portal", model: "tencent/hy4-preview" }).valid, true);
-  assert.equal(validateHarnessModelPair("pi", "nous-portal/tencent/hy4-preview").valid, true);
-  assert.equal(validateHarnessModelPair("pi", { provider: "anthropic", model: "claude-sonnet-4-6" }).valid, false);
-  assert.equal(validateHarnessModelPair("pi", { provider: "anthropic", model: "claude-sonnet-4-6" }).issue, "pi_native_impersonation_blocked");
-  assert.equal(validateHarnessModelPair("pi", { provider: "xai", model: "grok-4.6" }).valid, false);
-  assert.equal(validateHarnessModelPair("pi", { provider: "xai", model: "grok-4.6" }).issue, "pi_native_impersonation_blocked");
-  assert.equal(validateHarnessModelPair("pi", "anthropic/claude-sonnet-4-6").valid, false);
+  // OpenCode: allowed aggregators vs native brake
+  assert.equal(validateHarnessModelPair("opencode", { provider: "openrouter", model: "qwen/qwen3-coder-plus" }).valid, true);
+  assert.equal(validateHarnessModelPair("opencode", "openrouter/qwen/qwen3-coder-plus").valid, true);
+  assert.equal(validateHarnessModelPair("opencode", { provider: "nous-portal", model: "tencent/hy4-preview" }).valid, true);
+  assert.equal(validateHarnessModelPair("opencode", "nous-portal/tencent/hy4-preview").valid, true);
+  assert.equal(validateHarnessModelPair("opencode", { provider: "anthropic", model: "claude-sonnet-4-6" }).valid, false);
+  assert.equal(validateHarnessModelPair("opencode", { provider: "anthropic", model: "claude-sonnet-4-6" }).issue, "pi_native_impersonation_blocked");
+  assert.equal(validateHarnessModelPair("opencode", { provider: "xai", model: "grok-4.6" }).valid, false);
+  assert.equal(validateHarnessModelPair("opencode", { provider: "xai", model: "grok-4.6" }).issue, "pi_native_impersonation_blocked");
+  assert.equal(validateHarnessModelPair("opencode", "anthropic/claude-sonnet-4-6").valid, false);
 });
 
-test("Pi brake refuses a native vendor's model under any Pi provider id, not just the first segment", () => {
+test("OpenCode brake refuses a native vendor's model under any provider id, not just the first segment", () => {
   for (const selector of [
     "openrouter/x-ai/grok-4.6",
     "openrouter/anthropic/claude-fable-5",
@@ -880,40 +878,22 @@ test("Pi brake refuses a native vendor's model under any Pi provider id, not jus
     "antigravity/claude-sonnet-4-6",
     "antigravity/google/gemini-3.8-flash",
   ]) {
-    assert.equal(validateHarnessModelPair("pi", selector).issue, "pi_native_impersonation_blocked", selector);
+    assert.equal(validateHarnessModelPair("opencode", selector).issue, "pi_native_impersonation_blocked", selector);
   }
-  assert.equal(validateHarnessModelPair("pi", { provider: "openrouter", model: "moonshotai/kimi-k3" }).valid, false);
+  assert.equal(validateHarnessModelPair("opencode", { provider: "openrouter", model: "moonshotai/kimi-k3" }).valid, false);
   // The decided Google route and the admitted non-native routes stay open.
   for (const selector of ["antigravity/gemini-3.8-flash-high", "openrouter/qwen/qwen3-coder-plus", "openrouter/z-ai/glm-5.3-flash", "zai-coding-cn/glm-5.3"]) {
-    assert.equal(validateHarnessModelPair("pi", selector).valid, true, selector);
+    assert.equal(validateHarnessModelPair("opencode", selector).valid, true, selector);
   }
 });
 
-test("probeHarnessAssignment supplies exact provider/model context to Pi and validates hosting", () => {
+test("probeHarnessAssignment validates OpenCode hosting and probes auth list", () => {
   const runCommand = runner({
-    "pi --version": { ok: true, code: 0, stdout: "0.85.1\n", stderr: "" },
-    "pi auth check --provider openrouter --json": {
+    "opencode --version": { ok: true, code: 0, stdout: "2.6.7\n", stderr: "" },
+    "opencode auth list --format json --standalone": {
       ok: true,
       code: 0,
-      stdout: JSON.stringify({ status: "ready", provider: "openrouter", authType: "api_key" }),
-      stderr: "",
-    },
-    "pi auth check --provider unavailable --json": {
-      ok: false,
-      code: 1,
-      stdout: JSON.stringify({ status: "not_ready", provider: "unavailable", reason: "provider_not_found" }),
-      stderr: "",
-    },
-    "pi auth check --model qwen-token-plan/qwen3.8-flash --json": {
-      ok: true,
-      code: 0,
-      stdout: JSON.stringify({ status: "ready", provider: "qwen-token-plan", authType: "api_key" }),
-      stderr: "",
-    },
-    "pi auth check --model openrouter/qwen/qwen3-coder-plus --json": {
-      ok: true,
-      code: 0,
-      stdout: JSON.stringify({ status: "ready", provider: "openrouter", authType: "api_key" }),
+      stdout: JSON.stringify([{ id: "openrouter" }]),
       stderr: "",
     },
     "claude --version": { ok: true, code: 0, stdout: "2.1.260\n", stderr: "" },
@@ -925,43 +905,14 @@ test("probeHarnessAssignment supplies exact provider/model context to Pi and val
     },
   });
 
-  // Pi without context reports auth_context_required
-  const piNoContext = probeHarnessAssignment({ harness: "pi", runCommand });
-  assert.equal(piNoContext.detected, true);
-  assert.equal(piNoContext.authenticated, null);
-  assert.deepEqual([...piNoContext.issues], ["auth_context_required"]);
+  const opencodeOpenRouter = probeHarnessAssignment({ harness: "opencode", provider: "openrouter", runCommand });
+  assert.equal(opencodeOpenRouter.detected, true);
+  assert.equal(opencodeOpenRouter.authenticated, true);
+  assert.deepEqual([...opencodeOpenRouter.issues], []);
 
-  // Pi with openrouter context reports authenticated: true
-  const piOpenRouter = probeHarnessAssignment({ harness: "pi", provider: "openrouter", runCommand });
-  assert.equal(piOpenRouter.detected, true);
-  assert.equal(piOpenRouter.authenticated, true);
-  assert.deepEqual([...piOpenRouter.issues], []);
-
-  // Pi with unavailable provider reports authenticated: false
-  const piUnavailable = probeHarnessAssignment({ harness: "pi", provider: "unavailable", runCommand });
-  assert.equal(piUnavailable.detected, true);
-  assert.equal(piUnavailable.authenticated, false);
-  assert.deepEqual([...piUnavailable.issues], ["not_authenticated"]);
-
-  // A bare model plus a separate provider is the engine's request shape; `pi auth check
-  // --model` requires the provider-qualified id (a bare model answers "invalid", which
-  // used to read as not_authenticated and hide the real auth state).
-  const piBareModel = probeHarnessAssignment({ harness: "pi", provider: "qwen-token-plan", model: "qwen3.8-flash", runCommand });
-  assert.equal(piBareModel.authenticated, true, "bare model + provider probes the qualified id");
-
-  // An internal namespace gets its provider prefix (openrouter/qwen/... is the full id)
-  const piNamespaced = probeHarnessAssignment({ harness: "pi", provider: "openrouter", model: "qwen/qwen3-coder-plus", runCommand });
-  assert.equal(piNamespaced.authenticated, true, "an internal namespace is probed under its provider prefix");
-
-  // An already-prefixed model goes through unchanged — always-prefixing would ask for
-  // openrouter/openrouter/... and fail the same way as-is probing failed
-  const piPrefixed = probeHarnessAssignment({ harness: "pi", provider: "openrouter", model: "openrouter/qwen/qwen3-coder-plus", runCommand });
-  assert.equal(piPrefixed.authenticated, true, "an already-prefixed model probes as-is");
-
-  // Pi with direct anthropic model triggers native brake and does not spawn
-  const piAnthropic = probeHarnessAssignment({ harness: "pi", provider: "anthropic", model: "claude-sonnet-4-6", runCommand });
-  assert.equal(piAnthropic.authenticated, false);
-  assert.deepEqual([...piAnthropic.issues], ["pi_native_impersonation_blocked"]);
+  const opencodeAnthropic = probeHarnessAssignment({ harness: "opencode", provider: "anthropic", model: "claude-sonnet-4-6", runCommand });
+  assert.equal(opencodeAnthropic.authenticated, false);
+  assert.deepEqual([...opencodeAnthropic.issues], ["pi_native_impersonation_blocked"]);
 
   // Claude with unhosted model fails closed without spawning auth
   const claudeUnhosted = probeHarnessAssignment({ harness: "claude", provider: "xai", model: "grok-4.6", runCommand });
@@ -980,11 +931,11 @@ test("probeHarnessesForModel supplies model context across inventory and satisfi
     { provider: "openrouter", model: "qwen/qwen3-coder-plus" },
     {
       runCommand: runner({
-        "pi --version": { ok: true, code: 0, stdout: "0.85.1\n", stderr: "" },
-        "pi auth check --model openrouter/qwen/qwen3-coder-plus --json": {
+        "opencode --version": { ok: true, code: 0, stdout: "2.6.7\n", stderr: "" },
+        "opencode auth list --format json --standalone": {
           ok: true,
           code: 0,
-          stdout: JSON.stringify({ status: "ready", provider: "openrouter", authType: "api_key" }),
+          stdout: JSON.stringify([{ id: "openrouter" }]),
           stderr: "",
         },
         "claude --version": { ok: true, code: 0, stdout: "2.1.260\n", stderr: "" },
@@ -993,9 +944,9 @@ test("probeHarnessesForModel supplies model context across inventory and satisfi
     },
   );
 
-  const pi = inventory.harnesses.find((h) => h.id === "pi");
-  assert.equal(pi?.detected, true);
-  assert.equal(pi?.authenticated, true);
+  const opencode = inventory.harnesses.find((h) => h.id === "opencode");
+  assert.equal(opencode?.detected, true);
+  assert.equal(opencode?.authenticated, true);
 
   const claude = inventory.harnesses.find((h) => h.id === "claude");
   assert.equal(claude?.authenticated, false);
@@ -1006,13 +957,14 @@ test("probeHarnessesForModel supplies model context across inventory and satisfi
   assert.deepEqual([...(grok?.issues ?? [])], ["harness_unhosted_model"]);
 
   const eligible = eligibleHarnesses(inventory);
-  assert.deepEqual([...eligible], ["pi"]);
+  assert.deepEqual([...eligible], ["opencode"]);
 });
 
 test("probeHarnesses reports dispatch status with reasons across inventory", () => {
   const inventory = probeHarnesses({
     runCommand: runner({
-      "pi --version": { ok: true, code: 0, stdout: "0.85.1\n", stderr: "" },
+      "opencode --version": { ok: true, code: 0, stdout: "2.6.7\n", stderr: "" },
+      "opencode auth list --format json --standalone": { ok: true, code: 0, stdout: "[]\n", stderr: "" },
       "claude --version": { ok: true, code: 0, stdout: "2.1.260\n", stderr: "" },
       "claude auth status": { ok: true, code: 0, stdout: JSON.stringify({ loggedIn: true }), stderr: "" },
       "kimi --version": { ok: true, code: 0, stdout: "1.0.0\n", stderr: "" },
@@ -1026,9 +978,9 @@ test("probeHarnesses reports dispatch status with reasons across inventory", () 
     }),
   });
 
-  const pi = status(inventory, "pi");
-  assert.equal(pi.dispatch?.status, "no");
-  assert.equal(pi.dispatch?.reason, "auth_context_required");
+  const opencode = status(inventory, "opencode");
+  assert.equal(opencode.dispatch?.status, "no");
+  assert.equal(opencode.dispatch?.reason, "not_authenticated");
 
   const claude = status(inventory, "claude");
   assert.equal(claude.dispatch?.status, "yes");
@@ -1042,9 +994,7 @@ test("probeHarnesses reports dispatch status with reasons across inventory", () 
   assert.equal(codex.dispatch?.status, "yes");
   assert.equal(codex.dispatch?.supported, true);
 
-  const deepseek = status(inventory, "deepseek");
-  assert.equal(deepseek.dispatch?.status, "no");
-  assert.equal(deepseek.dispatch?.reason, "not_detected");
+  assert.equal(inventory.harnesses.find((entry) => entry.id === "deepseek"), undefined);
 
   const grok = status(inventory, "grok");
   assert.equal(grok.dispatch?.status, "yes");
@@ -1056,13 +1006,14 @@ test("probeHarnesses reports dispatch status with reasons across inventory", () 
 
   const formatted = formatHarnessInventory(inventory);
   assert.match(formatted, /dispatch/);
-  assert.match(formatted, /deepseek\s+no\s+no\s+no\s+no \(not_detected\)/);
+  assert.doesNotMatch(formatted, /^deepseek\b/m);
   assert.match(formatted, /agy\s+no\s+yes\s+yes\s+yes/);
 });
 
 test("probeHarnessesAsync replays the same fail-closed policy without spawnSync", async () => {
   const handlers = {
-    "pi --version": { ok: true, code: 0, stdout: "0.85.1\n", stderr: "" },
+    "opencode --version": { ok: true, code: 0, stdout: "2.6.7\n", stderr: "" },
+    "opencode auth list --format json --standalone": { ok: true, code: 0, stdout: "[]\n", stderr: "" },
     "claude --version": { ok: true, code: 0, stdout: "2.1.260\n", stderr: "" },
     "claude auth status": { ok: false, code: 1, stdout: "", stderr: "error" },
   };
@@ -1076,7 +1027,7 @@ test("probeHarnessesAsync replays the same fail-closed policy without spawnSync"
   });
   assert.deepEqual(asyncInventory, sync);
   assert.notEqual(status(asyncInventory, "claude").authenticated, true);
-  assert.notEqual(status(asyncInventory, "pi").authenticated, true);
+  assert.notEqual(status(asyncInventory, "opencode").authenticated, true);
   const assignment = await probeHarnessAssignmentAsync({
     harness: "claude",
     runCommand: async (command, args, timeoutMs) => runCommand(command, args, timeoutMs),
@@ -1090,7 +1041,7 @@ test("probeHarnessesAsync replays the same fail-closed policy without spawnSync"
 
 
 test("async inventory probes yield to sibling timers instead of blocking spawnSync", { skip: process.platform === "win32", timeout: 5000 }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kxm-async-probe-"));
+  const dir = mkdtempSync(join(tmpdir(), "kxmd-async-probe-"));
   // A /bin/sh fixture answers immediately: no node cold start and no artificial delay
   // racing the probe timeout. Only builtins run, so the isolated PATH needs nothing else.
   writeFileSync(
@@ -1138,36 +1089,30 @@ test("async inventory probe test does not inherit ambient PATH", () => {
 
 
 
-test("parsePiOneShotUsage reads the final assistant message from the NDJSON stream", () => {
+test("parseOpencodeOneShotUsage reads the final assistant message from the NDJSON stream", () => {
   const assistant = (text: string, over: Record<string, unknown> = {}) =>
     JSON.stringify({ type: "turn_end", message: { role: "assistant", content: [{ type: "text", text }], ...over } });
   const stream = [
     JSON.stringify({ type: "message_start", message: { role: "user", content: [{ type: "text", text: "prompt" }] } }),
     JSON.stringify({ type: "message_update", usage: { input: 0 }, assistantMessageEvent: { type: "text_delta", delta: "ignored" } }),
-    // an EARLIER assistant turn with different values — the final one must win wholesale
     assistant('{"outcome":"stale"}', { model: "old-model", usage: { input: 1, output: 1 } }),
-    // an interleaved user event must not reset or confuse the selection
     JSON.stringify({ type: "turn_end", message: { role: "user", content: [{ type: "text", text: "again" }] } }),
     assistant('{"outcome":"passed","summary":"witness"}', { model: "qwen3.8-flash", usage: { input: 456, output: 28, cacheRead: 0, cacheWrite: 0 } }),
     "not json at all",
   ].join("\n");
-  const parsed = kxmHarness.parsePiOneShotUsage(stream, "");
+  const parsed = kxmdHarness.parseOpencodeOneShotUsage(stream, "");
   assert.equal(parsed.text, '{"outcome":"passed","summary":"witness"}', "the final assistant message wins");
   assert.equal(parsed.effectiveModel, "qwen3.8-flash", "model comes from the same final message");
   assert.equal(parsed.usage?.tokensIn, 456);
   assert.equal(parsed.usage?.tokensOut, 28);
   assert.ok(!parsed.text.includes("stale"));
 
-  // No assistant message at all: fail closed with empty text — never the raw stream,
-  // which would hand back thinking deltas or diagnostics as if they were the answer.
-  const fallback = kxmHarness.parsePiOneShotUsage("a shape we do not know yet", "");
+  const fallback = kxmdHarness.parseOpencodeOneShotUsage("a shape we do not know yet", "");
   assert.equal(fallback.text, "");
   assert.equal(fallback.isError, true);
 
-  // A final assistant message with an error/aborted stop reason is a failed turn even
-  // with exit code zero and PASS text riding along.
   for (const stopReason of ["error", "aborted"]) {
-    const errored = kxmHarness.parsePiOneShotUsage([
+    const errored = kxmdHarness.parseOpencodeOneShotUsage([
       assistant('{"outcome":"passed"}', { stopReason, model: "qwen3.8-flash", usage: { input: 9, output: 9 } }),
     ].join("\n"), "");
     assert.equal(errored.isError, true, `stopReason ${stopReason} fails the turn`);
@@ -1175,8 +1120,7 @@ test("parsePiOneShotUsage reads the final assistant message from the NDJSON stre
     assert.equal(errored.effectiveModel, "qwen3.8-flash", "the failed turn's model is still reported");
   }
 
-  // An EMPTY final assistant message inherits nothing from the earlier turn
-  const emptyFinal = kxmHarness.parsePiOneShotUsage([
+  const emptyFinal = kxmdHarness.parseOpencodeOneShotUsage([
     assistant('{"outcome":"stale"}', { model: "old-model", usage: { input: 5, output: 5 } }),
     JSON.stringify({ type: "turn_end", message: { role: "assistant", content: [], usage: { input: 7, output: 3 } } }),
   ].join("\n"), "");
@@ -1185,8 +1129,7 @@ test("parsePiOneShotUsage reads the final assistant message from the NDJSON stre
   assert.equal(emptyFinal.usage?.tokensIn, 7, "usage from the failed final is still reported");
   assert.equal(emptyFinal.usage?.tokensOut, 3);
 
-  // Multi-part replies join with newlines; thinking parts never leak into the text
-  const multi = kxmHarness.parsePiOneShotUsage([
+  const multi = kxmdHarness.parseOpencodeOneShotUsage([
     JSON.stringify({ type: "turn_end", message: { role: "assistant", content: [
       { type: "thinking", thinking: "secret reasoning" },
       { type: "text", text: "line one" },
@@ -1196,8 +1139,7 @@ test("parsePiOneShotUsage reads the final assistant message from the NDJSON stre
   assert.equal(multi.text, "line one\nline two");
   assert.ok(!multi.text.includes("secret reasoning"));
 
-  // A thinking-only stream never surfaces the reasoning as the answer
-  const thinkingOnly = kxmHarness.parsePiOneShotUsage([
+  const thinkingOnly = kxmdHarness.parseOpencodeOneShotUsage([
     JSON.stringify({ type: "turn_end", message: { role: "assistant", content: [
       { type: "thinking", thinking: "private chain of thought" },
     ], model: "m", usage: { input: 1, output: 2 } } }),
@@ -1207,8 +1149,8 @@ test("parsePiOneShotUsage reads the final assistant message from the NDJSON stre
   assert.ok(!JSON.stringify(thinkingOnly).includes("private chain of thought"));
 });
 
-test("pi one-shot profile is total containment: no tools, no ambient code, ephemeral", () => {
-  assert.deepEqual([...kxmHarness.oneShotReadOnlyArgs("pi")!], [
-    "--no-tools", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files", "--no-session",
-  ], "no tools at all, no extension/hook/skill/template/context discovery, nothing persists");
+test("opencode one-shot profile uses standalone and archived", () => {
+  assert.deepEqual([...kxmdHarness.oneShotReadOnlyArgs("opencode")!], [
+    "--standalone", "--archived",
+  ]);
 });

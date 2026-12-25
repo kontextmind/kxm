@@ -13,8 +13,8 @@ import {
   type JournalCategory,
   workflowWebhookHeaders,
   type WorkflowJournalEntry,
-} from "../../plugins/kxm/src/workflow.ts";
-import { buildRetrospective } from "../../plugins/kxm/src/retrospective.ts";
+} from "../../plugins/kxmd/src/workflow.ts";
+import { buildRetrospective } from "../../plugins/kxmd/src/retrospective.ts";
 
 function entry(overrides: Record<string, unknown> = {}): WorkflowJournalEntry {
   return {
@@ -81,7 +81,7 @@ test("governed promotion lifecycle is monotonic and self-decision-proof", () => 
 
   const approved = applyJournalPromotion(
     candidate,
-    { to: "approved", evidenceRefs: ["eval:static-review", "eval:sandbox"], decidedBy: "kxm-admin", reason: "passed protected eval" },
+    { to: "approved", evidenceRefs: ["eval:static-review", "eval:sandbox"], decidedBy: "kxmd-admin", reason: "passed protected eval" },
     "2026-01-02T00:00:00.000Z",
   );
   assert.equal(journalPromotionState(approved), "approved");
@@ -91,7 +91,7 @@ test("governed promotion lifecycle is monotonic and self-decision-proof", () => 
   // Terminal states never re-open, in any direction.
   for (const to of ["approved", "rejected", "quarantined"] as const) {
     assert.throws(
-      () => applyJournalPromotion(approved, { to, evidenceRefs: ["ev"], decidedBy: "kxm-admin", reason: "again" }, "2026-01-03T00:00:00.000Z"),
+      () => applyJournalPromotion(approved, { to, evidenceRefs: ["ev"], decidedBy: "kxmd-admin", reason: "again" }, "2026-01-03T00:00:00.000Z"),
       /terminal state/,
     );
   }
@@ -99,7 +99,7 @@ test("governed promotion lifecycle is monotonic and self-decision-proof", () => 
   // Rejected hypotheses and failed experiments stay queryable, not flattened.
   const rejectedHypothesis = applyJournalPromotion(
     entry({ id: "journal_hyp1", category: "hypothesis", agentId: "agent_critic" }),
-    { to: "rejected", evidenceRefs: ["experiment:run_1/counterexample"], decidedBy: "kxm-admin", reason: "counterexample observed" },
+    { to: "rejected", evidenceRefs: ["experiment:run_1/counterexample"], decidedBy: "kxmd-admin", reason: "counterexample observed" },
     "2026-01-02T00:00:00.000Z",
   );
   assert.equal(journalPromotionState(rejectedHypothesis), "rejected");
@@ -107,7 +107,7 @@ test("governed promotion lifecycle is monotonic and self-decision-proof", () => 
 
   // Evidence is mandatory for every promotion decision.
   assert.throws(
-    () => applyJournalPromotion(candidate, { to: "approved", evidenceRefs: [], decidedBy: "kxm-admin", reason: "no evidence" }, "2026-01-02T00:00:00.000Z"),
+    () => applyJournalPromotion(candidate, { to: "approved", evidenceRefs: [], decidedBy: "kxmd-admin", reason: "no evidence" }, "2026-01-02T00:00:00.000Z"),
     /at least one durable evidence reference/,
   );
 
@@ -115,7 +115,7 @@ test("governed promotion lifecycle is monotonic and self-decision-proof", () => 
   const observation = entry({ category: "observation" });
   assert.equal(journalPromotionState(observation), undefined);
   assert.throws(
-    () => applyJournalPromotion(observation, { to: "approved", evidenceRefs: ["ev"], decidedBy: "kxm-admin", reason: "why" }, "2026-01-02T00:00:00.000Z"),
+    () => applyJournalPromotion(observation, { to: "approved", evidenceRefs: ["ev"], decidedBy: "kxmd-admin", reason: "why" }, "2026-01-02T00:00:00.000Z"),
     /do not participate in promotion/,
   );
   assert.deepEqual(PROMOTABLE_JOURNAL_CATEGORIES, ["skill-candidate", "hypothesis", "experiment"]);
@@ -149,7 +149,7 @@ test("retrospective exports new categories with promotion state and no raw bodie
     source: "github" as const,
     deliveryId: "delivery_1",
     payloadHash: "hash",
-    project: "kxm",
+    project: "kxmd",
     targetAgentId: "agent_coord",
     targetAgentName: "coord",
     messageId: "msg_1",
@@ -167,7 +167,7 @@ test("retrospective exports new categories with promotion state and no raw bodie
   });
   const promoted = applyJournalPromotion(
     candidate,
-    { to: "quarantined", evidenceRefs: ["eval:safety"], decidedBy: "kxm-admin", reason: "safety eval failed" },
+    { to: "quarantined", evidenceRefs: ["eval:safety"], decidedBy: "kxmd-admin", reason: "safety eval failed" },
     "2026-01-02T00:00:00.000Z",
   );
   const built = buildRetrospective(run, [legacyEntry(run.id), candidate, { ...promoted, id: "journal_retro_skill_promoted" }]);
@@ -287,14 +287,14 @@ test("hub enforces journal evidence, new categories, and governed promotion", as
   assert.equal(((await second.json() as { code: string }).code), "journal_promotion_invalid");
 });
 
-test("kxm_workflow_record binds stage provenance and the stage's area end to end, and hub-authored entries carry it too", async (context) => {
+test("kxmd_workflow_record binds stage provenance and the stage's area end to end, and hub-authored entries carry it too", async (context) => {
   const { createTestMesh } = await import("../helpers.ts");
-  const { AGENT_COMMANDS_MAP } = await import("../../plugins/kxm/src/commands.ts");
-  const { HubHttpError } = await import("../../plugins/kxm/src/client.ts");
-  const { IMPROVEMENT_AREAS } = await import("../../plugins/kxm/src/protocol.ts");
+  const { AGENT_COMMANDS_MAP } = await import("../../plugins/kxmd/src/commands.ts");
+  const { HubHttpError } = await import("../../plugins/kxmd/src/client.ts");
+  const { IMPROVEMENT_AREAS } = await import("../../plugins/kxmd/src/protocol.ts");
 
   // The tool schema is shared by MCP, Pi and the CLI.
-  const tool = AGENT_COMMANDS_MAP.get("kxm_workflow_record")!;
+  const tool = AGENT_COMMANDS_MAP.get("kxmd_workflow_record")!;
   assert.deepEqual(tool.parameters.properties.category?.enum, [...JOURNAL_CATEGORIES]);
   assert.deepEqual(tool.parameters.properties.area?.enum, [...IMPROVEMENT_AREAS]);
   assert.ok(!(tool.parameters.required ?? []).includes("area"));

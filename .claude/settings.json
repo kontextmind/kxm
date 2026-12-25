@@ -1,9 +1,9 @@
 {
   "enabledPlugins": {
-    "kxm@kxm": true
+    "kxmd@kxmd": true
   },
   "statusLine": {
     "type": "command",
-    "command": "kxm session brief --status"
+    "command": "kxmd session brief --status"
   }
 }

@@ -4,19 +4,19 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { HubClient, RuntimeHubClient } from "../../plugins/kxm/src/client.ts";
-import { runCli, type CliIo } from "../../plugins/kxm/src/cli.ts";
-import { createMeshHub, type MeshHub } from "../../plugins/kxm/src/hub.ts";
-import { ensureHubRunning, type HubSpawnOptions } from "../../plugins/kxm/src/hub-autostart.ts";
-import { readHubBinding } from "../../plugins/kxm/src/hub-binding.ts";
+import { HubClient, RuntimeHubClient } from "../../plugins/kxmd/src/client.ts";
+import { runCli, type CliIo } from "../../plugins/kxmd/src/cli.ts";
+import { createMeshHub, type MeshHub } from "../../plugins/kxmd/src/hub.ts";
+import { ensureHubRunning, type HubSpawnOptions } from "../../plugins/kxmd/src/hub-autostart.ts";
+import { readHubBinding } from "../../plugins/kxmd/src/hub-binding.ts";
 import {
   agentSessionEnv,
   resolveAgentHubAuthToken,
   resolveClientAdminAuthToken,
   resolveClientHubAuthToken,
   writeHubEnvRecord,
-} from "../../plugins/kxm/src/hub-env.ts";
-import { workflowWebhookHeaders } from "../../plugins/kxm/src/workflow.ts";
+} from "../../plugins/kxmd/src/hub-env.ts";
+import { workflowWebhookHeaders } from "../../plugins/kxmd/src/workflow.ts";
 
 const ADMIN = "local-admin-token-value";
 const PROJECT_TOKEN = "local-project-token-value";
@@ -90,8 +90,8 @@ function localEnv(state: string): NodeJS.ProcessEnv {
   return {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
-    KXM_STATE_HOME: state,
-    KXM_AGENT_NAME: "reviewer",
+    KXMD_STATE_HOME: state,
+    KXMD_AGENT_NAME: "reviewer",
     // Present on purpose. Local mode must ignore a cloud token variable.
     KXMD_HUB_TOKEN: CLOUD,
   };
@@ -99,7 +99,7 @@ function localEnv(state: string): NodeJS.ProcessEnv {
 
 function writeLocalHubEnv(env: NodeJS.ProcessEnv): void {
   writeHubEnvRecord({
-    schema: "kxm.hub-env.v1",
+    schema: "kxmd.hub-env.v1",
     createdAt: "2026-09-27T00:00:00.000Z",
     authToken: ADMIN,
     projectTokens: {
@@ -138,7 +138,7 @@ async function initCheckout(cwd: string, env: NodeJS.ProcessEnv): Promise<void> 
   gitRoot(cwd);
   const init = capture();
   assert.equal(await runCli(["init", "--json", "--name", "Local", "--project-id", PROJECT], env, init, cwd), 0, init.read().stderr);
-  writeFileSync(join(cwd, "package.json"), `${JSON.stringify({ name: "@kontextmind/kxm" })}\n`);
+  writeFileSync(join(cwd, "package.json"), `${JSON.stringify({ name: "@kontextmind/kxmd" })}\n`);
 }
 
 /** Every hub work type against a loopback hub with no cloud binding.
@@ -180,7 +180,7 @@ async function exerciseLocalWork(input: {
     assertNoBearer(listSnap.auth, CLOUD);
     const register = listSnap.bodies.map((body) => JSON.parse(body) as { project?: string }).find((body) => body.project);
     assert.equal(register?.project, PROJECT);
-    assert.equal(listed.read().stdout.includes("@kontextmind/kxm"), false);
+    assert.equal(listed.read().stdout.includes("@kontextmind/kxmd"), false);
 
     const sent = capture();
     assert.equal(await runCli(
@@ -235,7 +235,7 @@ async function exerciseLocalWork(input: {
     assert.equal(contextMissingSnap.statuses.includes(401), true);
     assert.deepEqual(contextMissingSnap.auth.filter((value) => value.length > 0), []);
 
-    const contextEnv = { ...env, KXM_AUTH_TOKEN: ADMIN };
+    const contextEnv = { ...env, KXMD_AUTH_TOKEN: ADMIN };
     const context = capture();
     assert.equal(await runCli([
       "context", "--json", "get", PROJECT, "--role", "implementer", "--task", "status",
@@ -318,9 +318,9 @@ async function exerciseLocalWork(input: {
     assert.equal(metrics.status, 200);
 
     const session = agentSessionEnv(cwd, env);
-    assert.equal(session.KXM_PROJECT, PROJECT);
-    assert.equal(session.KXM_SERVER_URL, url);
-    assert.equal(session.KXM_AUTH_TOKEN, undefined);
+    assert.equal(session.KXMD_PROJECT, PROJECT);
+    assert.equal(session.KXMD_SERVER_URL, url);
+    assert.equal(session.KXMD_AUTH_TOKEN, undefined);
 
     const localCalls: string[] = [];
     const localFetch: NonNullable<CliIo["fetchImpl"]> = async (input, init) => {
@@ -339,8 +339,8 @@ async function exerciseLocalWork(input: {
 
 test("local hub bind keeps every work type on the local credential and project id", async () => {
   const { hub, url } = await startLocalHub();
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-local-project-"));
-  const state = mkdtempSync(join(tmpdir(), "kxm-local-state-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-local-project-"));
+  const state = mkdtempSync(join(tmpdir(), "kxmd-local-state-"));
   const watch = watchFetch();
   const env = localEnv(state);
   try {
@@ -370,10 +370,10 @@ test("local hub bind keeps every work type on the local credential and project i
 
 test("hub unbind after --cloud restores local credentials, project id, and auto-start", async () => {
   const { hub, url } = await startLocalHub();
-  const cwd = mkdtempSync(join(tmpdir(), "kxm-unbind-project-"));
-  const state = mkdtempSync(join(tmpdir(), "kxm-unbind-state-"));
+  const cwd = mkdtempSync(join(tmpdir(), "kxmd-unbind-project-"));
+  const state = mkdtempSync(join(tmpdir(), "kxmd-unbind-state-"));
   const watch = watchFetch();
-  const env = { ...localEnv(state), KXM_SERVER_URL: url };
+  const env = { ...localEnv(state), KXMD_SERVER_URL: url };
   try {
     writeLocalHubEnv(env);
     await initCheckout(cwd, env);
@@ -420,13 +420,13 @@ test("hub unbind after --cloud restores local credentials, project id, and auto-
 
     await exerciseLocalWork({ cwd, env, url, watch, deliveryId: "local-delivery-2" });
 
-    const workdir = mkdtempSync(join(tmpdir(), "kxm-unbind-autostart-"));
+    const workdir = mkdtempSync(join(tmpdir(), "kxmd-unbind-autostart-"));
     let captured: HubSpawnOptions | undefined;
     const claimPid = 424242;
     const started = await ensureHubRunning({
       config: { hub: { autoStart: "background" } },
       cwd: workdir,
-      env: { ...env, KXM_SERVER_URL: "http://127.0.0.1:9", KXM_WORKDIR: workdir },
+      env: { ...env, KXMD_SERVER_URL: "http://127.0.0.1:9", KXMD_WORKDIR: workdir },
       fetchImpl: (async () => {
         throw new Error("no local hub yet");
       }) as typeof fetch,
@@ -439,7 +439,7 @@ test("hub unbind after --cloud restores local credentials, project id, and auto-
       spawner: (_command, _args, options) => {
         spawns += 1;
         captured = options;
-        const stateDir = join(workdir, ".kxm", "state");
+        const stateDir = join(workdir, ".kxmd", "state");
         mkdirSync(stateDir, { recursive: true });
         writeFileSync(join(stateDir, "hub.pid"), `${JSON.stringify({ version: 1, pid: claimPid, role: "hub", startedAt: "2026-09-27T00:00:00.000Z" })}\n`);
         return { pid: claimPid, once: () => undefined };
@@ -448,8 +448,8 @@ test("hub unbind after --cloud restores local credentials, project id, and auto-
     assert.equal(started.status, "started");
     assert.equal(spawns, 1);
     assert.ok(captured);
-    assert.equal(captured.env.KXM_AUTH_TOKEN, ADMIN);
-    assert.notEqual(captured.env.KXM_AUTH_TOKEN, CLOUD);
+    assert.equal(captured.env.KXMD_AUTH_TOKEN, ADMIN);
+    assert.notEqual(captured.env.KXMD_AUTH_TOKEN, CLOUD);
     rmSync(workdir, { recursive: true, force: true });
   } finally {
     await hub.close();

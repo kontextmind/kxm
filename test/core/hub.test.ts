@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { HubClient } from "../../plugins/kxm/src/client.ts";
-import { createMeshHub, type MeshHub } from "../../plugins/kxm/src/hub.ts";
+import { HubClient } from "../../plugins/kxmd/src/client.ts";
+import { createMeshHub, type MeshHub } from "../../plugins/kxmd/src/hub.ts";
 
 const resources: Array<{ hub: MeshHub; clients: HubClient[] }> = [];
 

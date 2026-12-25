@@ -4,7 +4,7 @@ import {
   workflowDefinitionHash,
   workflowWebhookHeaders,
   type WebhookWorkflowDefinition,
-} from "../../plugins/kxm/src/workflow.ts";
+} from "../../plugins/kxmd/src/workflow.ts";
 import { createTestMesh, responseJson } from "../helpers.ts";
 
 test("webhook run creation stamps the canonical definition hash and keeps it durable", async (context) => {

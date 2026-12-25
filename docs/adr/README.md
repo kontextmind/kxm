@@ -1,6 +1,6 @@
 # Architecture decision records
 
-An architecture decision record (ADR) captures one significant decision about KXM: the context, the options considered, what was chosen, and what follows from it. Read these when you want to know why KXM works the way it does, or before you propose to change one of these decisions.
+An architecture decision record (ADR) captures one significant decision about KXMD: the context, the options considered, what was chosen, and what follows from it. Read these when you want to know why KXMD works the way it does, or before you propose to change one of these decisions.
 
 ## Index
 
@@ -22,7 +22,7 @@ ADR-001 is the original decision record for the local Runtime. It lives with the
 ## Write a new ADR
 
 1. Take the next free number and name the file `ADR-<number>-<short-slug>.md`.
-2. Start it with the same `kxm.doc.v1` front matter as the existing records, with `type: "adr"` and `authority: "decision"`.
+2. Start it with the same `kxmd.doc.v1` front matter as the existing records, with `type: "adr"` and `authority: "decision"`.
 3. Include these sections: Status, Context, Decision drivers, Considered options, Decision, and Consequences, and end with Related.
 4. Record rejected options with the reason they were rejected, so the next reader does not reopen them without new information.
 5. When a decision replaces an earlier one, set `supersedes` and `superseded_by` in both records instead of editing the old decision.

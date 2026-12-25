@@ -9,20 +9,20 @@ import { parse as parseYaml } from 'yaml';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = join(__filename, '..');
 
-// Test for the KXM skill suite manifest and coverage
-describe('KXM Skill Suite', () => {
+// Test for the KXMD skill suite manifest and coverage
+describe('KXMD Skill Suite', () => {
   const rootDir = resolve(__dirname, '../..');
-  const suiteManifestPath = join(rootDir, 'plugins/kxm', 'skill-suite.json');
-  const skillsDir = join(rootDir, 'plugins', 'kxm', 'skills');
+  const suiteManifestPath = join(rootDir, 'plugins/kxmd', 'skill-suite.json');
+  const skillsDir = join(rootDir, 'plugins', 'kxmd', 'skills');
 
   // The separate KontextMind knowledge plane (kontext CLI, km_ tools). These
-  // skills ship with the plugin but are not KXM command skills (D-1 path R).
+  // skills ship with the plugin but are not KXMD command skills (D-1 path R).
   const KNOWLEDGE_PLANE_SKILLS = [
-    'kxm-mind', 'kxm-query', 'kxm-harvest', 'kxm-triage', 'kxm-work',
-    'kxm-insights', 'kxm-projects', 'kxm-protocol', 'kxm-mind-setup',
+    'kxmd-mind', 'kxmd-query', 'kxmd-harvest', 'kxmd-triage', 'kxmd-work',
+    'kxmd-insights', 'kxmd-projects', 'kxmd-protocol', 'kxmd-mind-setup',
   ];
   const KNOWLEDGE_PLANE_PREFIX =
-    'KontextMind knowledge plane only, the separate kontext CLI and km_ tools, not KXM';
+    'KontextMind knowledge plane only, the separate kontext CLI and km_ tools, not KXMD';
 
   const skillDirNames = (): string[] =>
     readdirSync(skillsDir, { withFileTypes: true })
@@ -55,8 +55,8 @@ describe('KXM Skill Suite', () => {
     assert.ok(suiteManifest.skills.length > 0, 'Manifest should have at least one skill');
   });
 
-  it('every registered top-level kxm command is owned by exactly one bundled skill', () => {
-    const cliSource = readFileSync(join(rootDir, 'plugins', 'kxm', 'src', 'cli.ts'), 'utf8');
+  it('every registered top-level kxmd command is owned by exactly one bundled skill', () => {
+    const cliSource = readFileSync(join(rootDir, 'plugins', 'kxmd', 'src', 'cli.ts'), 'utf8');
     const registered = [...new Set(
       [...cliSource.matchAll(/program\s*\.command\("([a-z][a-z0-9-]*)/g)].map((match) => match[1]!),
     )].sort();
@@ -73,7 +73,7 @@ describe('KXM Skill Suite', () => {
     for (const command of registered) {
       const skills = owners.get(command) ?? [];
       assert.equal(skills.length, 1,
-        `kxm ${command} must be owned by exactly one skill; owners: ${skills.join(', ') || 'none'}`);
+        `kxmd ${command} must be owned by exactly one skill; owners: ${skills.join(', ') || 'none'}`);
     }
     for (const command of owners.keys()) {
       assert.ok(registered.includes(command), `skill-suite.json owns "${command}", which cli.ts does not register`);
@@ -143,8 +143,8 @@ describe('KXM Skill Suite', () => {
       assert.strictEqual(skill.name, frontmatter.name,
         `Directory name "${skill.name}" should match frontmatter name "${frontmatter.name}"`);
 
-      // A KontextMind knowledge-plane skill says it is not KXM in its first
-      // words, so it never competes with a KXM command skill for a KXM request.
+      // A KontextMind knowledge-plane skill says it is not KXMD in its first
+      // words, so it never competes with a KXMD command skill for a KXMD request.
       if (KNOWLEDGE_PLANE_SKILLS.includes(skill.name)) {
         const description = String(parseYaml(frontmatterBlock(skill.name))?.description ?? '');
         assert.ok(description.startsWith(KNOWLEDGE_PLANE_PREFIX),
@@ -203,7 +203,7 @@ describe('KXM Skill Suite', () => {
         assert.ok(!content.toLowerCase().includes('pi-extensions'),
           `${file} should not contain legacy "pi-extensions" references`);
 
-        // KXM command and browser skills never teach the separate KontextMind
+        // KXMD command and browser skills never teach the separate KontextMind
         // knowledge plane (bare "kontextmind" stays legal: steel.kontextmind.com).
         if (!KNOWLEDGE_PLANE_SKILLS.includes(skill.name)) {
           for (const term of knowledgePlaneTerms) {
@@ -213,10 +213,10 @@ describe('KXM Skill Suite', () => {
       }
     });
 
-    // kxm-setup was renamed to kxm-mind-setup with no alias.
+    // kxmd-setup was renamed to kxmd-mind-setup with no alias.
     for (const file of getAllFilesRecursive(skillsDir)) {
-      assert.doesNotMatch(readFileSync(file, 'utf8'), /\bkxm-setup\b/,
-        `${file} names the retired kxm-setup skill`);
+      assert.doesNotMatch(readFileSync(file, 'utf8'), /\bkxmd-setup\b/,
+        `${file} names the retired kxmd-setup skill`);
     }
   });
 
@@ -268,16 +268,16 @@ describe('KXM Skill Suite', () => {
 
     const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8'));
 
-    // Check that root pi.skills contains './plugins/kxm/skills'
+    // Check that root pi.skills contains './plugins/kxmd/skills'
     if (packageJson.pi && packageJson.pi.skills) {
       assert.ok(
-        packageJson.pi.skills.includes('./plugins/kxm/skills'),
-        'package.json should include ./plugins/kxm/skills in pi.skills'
+        packageJson.pi.skills.includes('./plugins/kxmd/skills'),
+        'package.json should include ./plugins/kxmd/skills in pi.skills'
       );
     }
 
     // Check that plugin package.json also has the skills reference
-    const pluginPackageJsonPath = join(rootDir, 'plugins/kxm/package.json');
+    const pluginPackageJsonPath = join(rootDir, 'plugins/kxmd/package.json');
     if (existsSync(pluginPackageJsonPath)) {
       const pluginPackageJson = JSON.parse(readFileSync(pluginPackageJsonPath, 'utf8'));
       // Plugin packaging should contain the authored skills

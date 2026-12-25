@@ -11,7 +11,7 @@ import {
   waitForWorkflowSignal,
   type WorkflowJournalEntry,
   type WorkflowRun,
-} from "../../plugins/kxm/src/workflow.ts";
+} from "../../plugins/kxmd/src/workflow.ts";
 
 function definitionJson(): string {
   return JSON.stringify([{

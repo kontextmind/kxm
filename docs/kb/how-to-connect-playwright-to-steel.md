@@ -1,9 +1,9 @@
 ---
-schema: "kxm.doc.v1"
+schema: "kxmd.doc.v1"
 id: "KB-BROWSER-007"
 type: "kb"
 title: "How do I connect Playwright to the existing Steel session?"
-project: "kxm"
+project: "kxmd"
 status: "accepted"
 owner: "@operator"
 created: "2026-09-14"
@@ -17,10 +17,10 @@ related: ["docs/guides/browser-automation.md", "docs/kb/how-to-connect-playwrigh
 
 # How do I connect Playwright to the existing Steel session?
 
-Obscura is the default for Playwright testing and verification. Use this page when `KXM_BROWSER=steel` and you are attaching to a live Steel session for human takeover, MFA, or the session viewer. The default path is [How do I connect Playwright to Obscura?](how-to-connect-playwright-to-obscura.md).
+Obscura is the default for Playwright testing and verification. Use this page when `KXMD_BROWSER=steel` and you are attaching to a live Steel session for human takeover, MFA, or the session viewer. The default path is [How do I connect Playwright to Obscura?](how-to-connect-playwright-to-obscura.md).
 
 Run Playwright against a remote Steel session instead of a local browser by
-connecting over the Chrome DevTools Protocol (CDP). When `KXM_BROWSER=steel`,
+connecting over the Chrome DevTools Protocol (CDP). When `KXMD_BROWSER=steel`,
 `resolveBrowserCdpEndpoint(session)` returns the same URL as `formatCDPEndpoint()`.
 The handshake needs the headers from `resolveBrowserCdpConnect(session)` or
 `formatCDPConnect()`. `connectBrowserOverCdp()` passes those headers into
@@ -35,7 +35,7 @@ credential when `STEEL_AUTH_BASIC` or `STEEL_AUTH_USER` and `STEEL_AUTH_TOKEN`
 are set:
 
 ```typescript
-import { formatCDPConnect, resolveSteelConfig } from "@kontextmind/kxm/runtime";
+import { formatCDPConnect, resolveSteelConfig } from "@kontextmind/kxmd/runtime";
 
 const { url, headers } = formatCDPConnect(
   { id: sessionId, websocketUrl: "" },
@@ -55,13 +55,13 @@ wss://steel.kontextmind.com/v1/devtools?sessionId=<session-id>
 Playwright. Do not log it. `STEEL_API_KEY` is deprecated and is not enforced
 by Steel or Caddy. Do not put `apiKey` on the URL. `STEEL_AUTH_HEADER`, then
 `STEEL_AUTH_BASIC`, then `STEEL_AUTH_USER` and `STEEL_AUTH_TOKEN`, override it.
-`kxm` 0.7.135 or newer is required.
+`kxmd` 0.7.135 or newer is required.
 
 ## 2. Connect in Playwright
 
 ```typescript
 import { test, expect, chromium } from "@playwright/test";
-import { formatCDPConnect, resolveSteelConfig } from "@kontextmind/kxm/runtime";
+import { formatCDPConnect, resolveSteelConfig } from "@kontextmind/kxmd/runtime";
 
 test("execute test on remote steel session", async () => {
   const { url, headers } = formatCDPConnect(

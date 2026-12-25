@@ -4,11 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { stringify } from "yaml";
-import { acknowledgePriceCatalog, calculateModelCost, findModelPrice, hashPriceCatalog, loadPriceCatalogForEstimate, parsePriceCatalog, type PriceCatalog, type PriceTier } from "../../plugins/kxm/src/prices.ts";
+import { acknowledgePriceCatalog, calculateModelCost, findModelPrice, hashPriceCatalog, loadPriceCatalogForEstimate, parsePriceCatalog, type PriceCatalog, type PriceTier } from "../../plugins/kxmd/src/prices.ts";
 
 const tier = { upToContextTokens: null, inputPerMillion: 1, outputPerMillion: 2, cacheReadPerMillion: 0.1, cacheWritePerMillion: 0.2 };
 function catalog(tiers: readonly PriceTier[] = [tier]): PriceCatalog {
-  const body = { schema: "kxm.prices.v1" as const, date: "2026-09-10", currency: "USD", models: [{ id: "test/model", provider: "test", model: "model", aliases: ["alias"], tiers }] };
+  const body = { schema: "kxmd.prices.v1" as const, date: "2026-09-10", currency: "USD", models: [{ id: "test/model", provider: "test", model: "model", aliases: ["alias"], tiers }] };
   return { ...body, sha256: hashPriceCatalog(body) };
 }
 const complete = { model: "model", provider: "test", tokensIn: 100, tokensOut: 20, cacheReadTokens: 0, cacheWriteTokens: 0 };
@@ -48,7 +48,7 @@ test("cost estimates never turn missing usage or context into free tokens or the
 
 test("list-estimate catalog loads verify digest, drop stale snapshots, and never throw", () => {
   const todayBody = {
-    schema: "kxm.prices.v1" as const,
+    schema: "kxmd.prices.v1" as const,
     date: new Date().toISOString().slice(0, 10),
     currency: "USD" as const,
     models: catalog().models,
@@ -71,7 +71,7 @@ test("list-estimate catalog loads verify digest, drop stale snapshots, and never
   assert.equal(stale.unavailable, false);
   assert.equal(stale.catalog, undefined);
 
-  const missingDir = mkdtempSync(join(tmpdir(), "kxm-prices-missing-"));
+  const missingDir = mkdtempSync(join(tmpdir(), "kxmd-prices-missing-"));
   try {
     const missing = loadPriceCatalogForEstimate({ projectRoot: missingDir });
     assert.equal(missing.catalog, undefined);
@@ -81,10 +81,10 @@ test("list-estimate catalog loads verify digest, drop stale snapshots, and never
     rmSync(missingDir, { recursive: true, force: true });
   }
 
-  const corruptDir = mkdtempSync(join(tmpdir(), "kxm-prices-corrupt-"));
+  const corruptDir = mkdtempSync(join(tmpdir(), "kxmd-prices-corrupt-"));
   try {
-    mkdirSync(join(corruptDir, ".kxm"), { recursive: true });
-    writeFileSync(join(corruptDir, ".kxm", "prices.yaml"), stringify({ ...today, sha256: "0".repeat(64) }), "utf8");
+    mkdirSync(join(corruptDir, ".kxmd"), { recursive: true });
+    writeFileSync(join(corruptDir, ".kxmd", "prices.yaml"), stringify({ ...today, sha256: "0".repeat(64) }), "utf8");
     const failed = loadPriceCatalogForEstimate({ projectRoot: corruptDir });
     assert.equal(failed.unavailable, true);
     assert.equal(failed.catalog, undefined);
@@ -94,10 +94,10 @@ test("list-estimate catalog loads verify digest, drop stale snapshots, and never
 });
 
 test("acknowledgePriceCatalog stamps the existing list as today without fetching rates", () => {
-  const root = mkdtempSync(join(tmpdir(), "kxm-prices-ack-"));
+  const root = mkdtempSync(join(tmpdir(), "kxmd-prices-ack-"));
   try {
-    mkdirSync(join(root, ".kxm"), { recursive: true });
-    writeFileSync(join(root, ".kxm", "prices.yaml"), stringify(catalog()), "utf8");
+    mkdirSync(join(root, ".kxmd"), { recursive: true });
+    writeFileSync(join(root, ".kxmd", "prices.yaml"), stringify(catalog()), "utf8");
     const before = loadPriceCatalogForEstimate({ projectRoot: root });
     assert.equal(before.stale, true);
     assert.equal(before.catalog, undefined);
