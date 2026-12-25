@@ -8,6 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createServer } from "node:net";
 import test from "node:test";
 import { kxmdUserStateRoot } from "../../plugins/kxmd/src/bindings.ts";
 import {
@@ -21,6 +22,7 @@ import { hubBindingFile, loadHubBinding, writeHubBinding } from "../../plugins/k
 import { hubEnvFile } from "../../plugins/kxmd/src/hub-env.ts";
 import {
   isKxmdV2HomeActive,
+  isWindowsNamedPipePath,
   migrateLegacyStateToKxmdHome,
   resolveKxmdLayout,
 } from "../../plugins/kxmd/src/state-paths.ts";
@@ -125,7 +127,7 @@ test("loadHubBinding dual-reads state.sqlite when JSON binding is absent and pre
   assert.equal(loadHubBinding(env).record?.url, "https://json.example.test");
 });
 
-test("browser bridge token falls back read-only to legacy path and socket resolves only when present", (t) => {
+test("browser bridge token falls back read-only to legacy path and socket resolves only when present", async (t) => {
   const fakeHome = makeTempDir(t);
   const legacyDir = join(fakeHome, ".config", "kxmd");
   mkdirSync(legacyDir, { recursive: true });
@@ -140,9 +142,22 @@ test("browser bridge token falls back read-only to legacy path and socket resolv
 
   const layout = resolveKxmdLayout({ env });
   assert.equal(resolveDefaultBrowserBridgeSocketPath(env), undefined);
-  mkdirSync(layout.runDir, { recursive: true });
-  writeFileSync(layout.bridgeSocketPath, "", "utf8");
-  assert.equal(resolveDefaultBrowserBridgeSocketPath(env), layout.bridgeSocketPath);
+  if (isWindowsNamedPipePath(layout.bridgeSocketPath)) {
+    const server = createServer();
+    try {
+      await new Promise<void>((resolveListen, rejectListen) => {
+        server.once("error", rejectListen);
+        server.listen(layout.bridgeSocketPath, () => resolveListen());
+      });
+      assert.equal(resolveDefaultBrowserBridgeSocketPath(env), layout.bridgeSocketPath);
+    } finally {
+      await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+    }
+  } else {
+    mkdirSync(layout.runDir, { recursive: true });
+    writeFileSync(layout.bridgeSocketPath, "", "utf8");
+    assert.equal(resolveDefaultBrowserBridgeSocketPath(env), layout.bridgeSocketPath);
+  }
 
   // Explicit port suppresses default socket; explicit socket always wins.
   assert.equal(resolveDefaultBrowserBridgeSocketPath({ ...env, KXMD_BROWSER_BRIDGE_PORT: "17444" }), undefined);
