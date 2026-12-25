@@ -4,7 +4,7 @@ Status: done. Horizon: soon.
 
 Source: `plans/implementation-plan.md`.
 
-Updated: 2026-12-24.
+Updated: 2026-12-25.
 
 Complete: replaced both OMP and Pi producer adapters with OpenCode (alongside native vendor CLIs), embedded the TypeScript and SQLite runtime as a module under the unified Python CLI, finished v2 role provenance and effort catalog on OpenCode routes, and shipped the native OpenCode worker loop in scripts/kxmd-worker.mjs.
 

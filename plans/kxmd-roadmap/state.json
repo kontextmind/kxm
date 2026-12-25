@@ -1,6 +1,6 @@
 {
   "schema": "kxmd.roadmap.v1",
-  "updated": "2026-12-24",
+  "updated": "2026-12-25",
   "goal": "Record the local-first KXMD shape that this checkout can show, and track the active engine, control-plane, onboarding, and trigger-gated phases after the 2026-12-24 task re-evaluation.",
   "constraints": [
     "Local offline hubs keep SQLite; hosted multi-workspace hub routes fold into PostgreSQL and Temporal in the Python control plane.",
@@ -11,10 +11,6 @@
   "contacts": [],
   "contacts_comment": "The operator fills contacts. Do not invent contacts.",
   "history": [
-    {
-      "date": "2026-09-27",
-      "line": "P4 opt-in fallback walk records routing.route_switched and continues the attempt."
-    },
     {
       "date": "2026-09-28",
       "line": "P3 tool policy landed (#378, v0.7.169). Cross-host P0 bind unblocked (#348, #375, #376). MG1 is off-repo. CI pause text retired."
@@ -58,6 +54,10 @@
     {
       "date": "2026-12-24",
       "line": "Wave 11 V2 clean-slate architecture shipped; Wave 12 unified ~/.kxmd/ home, workspace UID, WAL state.sqlite, and reference-only auth broker landed."
+    },
+    {
+      "date": "2026-12-25",
+      "line": "Cross-host P0-P6 delivered; xhost-p4 closed by PR #464 with test/core/intake.test.ts. All 14 phases and 79 tasks are done."
     }
   ],
   "architecture": {
@@ -460,14 +460,11 @@
       "id": "xhost",
       "slug": "cross-host",
       "title": "Cross-host",
-      "goal": "Track D (trigger-gated): P0-P3 and P5-P6 are delivered. P4 stays behind its trigger (a cross-box request whose target is a role) and absorbs the intake contract follow-ups on OpenCode one-shot dispatch.",
+      "goal": "Complete: P0-P6 delivered. Cross-box peer witness, presence, queued offline delivery, fenced hub leases, coordinator role intake via OpenCode one-shot, sync-event outbox and Runtime presence, and the Phase 8 gate witness.",
       "source": "plans/plan-cross-host-phase.md",
-      "priority": "later",
-      "blockers": [
-        "P4 stays behind its trigger: a cross-box request whose target is a role."
-      ],
+      "blockers": [],
       "questions": [
-        "P0, P1, P2, P3, P5, and P6 are delivered. P4 waits on a witnessed cross-box request targeting a role slot rather than a running peer process."
+        "P0-P6 delivered, including P4 coordinator role intake via OpenCode one-shot (PR #464, test/core/intake.test.ts)."
       ],
       "tasks": [
         {

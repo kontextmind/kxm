@@ -4,7 +4,7 @@ Status: done. Horizon: soon.
 
 Source: `plans/plan-kxmd-harness-first-run.md`.
 
-Updated: 2026-12-24.
+Updated: 2026-12-25.
 
 Track A/C: P0 dependencies are landed and Option B hybrid workflow composition is skipped to keep static Git-reviewed workflows authoritative. Remaining work unifies TS/Python kxmd doctor and opens kxmd dash onboarding on an interactive TTY for OpenCode and native CLIs.
 

@@ -4,7 +4,7 @@ Status: done. Horizon: soon.
 
 Source: `plans/plan-python-migration.md`.
 
-Updated: 2026-12-24.
+Updated: 2026-12-25.
 
 Track B: MG0/MG1 foundations are delivered; MG2, MG3, MG6, MG7, and MG8 are closed/superseded by the hybrid embedded TypeScript Runtime and FTS5 knowledge store. Remaining active work is folding hosted 18-route hub coordination into PostgreSQL/Temporal (MG4) and bridging cron schedules to Runtime runs with model-backed decision checks (MG5).
 

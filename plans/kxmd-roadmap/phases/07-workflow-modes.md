@@ -4,7 +4,7 @@ Status: done. Horizon: soon.
 
 Source: `plans/plan-workflow-modes-selective-loading.md`.
 
-Updated: 2026-12-24.
+Updated: 2026-12-25.
 
 Track C (complete): declarative modes and selective loading scoped to real portable skill bundles and kxmd_* MCP tool filters intersected with kxmd.role.v2 presets.
 

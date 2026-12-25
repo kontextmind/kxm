@@ -7,7 +7,7 @@ project: "kxmd"
 status: "approved"
 owner: "kxmd"
 created: "2026-09-02"
-updated: "2026-12-11"
+updated: "2026-12-25"
 authority: "instruction"
 confidence: "verified"
 summary: "Sole active execution tracker for KXMD phase gates, Tracking, and Still open work."
@@ -46,6 +46,7 @@ related:
   - research-omp-config-examples.md
   - plan-kxmd-harness-first-run.md
   - plan-studio-cloud-host.md
+  - plan-v2-cli-and-browser-state.md
   - kxmd-roadmap/phases/11-still-open.md
   - ../docs/evals/planner-bakeoff-2026-10.md
   - ../docs/audits/2026-10-gap-audit.md

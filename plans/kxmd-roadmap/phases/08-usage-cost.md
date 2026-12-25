@@ -4,7 +4,7 @@ Status: done. Horizon: soon.
 
 Source: `plans/plan-usage-cost-quota-tracking.md`.
 
-Updated: 2026-12-24.
+Updated: 2026-12-25.
 
 Track A: consume sanitized provider quota/allowance snapshots (never raw harness credentials) and enforce maxEstimatedCostUsd from prices.yaml alongside metered cost.
 

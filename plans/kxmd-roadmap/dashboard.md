@@ -1,8 +1,8 @@
 # Roadmap
 
-Updated: 2026-12-24.
+Updated: 2026-12-25.
 
-Active blockers: 0. Active questions: 7. Later phases are excluded from both counts.
+Active blockers: 0. Active questions: 8. Later phases are excluded from both counts.
 
 ## Next
 
@@ -14,27 +14,7 @@ None.
 
 ## Later
 
-### Cross-host
-
-Status: later. Horizon: later.
-
-Source: `plans/plan-cross-host-phase.md`.
-
-Goal: Track D (trigger-gated): P0-P3 and P5-P6 are delivered. P4 stays behind its trigger (a cross-box request whose target is a role) and absorbs the intake contract follow-ups on OpenCode one-shot dispatch.
-
-#### Open tasks
-
-- `xhost-p4` P4 coordinator role intake via OpenCode one-shot (trigger-gated, absorbs intake follow-ups).
-
-#### Blockers
-
-- P4 stays behind its trigger: a cross-box request whose target is a role.
-
-#### Questions
-
-- P0, P1, P2, P3, P5, and P6 are delivered. P4 waits on a witnessed cross-box request targeting a role slot rather than a running peer process.
-
-[Phase page](phases/06-cross-host.md)
+None.
 
 ## Phase index
 
@@ -45,13 +25,15 @@ Goal: Track D (trigger-gated): P0-P3 and P5-P6 are delivered. P4 stays behind it
 | Python control plane and Temporal integration | done | soon | [page](phases/03-python-migration.md) |
 | Greenfield infra | done | soon | [page](phases/04-greenfield-infra.md) |
 | Per-tenant hosting | done | soon | [page](phases/05-per-tenant-hosting.md) |
-| Cross-host | later | later | [page](phases/06-cross-host.md) |
+| Cross-host | done | soon | [page](phases/06-cross-host.md) |
 | Workflow modes | done | soon | [page](phases/07-workflow-modes.md) |
 | Usage and cost | done | soon | [page](phases/08-usage-cost.md) |
 | Bare kxmd first run | done | soon | [page](phases/09-harness-first-run.md) |
 | Studio screens for the shared hub | done | soon | [page](phases/10-studio-cloud-host.md) |
 | Engine hardening and runtime hygiene | done | soon | [page](phases/11-still-open.md) |
 | OpenCode harness cutover and unified CLI module | done | soon | [page](phases/12-opencode-unified-module.md) |
+| Wave 11 clean-slate V2 architecture | done | soon | [page](phases/13-v2-rearchitect.md) |
+| Wave 12 unified CLI and browser state architecture | done | soon | [page](phases/14-v2-cli-and-browser-state.md) |
 
 ## Goal
 
@@ -86,7 +68,6 @@ No confirmed contacts.
 
 ## History
 
-- 2026-09-27: P4 opt-in fallback walk records routing.route_switched and continues the attempt.
 - 2026-09-28: P3 tool policy landed (#378, v0.7.169). Cross-host P0 bind unblocked (#348, #375, #376). MG1 is off-repo. CI pause text retired.
 - 2026-09-28: Land follow-up: verify names the failing check, and UNKNOWN merge state is polled until it resolves.
 - 2026-09-28: kxmd supervise stores lane, pull request, CI, and backoff state and resumes it after a restart.
@@ -97,3 +78,5 @@ No confirmed contacts.
 - 2026-12-23: OpenCode selected to replace both OMP and Pi harnesses alongside native Claude and Codex CLIs. Standalone Studio cloud hosting is superseded by consolidating Studio views into the primary web portal.
 - 2026-12-24: Waves 0-4 complete: lockstep 0.7.231 unified CLI, OpenCode 2.6.7, isolated bot microVMs with scoped environments, per-workspace Studio, FTS5 knowledge store with review inbox, cron schedule dispatch, and PR sync checks.
 - 2026-12-24: Engine re-evaluation closed 18 delivered or superseded tasks across omp, py, gf, studio, first-run, and open; replanned 14 remaining tasks into Tracks A-D.
+- 2026-12-24: Wave 11 V2 clean-slate architecture shipped; Wave 12 unified ~/.kxmd/ home, workspace UID, WAL state.sqlite, and reference-only auth broker landed.
+- 2026-12-25: Cross-host P0-P6 delivered; xhost-p4 closed by PR #464 with test/core/intake.test.ts. All 14 phases and 79 tasks are done.
