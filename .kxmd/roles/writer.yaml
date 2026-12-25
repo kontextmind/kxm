@@ -5,19 +5,21 @@ permission: edit
 outputStyle: terse
 description: Primary implementation agent.
 # Rotation priority = order. Effort default: medium for implementation.
-# Argon needs a paid Google AI Pro, Ultra, or Enterprise plan. agy -p exits
-# when a pinned model is unavailable, so Flash medium stays as the safety net.
-# Flash high stays last so that admitted model file remains on a roster.
+# Wave 16 (2026-12-25): promotes Qwen4 35B-A3B and Gemini 4 Neon/Carbon/Helium ahead of legacy Argon fallbacks.
 roster:
   - route: grok-grok-4-7
+    effort: medium
+  - route: opencode-qwen4-35b-a3b-openrouter
+    effort: medium
+  - route: agy-gemini-4-neon-high
+    effort: medium
+  - route: agy-gemini-4-carbon-high
+    effort: medium
+  - route: agy-gemini-helium-high
     effort: medium
   - route: opencode-qwen3-7-plus-openrouter
     effort: medium
   - route: agy-gemini-4-argon-high
     effort: medium
   - route: agy-gemini-4-argon-medium
-    effort: medium
-  - route: agy-gemini-3-8-flash-medium
-    effort: medium
-  - route: agy-gemini-3-8-flash-high
     effort: medium

@@ -1403,7 +1403,7 @@ function createProgram(ctx: CliContext, result: { code: number }, argv: readonly
     });
   addGlobalOptions(routing.command("benchmark").description("Dedicated offline benchmark for side-by-side model comparison (Decision Q12)"))
     .option("--task <fixture>", "Task prompt or fixture path for benchmark comparison")
-    .option("--arms <models>", "Comma-separated model routes to benchmark (e.g. grok/grok-4.6,claude/fable)")
+    .option("--arms <models>", "Comma-separated model routes to benchmark (e.g. grok/grok-4.7,claude/fable)")
     .option("--runs <count>", "Benchmark runs per arm", "1")
     .action(async function routingBenchmarkAction(this: Command, options: { task?: string; arms?: string; runs?: string }) {
       result.code = await cmdRoutingBenchmark(runtimeFrom(ctx, this), options);
@@ -1503,7 +1503,7 @@ function createProgram(ctx: CliContext, result: { code: number }, argv: readonly
       .description("Pre-flight context footprint and token cost inspection for workflow modes")
       .option("--mode <name>", "Major mode (coder, planner, auditor, browser)", "coder")
       .option("--domains <list>", "Comma-separated domain modules (git, workflow, k8s, database, peer, browser)")
-      .option("--model <id>", "Target model identifier (e.g. grok/grok-4.6, claude/fable)")
+      .option("--model <id>", "Target model identifier (e.g. grok/grok-4.7, claude/fable)")
       .option("--role <id>", "Inspect effective intersection and provenance against a kxmd.role.v2 role")
   ).action(async function explainAction(this: Command, options: { mode?: string; domains?: string; model?: string; role?: string }) {
     result.code = await cmdExplain(runtimeFrom(ctx, this), options);

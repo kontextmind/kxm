@@ -1,0 +1,8 @@
+schema: kxmd.model.v2
+id: agy-gemini-helium-high
+harness: agy
+model: gemini-helium-high
+vendor: google
+status: admitted
+permissions:
+  - edit

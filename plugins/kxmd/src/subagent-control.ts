@@ -77,9 +77,9 @@ export const SUBAGENT_TYPES: readonly SubagentType[] = Object.freeze([
 
 export const DEFAULT_SUBAGENT_MODELS: Readonly<Record<SubagentType, string>> = Object.freeze({
   general: "grok/grok-4.7",
-  Explore: "openrouter/qwen/qwen3.7-plus",
+  Explore: "openrouter/qwen/qwen4-35b-a3b",
   Plan: "claude/fable",
-  Reviewer: "openai/gpt-5.6-sol",
+  Reviewer: "openai/gpt-6.2-sol",
   Auditor: "claude/fable",
 });
 

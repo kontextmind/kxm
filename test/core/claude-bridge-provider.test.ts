@@ -197,7 +197,11 @@ test("thinking variants map reasoning to Agent SDK effort", () => {
     resolveClaudeCodeRuntimeModel("claude-sonnet-4-6", { plan: "pro", longContextExtraUsage: true }).cliModelId,
     "claude-sonnet-4-6[1m]",
   );
-  assert.equal(resolveModel(CLAUDE_BRIDGE_MODELS, "haiku")?.id, "claude-haiku-4-5");
+  assert.equal(resolveModel(CLAUDE_BRIDGE_MODELS, "haiku")?.id, "claude-haiku-5-5");
+  assert.equal(resolveModel(CLAUDE_BRIDGE_MODELS, "claude-opus-5-6")?.id, "claude-opus-5-6");
+  assert.equal(resolveModel(CLAUDE_BRIDGE_MODELS, "claude-sonnet-5-6")?.id, "claude-sonnet-5-6");
+  assert.equal(resolveModel(CLAUDE_BRIDGE_MODELS, "claude-fable-5-2")?.id, "claude-fable-5-2");
+  assert.equal(resolveModel(CLAUDE_BRIDGE_MODELS, "claude-mythos-5-2")?.id, "claude-mythos-5-2");
   const labeled = applyLongContext([{ id: "claude-opus-5", name: "Claude Opus 5", contextWindow: 200_000 }], {
     plan: "pro",
     longContextExtraUsage: false,

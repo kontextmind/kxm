@@ -4,12 +4,15 @@ purpose: reviewer-cli
 permission: read-only
 outputStyle: terse
 description: Independent CLI and docs critic.
-# codex-gpt-6-1-sol is the required cli critic. The Pi fallback is a different vendor.
-# codex-gpt-5-6-sol stays the backup. codex-gpt-6-1-terra is the third fallback.
+# codex-gpt-6-2-sol is primary; opencode-qwen3-8-flash-openrouter is a different vendor.
 roster:
-  - route: codex-gpt-6-1-sol
+  - route: codex-gpt-6-2-sol
     effort: low
   - route: opencode-qwen3-8-flash-openrouter
+    effort: low
+  - route: codex-gpt-6-3-astra
+    effort: low
+  - route: codex-gpt-6-1-sol
     effort: low
   - route: codex-gpt-5-6-sol
     effort: low

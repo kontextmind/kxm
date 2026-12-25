@@ -1,0 +1,8 @@
+schema: kxmd.model.v2
+id: agy-gemini-4-neon-high
+harness: agy
+model: gemini-4-neon-high
+vendor: google
+status: admitted
+permissions:
+  - edit

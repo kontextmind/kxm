@@ -3,6 +3,6 @@ id: agy-gemini-3-8-flash-medium
 harness: agy
 model: gemini-3.8-flash-medium
 vendor: google
-status: admitted
+status: retired
 permissions:
   - edit

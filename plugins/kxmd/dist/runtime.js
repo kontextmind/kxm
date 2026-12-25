@@ -31018,7 +31018,7 @@ var DEFAULT_MODES_CONFIG = Object.freeze({
       skills: ["kxmd-query", "kxmd-insights", "kxmd-skill-lifecycle"],
       contextFiles: ["SECURITY.md"],
       thinkingLevel: "high",
-      model: "codex/gpt-5.6-sol"
+      model: "codex/gpt-6.2-sol"
     },
     browser: {
       description: "Web application exploration, screenshotting, and UI testing",
@@ -39327,9 +39327,9 @@ var SUBAGENT_TYPES = Object.freeze([
 ]);
 var DEFAULT_SUBAGENT_MODELS = Object.freeze({
   general: "grok/grok-4.7",
-  Explore: "openrouter/qwen/qwen3.7-plus",
+  Explore: "openrouter/qwen/qwen4-35b-a3b",
   Plan: "claude/fable",
-  Reviewer: "openai/gpt-5.6-sol",
+  Reviewer: "openai/gpt-6.2-sol",
   Auditor: "claude/fable"
 });
 function narrowSubagentTools(requestedTools, parentTools) {

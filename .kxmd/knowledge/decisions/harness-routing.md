@@ -1,8 +1,8 @@
 ---
 title: Harness routing and rosters
-summary: Writer, planner, CLI-reviewer, and architecture-reviewer rosters as of the 2026-10-20 planner fallback.
+summary: Writer, planner, CLI-reviewer, and architecture-reviewer rosters as of Wave 16 (2026-12-25).
 tags: [routing, roster, writer, reviewer, planner]
-updated: "2026-11-04"
+updated: "2026-12-25"
 sources:
   - .kxmd/roles/writer.yaml
   - .kxmd/roles/reviewer-cli.yaml
@@ -10,36 +10,37 @@ sources:
   - .kxmd/roles/planner.yaml
   - .kxmd/routes.yaml
   - .kxmd/models/grok-grok-4-7.yaml
-  - .kxmd/models/pi-qwen3-7-plus-openrouter.yaml
-  - .kxmd/models/pi-qwen3-coder-plus-openrouter.yaml
+  - .kxmd/models/opencode-qwen4-35b-a3b-openrouter.yaml
+  - .kxmd/models/opencode-qwen3-7-plus-openrouter.yaml
+  - .kxmd/models/opencode-qwen3-8-flash-openrouter.yaml
+  - .kxmd/models/opencode-glm-5-4-openrouter.yaml
+  - .kxmd/models/opencode-glm-5-3-flash-openrouter.yaml
+  - .kxmd/models/agy-gemini-4-neon-high.yaml
+  - .kxmd/models/agy-gemini-4-carbon-high.yaml
+  - .kxmd/models/agy-gemini-helium-high.yaml
   - .kxmd/models/agy-gemini-4-argon-high.yaml
   - .kxmd/models/agy-gemini-4-argon-medium.yaml
   - .kxmd/models/agy-gemini-3-8-flash-medium.yaml
   - .kxmd/models/agy-gemini-3-8-flash-high.yaml
+  - .kxmd/models/codex-gpt-6-2-sol.yaml
+  - .kxmd/models/codex-gpt-6-3-astra.yaml
   - .kxmd/models/codex-gpt-6-1-sol.yaml
   - .kxmd/models/codex-gpt-5-6-sol.yaml
   - .kxmd/models/codex-gpt-6-1-terra.yaml
-  - .kxmd/models/pi-qwen3-8-flash-openrouter.yaml
   - .kxmd/models/claude-fable.yaml
+  - .kxmd/models/claude-claude-sonnet-5-6.yaml
   - .kxmd/models/claude-claude-sonnet-5-5.yaml
-  - .kxmd/models/pi-glm-5-3-flash-openrouter.yaml
   - docs/reference/harness-routing.md
-  - docs/evals/planner-bakeoff-2026-10.md
   - plugins/kxmd/src/workforce-names.mjs
 ---
 
 # Harness routing and rosters
 
-A live step walks the role roster in order and uses the first admitted route whose model file is readable. The selector must be under `admitted` in `.kxmd/routes.yaml` and not under `disabled`. A missing model file is a refusal, not a skip. Native harness first, and do not bill one vendor through another harness. Aggregators are Pi providers. The procedure is `docs/reference/harness-routing.md`.
+A live step walks the role roster in order and uses the first admitted route whose model file is readable. The selector must be under `admitted` in `.kxmd/routes.yaml` and not under `disabled`. A missing model file is a refusal, not a skip. Native harness first, and do not bill one vendor through another harness. Aggregators run through OpenCode (`opencode`). The procedure is `docs/reference/harness-routing.md`.
 
 Route ids are `<harness>-<model-slug>`, with `.` written as `-`. Selectors in `.kxmd/routes.yaml` are `<vendor>/<model>` or `openrouter/<vendor>/<model>`.
 
-Pull requests that set the current rosters:
-
-- [PR #401](https://github.com/kontextmind/kxmd/pull/401) admitted Gemini 4 Argon on the agy writer roster.
-- [PR #402](https://github.com/kontextmind/kxmd/pull/402) made Codex GPT-6.1 Sol the CLI reviewer.
-- [PR #403](https://github.com/kontextmind/kxmd/pull/403) replaced the retired Qwen coder route with Qwen3.7 Plus.
-- [PR #404](https://github.com/kontextmind/kxmd/pull/404) added the weekly OpenRouter catalog refresh. Roster membership did not change in that pull request. See [Model catalog refresh](model-catalog-refresh.md).
+Wave 16 (2026-12-25) updates the rosters to the latest admitted models across Claude, Codex, Antigravity (`agy` 1.6.4), and OpenCode/OpenRouter while keeping prior admitted fallbacks readable where still active. Retired files stay on disk with `status: retired` and on no roster: `claude-claude-sonnet-5-5`, `agy-gemini-3-8-flash-high`, and `agy-gemini-3-8-flash-medium`.
 
 ## Writer
 
@@ -48,19 +49,17 @@ From `.kxmd/roles/writer.yaml`. Permission is `edit`. Effort on every entry is `
 | Order | Route | File |
 |---|---|---|
 | 1 | `grok-grok-4-7` | `.kxmd/models/grok-grok-4-7.yaml` |
-| 2 | `pi-qwen3-7-plus-openrouter` | `.kxmd/models/pi-qwen3-7-plus-openrouter.yaml` |
-| 3 | `agy-gemini-4-argon-high` | `.kxmd/models/agy-gemini-4-argon-high.yaml` |
-| 4 | `agy-gemini-4-argon-medium` | `.kxmd/models/agy-gemini-4-argon-medium.yaml` |
-| 5 | `agy-gemini-3-8-flash-medium` | `.kxmd/models/agy-gemini-3-8-flash-medium.yaml` |
-| 6 | `agy-gemini-3-8-flash-high` | `.kxmd/models/agy-gemini-3-8-flash-high.yaml` |
+| 2 | `opencode-qwen4-35b-a3b-openrouter` | `.kxmd/models/opencode-qwen4-35b-a3b-openrouter.yaml` |
+| 3 | `agy-gemini-4-neon-high` | `.kxmd/models/agy-gemini-4-neon-high.yaml` |
+| 4 | `agy-gemini-4-carbon-high` | `.kxmd/models/agy-gemini-4-carbon-high.yaml` |
+| 5 | `agy-gemini-helium-high` | `.kxmd/models/agy-gemini-helium-high.yaml` |
+| 6 | `opencode-qwen3-7-plus-openrouter` | `.kxmd/models/opencode-qwen3-7-plus-openrouter.yaml` |
+| 7 | `agy-gemini-4-argon-high` | `.kxmd/models/agy-gemini-4-argon-high.yaml` |
+| 8 | `agy-gemini-4-argon-medium` | `.kxmd/models/agy-gemini-4-argon-medium.yaml` |
 
-`grok-grok-4-7` is harness `grok`, model `grok-4.7`, vendor `xai`, status `admitted`. Alias `grok-native`.
+`grok-grok-4-7` is harness `grok`, model `grok-4.7`, vendor `xai`, status `admitted`. `opencode-qwen4-35b-a3b-openrouter` is the primary OpenRouter writer fallback ahead of `opencode-qwen3-7-plus-openrouter`.
 
-`pi-qwen3-7-plus-openrouter` is harness `pi`, model `openrouter/qwen/qwen3.7-plus`, vendor `alibaba`. [PR #403](https://github.com/kontextmind/kxmd/pull/403) replaced writer 2 because OpenRouter no longer lists `qwen/qwen3-coder-plus` (catalog 404). `.kxmd/routes.yaml` admits `openrouter/qwen/qwen3.7-plus`. The old file `.kxmd/models/pi-qwen3-coder-plus-openrouter.yaml` stays with `status: retired` and is on no roster. The alias `qwen-openrouter-pi` does not resolve to the new id (`docs/reference/harness-routing.md`).
-
-Argon is harness `agy`, vendor `google`. `agy-gemini-4-argon-high` is the alias target of `gemini-agy`. The role comment says Argon needs a paid Google AI Pro, Ultra, or Enterprise plan, and `agy -p` exits when a pinned model is unavailable, so Flash medium stays as the safety net. Flash high stays last so that admitted model file remains on a roster. Workforce lint fails an admitted model file that no roster names (`plugins/kxmd/src/workforce-names.mjs`).
-
-`.kxmd/routes.yaml` admits `google/gemini-4-argon-high`, `google/gemini-4-argon-medium`, `google/gemini-3.8-flash-high`, and `google/gemini-3.8-flash-medium`. The same routing page notes that the written Google rule names the `antigravity` Pi provider, while a `google/gemini-…` selector on this checkout still runs through `agy`.
+`agy-gemini-4-neon-high`, `agy-gemini-4-carbon-high`, and `agy-gemini-helium-high` replace the retired `agy-gemini-3-8-flash-high` and `agy-gemini-3-8-flash-medium` routes. `agy-gemini-4-argon-high` and `agy-gemini-4-argon-medium` stay admitted as fallbacks so every admitted model file remains on a roster (`plugins/kxmd/src/workforce-names.mjs`).
 
 ## reviewer-cli
 
@@ -68,14 +67,14 @@ From `.kxmd/roles/reviewer-cli.yaml`. Permission is `read-only`. Effort on every
 
 | Order | Route | File |
 |---|---|---|
-| 1 | `codex-gpt-6-1-sol` | `.kxmd/models/codex-gpt-6-1-sol.yaml` |
-| 2 | `pi-qwen3-8-flash-openrouter` | `.kxmd/models/pi-qwen3-8-flash-openrouter.yaml` |
-| 3 | `codex-gpt-5-6-sol` | `.kxmd/models/codex-gpt-5-6-sol.yaml` |
-| 4 | `codex-gpt-6-1-terra` | `.kxmd/models/codex-gpt-6-1-terra.yaml` |
+| 1 | `codex-gpt-6-2-sol` | `.kxmd/models/codex-gpt-6-2-sol.yaml` |
+| 2 | `opencode-qwen3-8-flash-openrouter` | `.kxmd/models/opencode-qwen3-8-flash-openrouter.yaml` |
+| 3 | `codex-gpt-6-3-astra` | `.kxmd/models/codex-gpt-6-3-astra.yaml` |
+| 4 | `codex-gpt-6-1-sol` | `.kxmd/models/codex-gpt-6-1-sol.yaml` |
+| 5 | `codex-gpt-5-6-sol` | `.kxmd/models/codex-gpt-5-6-sol.yaml` |
+| 6 | `codex-gpt-6-1-terra` | `.kxmd/models/codex-gpt-6-1-terra.yaml` |
 
-[PR #402](https://github.com/kontextmind/kxmd/pull/402) switched the primary from Codex GPT-5.6 Sol to GPT-6.1 Sol. `codex-gpt-6-1-sol` is harness `codex`, model `gpt-6.1-sol`, vendor `openai`. The Pi fallback is a different vendor: `openrouter/qwen/qwen3.8-flash`. `codex-gpt-5-6-sol` stays admitted as the backup (alias `sol-codex`). `codex-gpt-6-1-terra` is the third fallback. OpenRouter listed it on 2026-11-04 at $1 / $5 per 1M tokens through 272,000 prompt tokens.
-
-Pro is not a separate route. It is `gpt-6.1-sol` with reasoning mode `pro`. OpenRouter lists that mode as `openai/gpt-6.1-sol-pro` at the same per-token price. Role `effort` has no `pro` value, and the codex harness ceiling is `reviewer-cli` only (`docs/reference/harness-routing.md`).
+`codex-gpt-6-2-sol` is the primary CLI critic (harness `codex`, model `gpt-6.2-sol`, vendor `openai`). `opencode-qwen3-8-flash-openrouter` provides cross-vendor fallback, followed by `codex-gpt-6-3-astra` and the legacy Codex fallbacks.
 
 ## reviewer-arch
 
@@ -84,9 +83,10 @@ From `.kxmd/roles/reviewer-arch.yaml`. Permission is `read-only`. Effort is `med
 | Order | Route | File |
 |---|---|---|
 | 1 | `claude-fable` | `.kxmd/models/claude-fable.yaml` |
-| 2 | `pi-glm-5-3-flash-openrouter` | `.kxmd/models/pi-glm-5-3-flash-openrouter.yaml` |
+| 2 | `opencode-glm-5-4-openrouter` | `.kxmd/models/opencode-glm-5-4-openrouter.yaml` |
+| 3 | `opencode-glm-5-3-flash-openrouter` | `.kxmd/models/opencode-glm-5-3-flash-openrouter.yaml` |
 
-`claude-fable` is harness `claude`, model `fable`, vendor `anthropic`. Aliases include `fable-claude`. The fallback is a different vendor: harness `pi`, model `openrouter/z-ai/glm-5.3-flash`. `.kxmd/routes.yaml` admits `anthropic/fable` and `openrouter/z-ai/glm-5.3-flash`.
+`claude-fable` is harness `claude`, model `fable`, vendor `anthropic`. `opencode-glm-5-4-openrouter` is the primary cross-vendor fallback ahead of `opencode-glm-5-3-flash-openrouter`.
 
 ## Planner
 
@@ -95,9 +95,7 @@ From `.kxmd/roles/planner.yaml`. Permission is `read-only`. Effort on every entr
 | Order | Route | File |
 |---|---|---|
 | 1 | `claude-fable` | `.kxmd/models/claude-fable.yaml` |
-| 2 | `claude-claude-sonnet-5-5` | `.kxmd/models/claude-claude-sonnet-5-5.yaml` |
-| 3 | `pi-qwen3-8-flash-openrouter` | `.kxmd/models/pi-qwen3-8-flash-openrouter.yaml` |
+| 2 | `claude-claude-sonnet-5-6` | `.kxmd/models/claude-claude-sonnet-5-6.yaml` |
+| 3 | `opencode-qwen3-8-flash-openrouter` | `.kxmd/models/opencode-qwen3-8-flash-openrouter.yaml` |
 
-`claude-fable` stays the primary. [PR #401](https://github.com/kontextmind/kxmd/pull/401) left that primary unchanged. `claude-claude-sonnet-5-5` is harness `claude`, model `claude-sonnet-5.5`, vendor `anthropic`. `.kxmd/routes.yaml` admits `anthropic/claude-sonnet-5.5`. It is the same-vendor fallback, placed immediately after Fable. `pi-qwen3-8-flash-openrouter` stays the other-vendor fallback. Argon is not on this roster.
-
-The [October 2026 planner bake-off](../../../docs/evals/planner-bakeoff-2026-10.md) scored Sonnet 5.5 at 126 and Fable at 110 out of 150. Sonnet won four of six tasks. List price is about one fifth of Fable ($2 / $10 versus $10 / $50 per 1M tokens). That sample kept Fable as primary and is the reason Sonnet is the fallback. OpenRouter's live catalog on 2026-10-20 listed `anthropic/claude-sonnet-5.5` at those rates (cache read $0.10, cache write $2.50). The `.kxmd/prices.yaml` row uses that standard tier.
+`claude-fable` stays the primary. `claude-claude-sonnet-5-6` replaces the retired `claude-claude-sonnet-5-5` as the same-vendor fallback. `opencode-qwen3-8-flash-openrouter` stays the cross-vendor fallback.

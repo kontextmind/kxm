@@ -204,7 +204,7 @@ export const DEFAULT_MODES_CONFIG: ModesConfig = Object.freeze({
       skills: ["kxmd-query", "kxmd-insights", "kxmd-skill-lifecycle"],
       contextFiles: ["SECURITY.md"],
       thinkingLevel: "high" as const,
-      model: "codex/gpt-5.6-sol",
+      model: "codex/gpt-6.2-sol",
     },
     browser: {
       description: "Web application exploration, screenshotting, and UI testing",

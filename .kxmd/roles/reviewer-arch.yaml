@@ -4,9 +4,11 @@ purpose: reviewer-arch
 permission: read-only
 outputStyle: terse
 description: Independent architecture critic.
-# claude-fable is the required arch critic. The Pi fallback is a different vendor.
+# claude-fable is the required arch critic. OpenCode GLM fallbacks are a different vendor.
 roster:
   - route: claude-fable
+    effort: medium
+  - route: opencode-glm-5-4-openrouter
     effort: medium
   - route: opencode-glm-5-3-flash-openrouter
     effort: medium

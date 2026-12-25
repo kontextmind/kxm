@@ -1,0 +1,8 @@
+schema: kxmd.model.v2
+id: codex-gpt-6-3-astra
+harness: codex
+model: gpt-6.3-astra
+vendor: openai
+status: admitted
+permissions:
+  - read-only

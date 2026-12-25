@@ -219,19 +219,44 @@ test("the checkout role and model files assemble a policy that validates", () =>
     .map((name) => parse(readFileSync(join(dir, name), "utf8")));
   const policy = assembleRosterPolicy(load(".kxmd/models", true), load(".kxmd/roles", false));
   const validated = validateRosterDocument(policy, (source: string) => existsSync(source) ? readFileSync(source) : undefined);
-  assert.deepEqual(validated.lineup.writer, ["grok-grok-4-7", "opencode-qwen3-7-plus-openrouter", "agy-gemini-4-argon-high", "agy-gemini-4-argon-medium", "agy-gemini-3-8-flash-medium", "agy-gemini-3-8-flash-high"]);
-  assert.deepEqual(validated.lineup.planner, ["claude-fable", "claude-claude-sonnet-5-5", "opencode-qwen3-8-flash-openrouter"]);
-  assert.equal(validated.routes["claude-claude-sonnet-5-5"]?.model, "claude-sonnet-5.5");
-  assert.equal(validated.routes["claude-claude-sonnet-5-5"]?.harness, "claude");
-  assert.deepEqual(validated.routes["claude-claude-sonnet-5-5"]?.permissions, ["read-only"]);
-  assert.deepEqual(validated.routes["claude-claude-sonnet-5-5"]?.roles, ["planner"]);
+  assert.deepEqual(validated.lineup.writer, [
+    "grok-grok-4-7",
+    "opencode-qwen4-35b-a3b-openrouter",
+    "agy-gemini-4-neon-high",
+    "agy-gemini-4-carbon-high",
+    "agy-gemini-helium-high",
+    "opencode-qwen3-7-plus-openrouter",
+    "agy-gemini-4-argon-high",
+    "agy-gemini-4-argon-medium",
+  ]);
+  assert.deepEqual(validated.lineup.planner, ["claude-fable", "claude-claude-sonnet-5-6", "opencode-qwen3-8-flash-openrouter"]);
+  assert.equal(validated.routes["claude-claude-sonnet-5-6"]?.model, "claude-sonnet-5.6");
+  assert.equal(validated.routes["claude-claude-sonnet-5-6"]?.harness, "claude");
+  assert.deepEqual(validated.routes["claude-claude-sonnet-5-6"]?.permissions, ["read-only"]);
+  assert.deepEqual(validated.routes["claude-claude-sonnet-5-6"]?.roles, ["planner"]);
+  assert.equal(validated.routes["claude-claude-sonnet-5-5"], undefined);
   assert.equal(validated.required_critics["review-arch"], "claude-fable");
-  assert.deepEqual(validated.lineup["reviewer-arch"], ["claude-fable", "opencode-glm-5-3-flash-openrouter"]);
-  assert.deepEqual(validated.lineup["reviewer-cli"], ["codex-gpt-6-1-sol", "opencode-qwen3-8-flash-openrouter", "codex-gpt-5-6-sol", "codex-gpt-6-1-terra"]);
-  assert.equal(validated.required_critics["review-cli"], "codex-gpt-6-1-sol");
-  assert.equal(validated.routes["codex-gpt-6-1-sol"]?.model, "gpt-6.1-sol");
+  assert.deepEqual(validated.lineup["reviewer-arch"], ["claude-fable", "opencode-glm-5-4-openrouter", "opencode-glm-5-3-flash-openrouter"]);
+  assert.deepEqual(validated.lineup["reviewer-cli"], [
+    "codex-gpt-6-2-sol",
+    "opencode-qwen3-8-flash-openrouter",
+    "codex-gpt-6-3-astra",
+    "codex-gpt-6-1-sol",
+    "codex-gpt-5-6-sol",
+    "codex-gpt-6-1-terra",
+  ]);
+  assert.equal(validated.required_critics["review-cli"], "codex-gpt-6-2-sol");
+  assert.equal(validated.routes["codex-gpt-6-2-sol"]?.model, "gpt-6.2-sol");
+  assert.equal(validated.routes["codex-gpt-6-3-astra"]?.model, "gpt-6.3-astra");
   assert.equal(validated.routes["codex-gpt-5-6-sol"]?.status, "admitted");
+  assert.equal(validated.routes["opencode-qwen4-35b-a3b-openrouter"]?.permissions[0], "edit");
   assert.equal(validated.routes["opencode-qwen3-7-plus-openrouter"]?.permissions[0], "edit");
+  assert.equal(validated.routes["opencode-glm-5-4-openrouter"]?.permissions[0], "read-only");
+  assert.equal(validated.routes["agy-gemini-4-neon-high"]?.permissions[0], "edit");
+  assert.equal(validated.routes["agy-gemini-4-carbon-high"]?.permissions[0], "edit");
+  assert.equal(validated.routes["agy-gemini-helium-high"]?.permissions[0], "edit");
+  assert.equal(validated.routes["agy-gemini-3-8-flash-high"], undefined);
+  assert.equal(validated.routes["agy-gemini-3-8-flash-medium"], undefined);
   assert.equal(validated.routes["pi-qwen3-coder-plus-openrouter"], undefined);
 });
 

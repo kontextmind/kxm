@@ -35141,7 +35141,7 @@ var init_modes = __esm({
           skills: ["kxmd-query", "kxmd-insights", "kxmd-skill-lifecycle"],
           contextFiles: ["SECURITY.md"],
           thinkingLevel: "high",
-          model: "codex/gpt-5.6-sol"
+          model: "codex/gpt-6.2-sol"
         },
         browser: {
           description: "Web application exploration, screenshotting, and UI testing",
@@ -42050,7 +42050,7 @@ async function refreshModelInventory(options) {
       const parts = line.trim().split(/\s+/);
       const id = source === "pi" && parts.length >= 2 && parts[0] !== "provider" ? `${parts[0]}/${parts[1]}` : parts[0];
       if (id && /^[a-z0-9][a-z0-9._/-]+$/i.test(id) && id !== "Available") {
-        const effortMatch = source === "agy" ? id.match(/-(low|medium|high|max)$/i) : null;
+        const effortMatch = source === "agy" ? id.match(/-(low|medium|high|xhigh|max)$/i) : null;
         add({ id, ...effortMatch?.[1] ? { thinkingLevels: [effortMatch[1].toLowerCase()] } : {} }, source, "standard");
       }
     }
@@ -64556,12 +64556,17 @@ var init_init_guide_setup = __esm({
     ADMITTED_GUIDE_BINDINGS = Object.freeze({
       "anthropic/claude-fable-5.1": { harness: "claude", provider: "anthropic", model: "fable" },
       "anthropic/fable": { harness: "claude", provider: "anthropic", model: "fable" },
+      "anthropic/claude-sonnet-5.6": { harness: "claude", provider: "anthropic", model: "claude-sonnet-5.6" },
+      "openai/gpt-6.2-sol": { harness: "codex", provider: "openai", model: "gpt-6.2-sol" },
+      "openai/gpt-6.3-astra": { harness: "codex", provider: "openai", model: "gpt-6.3-astra" },
       "openai/gpt-6.1-sol": { harness: "codex", provider: "openai", model: "gpt-6.1-sol" },
       "openai/gpt-5.6-sol": { harness: "codex", provider: "openai", model: "gpt-5.6-sol" },
       "openai/gpt-6.1-terra": { harness: "codex", provider: "openai", model: "gpt-6.1-terra" },
       "x-ai/grok-4.7": { harness: "grok", provider: "xai", model: "grok-4.7" },
       "xai/grok-4.7": { harness: "grok", provider: "xai", model: "grok-4.7" },
-      "qwen/qwen3.7-plus": { harness: "opencode", provider: "openrouter", model: "qwen/qwen3.7-plus" }
+      "qwen/qwen4-35b-a3b": { harness: "opencode", provider: "openrouter", model: "qwen/qwen4-35b-a3b" },
+      "qwen/qwen3.7-plus": { harness: "opencode", provider: "openrouter", model: "qwen/qwen3.7-plus" },
+      "z-ai/glm-5.4": { harness: "opencode", provider: "openrouter", model: "z-ai/glm-5.4" }
     });
     GUIDE_WORKFLOWS = [
       {
@@ -66797,7 +66802,7 @@ function createProgram(ctx, result, argv) {
   addGlobalOptions(routing.command("report").description("Compare verified completion, cost, and rework per behavioral configuration")).option("-f, --file <path>", "Read only this telemetry or event log JSONL file (default: this project's Runtime event store plus workspace telemetry)").option("-l, --equivalent-list-cost", "Include equivalent list price column using price catalog").option("--list-prices", "Alias for --equivalent-list-cost").option("--by-stage", "Add per-stage and rework-edge loop value: transition count, next-attempt verify pass, median added latency, and added cost").option("--prices <path>", "Path to price catalog (default: .kxmd/prices.yaml)").action(async function routingReportAction(options) {
     result.code = await cmdRoutingReport(runtimeFrom(ctx, this), options);
   });
-  addGlobalOptions(routing.command("benchmark").description("Dedicated offline benchmark for side-by-side model comparison (Decision Q12)")).option("--task <fixture>", "Task prompt or fixture path for benchmark comparison").option("--arms <models>", "Comma-separated model routes to benchmark (e.g. grok/grok-4.6,claude/fable)").option("--runs <count>", "Benchmark runs per arm", "1").action(async function routingBenchmarkAction(options) {
+  addGlobalOptions(routing.command("benchmark").description("Dedicated offline benchmark for side-by-side model comparison (Decision Q12)")).option("--task <fixture>", "Task prompt or fixture path for benchmark comparison").option("--arms <models>", "Comma-separated model routes to benchmark (e.g. grok/grok-4.7,claude/fable)").option("--runs <count>", "Benchmark runs per arm", "1").action(async function routingBenchmarkAction(options) {
     result.code = await cmdRoutingBenchmark(runtimeFrom(ctx, this), options);
   });
   addGlobalOptions(
@@ -66884,7 +66889,7 @@ browser bridge: socket=${browserBridge.socketPath} (${browserBridge.socketExists
     runtime.io.stdout(captured);
   });
   addGlobalOptions(
-    program2.command("explain").description("Pre-flight context footprint and token cost inspection for workflow modes").option("--mode <name>", "Major mode (coder, planner, auditor, browser)", "coder").option("--domains <list>", "Comma-separated domain modules (git, workflow, k8s, database, peer, browser)").option("--model <id>", "Target model identifier (e.g. grok/grok-4.6, claude/fable)").option("--role <id>", "Inspect effective intersection and provenance against a kxmd.role.v2 role")
+    program2.command("explain").description("Pre-flight context footprint and token cost inspection for workflow modes").option("--mode <name>", "Major mode (coder, planner, auditor, browser)", "coder").option("--domains <list>", "Comma-separated domain modules (git, workflow, k8s, database, peer, browser)").option("--model <id>", "Target model identifier (e.g. grok/grok-4.7, claude/fable)").option("--role <id>", "Inspect effective intersection and provenance against a kxmd.role.v2 role")
   ).action(async function explainAction(options) {
     result.code = await cmdExplain(runtimeFrom(ctx, this), options);
   });

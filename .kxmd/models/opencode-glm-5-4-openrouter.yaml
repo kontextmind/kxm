@@ -1,0 +1,11 @@
+schema: kxmd.model.v2
+id: opencode-glm-5-4-openrouter
+harness: opencode
+model: openrouter/z-ai/glm-5.4
+vendor: z-ai
+status: admitted
+permissions:
+  - read-only
+origin:
+  source: plans/evidence/route-opencode-glm-5-4-openrouter.md
+  sha256: e75ef696d432e49e463f53b3f07a652258e1543cb21359d653c9be7c03c36e8d
