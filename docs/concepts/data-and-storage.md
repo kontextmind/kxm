@@ -185,6 +185,34 @@ kxmd runtime stop
 
 Never delete a live database, and never delete only the main file while its `-wal` remains. [Back up and restore](../operations/backup-and-restore.md) covers `kxmd backup` and `kxmd restore`, and [Upgrade KXMD](../operations/upgrade.md) covers version changes.
 
+## V2 unified home layout and browser bridge
+
+Wave 12 introduces the consolidated V2 local state layout (`kxmd.home-layout.v2`) alongside backward-compatible readers for existing stores. Setting `KXMD_HOME` (must be an absolute path) overrides the default `~/.kxmd/` root uniformly across macOS, Linux, and Windows.
+
+| Path under `~/.kxmd/` | Owner / Purpose | Permissions |
+|---|---|---|
+| `config.json` | Non-secret user preferences | `0600` |
+| `state.sqlite` | Consolidated WAL-mode state index (`schema_migrations`, `kv_meta`, `workspaces`, `repo_bindings`, `hub_bindings`, `sync_watermarks`, `bridge_peers`) | `0600` |
+| `workspaces/<workspaceUid>/` | Per-workspace runtime state (`runs/`, `cache/`, `snapshots/`), surviving directory moves, worktrees, and multiple clones | `0700` |
+| `run/bridge.sock` | Unix domain socket for the multi-profile browser bridge relay on POSIX; Windows uses a named pipe derived from the home path | `0600` |
+| `logs/` | Rotated machine-level logs | `0700` |
+
+### Immutable workspace identity
+
+Each project checkout carries an immutable identity file at `.kxmd/workspace.json` (`kxmd.workspace-identity.v2`) with a generated `ws_<24-hex>` UID (`ensureWorkspaceUid` / `readWorkspaceUid`). Mutable runtime files live exclusively under `~/.kxmd/workspaces/<workspaceUid>/` rather than inside `.kxmd/` or `.git/kxmd/`.
+
+### Non-destructive legacy migration
+
+Run `kxmd state status [--json]` to inspect the resolved `~/.kxmd/` layout, current workspace UID, discovered legacy roots (`~/.config/kxmd`, `~/Library/Application Support/KXMD`, `~/.local/state/kxmd`, `%LOCALAPPDATA%\KXMD`), and migration status. Run `kxmd state migrate [--json]` to copy legacy files non-destructively into `~/.kxmd/`, leaving originals untouched and recording a receipt under `kv_meta` in `state.sqlite`.
+
+### Reference-only auth broker
+
+`KxmdAuthBroker` stores only credential references (`keychain://kxmd/<account>`, `op://...`, `env://...`) in `state.sqlite` and rejects raw secret literals (`sk_`, `rk_`, `pk_`, `whsec_`, `ops_`, `re_`, `ghp_`, `ghs_`, and PEM private-key blocks). When resolving `op://` references via `kxmd-op` or `op`, reveal flags are never used.
+
+### Native Messaging and MV3 extension rehydration
+
+The browser bridge (`com.kontextmind.kxmd.bridge`) supports both the legacy loopback relay and a local IPC endpoint with multi-profile routing (`?role=extension&profile=<id>`): a `0600` Unix domain socket (`~/.kxmd/run/bridge.sock`) on POSIX, and a named pipe (`\\.\pipe\kxmd-bridge-<id>`) on Windows. Install pinned Chromium Native Messaging host manifests (`0600`) with `kxmd browser install-native-host --extension-id <id> [--json]`. On Windows the installer writes the manifest under `~/.kxmd/run/native-messaging/` and registers HKCU NativeMessagingHosts keys for Chrome, Brave, and Chromium. Extension `0.2.0` persists its `prof_<16-hex>` ID in `chrome.storage.local`, stores bounded tab metadata in `chrome.storage.session`, and calls `chrome.debugger.getTargets()` during service-worker rehydration to restore attached tabs and badges after idle unload.
+
 ## Related
 
 - [Trust model](trust-model.md)

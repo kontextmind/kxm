@@ -31,8 +31,8 @@
     {
       "name": "kxmd-hub-ops",
       "path": "./skills/kxmd-hub-ops",
-      "ownedCommands": ["hub", "backup", "restore", "tenant"],
-      "intent": "Start, inspect, bind, and stop the hub, read tenant status, and back up or restore its SQLite state"
+      "ownedCommands": ["hub", "backup", "restore", "tenant", "state"],
+      "intent": "Start, inspect, bind, and stop the hub, read tenant status, inspect or migrate ~/.kxmd state, and back up or restore SQLite stores"
     },
     {
       "name": "kxmd-session",
@@ -133,8 +133,8 @@
     {
       "name": "kxmd-browser-bridge",
       "path": "./skills/kxmd-browser-bridge",
-      "ownedCommands": ["browser-bridge"],
-      "intent": "Locate the unpacked Browser Bridge extension, its relay token, and relay status for the local Brave or Chromium tools"
+      "ownedCommands": ["browser-bridge", "browser"],
+      "intent": "Locate the unpacked Browser Bridge extension, its relay token and status, and install the Native Messaging host"
     },
     {
       "name": "kxmd-mind",

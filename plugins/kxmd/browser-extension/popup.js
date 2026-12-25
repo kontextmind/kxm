@@ -3,6 +3,10 @@ const activeAttachBtn = document.getElementById("active-attach-btn");
 const activeTitle = document.getElementById("active-title");
 const activeUrl = document.getElementById("active-url");
 const allowRemoteCheckbox = document.getElementById("allow-remote");
+const profileIdEl = document.getElementById("profile-id");
+const transportModeEl = document.getElementById("transport-mode");
+const activeTransportEl = document.getElementById("active-transport");
+const transportModeSelect = document.getElementById("transport-mode-select");
 const attachedCount = document.getElementById("attached-count");
 const attachedList = document.getElementById("attached-list");
 const reconnectBtn = document.getElementById("reconnect-btn");
@@ -30,7 +34,7 @@ async function sendMessage(payload) {
 
 function render(state) {
   currentState = state;
-  if (state.wsConnected) {
+  if (state.wsConnected || state.activeTransport === "native") {
     statusPill.textContent = "Connected";
     statusPill.className = "pill pill-ok";
   } else if (!state.tokenSet) {
@@ -41,7 +45,17 @@ function render(state) {
     statusPill.className = "pill pill-bad";
   }
 
-  if (state.lastError && !state.wsConnected) {
+  if (profileIdEl) profileIdEl.textContent = state.profileId || "-";
+  const mode = state.transportMode || "auto";
+  if (transportModeEl) transportModeEl.textContent = mode;
+  if (transportModeSelect) transportModeSelect.value = mode;
+  if (activeTransportEl) {
+    const active = state.activeTransport || (state.wsConnected ? "websocket" : "none");
+    activeTransportEl.textContent = active;
+    activeTransportEl.className = active === "none" ? "pill pill-warn" : "pill pill-ok";
+  }
+
+  if (state.lastError && !state.wsConnected && state.activeTransport !== "native") {
     showFeedback(state.lastError);
   } else {
     showFeedback("");
@@ -64,7 +78,9 @@ function render(state) {
   }
 
   const tabs = Array.isArray(state.attachedTabs) ? state.attachedTabs : [];
-  attachedCount.textContent = String(tabs.length);
+  attachedCount.textContent = String(
+    typeof state.attachedTabCount === "number" ? state.attachedTabCount : tabs.length,
+  );
   attachedList.replaceChildren();
 
   if (tabs.length === 0) {
@@ -139,6 +155,7 @@ saveConfigBtn.addEventListener("click", async () => {
     wsPort: Number(wsPortInput.value) || 17339,
     token: tokenToSave,
     allowRemoteAttach: allowRemoteCheckbox.checked,
+    transportMode: transportModeSelect?.value || "auto",
   });
   tokenInput.value = "";
   setTimeout(() => void refresh(), 250);

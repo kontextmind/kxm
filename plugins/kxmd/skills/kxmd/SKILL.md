@@ -15,7 +15,7 @@ writers, or replace the trusted role and model policy.
 |---|---|---|
 | Set up or upgrade a project, onboard, run a first workflow | `kxmd-project-setup` | `init`, `trust`, `config`, `completion` |
 | Harness installs and auth, updates, the Runtime supervisor, model inventory, route admission, SSH workers, Pi workers | `kxmd-harness-auth` | `harness`, `doctor`, `auth`, `update`, `runtime`, `agent`, `models`, `routes`, `ssh` |
-| Hub health, binding, tenant status, backup and restore | `kxmd-hub-ops` | `hub`, `backup`, `restore`, `tenant` |
+| Hub health, binding, tenant status, unified `~/.kxmd` state, backup and restore | `kxmd-hub-ops` | `hub`, `backup`, `restore`, `tenant`, `state` |
 | Session status, dashboard screens, studio layout | `kxmd-session` | `session`, `dash`, `studio` |
 | Delegate to or answer another agent | `kxmd-peer` | `peer` (`peer await` is capped at 60 seconds) |
 | Work inside a durable workflow run, gates, signed callbacks | `kxmd-workflow` | `workflow`, `gate` |
@@ -26,7 +26,7 @@ writers, or replace the trusted role and model policy.
 | What KXMD learned, repeated asks, recorded route spend | `kxmd-routing-improve` | `routing`, `improve` |
 | Which workflow fits, goals and tasks | `kxmd-tasks` | `suggest`, `goal`, `task` |
 | Remote browser sessions, human takeover, exploration | `kxmd-browser-session`, `kxmd-browser-takeover`, `kxmd-browser-auth`, `kxmd-browser-explore`, `kxmd-browser-diagnostics`, `kxmd-browser-annotate` | none |
-| Local Brave or Chromium Browser Bridge extension, relay token, and relay status | `kxmd-browser-bridge` | `browser-bridge` |
+| Local Brave or Chromium Browser Bridge extension, relay token, relay status, and Native Messaging host | `kxmd-browser-bridge` | `browser-bridge`, `browser` |
 | Reproduce a UI bug and assert a captured screenshot | `kxmd-browser-verify` | `vision` |
 | KontextMind, the separate knowledge plane with its own kontext CLI | `kxmd-mind` | none |
 

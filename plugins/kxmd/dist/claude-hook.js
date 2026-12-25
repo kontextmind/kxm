@@ -9496,8 +9496,9 @@ var init_client = __esm({
 
 // plugins/kxmd/src/browser-bridge.ts
 import { createHash, randomBytes, randomUUID as randomUUID3, timingSafeEqual } from "node:crypto";
-import { chmodSync, existsSync as existsSync9, mkdirSync as mkdirSync7, readFileSync as readFileSync9, writeFileSync as writeFileSync6 } from "node:fs";
+import { chmodSync, existsSync as existsSync9, mkdirSync as mkdirSync7, readFileSync as readFileSync9, unlinkSync, writeFileSync as writeFileSync6 } from "node:fs";
 import { createServer } from "node:http";
+import { connect as netConnect } from "node:net";
 import { dirname as dirname5, join as join8, resolve as resolve7 } from "node:path";
 import { fileURLToPath } from "node:url";
 function resolveBrowserBridgeTokenPath(env = process.env) {
@@ -9551,25 +9552,75 @@ function safeTokenEqual(provided, expected) {
   if (a.length === 0 || a.length !== b.length) return false;
   return timingSafeEqual(a, b);
 }
-function encodeWsFrame(opcode, payload) {
+function encodeWsFrame(opcode, payload, masked = false) {
   const length = payload.length;
+  const maskBit = masked ? 128 : 0;
   let header;
   if (length < 126) {
     header = Buffer.alloc(2);
     header[0] = 128 | opcode;
-    header[1] = length;
+    header[1] = maskBit | length;
   } else if (length < 65536) {
     header = Buffer.alloc(4);
     header[0] = 128 | opcode;
-    header[1] = 126;
+    header[1] = maskBit | 126;
     header.writeUInt16BE(length, 2);
   } else {
     header = Buffer.alloc(10);
     header[0] = 128 | opcode;
-    header[1] = 127;
+    header[1] = maskBit | 127;
     header.writeBigUInt64BE(BigInt(length), 2);
   }
-  return Buffer.concat([header, payload]);
+  if (!masked) {
+    return Buffer.concat([header, payload]);
+  }
+  const maskKey = randomBytes(4);
+  const maskedPayload = Buffer.from(payload);
+  for (let i = 0; i < maskedPayload.length; i += 1) {
+    maskedPayload[i] = maskedPayload[i] ^ maskKey[i % 4];
+  }
+  return Buffer.concat([header, maskKey, maskedPayload]);
+}
+function normalizeProfileId(raw) {
+  const trimmed = (raw ?? "").trim();
+  if (trimmed && PROFILE_ID_RE.test(trimmed)) return trimmed;
+  return "default";
+}
+function isWindowsNamedPipePath(path) {
+  return /^\\\\[.?]\\pipe\\/i.test(path);
+}
+function resolveIpcListenPath(raw) {
+  const trimmed = raw.trim();
+  return isWindowsNamedPipePath(trimmed) ? trimmed : resolve7(trimmed);
+}
+function probeUnixSocketAlive(socketPath, timeoutMs = 400) {
+  return new Promise((resolveProbe) => {
+    const sock = netConnect({ path: socketPath });
+    let done = false;
+    const finish = (result) => {
+      if (done) return;
+      done = true;
+      sock.destroy();
+      resolveProbe(result);
+    };
+    sock.setTimeout(timeoutMs, () => finish({ status: "stale" }));
+    sock.once("connect", () => finish({ status: "alive" }));
+    sock.once("error", (err) => {
+      if (err.code === "ECONNREFUSED" || err.code === "ENOENT" || err.code === "ENOTSOCK" || err.code === "ECONNRESET") {
+        finish({ status: "stale" });
+        return;
+      }
+      finish({ status: "error", error: err });
+    });
+  });
+}
+function safeUnlink(path) {
+  try {
+    unlinkSync(path);
+  } catch (err) {
+    if (err.code !== "ENOENT") {
+    }
+  }
 }
 function rejectUpgrade(socket, status = 403, message = "Forbidden") {
   try {
@@ -9586,13 +9637,17 @@ ${message}`
 }
 async function createRelayServer(options) {
   const host = options.host ?? DEFAULT_BROWSER_BRIDGE_HOST;
-  const requestedPort = options.port ?? DEFAULT_BROWSER_BRIDGE_PORT;
+  const socketPath = options.socketPath?.trim() ? resolveIpcListenPath(options.socketPath.trim()) : void 0;
+  const requestedPort = socketPath ? 0 : options.port ?? DEFAULT_BROWSER_BRIDGE_PORT;
   const token = options.token;
   const extensionDir = options.extensionDir ?? resolveBrowserExtensionDir();
   const tokenPath = options.tokenPath ?? resolveBrowserBridgeTokenPath();
   const extensionIdPath = options.extensionIdPath ?? join8(dirname5(tokenPath), "browser-bridge.extension-id");
-  let extensionConn;
+  const extensionConns = /* @__PURE__ */ new Map();
+  let activeProfileId;
   const followers = /* @__PURE__ */ new Set();
+  const upgradedSockets = /* @__PURE__ */ new Set();
+  let closePromise;
   const pending = /* @__PURE__ */ new Map();
   function failAllPending(reason) {
     for (const [id, entry] of pending.entries()) {
@@ -9601,11 +9656,45 @@ async function createRelayServer(options) {
       pending.delete(id);
     }
   }
+  function failPendingForProfile(profileId, reason) {
+    for (const [id, entry] of pending.entries()) {
+      if (entry.profileId !== profileId) continue;
+      clearTimeout(entry.timer);
+      entry.reject(new Error(reason));
+      pending.delete(id);
+    }
+  }
+  function pickProfileEntry(requestedProfileId) {
+    if (requestedProfileId) {
+      const entry = extensionConns.get(requestedProfileId);
+      if (entry?.conn.isOpen) return { profileId: requestedProfileId, conn: entry.conn };
+      return void 0;
+    }
+    if (activeProfileId) {
+      const active = extensionConns.get(activeProfileId);
+      if (active?.conn.isOpen) return { profileId: activeProfileId, conn: active.conn };
+    }
+    for (const [profileId, entry] of extensionConns.entries()) {
+      if (entry.conn.isOpen) {
+        activeProfileId = profileId;
+        return { profileId, conn: entry.conn };
+      }
+    }
+    return void 0;
+  }
   function callExtension(action, params = {}, timeoutMs = 3e4) {
-    if (!extensionConn?.isOpen) {
+    const requestedProfileId = typeof params.profileId === "string" && params.profileId.trim() ? params.profileId.trim() : void 0;
+    const target = pickProfileEntry(requestedProfileId);
+    const endpoint = socketPath ? socketPath : `ws://${host}:${actualPort}`;
+    if (!target) {
+      if (requestedProfileId) {
+        return Promise.reject(
+          new Error(`Browser extension profile "${requestedProfileId}" is not connected on ${endpoint}.`)
+        );
+      }
       return Promise.reject(
         new Error(
-          `Brave browser extension is not connected on ws://${host}:${actualPort}. Load unpacked extension at "${extensionDir}", run "kxmd browser-bridge token", and paste the token into the extension popup.`
+          `Brave browser extension is not connected on ${endpoint}. Load unpacked extension at "${extensionDir}", run "kxmd browser-bridge token", and paste the token into the extension popup.`
         )
       );
     }
@@ -9615,8 +9704,8 @@ async function createRelayServer(options) {
         pending.delete(id);
         rejectCall(new Error(`Browser extension timed out after ${timeoutMs}ms on action "${action}"`));
       }, timeoutMs);
-      pending.set(id, { resolve: resolveCall, reject: rejectCall, timer });
-      extensionConn.sendJson({ type: "call", id, action, params });
+      pending.set(id, { profileId: target.profileId, resolve: resolveCall, reject: rejectCall, timer });
+      target.conn.sendJson({ type: "call", id, action, params });
     });
   }
   function parseExtensionOrigin(origin) {
@@ -9638,8 +9727,9 @@ async function createRelayServer(options) {
     } catch {
     }
   }
+  const urlBase = `http://${host}:${requestedPort || 80}`;
   const server = createServer((req, res) => {
-    const reqUrl = new URL(req.url ?? "/", `http://${host}:${requestedPort}`);
+    const reqUrl = new URL(req.url ?? "/", urlBase);
     if (reqUrl.pathname === "/pair") {
       const origin = typeof req.headers.origin === "string" ? req.headers.origin : void 0;
       const originId = parseExtensionOrigin(origin);
@@ -9692,7 +9782,7 @@ async function createRelayServer(options) {
     res.end("kxmd-browser-bridge WebSocket endpoint only");
   });
   server.on("upgrade", (req, socket) => {
-    const reqUrl = new URL(req.url ?? "/", `http://${host}:${requestedPort}`);
+    const reqUrl = new URL(req.url ?? "/", urlBase);
     const role = reqUrl.searchParams.get("role");
     const providedToken = reqUrl.searchParams.get("token") ?? "";
     const origin = req.headers.origin;
@@ -9734,14 +9824,20 @@ Sec-WebSocket-Accept: ${accept}\r
 `
     );
     const conn = new WsConnection(socket);
+    upgradedSockets.add(socket);
+    socket.once("close", () => upgradedSockets.delete(socket));
     if (role === "extension") {
-      if (extensionConn && extensionConn !== conn) {
-        const previous = extensionConn;
-        extensionConn = void 0;
-        failAllPending("Browser extension reconnected");
-        previous.close(1e3, "Replaced by newer extension connection");
+      const profileId = normalizeProfileId(reqUrl.searchParams.get("profile"));
+      const previous = extensionConns.get(profileId);
+      if (previous && previous.conn !== conn) {
+        extensionConns.delete(profileId);
+        failPendingForProfile(profileId, `Browser extension profile "${profileId}" reconnected`);
+        previous.conn.close(1e3, "Replaced by newer extension connection");
       }
-      extensionConn = conn;
+      const connectedAt = (/* @__PURE__ */ new Date()).toISOString();
+      const profileEntry = { conn, connectedAt, attachedTabCount: 0 };
+      extensionConns.set(profileId, profileEntry);
+      activeProfileId = profileId;
       conn.onMessage = (raw) => {
         let msg;
         try {
@@ -9753,12 +9849,26 @@ Sec-WebSocket-Accept: ${accept}\r
           conn.sendJson({ type: "pong", ts: Date.now() });
           return;
         }
+        if (msg.type === "hello" || msg.type === "profile_state") {
+          if (typeof msg.attachedTabCount === "number" && Number.isFinite(msg.attachedTabCount)) {
+            profileEntry.attachedTabCount = Math.max(0, Math.floor(msg.attachedTabCount));
+          } else if (Array.isArray(msg.attachedTabs)) {
+            profileEntry.attachedTabCount = msg.attachedTabs.length;
+          }
+          return;
+        }
         if (msg.type === "response" && typeof msg.id === "string") {
           const waiter = pending.get(msg.id);
           if (!waiter) return;
           pending.delete(msg.id);
           clearTimeout(waiter.timer);
           if (msg.ok) {
+            const resRec = asOptionalRecord(msg.result);
+            if (resRec && Array.isArray(resRec.attachedTabs)) {
+              profileEntry.attachedTabCount = resRec.attachedTabs.length;
+            } else if (resRec && typeof resRec.attachedTabCount === "number" && Number.isFinite(resRec.attachedTabCount)) {
+              profileEntry.attachedTabCount = Math.max(0, Math.floor(resRec.attachedTabCount));
+            }
             waiter.resolve(msg.result);
           } else {
             waiter.reject(new Error(typeof msg.error === "string" ? msg.error : "Browser extension error"));
@@ -9766,12 +9876,16 @@ Sec-WebSocket-Accept: ${accept}\r
         }
       };
       conn.onClose = () => {
-        if (extensionConn === conn) {
-          extensionConn = void 0;
-          failAllPending("Browser extension disconnected");
+        const current = extensionConns.get(profileId);
+        if (current?.conn === conn) {
+          extensionConns.delete(profileId);
+          if (activeProfileId === profileId) {
+            activeProfileId = extensionConns.keys().next().value;
+          }
+          failPendingForProfile(profileId, `Browser extension profile "${profileId}" disconnected`);
         }
       };
-      conn.sendJson({ type: "welcome", role: "extension", version: "0.1.0" });
+      conn.sendJson({ type: "welcome", role: "extension", version: "0.2.0", profileId });
       return;
     }
     followers.add(conn);
@@ -9808,8 +9922,34 @@ Sec-WebSocket-Accept: ${accept}\r
     conn.onClose = () => {
       followers.delete(conn);
     };
-    conn.sendJson({ type: "welcome", role: "mcp", version: "0.1.0" });
+    conn.sendJson({ type: "welcome", role: "mcp", version: "0.2.0" });
   });
+  const namedPipe = Boolean(socketPath && isWindowsNamedPipePath(socketPath));
+  if (socketPath && !namedPipe) {
+    mkdirSync7(dirname5(socketPath), { recursive: true, mode: 448 });
+    if (existsSync9(socketPath)) {
+      const probe = await probeUnixSocketAlive(socketPath);
+      if (probe.status === "alive") {
+        const err = new Error(`Browser bridge Unix socket already in use: ${socketPath}`);
+        err.code = "EADDRINUSE";
+        throw err;
+      }
+      if (probe.status === "error") {
+        throw probe.error ?? new Error(`Cannot probe browser bridge Unix socket: ${socketPath}`);
+      }
+      safeUnlink(socketPath);
+    }
+  } else if (socketPath && namedPipe) {
+    const probe = await probeUnixSocketAlive(socketPath);
+    if (probe.status === "alive") {
+      const err = new Error(`Browser bridge named pipe already in use: ${socketPath}`);
+      err.code = "EADDRINUSE";
+      throw err;
+    }
+    if (probe.status === "error") {
+      throw probe.error ?? new Error(`Cannot probe browser bridge named pipe: ${socketPath}`);
+    }
+  }
   await new Promise((resolveListen, rejectListen) => {
     const onError = (err) => {
       server.off("listening", onListening);
@@ -9821,17 +9961,43 @@ Sec-WebSocket-Accept: ${accept}\r
     };
     server.once("error", onError);
     server.once("listening", onListening);
-    server.listen(requestedPort, host);
+    if (socketPath) {
+      server.listen(socketPath);
+    } else {
+      server.listen(requestedPort, host);
+    }
   });
+  if (socketPath && !namedPipe) {
+    try {
+      chmodSync(socketPath, 384);
+    } catch {
+    }
+  }
   const addr = server.address();
-  const actualPort = typeof addr === "object" && addr ? addr.port : requestedPort;
+  const actualPort = socketPath ? 0 : typeof addr === "object" && addr ? addr.port : requestedPort;
+  function getConnectedProfiles() {
+    const list = [];
+    for (const [profileId, entry] of extensionConns.entries()) {
+      if (entry.conn.isOpen) {
+        list.push({
+          profileId,
+          connectedAt: entry.connectedAt,
+          attachedTabCount: entry.attachedTabCount
+        });
+      }
+    }
+    return list;
+  }
   function getStatus() {
+    const connectedProfiles = getConnectedProfiles();
     return {
       mode: "leader",
       host,
       port: actualPort,
+      ...socketPath ? { socketPath } : {},
       listening: server.listening,
-      extensionConnected: Boolean(extensionConn?.isOpen),
+      extensionConnected: connectedProfiles.length > 0,
+      connectedProfiles,
       followerCount: followers.size,
       extensionDir,
       tokenPath
@@ -9840,35 +10006,114 @@ Sec-WebSocket-Accept: ${accept}\r
   return {
     mode: "leader",
     port: actualPort,
+    ...socketPath ? { socketPath } : {},
     server,
     call: callExtension,
     getStatus,
-    async close() {
-      failAllPending("Relay server closed");
-      extensionConn?.close(1e3, "Server shutting down");
-      for (const follower of followers) follower.close(1e3, "Server shutting down");
-      followers.clear();
-      await new Promise((resolveClose) => server.close(() => resolveClose()));
+    close() {
+      if (closePromise) return closePromise;
+      closePromise = (async () => {
+        failAllPending("Relay server closed");
+        for (const entry of extensionConns.values()) {
+          entry.conn.close(1e3, "Server shutting down");
+        }
+        extensionConns.clear();
+        activeProfileId = void 0;
+        for (const follower of followers) follower.close(1e3, "Server shutting down");
+        followers.clear();
+        for (const sock of upgradedSockets) {
+          sock.destroy();
+        }
+        upgradedSockets.clear();
+        server.closeAllConnections?.();
+        if (server.listening) {
+          await new Promise((resolveClose) => server.close(() => resolveClose()));
+        }
+        if (socketPath && !isWindowsNamedPipePath(socketPath)) safeUnlink(socketPath);
+      })();
+      return closePromise;
     }
   };
 }
-async function createBrowserBridgeClient(env = process.env) {
+function connectUnixWs(socketPath, pathAndQuery, timeoutMs = 5e3) {
+  return new Promise((resolveConn, rejectConn) => {
+    const sock = netConnect({ path: socketPath });
+    const wsKey = randomBytes(16).toString("base64");
+    const expectedAccept = createHash("sha1").update(`${wsKey}${WS_MAGIC_GUID}`).digest("base64");
+    let settled = false;
+    let buf = Buffer.alloc(0);
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      sock.destroy();
+      rejectConn(new Error(`Timed out connecting to KXMD browser bridge follower at ${socketPath}`));
+    }, timeoutMs);
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      sock.destroy();
+      rejectConn(err);
+    };
+    sock.once("error", () => {
+      fail(new Error(`Failed to connect to KXMD browser bridge relay at ${socketPath}`));
+    });
+    sock.on("connect", () => {
+      sock.write(
+        [
+          `GET ${pathAndQuery} HTTP/1.1`,
+          "Host: localhost",
+          "Upgrade: websocket",
+          "Connection: Upgrade",
+          `Sec-WebSocket-Key: ${wsKey}`,
+          "Sec-WebSocket-Version: 13",
+          "",
+          ""
+        ].join("\r\n")
+      );
+    });
+    const onHandshakeData = (chunk) => {
+      buf = buf.length === 0 ? chunk : Buffer.concat([buf, chunk]);
+      const endIdx = buf.indexOf("\r\n\r\n");
+      if (endIdx === -1) return;
+      sock.off("data", onHandshakeData);
+      const head = buf.subarray(0, endIdx).toString("utf8");
+      const leftover = buf.subarray(endIdx + 4);
+      const statusLine = head.split("\r\n")[0] ?? "";
+      const statusCode = Number(statusLine.split(" ")[1] ?? 0);
+      if (statusCode !== 101 || !head.includes(expectedAccept)) {
+        fail(new Error(`Browser bridge Unix socket upgrade rejected (HTTP ${statusCode})`));
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      resolveConn(new WsConnection(sock, leftover, true));
+    };
+    sock.on("data", onHandshakeData);
+  });
+}
+async function createBrowserBridgeClient(env = process.env, options) {
   const host = DEFAULT_BROWSER_BRIDGE_HOST;
-  const port = resolveBrowserBridgePort(env);
+  const socketPath = options?.socketPath?.trim() ? resolveIpcListenPath(options.socketPath.trim()) : env.KXMD_BROWSER_BRIDGE_SOCKET_PATH?.trim() ? resolveIpcListenPath(env.KXMD_BROWSER_BRIDGE_SOCKET_PATH.trim()) : void 0;
+  const port = socketPath ? 0 : resolveBrowserBridgePort(env);
   const token = getOrCreateBrowserBridgeToken(env);
   const extensionDir = resolveBrowserExtensionDir();
   const tokenPath = resolveBrowserBridgeTokenPath(env);
   try {
-    return await createRelayServer({ host, port, token, extensionDir, tokenPath });
+    return await createRelayServer({
+      host,
+      port,
+      ...socketPath ? { socketPath } : {},
+      token,
+      extensionDir,
+      tokenPath
+    });
   } catch (error) {
     if (error.code !== "EADDRINUSE") {
       throw error;
     }
   }
-  const wsUrl = `ws://${host}:${port}/?role=mcp&token=${encodeURIComponent(token)}`;
-  let ws;
-  let connecting;
-  let closed = false;
+  const pathAndQuery = `/?role=mcp&token=${encodeURIComponent(token)}`;
   const pending = /* @__PURE__ */ new Map();
   function failAll(reason) {
     for (const [id, waiter] of pending.entries()) {
@@ -9877,6 +10122,88 @@ async function createBrowserBridgeClient(env = process.env) {
       pending.delete(id);
     }
   }
+  function handleResponseRaw(raw) {
+    let msg;
+    try {
+      msg = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (msg.type === "response" && typeof msg.id === "string") {
+      const waiter = pending.get(msg.id);
+      if (!waiter) return;
+      pending.delete(msg.id);
+      clearTimeout(waiter.timer);
+      if (msg.ok) waiter.resolve(msg.result);
+      else waiter.reject(new Error(typeof msg.error === "string" ? msg.error : "Browser bridge error"));
+    }
+  }
+  if (socketPath) {
+    let unixConn;
+    let connectingUnix;
+    let closedUnix = false;
+    async function ensureUnixSocket() {
+      if (closedUnix) throw new Error("Browser bridge follower is closed");
+      if (unixConn?.isOpen) return unixConn;
+      if (connectingUnix) return connectingUnix;
+      connectingUnix = connectUnixWs(socketPath, pathAndQuery, 5e3).then((conn) => {
+        conn.onMessage = handleResponseRaw;
+        conn.onClose = () => {
+          if (unixConn === conn) unixConn = void 0;
+          failAll("Disconnected from browser bridge relay");
+        };
+        unixConn = conn;
+        return conn;
+      });
+      try {
+        return await connectingUnix;
+      } finally {
+        connectingUnix = void 0;
+      }
+    }
+    await ensureUnixSocket();
+    return {
+      mode: "follower",
+      port: 0,
+      socketPath,
+      async call(action, params = {}, timeoutMs = 3e4) {
+        const conn = await ensureUnixSocket();
+        const id = randomUUID3();
+        return new Promise((resolveCall, rejectCall) => {
+          const timer = setTimeout(() => {
+            pending.delete(id);
+            rejectCall(new Error(`Browser bridge call "${action}" timed out after ${timeoutMs}ms`));
+          }, timeoutMs);
+          pending.set(id, { resolve: resolveCall, reject: rejectCall, timer });
+          conn.sendJson({ type: "call", id, action, params, timeoutMs });
+        });
+      },
+      getStatus() {
+        return {
+          mode: "follower",
+          host,
+          port: 0,
+          socketPath,
+          listening: false,
+          extensionConnected: false,
+          connectedProfiles: [],
+          followerCount: 1,
+          extensionDir,
+          tokenPath
+        };
+      },
+      async close() {
+        closedUnix = true;
+        failAll("Follower closed");
+        unixConn?.close(1e3, "Follower closed");
+        unixConn = void 0;
+      }
+    };
+  }
+  const wsUrl = `ws://${host}:${port}${pathAndQuery}`;
+  let ws;
+  let connecting;
+  let closed = false;
   async function ensureSocket() {
     if (closed) throw new Error("Browser bridge follower is closed");
     if (ws && ws.readyState === WebSocket.OPEN) return ws;
@@ -9901,20 +10228,7 @@ async function createBrowserBridgeClient(env = process.env) {
         failAll("Disconnected from browser bridge relay");
       });
       socket.addEventListener("message", (event) => {
-        let msg;
-        try {
-          msg = JSON.parse(String(event.data));
-        } catch {
-          return;
-        }
-        if (msg.type === "response" && typeof msg.id === "string") {
-          const waiter = pending.get(msg.id);
-          if (!waiter) return;
-          pending.delete(msg.id);
-          clearTimeout(waiter.timer);
-          if (msg.ok) waiter.resolve(msg.result);
-          else waiter.reject(new Error(typeof msg.error === "string" ? msg.error : "Browser bridge error"));
-        }
+        handleResponseRaw(String(event.data));
       });
     });
     try {
@@ -9947,6 +10261,7 @@ async function createBrowserBridgeClient(env = process.env) {
         port,
         listening: false,
         extensionConnected: false,
+        connectedProfiles: [],
         followerCount: 1,
         extensionDir,
         tokenPath
@@ -10063,7 +10378,7 @@ async function executeBrowserTool(toolName, args, env = process.env) {
       throw new Error(`Unknown browser tool: ${toolName}`);
   }
 }
-var DEFAULT_BROWSER_BRIDGE_HOST, DEFAULT_BROWSER_BRIDGE_PORT, WS_MAGIC_GUID, WsConnection, sharedBridge, sharedBridgeStarting;
+var DEFAULT_BROWSER_BRIDGE_HOST, DEFAULT_BROWSER_BRIDGE_PORT, WS_MAGIC_GUID, PROFILE_ID_RE, WsConnection, sharedBridge, sharedBridgeStarting;
 var init_browser_bridge = __esm({
   "plugins/kxmd/src/browser-bridge.ts"() {
     "use strict";
@@ -10071,28 +10386,36 @@ var init_browser_bridge = __esm({
     DEFAULT_BROWSER_BRIDGE_HOST = "127.0.0.1";
     DEFAULT_BROWSER_BRIDGE_PORT = 17339;
     WS_MAGIC_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+    PROFILE_ID_RE = /^[A-Za-z0-9._:-]{1,64}$/;
     WsConnection = class {
       socket;
+      maskOutgoing;
       buffer = Buffer.alloc(0);
       fragments = [];
       fragmentOpcode = 0;
       closed = false;
       onMessage;
       onClose;
-      constructor(socket) {
+      constructor(socket, initialBuffer, maskOutgoing = false) {
         this.socket = socket;
+        this.maskOutgoing = maskOutgoing;
         this.socket.setNoDelay(true);
         this.socket.on("data", (chunk) => this.handleData(chunk));
         this.socket.on("error", () => this.finish());
         this.socket.on("close", () => this.finish());
         this.socket.on("end", () => this.finish());
+        if (initialBuffer && initialBuffer.length > 0) {
+          queueMicrotask(() => {
+            if (!this.closed) this.handleData(initialBuffer);
+          });
+        }
       }
       get isOpen() {
         return !this.closed && !this.socket.destroyed;
       }
       sendText(text) {
         if (!this.isOpen) return;
-        this.socket.write(encodeWsFrame(1, Buffer.from(text, "utf8")));
+        this.socket.write(encodeWsFrame(1, Buffer.from(text, "utf8"), this.maskOutgoing));
       }
       sendJson(value) {
         this.sendText(JSON.stringify(value));
@@ -10105,7 +10428,10 @@ var init_browser_bridge = __esm({
           const payload = Buffer.alloc(2 + reasonBuf.length);
           payload.writeUInt16BE(code, 0);
           reasonBuf.copy(payload, 2);
-          this.socket.end(encodeWsFrame(8, payload));
+          this.socket.end(encodeWsFrame(8, payload, this.maskOutgoing));
+          setTimeout(() => {
+            if (!this.socket.destroyed) this.socket.destroy();
+          }, 25).unref();
         } catch {
           this.socket.destroy();
         }
@@ -10209,7 +10535,7 @@ __export(commands_exports, {
   timingSafeStringCompare: () => timingSafeStringCompare
 });
 import { createHash as createHash2, randomUUID as randomUUID4, timingSafeEqual as timingSafeEqual2 } from "node:crypto";
-import { chmodSync as chmodSync2, existsSync as existsSync10, mkdirSync as mkdirSync8, readFileSync as readFileSync10, unlinkSync, writeFileSync as writeFileSync7 } from "node:fs";
+import { chmodSync as chmodSync2, existsSync as existsSync10, mkdirSync as mkdirSync8, readFileSync as readFileSync10, unlinkSync as unlinkSync2, writeFileSync as writeFileSync7 } from "node:fs";
 import { homedir as homedir4 } from "node:os";
 import { dirname as dirname6, join as join9, resolve as resolve8 } from "node:path";
 function forwardedHops(handling) {
@@ -10436,7 +10762,7 @@ function clearSessionTokenFromDisk(options) {
   for (const filePath of candidates) {
     if (!existsSync10(filePath)) continue;
     try {
-      unlinkSync(filePath);
+      unlinkSync2(filePath);
       removed = true;
     } catch {
     }

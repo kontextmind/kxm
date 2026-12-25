@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "KXMD Browser Bridge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Control, inspect, and debug Brave/Chromium tabs from the KXMD MCP server over a token-authenticated loopback relay.",
   "permissions": [
     "debugger",
@@ -9,7 +9,8 @@
     "activeTab",
     "scripting",
     "storage",
-    "alarms"
+    "alarms",
+    "nativeMessaging"
   ],
   "host_permissions": [
     "<all_urls>"

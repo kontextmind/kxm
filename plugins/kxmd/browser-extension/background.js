@@ -1,15 +1,28 @@
 const DEFAULT_PORT = 17339;
 const MAX_CONSOLE_LOGS = 500;
 const MAX_NETWORK_REQUESTS = 500;
+const SESSION_MAX_CONSOLE_LOGS = 100;
+const SESSION_MAX_NETWORK_REQUESTS = 100;
 const KEEPALIVE_ALARM = "kxmd-browser-bridge-keepalive";
+const PROFILE_ID_RE = /^prof_[0-9a-f]{16}$/;
+const TRANSPORT_MODES = new Set(["auto", "native", "websocket"]);
+
+export const NATIVE_HOST_NAME = "com.kontextmind.kxmd.bridge";
+export const SESSION_STATE_KEY = "kxmdSessionState";
 
 /** @type {WebSocket | null} */
 let ws = null;
+let nativePort = null;
 let wsConnected = false;
+let activeTransport = "none";
 let lastError = "";
 let reconnectDelayMs = 1000;
 let reconnectTimer = null;
 let heartbeatTimer = null;
+let cachedProfileId = "";
+let rehydrated = false;
+let rehydratePromise = null;
+let listenersRegistered = false;
 
 /**
  * Per-tab debugger state and ring buffers.
@@ -17,17 +30,188 @@ let heartbeatTimer = null;
  */
 const attachedTabs = new Map();
 
+function generateProfileId() {
+  const bytes = new Uint8Array(8);
+  if (globalThis.crypto && typeof globalThis.crypto.getRandomValues === "function") {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `prof_${hex}`;
+}
+
+export async function ensureProfileId() {
+  if (cachedProfileId && PROFILE_ID_RE.test(cachedProfileId)) {
+    return cachedProfileId;
+  }
+  const stored = await chrome.storage.local.get({ profileId: "" });
+  const existing = typeof stored.profileId === "string" ? stored.profileId.trim() : "";
+  if (PROFILE_ID_RE.test(existing)) {
+    cachedProfileId = existing;
+    return existing;
+  }
+  const created = generateProfileId();
+  cachedProfileId = created;
+  await chrome.storage.local.set({ profileId: created });
+  return created;
+}
+
+function normalizeTransportMode(raw) {
+  const text = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  return TRANSPORT_MODES.has(text) ? text : "auto";
+}
+
 async function getConfig() {
   const stored = await chrome.storage.local.get({
     wsPort: DEFAULT_PORT,
     token: "",
     allowRemoteAttach: true,
+    transportMode: "auto",
   });
+  const profileId = await ensureProfileId();
   return {
     wsPort: Number(stored.wsPort) || DEFAULT_PORT,
     token: typeof stored.token === "string" ? stored.token.trim() : "",
     allowRemoteAttach: Boolean(stored.allowRemoteAttach),
+    transportMode: normalizeTransportMode(stored.transportMode),
+    profileId,
   };
+}
+
+function hasSessionStorage() {
+  return typeof chrome !== "undefined" && Boolean(chrome?.storage?.session?.get && chrome?.storage?.session?.set);
+}
+
+export async function persistSessionState() {
+  if (!hasSessionStorage()) return;
+  const tabs = {};
+  for (const [tabId, state] of attachedTabs.entries()) {
+    tabs[String(tabId)] = {
+      consoleLogs: state.consoleLogs.slice(-SESSION_MAX_CONSOLE_LOGS),
+      networkRequests: Array.from(state.networkRequests.entries()).slice(-SESSION_MAX_NETWORK_REQUESTS),
+    };
+  }
+  const payload = {
+    updatedAt: Date.now(),
+    attachedTabIds: Array.from(attachedTabs.keys()),
+    tabs,
+  };
+  try {
+    await chrome.storage.session.set({ [SESSION_STATE_KEY]: payload });
+  } catch {
+    // Ignore storage quota or unavailable session storage errors.
+  }
+}
+
+export async function rehydrateSessionState() {
+  let saved = null;
+  if (hasSessionStorage()) {
+    try {
+      const stored = await chrome.storage.session.get({ [SESSION_STATE_KEY]: null });
+      saved = stored?.[SESSION_STATE_KEY] || null;
+    } catch {
+      saved = null;
+    }
+  }
+
+  let discoveredIds = null;
+  if (typeof chrome !== "undefined" && typeof chrome?.debugger?.getTargets === "function") {
+    try {
+      const targets = await chrome.debugger.getTargets();
+      if (Array.isArray(targets)) {
+        discoveredIds = new Set();
+        for (const target of targets) {
+          if (target && target.attached && typeof target.tabId === "number") {
+            discoveredIds.add(target.tabId);
+          }
+        }
+      }
+    } catch {
+      discoveredIds = null;
+    }
+  }
+
+  const savedTabs = saved && typeof saved === "object" && saved.tabs && typeof saved.tabs === "object"
+    ? saved.tabs
+    : {};
+  const candidateIds = new Set();
+  if (discoveredIds !== null) {
+    for (const id of discoveredIds) candidateIds.add(id);
+    // Drop stale in-memory tabs that are no longer attached according to debugger.getTargets().
+    for (const id of Array.from(attachedTabs.keys())) {
+      if (!discoveredIds.has(id)) attachedTabs.delete(id);
+    }
+  } else if (Array.isArray(saved?.attachedTabIds)) {
+    for (const id of saved.attachedTabIds) {
+      if (typeof id === "number") candidateIds.add(id);
+    }
+  }
+
+  for (const tabId of candidateIds) {
+    const existing = attachedTabs.get(tabId);
+    if (!existing) {
+      const savedEntry = savedTabs[String(tabId)];
+      const consoleLogs = Array.isArray(savedEntry?.consoleLogs)
+        ? savedEntry.consoleLogs.slice(-MAX_CONSOLE_LOGS)
+        : [];
+      const networkRequests = new Map();
+      if (Array.isArray(savedEntry?.networkRequests)) {
+        for (const pair of savedEntry.networkRequests.slice(-MAX_NETWORK_REQUESTS)) {
+          if (Array.isArray(pair) && pair.length === 2 && typeof pair[0] === "string") {
+            networkRequests.set(pair[0], pair[1]);
+          }
+        }
+      }
+      attachedTabs.set(tabId, { consoleLogs, networkRequests });
+    }
+    await updateTabBadge(tabId, true);
+  }
+
+  rehydrated = true;
+  await persistSessionState();
+  return Array.from(attachedTabs.keys());
+}
+
+export async function ensureRehydrated() {
+  if (rehydrated) return Array.from(attachedTabs.keys());
+  if (rehydratePromise) return await rehydratePromise;
+  rehydratePromise = rehydrateSessionState().finally(() => {
+    rehydratePromise = null;
+  });
+  return await rehydratePromise;
+}
+
+export function getAttachedTabIds() {
+  return Array.from(attachedTabs.keys());
+}
+
+export function resetStateForTests() {
+  stopTimers();
+  if (ws) {
+    const oldWs = ws;
+    ws = null;
+    oldWs.onopen = null;
+    oldWs.onmessage = null;
+    oldWs.onerror = null;
+    oldWs.onclose = null;
+    try { oldWs.close(); } catch { /* ignore */ }
+  }
+  if (nativePort) {
+    const oldPort = nativePort;
+    nativePort = null;
+    try { oldPort.disconnect(); } catch { /* ignore */ }
+  }
+  wsConnected = false;
+  activeTransport = "none";
+  lastError = "";
+  reconnectDelayMs = 1000;
+  cachedProfileId = "";
+  rehydrated = false;
+  rehydratePromise = null;
+  attachedTabs.clear();
 }
 
 function getOrCreateTabState(tabId) {
@@ -62,7 +246,7 @@ function setNetworkEntry(tabId, requestId, updater) {
   }
 }
 
-async function updateTabBadge(tabId, attached) {
+export async function updateTabBadge(tabId, attached) {
   try {
     if (attached) {
       await chrome.action.setBadgeText({ tabId, text: "ON" });
@@ -75,9 +259,11 @@ async function updateTabBadge(tabId, attached) {
   }
 }
 
-async function attachTab(tabId) {
+export async function attachTab(tabId) {
+  await ensureRehydrated();
   if (attachedTabs.has(tabId)) {
     const tab = await chrome.tabs.get(tabId);
+    await persistSessionState();
     return { tabId, attached: true, url: tab.url || "", title: tab.title || "" };
   }
   await chrome.debugger.attach({ tabId }, "1.3");
@@ -98,11 +284,13 @@ async function attachTab(tabId) {
     throw err;
   }
   await updateTabBadge(tabId, true);
+  await persistSessionState();
   const tab = await chrome.tabs.get(tabId);
   return { tabId, attached: true, url: tab.url || "", title: tab.title || "" };
 }
 
-async function detachTab(tabId) {
+export async function detachTab(tabId) {
+  await ensureRehydrated();
   attachedTabs.delete(tabId);
   try {
     await chrome.debugger.detach({ tabId });
@@ -110,6 +298,7 @@ async function detachTab(tabId) {
     // Already detached.
   }
   await updateTabBadge(tabId, false);
+  await persistSessionState();
   return { tabId, attached: false };
 }
 
@@ -173,7 +362,7 @@ function formatRemoteArg(arg) {
   return arg.type || "[object]";
 }
 
-chrome.debugger.onEvent.addListener((source, method, params) => {
+function handleDebuggerEvent(source, method, params) {
   const tabId = source.tabId;
   if (typeof tabId !== "number" || !attachedTabs.has(tabId)) return;
 
@@ -188,6 +377,7 @@ chrome.debugger.onEvent.addListener((source, method, params) => {
       url: topFrame?.url,
       lineNumber: topFrame?.lineNumber,
     });
+    void persistSessionState();
     return;
   }
 
@@ -202,6 +392,7 @@ chrome.debugger.onEvent.addListener((source, method, params) => {
       url: details.url,
       lineNumber: details.lineNumber,
     });
+    void persistSessionState();
     return;
   }
 
@@ -215,6 +406,7 @@ chrome.debugger.onEvent.addListener((source, method, params) => {
       url: entry.url,
       lineNumber: entry.lineNumber,
     });
+    void persistSessionState();
     return;
   }
 
@@ -231,6 +423,7 @@ chrome.debugger.onEvent.addListener((source, method, params) => {
       status: prev.status ?? null,
       failed: false,
     }));
+    void persistSessionState();
     return;
   }
 
@@ -247,6 +440,7 @@ chrome.debugger.onEvent.addListener((source, method, params) => {
       resourceType: params.type || prev.resourceType,
       fromCache: Boolean(params.response?.fromDiskCache || params.response?.fromServiceWorker),
     }));
+    void persistSessionState();
     return;
   }
 
@@ -258,6 +452,7 @@ chrome.debugger.onEvent.addListener((source, method, params) => {
       encodedDataLength: params.encodedDataLength,
       finished: true,
     }));
+    void persistSessionState();
     return;
   }
 
@@ -271,19 +466,22 @@ chrome.debugger.onEvent.addListener((source, method, params) => {
       canceled: Boolean(params.canceled),
       finished: true,
     }));
+    void persistSessionState();
   }
-});
+}
 
-chrome.debugger.onDetach.addListener((source) => {
+function handleDebuggerDetach(source) {
   if (typeof source.tabId === "number") {
     attachedTabs.delete(source.tabId);
     void updateTabBadge(source.tabId, false);
+    void persistSessionState();
   }
-});
+}
 
-chrome.tabs.onRemoved.addListener((tabId) => {
+function handleTabRemoved(tabId) {
   attachedTabs.delete(tabId);
-});
+  void persistSessionState();
+}
 
 async function waitForTabComplete(tabId, timeoutMs = 30000) {
   const existing = await chrome.tabs.get(tabId);
@@ -304,7 +502,8 @@ async function waitForTabComplete(tabId, timeoutMs = 30000) {
   });
 }
 
-async function getStatusSnapshot() {
+export async function getStatusSnapshot() {
+  await ensureRehydrated();
   const cfg = await getConfig();
   const attached = [];
   for (const [tabId, state] of attachedTabs.entries()) {
@@ -323,11 +522,15 @@ async function getStatusSnapshot() {
     }
   }
   return {
+    profileId: cfg.profileId,
+    transportMode: cfg.transportMode,
+    activeTransport,
     wsPort: cfg.wsPort,
     hasToken: Boolean(cfg.token),
     allowRemoteAttach: cfg.allowRemoteAttach,
     wsConnected,
     lastError,
+    attachedTabCount: attached.length,
     attachedTabs: attached,
   };
 }
@@ -469,7 +672,8 @@ async function dispatchKey(tabId, key, modifiers = []) {
   });
 }
 
-async function handleAction(action, params = {}) {
+export async function handleAction(action, params = {}) {
+  await ensureRehydrated();
   switch (action) {
     case "status":
       return await getStatusSnapshot();
@@ -815,19 +1019,79 @@ async function autoPair(port) {
   return "";
 }
 
-async function connect(allowPairRetry = true) {
-  stopTimers();
-  if (ws) {
+function disconnectNative() {
+  if (nativePort) {
     try {
-      ws.close();
+      nativePort.disconnect();
     } catch {
-      // Ignore close error.
+      // Ignore disconnect error.
     }
-    ws = null;
+    nativePort = null;
   }
-  wsConnected = false;
+  if (activeTransport === "native") {
+    activeTransport = "none";
+  }
+}
 
-  const cfg = await getConfig();
+function connectNativeHost(cfg) {
+  if (typeof chrome?.runtime?.connectNative !== "function") {
+    return false;
+  }
+  disconnectNative();
+  try {
+    const port = chrome.runtime.connectNative(NATIVE_HOST_NAME);
+    nativePort = port;
+    activeTransport = "native";
+    lastError = "";
+    reconnectDelayMs = 1000;
+
+    port.onMessage.addListener(async (msg) => {
+      if (msg?.type === "call" && typeof msg.id === "string" && typeof msg.action === "string") {
+        try {
+          const result = await handleAction(msg.action, msg.params || {});
+          port.postMessage({ type: "response", id: msg.id, ok: true, result });
+        } catch (err) {
+          port.postMessage({
+            type: "response",
+            id: msg.id,
+            ok: false,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+    });
+
+    port.onDisconnect.addListener(() => {
+      const errMsg = chrome.runtime?.lastError?.message || "Native host disconnected";
+      if (nativePort === port) {
+        nativePort = null;
+        if (activeTransport === "native") activeTransport = "none";
+        lastError = errMsg;
+        if (cfg.transportMode === "auto") {
+          void connectWebSocket(cfg, true);
+        } else {
+          scheduleReconnect();
+        }
+      }
+    });
+
+    port.postMessage({
+      type: "hello",
+      role: "extension",
+      profileId: cfg.profileId,
+      version: "0.2.0",
+      attachedTabCount: attachedTabs.size,
+    });
+    return true;
+  } catch (err) {
+    nativePort = null;
+    if (activeTransport === "native") activeTransport = "none";
+    lastError = err instanceof Error ? err.message : String(err);
+    return false;
+  }
+}
+
+async function connectWebSocket(cfg, allowPairRetry = true) {
   let token = cfg.token;
   let pairedFresh = false;
   if (!token) {
@@ -839,7 +1103,7 @@ async function connect(allowPairRetry = true) {
     return;
   }
 
-  const url = `ws://127.0.0.1:${cfg.wsPort}/?role=extension&token=${encodeURIComponent(token)}`;
+  const url = `ws://127.0.0.1:${cfg.wsPort}/?role=extension&token=${encodeURIComponent(token)}&profile=${encodeURIComponent(cfg.profileId)}`;
   let opened = false;
   try {
     const socket = new WebSocket(url);
@@ -848,8 +1112,18 @@ async function connect(allowPairRetry = true) {
     socket.onopen = () => {
       opened = true;
       wsConnected = true;
+      activeTransport = "websocket";
       lastError = "";
       reconnectDelayMs = 1000;
+      socket.send(
+        JSON.stringify({
+          type: "hello",
+          role: "extension",
+          profileId: cfg.profileId,
+          version: "0.2.0",
+          attachedTabCount: attachedTabs.size,
+        }),
+      );
       heartbeatTimer = setInterval(() => {
         if (ws && ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify({ type: "ping", ts: Date.now() }));
@@ -889,12 +1163,13 @@ async function connect(allowPairRetry = true) {
       if (ws === socket) {
         ws = null;
         wsConnected = false;
+        if (activeTransport === "websocket") activeTransport = "none";
         stopTimers();
         if (!opened && allowPairRetry && !pairedFresh) {
           void (async () => {
             const refreshed = await autoPair(cfg.wsPort);
             if (refreshed) {
-              await connect(false);
+              await connectWebSocket({ ...cfg, token: refreshed }, false);
             } else {
               scheduleReconnect();
             }
@@ -913,14 +1188,45 @@ async function connect(allowPairRetry = true) {
   }
 }
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+export async function connect(allowPairRetry = true) {
+  stopTimers();
+  await ensureRehydrated();
+  if (ws) {
+    try {
+      ws.close();
+    } catch {
+      // Ignore close error.
+    }
+    ws = null;
+  }
+  wsConnected = false;
+  disconnectNative();
+
+  const cfg = await getConfig();
+  if (cfg.transportMode === "native" || cfg.transportMode === "auto") {
+    const connected = connectNativeHost(cfg);
+    if (connected) return;
+    if (cfg.transportMode === "native") {
+      scheduleReconnect();
+      return;
+    }
+  }
+
+  await connectWebSocket(cfg, allowPairRetry);
+}
+
+function handleRuntimeMessage(message, _sender, sendResponse) {
   (async () => {
+    await ensureRehydrated();
     if (message?.type === "getState") {
       const [activeTab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
       const status = await getStatusSnapshot();
       const cfg = await getConfig();
       return {
         ...status,
+        profileId: cfg.profileId,
+        transportMode: cfg.transportMode,
+        activeTransport,
         wsPort: cfg.wsPort,
         tokenSet: Boolean(cfg.token),
         activeTab: activeTab
@@ -938,6 +1244,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         wsPort: Number(message.wsPort) || DEFAULT_PORT,
         token: typeof message.token === "string" ? message.token.trim() : "",
         allowRemoteAttach: Boolean(message.allowRemoteAttach),
+        transportMode: normalizeTransportMode(message.transportMode),
       });
       await connect();
       return { ok: true };
@@ -961,21 +1268,41 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     .then(sendResponse)
     .catch((err) => sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) }));
   return true;
-});
+}
 
-chrome.alarms.create(KEEPALIVE_ALARM, { periodInMinutes: 1 });
-chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === KEEPALIVE_ALARM && (!ws || ws.readyState !== WebSocket.OPEN)) {
-    void connect();
-  }
-});
+export function registerExtensionListeners() {
+  if (listenersRegistered) return;
+  listenersRegistered = true;
+  chrome.debugger.onEvent.addListener(handleDebuggerEvent);
+  chrome.debugger.onDetach.addListener(handleDebuggerDetach);
+  chrome.tabs.onRemoved.addListener(handleTabRemoved);
+  chrome.runtime.onMessage.addListener(handleRuntimeMessage);
+  chrome.alarms.create(KEEPALIVE_ALARM, { periodInMinutes: 1 });
+  chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name !== KEEPALIVE_ALARM) return;
+    void (async () => {
+      await ensureRehydrated();
+      if (!nativePort && (!ws || ws.readyState !== WebSocket.OPEN)) {
+        await connect();
+      }
+    })();
+  });
+  chrome.runtime.onInstalled.addListener(() => {
+    void (async () => {
+      await ensureRehydrated();
+      await connect();
+    })();
+  });
+  chrome.runtime.onStartup.addListener(() => {
+    void (async () => {
+      await ensureRehydrated();
+      await connect();
+    })();
+  });
+}
 
-chrome.runtime.onInstalled.addListener(() => {
+const IS_EXTENSION_ENV = typeof chrome !== "undefined" && Boolean(chrome?.runtime?.id);
+if (IS_EXTENSION_ENV) {
+  registerExtensionListeners();
   void connect();
-});
-
-chrome.runtime.onStartup.addListener(() => {
-  void connect();
-});
-
-void connect();
+}
