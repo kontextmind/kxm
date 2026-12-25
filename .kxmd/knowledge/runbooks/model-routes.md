@@ -2,11 +2,11 @@
 title: Add or retire a model route
 summary: Admit a route onto a roster, or retire one so workforce lint stays clean.
 tags: [runbook, routing, models]
-updated: "2026-10-17"
+updated: "2026-12-25"
 sources:
   - .kxmd/routes.yaml
   - .kxmd/roles/writer.yaml
-  - .kxmd/models/pi-qwen3-coder-plus-openrouter.yaml
+  - .kxmd/models/opencode-qwen3-coder-plus-openrouter.yaml
   - .kxmd/README.md
   - docs/reference/cli-reference.md
   - docs/reference/harness-routing.md
@@ -30,9 +30,9 @@ Admission is a reviewed Git change. A route that is not under `admitted` in `.kx
 
 ## Retire a route
 
-The pattern from `openrouter/qwen/qwen3-coder-plus` in [PR #403](https://github.com/kontextmind/kxmd/pull/403):
+The pattern from `openrouter/qwen/qwen3-coder-plus` in [PR #403](https://github.com/kontextmind/kxm/pull/403):
 
-1. Set `status: retired` on the model file. Leave the file so the old id still has a definition. `.kxmd/models/pi-qwen3-coder-plus-openrouter.yaml` is the example.
+1. Set `status: retired` on the model file. Leave the file so the old id still has a definition. `.kxmd/models/opencode-qwen3-coder-plus-openrouter.yaml` is the example (alias `pi-qwen3-coder-plus-openrouter`).
 2. Remove the selector from `admitted`. A comment in `.kxmd/routes.yaml` may record why. The `prices.yaml` row can stay. The coder-plus comment says the prices row stays.
 3. Remove the route from every `.kxmd/roles/*.yaml` roster. Workforce lint errors with `retired route '<id>' is still on a role roster` if it remains.
 4. Do not point the old alias at the replacement. `qwen-openrouter-pi` is not an alias of `pi-qwen3-7-plus-openrouter`. A roster or step that still cites a deprecated id is a `deprecated_id` warning. Alias declarations themselves are not uses (`plugins/kxmd/src/workforce-names.mjs`).
