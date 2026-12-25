@@ -42,6 +42,24 @@ import {
   resolveBrowserBridgeTokenPath,
   resolveBrowserExtensionDir,
 } from "./browser-bridge.ts";
+import {
+  discoverLegacyRoots,
+  LEGACY_MIGRATION_META_KEY,
+  migrateLegacyStateToKxmdHome,
+  resolveBaseHome,
+  resolveKxmdLayout,
+  type LegacyMigrationReceipt,
+} from "./state-paths.ts";
+import { readWorkspaceUid } from "./workspace-uid.ts";
+import { openReadOnlyDatabase } from "./sqlite.ts";
+import {
+  bridgeNativeStdioToSocket,
+  buildNativeMessagingManifest,
+  installNativeMessagingHost,
+  NATIVE_HOST_NAME,
+  resolveNativeMessagingManifestPaths,
+  writeNativeHostShim,
+} from "./native-bridge.ts";
 
 // Submodule imports
 import {
@@ -251,6 +269,7 @@ const DRY_RUN_COMMANDS: ReadonlySet<string> = new Set([
   "task create", "task list", "task get", "task run", "task sync",
   "studio layout", "studio serve",
   "docs build", "docs serve",
+  "state status", "state migrate", "browser install-native-host",
   "supervise status", "supervise tick", "supervise record",
 ]);
 
@@ -1601,6 +1620,191 @@ function createProgram(ctx: CliContext, result: { code: number }, argv: readonly
         payload,
         `port=${port}\nextension=${extensionDir}\ntokenPath=${tokenPath}`,
       );
+    });
+
+  const stateCmd = addGlobalOptions(
+    program.command("state").description("Unified ~/.kxmd/ home layout and non-destructive legacy migration utilities"),
+  );
+  stateCmd.helpCommand("help", "Show state help");
+  addGlobalOptions(stateCmd.command("status").description("Show unified ~/.kxmd/ layout, workspace UID, legacy roots, and migration receipt"))
+    .action(async function stateStatusAction(this: Command) {
+      const runtime = runtimeFrom(ctx, this);
+      const layout = resolveKxmdLayout({ env: runtime.env });
+      const projectRoot = discoverKxmdProjectRoot(runtime.cwd) ?? runtime.cwd;
+      let workspaceUid: ReturnType<typeof readWorkspaceUid>;
+      try {
+        workspaceUid = readWorkspaceUid(projectRoot);
+      } catch {
+        workspaceUid = undefined;
+      }
+      const legacyRoots = discoverLegacyRoots({ env: runtime.env });
+      let migrationReceipt: LegacyMigrationReceipt | null = null;
+      if (existsSync(layout.stateDbFile)) {
+        const db = openReadOnlyDatabase(layout.stateDbFile);
+        try {
+          const row = db.prepare("SELECT value FROM kv_meta WHERE key = ?").get(LEGACY_MIGRATION_META_KEY);
+          const raw = typeof row?.value === "string" ? row.value : undefined;
+          if (raw) migrationReceipt = JSON.parse(raw) as LegacyMigrationReceipt;
+        } catch {
+          migrationReceipt = null;
+        } finally {
+          db.close();
+        }
+      }
+      const payload = {
+        ok: true,
+        command: "state.status",
+        layout,
+        workspaceIdentity: workspaceUid ?? null,
+        legacyRoots,
+        stateDbExists: existsSync(layout.stateDbFile),
+        migrationReceipt,
+      };
+      const lines = [
+        `home=${layout.home}`,
+        `stateDb=${layout.stateDbFile} (exists=${existsSync(layout.stateDbFile)})`,
+        `bridgeSocket=${layout.bridgeSocketPath}`,
+        `workspaceUid=${workspaceUid?.workspaceUid ?? "none"}`,
+        `legacyRoots=${legacyRoots.length}`,
+        `migrated=${migrationReceipt ? migrationReceipt.recordedAt : "no"}`,
+      ];
+      print(runtime.io, runtime.json, payload, lines.join("\n"));
+    });
+  addGlobalOptions(stateCmd.command("migrate").description("Copy legacy OS-divergent KXMD state non-destructively into ~/.kxmd/"))
+    .action(async function stateMigrateAction(this: Command) {
+      const runtime = runtimeFrom(ctx, this);
+      if (runtime.dryRun) {
+        const layout = resolveKxmdLayout({ env: runtime.env });
+        const legacyRoots = discoverLegacyRoots({ env: runtime.env });
+        const payload = {
+          ok: true,
+          dryRun: true,
+          command: "state.migrate",
+          layout,
+          legacyRoots,
+        };
+        print(
+          runtime.io,
+          runtime.json,
+          payload,
+          `dryRun=true\nhome=${layout.home}\nlegacyRoots=${legacyRoots.length}`,
+        );
+        return;
+      }
+      const receipt = migrateLegacyStateToKxmdHome({ env: runtime.env });
+      const payload = {
+        ok: true,
+        command: "state.migrate",
+        receipt,
+      };
+      const lines = [
+        `home=${receipt.home}`,
+        `migrated=${receipt.migratedFiles.length}`,
+        `skipped=${receipt.skippedFiles.length}`,
+        `recordedAt=${receipt.recordedAt}`,
+      ];
+      print(runtime.io, runtime.json, payload, lines.join("\n"));
+    });
+
+  const browserCmd = addGlobalOptions(
+    program.command("browser").description("Browser bridge Native Messaging host and extension utilities"),
+  );
+  browserCmd.helpCommand("help", "Show browser help");
+  addGlobalOptions(browserCmd.command("native-host [origin]").description("Run Chromium Native Messaging stdio-to-Unix-socket bridge host"))
+    .allowExcessArguments(true)
+    .action(async function browserNativeHostAction(this: Command) {
+      const runtime = runtimeFrom(ctx, this);
+      const layout = resolveKxmdLayout({ env: runtime.env });
+      let hadError = false;
+      const handle = bridgeNativeStdioToSocket({
+        stdin: process.stdin,
+        stdout: process.stdout,
+        socketPath: layout.bridgeSocketPath,
+        onError(err) {
+          hadError = true;
+          runtime.io.stderr(`kxmd native-host: ${err.message}\n`);
+        },
+      });
+      await handle.closed;
+      if (hadError) result.code = 1;
+    });
+  addGlobalOptions(browserCmd.command("install-native-host").description("Install Chromium Native Messaging host manifest restricted to pinned extension ID(s)"))
+    .requiredOption(
+      "--extension-id <id>",
+      "32-character Chromium extension ID (repeatable)",
+      (value: string, previous: string[]) => [...previous, value],
+      [] as string[],
+    )
+    .option("--host-binary <path>", "Absolute path to the kxmd native messaging host executable")
+    .action(async function browserInstallNativeHostAction(
+      this: Command,
+      options: { extensionId: string[]; hostBinary?: string },
+    ) {
+      const runtime = runtimeFrom(ctx, this);
+      const homeDir = resolveBaseHome({ env: runtime.env });
+      const layout = resolveKxmdLayout({ env: runtime.env });
+      const defaultBin = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "scripts", "kxmd.mjs");
+      const cliScriptPath = existsSync(defaultBin) ? defaultBin : resolve(process.argv[1] ?? process.execPath);
+      const defaultShimPath = join(layout.runDir, "kxmd-native-host");
+      const usingDefaultShim = !options.hostBinary;
+      const hostBinaryPath = options.hostBinary ? resolve(options.hostBinary) : defaultShimPath;
+      try {
+        if (runtime.dryRun) {
+          const manifest = buildNativeMessagingManifest({
+            hostBinaryPath,
+            extensionIds: options.extensionId,
+          });
+          const targetPaths = resolveNativeMessagingManifestPaths(process.platform, homeDir).map((p) => p.path);
+          const payload = {
+            ok: true,
+            dryRun: true,
+            command: "browser.install-native-host",
+            hostName: NATIVE_HOST_NAME,
+            hostBinaryPath,
+            shimPath: usingDefaultShim ? defaultShimPath : null,
+            targetPaths,
+            allowedOrigins: manifest.allowed_origins,
+          };
+          print(
+            runtime.io,
+            runtime.json,
+            payload,
+            `dryRun=true\nhost=${NATIVE_HOST_NAME}\npath=${hostBinaryPath}\ntargets=${targetPaths.join(", ")}`,
+          );
+          return;
+        }
+        if (usingDefaultShim) {
+          writeNativeHostShim({
+            shimPath: defaultShimPath,
+            nodePath: process.execPath,
+            cliScriptPath,
+          });
+        }
+        const installed = installNativeMessagingHost({
+          hostBinaryPath,
+          extensionIds: options.extensionId,
+          homeDir,
+        });
+        const payload = {
+          ok: true,
+          command: "browser.install-native-host",
+          hostName: installed.hostName,
+          hostBinaryPath,
+          shimPath: usingDefaultShim ? defaultShimPath : null,
+          writtenPaths: installed.writtenPaths,
+          allowedOrigins: installed.manifest.allowed_origins,
+        };
+        print(
+          runtime.io,
+          runtime.json,
+          payload,
+          `host=${installed.hostName}\nwritten=${installed.writtenPaths.join(", ")}`,
+        );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        print(runtime.io, runtime.json, { ok: false, command: "browser.install-native-host", error: message }, `error: ${message}`);
+        result.code = 2;
+      }
     });
 
   return program;

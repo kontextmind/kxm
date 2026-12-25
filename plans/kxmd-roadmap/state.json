@@ -54,6 +54,10 @@
     {
       "date": "2026-12-24",
       "line": "Engine re-evaluation closed 18 delivered or superseded tasks across omp, py, gf, studio, first-run, and open; replanned 14 remaining tasks into Tracks A-D."
+    },
+    {
+      "date": "2026-12-24",
+      "line": "Wave 11 V2 clean-slate architecture shipped; Wave 12 unified ~/.kxmd/ home, workspace UID, WAL state.sqlite, and reference-only auth broker landed."
     }
   ],
   "architecture": {
@@ -870,6 +874,98 @@
           "evidence": "plans/evidence/opencode-effort-catalog-2026-12-23.md",
           "template": "feature",
           "detail": "scoped"
+        }
+      ]
+    },
+    {
+      "id": "v2-rearchitect",
+      "slug": "v2-rearchitect",
+      "title": "Wave 11 clean-slate V2 architecture",
+      "goal": "Ship the 7 clean-slate V2 architecture pillars: unified PostgreSQL schema, privilege split, immutable Firecracker + /32 TAP + SSH CA, zero-reload edge wake, Temporal sagas, single-binary TypeScript CLI/SDK bundle, and isolated tenant services.",
+      "source": "plans/implementation-plan.md",
+      "blockers": [],
+      "questions": [],
+      "tasks": [
+        {
+          "id": "v2-unified-state",
+          "title": "Unified PostgreSQL kxmd_v2 schema, RLS, and Temporal saga workflows",
+          "status": "done",
+          "evidence": "python/kxmd-control/tests/test_unified_state.py",
+          "template": "architecture",
+          "detail": "ready"
+        },
+        {
+          "id": "v2-sdk-bundle",
+          "title": "Native TypeScript remote client, hosted CLI commands, and single-binary bundler",
+          "status": "done",
+          "evidence": "test/core/remote-client.test.ts",
+          "template": "feature",
+          "detail": "ready"
+        }
+      ]
+    },
+    {
+      "id": "v2-state",
+      "slug": "v2-cli-and-browser-state",
+      "title": "Wave 12 unified CLI and browser state architecture",
+      "goal": "Converge OS-divergent state roots into ~/.kxmd/, assign immutable workspace UIDs, consolidate JSON bindings into WAL state.sqlite, broker secrets by reference only, and harden Native Messaging and MV3 rehydration.",
+      "source": "plans/plan-v2-cli-and-browser-state.md",
+      "blockers": [],
+      "questions": [],
+      "tasks": [
+        {
+          "id": "st-paths",
+          "title": "Unified ~/.kxmd/ home layout and non-destructive legacy migration",
+          "status": "done",
+          "evidence": "test/core/v2-state-foundation.test.ts",
+          "planSection": "plans/plan-v2-cli-and-browser-state.md#wave-12-slices",
+          "template": "feature",
+          "detail": "ready"
+        },
+        {
+          "id": "st-uid",
+          "title": "Immutable ws_<24-hex> workspace UID and per-UID runtime directory layout",
+          "status": "done",
+          "evidence": "test/core/v2-state-foundation.test.ts",
+          "planSection": "plans/plan-v2-cli-and-browser-state.md#wave-12-slices",
+          "template": "feature",
+          "detail": "ready"
+        },
+        {
+          "id": "st-sqlite",
+          "title": "Consolidated WAL-mode ~/.kxmd/state.sqlite store and JSON importer",
+          "status": "done",
+          "evidence": "test/core/v2-state-foundation.test.ts",
+          "planSection": "plans/plan-v2-cli-and-browser-state.md#wave-12-slices",
+          "template": "feature",
+          "detail": "ready"
+        },
+        {
+          "id": "st-auth",
+          "title": "Reference-only KxmdAuthBroker (keychain://, op://, env://) rejecting raw secrets",
+          "status": "done",
+          "evidence": "test/core/v2-state-foundation.test.ts",
+          "planSection": "plans/plan-v2-cli-and-browser-state.md#wave-12-slices",
+          "template": "feature",
+          "detail": "ready"
+        },
+        {
+          "id": "st-bridge",
+          "title": "Native Messaging host and 0600 Unix socket multi-profile browser bridge",
+          "status": "done",
+          "evidence": "test/core/browser-bridge-v2.test.ts",
+          "planSection": "plans/plan-v2-cli-and-browser-state.md#wave-12-slices",
+          "template": "feature",
+          "detail": "ready"
+        },
+        {
+          "id": "st-mv3",
+          "title": "MV3 extension profile persistence and chrome.debugger.getTargets() rehydration",
+          "status": "done",
+          "evidence": "test/core/browser-bridge-v2.test.ts",
+          "planSection": "plans/plan-v2-cli-and-browser-state.md#wave-12-slices",
+          "template": "feature",
+          "detail": "ready"
         }
       ]
     }

@@ -2986,7 +2986,7 @@ var require_compile = __commonJS({
       const schOrFunc = root.refs[ref];
       if (schOrFunc)
         return schOrFunc;
-      let _sch = resolve16.call(this, root, ref);
+      let _sch = resolve20.call(this, root, ref);
       if (_sch === void 0) {
         const schema = (_a = root.localRefs) === null || _a === void 0 ? void 0 : _a[ref];
         const { schemaId } = this.opts;
@@ -3013,7 +3013,7 @@ var require_compile = __commonJS({
     function sameSchemaEnv(s1, s2) {
       return s1.schema === s2.schema && s1.root === s2.root && s1.baseId === s2.baseId;
     }
-    function resolve16(root, ref) {
+    function resolve20(root, ref) {
       let sch;
       while (typeof (sch = this.refs[ref]) == "string")
         ref = sch;
@@ -3838,7 +3838,7 @@ var require_fast_uri = __commonJS({
       }
       return uri;
     }
-    function resolve16(baseURI, relativeURI, options) {
+    function resolve20(baseURI, relativeURI, options) {
       const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
       const {
         parsed: baseParsed,
@@ -3871,49 +3871,49 @@ var require_fast_uri = __commonJS({
       schemelessOptions.skipEscape = true;
       return serialize(resolved, schemelessOptions);
     }
-    function resolveComponent(base, relative6, options, skipNormalization) {
+    function resolveComponent(base, relative7, options, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
         base = parse12(serialize(base, options), options);
-        relative6 = parse12(serialize(relative6, options), options);
+        relative7 = parse12(serialize(relative7, options), options);
       }
       options = options || {};
-      if (!options.tolerant && relative6.scheme) {
-        target.scheme = relative6.scheme;
-        target.userinfo = relative6.userinfo;
-        target.host = relative6.host;
-        target.port = relative6.port;
-        target.path = removeDotSegments(relative6.path || "");
-        target.query = relative6.query;
+      if (!options.tolerant && relative7.scheme) {
+        target.scheme = relative7.scheme;
+        target.userinfo = relative7.userinfo;
+        target.host = relative7.host;
+        target.port = relative7.port;
+        target.path = removeDotSegments(relative7.path || "");
+        target.query = relative7.query;
       } else {
-        if (relative6.userinfo !== void 0 || relative6.host !== void 0 || relative6.port !== void 0) {
-          target.userinfo = relative6.userinfo;
-          target.host = relative6.host;
-          target.port = relative6.port;
-          target.path = removeDotSegments(relative6.path || "");
-          target.query = relative6.query;
+        if (relative7.userinfo !== void 0 || relative7.host !== void 0 || relative7.port !== void 0) {
+          target.userinfo = relative7.userinfo;
+          target.host = relative7.host;
+          target.port = relative7.port;
+          target.path = removeDotSegments(relative7.path || "");
+          target.query = relative7.query;
         } else {
-          if (!relative6.path) {
+          if (!relative7.path) {
             target.path = base.path;
-            if (relative6.query !== void 0) {
-              target.query = relative6.query;
+            if (relative7.query !== void 0) {
+              target.query = relative7.query;
             } else {
               target.query = base.query;
             }
           } else {
-            if (relative6.path[0] === "/") {
-              target.path = removeDotSegments(relative6.path);
+            if (relative7.path[0] === "/") {
+              target.path = removeDotSegments(relative7.path);
             } else {
               if ((base.userinfo !== void 0 || base.host !== void 0 || base.port !== void 0) && !base.path) {
-                target.path = "/" + relative6.path;
+                target.path = "/" + relative7.path;
               } else if (!base.path) {
-                target.path = relative6.path;
+                target.path = relative7.path;
               } else {
-                target.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative6.path;
+                target.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative7.path;
               }
               target.path = removeDotSegments(target.path);
             }
-            target.query = relative6.query;
+            target.query = relative7.query;
           }
           target.userinfo = base.userinfo;
           target.host = base.host;
@@ -3921,7 +3921,7 @@ var require_fast_uri = __commonJS({
         }
         target.scheme = base.scheme;
       }
-      target.fragment = relative6.fragment;
+      target.fragment = relative7.fragment;
       return target;
     }
     function equal(uriA, uriB, options) {
@@ -4200,7 +4200,7 @@ var require_fast_uri = __commonJS({
     var fastUri = {
       SCHEMES,
       normalize,
-      resolve: resolve16,
+      resolve: resolve20,
       resolveComponent,
       equal,
       serialize,
@@ -16112,7 +16112,7 @@ function defaultSpawn(command, args, options) {
   if (options.signal?.aborted) {
     return Promise.resolve({ stdout: "", stderr: "", code: null, started: false, observedChildExit: false, error: new Error("process_aborted") });
   }
-  return new Promise((resolve16) => {
+  return new Promise((resolve20) => {
     const stdout = [];
     const stderr = [];
     let outputBytes = 0;
@@ -16143,7 +16143,7 @@ function defaultSpawn(command, args, options) {
       const started = Boolean(child?.pid);
       if (started && !observedChildExit) error ??= new Error("process_exit_unobserved");
       const unverifiedDescendants = stopping || started && !observedChildExit;
-      resolve16({
+      resolve20({
         stdout: Buffer.concat(stdout).toString("utf8"),
         stderr: Buffer.concat(stderr).toString("utf8"),
         code,
@@ -18205,8 +18205,8 @@ function validateWorkflow(workflow, agents, models, repositories, gates, issues)
       const writable = Object.values(objectValue(step.repositories) ?? {}).filter((access) => access === "write").length;
       if (maxWriteRepositories > writable) issues.push(issue3("semantic", "write_repository_bound_invalid", file, `${stepId} maxWriteRepositories exceeds writable repository scope`));
     }
-    const join30 = objectValue(step.join);
-    const minimumPassed = join30 && typeof join30.minimumPassed === "number" ? join30.minimumPassed : void 0;
+    const join34 = objectValue(step.join);
+    const minimumPassed = join34 && typeof join34.minimumPassed === "number" ? join34.minimumPassed : void 0;
     if (minimumPassed !== void 0 && minimumPassed > maximum) issues.push(issue3("semantic", "join_impossible", file, `${stepId} minimumPassed exceeds assignment maximum`));
     const distinctBy = names(assignment?.distinctBy);
     if (distinctBy.length > 0) {
@@ -23367,7 +23367,7 @@ function compileStep(step, index, stepIndex, requirePlanHash, sink) {
   const maxAttempts = compileCountField(step.maxAttempts, 1, `${id}.maxAttempts`, id, sink);
   const timeoutMs = compileOptionalDuration(step.timeoutMs, `${id}.timeoutMs`, id, sink);
   const assignments = compileAssignments(step, id, agent, sink);
-  const join30 = compileJoin(step, id, sink);
+  const join34 = compileJoin(step, id, sink);
   const requiredEvidence = compileEvidence(step, id, sink);
   const transitions = compileTransitions(step, id, index, stepIndex, sink);
   const outcomes = Object.keys(transitions).sort(compareCodeUnits5);
@@ -23395,7 +23395,7 @@ function compileStep(step, index, stepIndex, requirePlanHash, sink) {
     transitions: orderedTransitions,
     requiresPlanHash: requirePlanHash.includes(id),
     assignments,
-    join: join30
+    join: join34
   };
   if (kind === "agent" || kind === "moa") {
     if (!agent) return void 0;
@@ -23445,15 +23445,15 @@ function compileAssignments(step, stepId, primaryAgentId, sink) {
   };
 }
 function compileJoin(step, stepId, sink) {
-  const join30 = objectValue2(step.join);
-  if (!join30) return { strategy: "all" };
-  const declared = stringValue2(join30.strategy);
+  const join34 = objectValue2(step.join);
+  if (!join34) return { strategy: "all" };
+  const declared = stringValue2(join34.strategy);
   const strategy = declared && JOIN_STRATEGIES.has(declared) ? declared : "all";
-  const minimumPassed = compileOptionalCount(join30.minimumPassed, `${stepId}.join.minimumPassed`, stepId, sink);
+  const minimumPassed = compileOptionalCount(join34.minimumPassed, `${stepId}.join.minimumPassed`, stepId, sink);
   const compiled = {
     strategy,
     ...minimumPassed !== void 0 ? { minimumPassed } : {},
-    ...typeof join30.cancelRemaining === "boolean" ? { cancelRemaining: join30.cancelRemaining } : {}
+    ...typeof join34.cancelRemaining === "boolean" ? { cancelRemaining: join34.cancelRemaining } : {}
   };
   return compiled;
 }
@@ -24812,12 +24812,12 @@ function enqueueKxmdScheduledRun(storePath, runId, configRevision, bound, start)
   if (owner.admitted.has(runId) || owner.queue.some((item) => item.runId === runId)) {
     return Promise.reject(runtimeError("run_busy", runId, `run ${runId} is already admitted or queued`));
   }
-  return new Promise((resolve16, reject) => {
+  return new Promise((resolve20, reject) => {
     owner.queue.push({
       runId,
       configRevision,
       bound,
-      start: (token) => start(token).then(resolve16, reject),
+      start: (token) => start(token).then(resolve20, reject),
       fail: (error) => reject(error)
     });
     pump(storePath, owner);
@@ -27866,13 +27866,15 @@ var RuntimeHubClient = class {
 
 // plugins/kxmd/src/browser-bridge.ts
 import { createHash as createHash12, randomBytes as randomBytes2, randomUUID as randomUUID5, timingSafeEqual } from "node:crypto";
-import { chmodSync as chmodSync2, existsSync as existsSync16, mkdirSync as mkdirSync6, readFileSync as readFileSync14, writeFileSync as writeFileSync7 } from "node:fs";
+import { chmodSync as chmodSync2, existsSync as existsSync16, mkdirSync as mkdirSync6, readFileSync as readFileSync14, unlinkSync as unlinkSync2, writeFileSync as writeFileSync7 } from "node:fs";
 import { createServer } from "node:http";
+import { connect as netConnect } from "node:net";
 import { dirname as dirname7, join as join17, resolve as resolve8 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 var DEFAULT_BROWSER_BRIDGE_HOST = "127.0.0.1";
 var DEFAULT_BROWSER_BRIDGE_PORT = 17339;
 var WS_MAGIC_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+var PROFILE_ID_RE = /^[A-Za-z0-9._:-]{1,64}$/;
 function resolveBrowserBridgeTokenPath(env = process.env) {
   const override = env.KXMD_BROWSER_BRIDGE_TOKEN_PATH?.trim();
   if (override) return resolve8(override);
@@ -27924,48 +27926,64 @@ function safeTokenEqual(provided, expected) {
   if (a.length === 0 || a.length !== b.length) return false;
   return timingSafeEqual(a, b);
 }
-function encodeWsFrame(opcode, payload) {
+function encodeWsFrame(opcode, payload, masked = false) {
   const length = payload.length;
+  const maskBit = masked ? 128 : 0;
   let header;
   if (length < 126) {
     header = Buffer.alloc(2);
     header[0] = 128 | opcode;
-    header[1] = length;
+    header[1] = maskBit | length;
   } else if (length < 65536) {
     header = Buffer.alloc(4);
     header[0] = 128 | opcode;
-    header[1] = 126;
+    header[1] = maskBit | 126;
     header.writeUInt16BE(length, 2);
   } else {
     header = Buffer.alloc(10);
     header[0] = 128 | opcode;
-    header[1] = 127;
+    header[1] = maskBit | 127;
     header.writeBigUInt64BE(BigInt(length), 2);
   }
-  return Buffer.concat([header, payload]);
+  if (!masked) {
+    return Buffer.concat([header, payload]);
+  }
+  const maskKey = randomBytes2(4);
+  const maskedPayload = Buffer.from(payload);
+  for (let i = 0; i < maskedPayload.length; i += 1) {
+    maskedPayload[i] = maskedPayload[i] ^ maskKey[i % 4];
+  }
+  return Buffer.concat([header, maskKey, maskedPayload]);
 }
 var WsConnection = class {
   socket;
+  maskOutgoing;
   buffer = Buffer.alloc(0);
   fragments = [];
   fragmentOpcode = 0;
   closed = false;
   onMessage;
   onClose;
-  constructor(socket) {
+  constructor(socket, initialBuffer, maskOutgoing = false) {
     this.socket = socket;
+    this.maskOutgoing = maskOutgoing;
     this.socket.setNoDelay(true);
     this.socket.on("data", (chunk) => this.handleData(chunk));
     this.socket.on("error", () => this.finish());
     this.socket.on("close", () => this.finish());
     this.socket.on("end", () => this.finish());
+    if (initialBuffer && initialBuffer.length > 0) {
+      queueMicrotask(() => {
+        if (!this.closed) this.handleData(initialBuffer);
+      });
+    }
   }
   get isOpen() {
     return !this.closed && !this.socket.destroyed;
   }
   sendText(text) {
     if (!this.isOpen) return;
-    this.socket.write(encodeWsFrame(1, Buffer.from(text, "utf8")));
+    this.socket.write(encodeWsFrame(1, Buffer.from(text, "utf8"), this.maskOutgoing));
   }
   sendJson(value) {
     this.sendText(JSON.stringify(value));
@@ -27978,7 +27996,10 @@ var WsConnection = class {
       const payload = Buffer.alloc(2 + reasonBuf.length);
       payload.writeUInt16BE(code, 0);
       reasonBuf.copy(payload, 2);
-      this.socket.end(encodeWsFrame(8, payload));
+      this.socket.end(encodeWsFrame(8, payload, this.maskOutgoing));
+      setTimeout(() => {
+        if (!this.socket.destroyed) this.socket.destroy();
+      }, 25).unref();
     } catch {
       this.socket.destroy();
     }
@@ -28055,6 +28076,40 @@ var WsConnection = class {
     }
   }
 };
+function normalizeProfileId(raw) {
+  const trimmed = (raw ?? "").trim();
+  if (trimmed && PROFILE_ID_RE.test(trimmed)) return trimmed;
+  return "default";
+}
+function probeUnixSocketAlive(socketPath, timeoutMs = 400) {
+  return new Promise((resolveProbe) => {
+    const sock = netConnect({ path: socketPath });
+    let done = false;
+    const finish = (result) => {
+      if (done) return;
+      done = true;
+      sock.destroy();
+      resolveProbe(result);
+    };
+    sock.setTimeout(timeoutMs, () => finish({ status: "stale" }));
+    sock.once("connect", () => finish({ status: "alive" }));
+    sock.once("error", (err) => {
+      if (err.code === "ECONNREFUSED" || err.code === "ENOENT" || err.code === "ENOTSOCK") {
+        finish({ status: "stale" });
+        return;
+      }
+      finish({ status: "error", error: err });
+    });
+  });
+}
+function safeUnlink(path) {
+  try {
+    unlinkSync2(path);
+  } catch (err) {
+    if (err.code !== "ENOENT") {
+    }
+  }
+}
 function rejectUpgrade(socket, status = 403, message = "Forbidden") {
   try {
     socket.write(
@@ -28070,13 +28125,17 @@ ${message}`
 }
 async function createRelayServer(options) {
   const host = options.host ?? DEFAULT_BROWSER_BRIDGE_HOST;
-  const requestedPort = options.port ?? DEFAULT_BROWSER_BRIDGE_PORT;
+  const socketPath = options.socketPath?.trim() ? resolve8(options.socketPath.trim()) : void 0;
+  const requestedPort = socketPath ? 0 : options.port ?? DEFAULT_BROWSER_BRIDGE_PORT;
   const token = options.token;
   const extensionDir = options.extensionDir ?? resolveBrowserExtensionDir();
   const tokenPath = options.tokenPath ?? resolveBrowserBridgeTokenPath();
   const extensionIdPath = options.extensionIdPath ?? join17(dirname7(tokenPath), "browser-bridge.extension-id");
-  let extensionConn;
+  const extensionConns = /* @__PURE__ */ new Map();
+  let activeProfileId;
   const followers = /* @__PURE__ */ new Set();
+  const upgradedSockets = /* @__PURE__ */ new Set();
+  let closePromise;
   const pending = /* @__PURE__ */ new Map();
   function failAllPending(reason) {
     for (const [id, entry] of pending.entries()) {
@@ -28085,11 +28144,45 @@ async function createRelayServer(options) {
       pending.delete(id);
     }
   }
+  function failPendingForProfile(profileId, reason) {
+    for (const [id, entry] of pending.entries()) {
+      if (entry.profileId !== profileId) continue;
+      clearTimeout(entry.timer);
+      entry.reject(new Error(reason));
+      pending.delete(id);
+    }
+  }
+  function pickProfileEntry(requestedProfileId) {
+    if (requestedProfileId) {
+      const entry = extensionConns.get(requestedProfileId);
+      if (entry?.conn.isOpen) return { profileId: requestedProfileId, conn: entry.conn };
+      return void 0;
+    }
+    if (activeProfileId) {
+      const active = extensionConns.get(activeProfileId);
+      if (active?.conn.isOpen) return { profileId: activeProfileId, conn: active.conn };
+    }
+    for (const [profileId, entry] of extensionConns.entries()) {
+      if (entry.conn.isOpen) {
+        activeProfileId = profileId;
+        return { profileId, conn: entry.conn };
+      }
+    }
+    return void 0;
+  }
   function callExtension(action, params = {}, timeoutMs = 3e4) {
-    if (!extensionConn?.isOpen) {
+    const requestedProfileId = typeof params.profileId === "string" && params.profileId.trim() ? params.profileId.trim() : void 0;
+    const target = pickProfileEntry(requestedProfileId);
+    const endpoint = socketPath ? socketPath : `ws://${host}:${actualPort}`;
+    if (!target) {
+      if (requestedProfileId) {
+        return Promise.reject(
+          new Error(`Browser extension profile "${requestedProfileId}" is not connected on ${endpoint}.`)
+        );
+      }
       return Promise.reject(
         new Error(
-          `Brave browser extension is not connected on ws://${host}:${actualPort}. Load unpacked extension at "${extensionDir}", run "kxmd browser-bridge token", and paste the token into the extension popup.`
+          `Brave browser extension is not connected on ${endpoint}. Load unpacked extension at "${extensionDir}", run "kxmd browser-bridge token", and paste the token into the extension popup.`
         )
       );
     }
@@ -28099,8 +28192,8 @@ async function createRelayServer(options) {
         pending.delete(id);
         rejectCall(new Error(`Browser extension timed out after ${timeoutMs}ms on action "${action}"`));
       }, timeoutMs);
-      pending.set(id, { resolve: resolveCall, reject: rejectCall, timer });
-      extensionConn.sendJson({ type: "call", id, action, params });
+      pending.set(id, { profileId: target.profileId, resolve: resolveCall, reject: rejectCall, timer });
+      target.conn.sendJson({ type: "call", id, action, params });
     });
   }
   function parseExtensionOrigin(origin) {
@@ -28122,8 +28215,9 @@ async function createRelayServer(options) {
     } catch {
     }
   }
+  const urlBase = `http://${host}:${requestedPort || 80}`;
   const server = createServer((req, res) => {
-    const reqUrl = new URL(req.url ?? "/", `http://${host}:${requestedPort}`);
+    const reqUrl = new URL(req.url ?? "/", urlBase);
     if (reqUrl.pathname === "/pair") {
       const origin = typeof req.headers.origin === "string" ? req.headers.origin : void 0;
       const originId = parseExtensionOrigin(origin);
@@ -28176,7 +28270,7 @@ async function createRelayServer(options) {
     res.end("kxmd-browser-bridge WebSocket endpoint only");
   });
   server.on("upgrade", (req, socket) => {
-    const reqUrl = new URL(req.url ?? "/", `http://${host}:${requestedPort}`);
+    const reqUrl = new URL(req.url ?? "/", urlBase);
     const role = reqUrl.searchParams.get("role");
     const providedToken = reqUrl.searchParams.get("token") ?? "";
     const origin = req.headers.origin;
@@ -28218,14 +28312,20 @@ Sec-WebSocket-Accept: ${accept}\r
 `
     );
     const conn = new WsConnection(socket);
+    upgradedSockets.add(socket);
+    socket.once("close", () => upgradedSockets.delete(socket));
     if (role === "extension") {
-      if (extensionConn && extensionConn !== conn) {
-        const previous = extensionConn;
-        extensionConn = void 0;
-        failAllPending("Browser extension reconnected");
-        previous.close(1e3, "Replaced by newer extension connection");
+      const profileId = normalizeProfileId(reqUrl.searchParams.get("profile"));
+      const previous = extensionConns.get(profileId);
+      if (previous && previous.conn !== conn) {
+        extensionConns.delete(profileId);
+        failPendingForProfile(profileId, `Browser extension profile "${profileId}" reconnected`);
+        previous.conn.close(1e3, "Replaced by newer extension connection");
       }
-      extensionConn = conn;
+      const connectedAt = (/* @__PURE__ */ new Date()).toISOString();
+      const profileEntry = { conn, connectedAt, attachedTabCount: 0 };
+      extensionConns.set(profileId, profileEntry);
+      activeProfileId = profileId;
       conn.onMessage = (raw) => {
         let msg;
         try {
@@ -28237,12 +28337,26 @@ Sec-WebSocket-Accept: ${accept}\r
           conn.sendJson({ type: "pong", ts: Date.now() });
           return;
         }
+        if (msg.type === "hello" || msg.type === "profile_state") {
+          if (typeof msg.attachedTabCount === "number" && Number.isFinite(msg.attachedTabCount)) {
+            profileEntry.attachedTabCount = Math.max(0, Math.floor(msg.attachedTabCount));
+          } else if (Array.isArray(msg.attachedTabs)) {
+            profileEntry.attachedTabCount = msg.attachedTabs.length;
+          }
+          return;
+        }
         if (msg.type === "response" && typeof msg.id === "string") {
           const waiter = pending.get(msg.id);
           if (!waiter) return;
           pending.delete(msg.id);
           clearTimeout(waiter.timer);
           if (msg.ok) {
+            const resRec = asOptionalRecord(msg.result);
+            if (resRec && Array.isArray(resRec.attachedTabs)) {
+              profileEntry.attachedTabCount = resRec.attachedTabs.length;
+            } else if (resRec && typeof resRec.attachedTabCount === "number" && Number.isFinite(resRec.attachedTabCount)) {
+              profileEntry.attachedTabCount = Math.max(0, Math.floor(resRec.attachedTabCount));
+            }
             waiter.resolve(msg.result);
           } else {
             waiter.reject(new Error(typeof msg.error === "string" ? msg.error : "Browser extension error"));
@@ -28250,12 +28364,16 @@ Sec-WebSocket-Accept: ${accept}\r
         }
       };
       conn.onClose = () => {
-        if (extensionConn === conn) {
-          extensionConn = void 0;
-          failAllPending("Browser extension disconnected");
+        const current = extensionConns.get(profileId);
+        if (current?.conn === conn) {
+          extensionConns.delete(profileId);
+          if (activeProfileId === profileId) {
+            activeProfileId = extensionConns.keys().next().value;
+          }
+          failPendingForProfile(profileId, `Browser extension profile "${profileId}" disconnected`);
         }
       };
-      conn.sendJson({ type: "welcome", role: "extension", version: "0.1.0" });
+      conn.sendJson({ type: "welcome", role: "extension", version: "0.2.0", profileId });
       return;
     }
     followers.add(conn);
@@ -28292,8 +28410,23 @@ Sec-WebSocket-Accept: ${accept}\r
     conn.onClose = () => {
       followers.delete(conn);
     };
-    conn.sendJson({ type: "welcome", role: "mcp", version: "0.1.0" });
+    conn.sendJson({ type: "welcome", role: "mcp", version: "0.2.0" });
   });
+  if (socketPath) {
+    mkdirSync6(dirname7(socketPath), { recursive: true, mode: 448 });
+    if (existsSync16(socketPath)) {
+      const probe = await probeUnixSocketAlive(socketPath);
+      if (probe.status === "alive") {
+        const err = new Error(`Browser bridge Unix socket already in use: ${socketPath}`);
+        err.code = "EADDRINUSE";
+        throw err;
+      }
+      if (probe.status === "error") {
+        throw probe.error ?? new Error(`Cannot probe browser bridge Unix socket: ${socketPath}`);
+      }
+      safeUnlink(socketPath);
+    }
+  }
   await new Promise((resolveListen, rejectListen) => {
     const onError = (err) => {
       server.off("listening", onListening);
@@ -28305,17 +28438,43 @@ Sec-WebSocket-Accept: ${accept}\r
     };
     server.once("error", onError);
     server.once("listening", onListening);
-    server.listen(requestedPort, host);
+    if (socketPath) {
+      server.listen(socketPath);
+    } else {
+      server.listen(requestedPort, host);
+    }
   });
+  if (socketPath) {
+    try {
+      chmodSync2(socketPath, 384);
+    } catch {
+    }
+  }
   const addr = server.address();
-  const actualPort = typeof addr === "object" && addr ? addr.port : requestedPort;
+  const actualPort = socketPath ? 0 : typeof addr === "object" && addr ? addr.port : requestedPort;
+  function getConnectedProfiles() {
+    const list = [];
+    for (const [profileId, entry] of extensionConns.entries()) {
+      if (entry.conn.isOpen) {
+        list.push({
+          profileId,
+          connectedAt: entry.connectedAt,
+          attachedTabCount: entry.attachedTabCount
+        });
+      }
+    }
+    return list;
+  }
   function getStatus() {
+    const connectedProfiles = getConnectedProfiles();
     return {
       mode: "leader",
       host,
       port: actualPort,
+      ...socketPath ? { socketPath } : {},
       listening: server.listening,
-      extensionConnected: Boolean(extensionConn?.isOpen),
+      extensionConnected: connectedProfiles.length > 0,
+      connectedProfiles,
       followerCount: followers.size,
       extensionDir,
       tokenPath
@@ -28324,35 +28483,114 @@ Sec-WebSocket-Accept: ${accept}\r
   return {
     mode: "leader",
     port: actualPort,
+    ...socketPath ? { socketPath } : {},
     server,
     call: callExtension,
     getStatus,
-    async close() {
-      failAllPending("Relay server closed");
-      extensionConn?.close(1e3, "Server shutting down");
-      for (const follower of followers) follower.close(1e3, "Server shutting down");
-      followers.clear();
-      await new Promise((resolveClose) => server.close(() => resolveClose()));
+    close() {
+      if (closePromise) return closePromise;
+      closePromise = (async () => {
+        failAllPending("Relay server closed");
+        for (const entry of extensionConns.values()) {
+          entry.conn.close(1e3, "Server shutting down");
+        }
+        extensionConns.clear();
+        activeProfileId = void 0;
+        for (const follower of followers) follower.close(1e3, "Server shutting down");
+        followers.clear();
+        for (const sock of upgradedSockets) {
+          sock.destroy();
+        }
+        upgradedSockets.clear();
+        server.closeAllConnections?.();
+        if (server.listening) {
+          await new Promise((resolveClose) => server.close(() => resolveClose()));
+        }
+        if (socketPath) safeUnlink(socketPath);
+      })();
+      return closePromise;
     }
   };
 }
-async function createBrowserBridgeClient(env = process.env) {
+function connectUnixWs(socketPath, pathAndQuery, timeoutMs = 5e3) {
+  return new Promise((resolveConn, rejectConn) => {
+    const sock = netConnect({ path: socketPath });
+    const wsKey = randomBytes2(16).toString("base64");
+    const expectedAccept = createHash12("sha1").update(`${wsKey}${WS_MAGIC_GUID}`).digest("base64");
+    let settled = false;
+    let buf = Buffer.alloc(0);
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      sock.destroy();
+      rejectConn(new Error(`Timed out connecting to KXMD browser bridge follower at ${socketPath}`));
+    }, timeoutMs);
+    const fail3 = (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      sock.destroy();
+      rejectConn(err);
+    };
+    sock.once("error", () => {
+      fail3(new Error(`Failed to connect to KXMD browser bridge relay at ${socketPath}`));
+    });
+    sock.on("connect", () => {
+      sock.write(
+        [
+          `GET ${pathAndQuery} HTTP/1.1`,
+          "Host: localhost",
+          "Upgrade: websocket",
+          "Connection: Upgrade",
+          `Sec-WebSocket-Key: ${wsKey}`,
+          "Sec-WebSocket-Version: 13",
+          "",
+          ""
+        ].join("\r\n")
+      );
+    });
+    const onHandshakeData = (chunk) => {
+      buf = buf.length === 0 ? chunk : Buffer.concat([buf, chunk]);
+      const endIdx = buf.indexOf("\r\n\r\n");
+      if (endIdx === -1) return;
+      sock.off("data", onHandshakeData);
+      const head = buf.subarray(0, endIdx).toString("utf8");
+      const leftover = buf.subarray(endIdx + 4);
+      const statusLine = head.split("\r\n")[0] ?? "";
+      const statusCode = Number(statusLine.split(" ")[1] ?? 0);
+      if (statusCode !== 101 || !head.includes(expectedAccept)) {
+        fail3(new Error(`Browser bridge Unix socket upgrade rejected (HTTP ${statusCode})`));
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      resolveConn(new WsConnection(sock, leftover, true));
+    };
+    sock.on("data", onHandshakeData);
+  });
+}
+async function createBrowserBridgeClient(env = process.env, options) {
   const host = DEFAULT_BROWSER_BRIDGE_HOST;
-  const port = resolveBrowserBridgePort(env);
+  const socketPath = options?.socketPath?.trim() ? resolve8(options.socketPath.trim()) : env.KXMD_BROWSER_BRIDGE_SOCKET_PATH?.trim() ? resolve8(env.KXMD_BROWSER_BRIDGE_SOCKET_PATH.trim()) : void 0;
+  const port = socketPath ? 0 : resolveBrowserBridgePort(env);
   const token = getOrCreateBrowserBridgeToken(env);
   const extensionDir = resolveBrowserExtensionDir();
   const tokenPath = resolveBrowserBridgeTokenPath(env);
   try {
-    return await createRelayServer({ host, port, token, extensionDir, tokenPath });
+    return await createRelayServer({
+      host,
+      port,
+      ...socketPath ? { socketPath } : {},
+      token,
+      extensionDir,
+      tokenPath
+    });
   } catch (error) {
     if (error.code !== "EADDRINUSE") {
       throw error;
     }
   }
-  const wsUrl = `ws://${host}:${port}/?role=mcp&token=${encodeURIComponent(token)}`;
-  let ws;
-  let connecting;
-  let closed = false;
+  const pathAndQuery = `/?role=mcp&token=${encodeURIComponent(token)}`;
   const pending = /* @__PURE__ */ new Map();
   function failAll(reason) {
     for (const [id, waiter] of pending.entries()) {
@@ -28361,6 +28599,88 @@ async function createBrowserBridgeClient(env = process.env) {
       pending.delete(id);
     }
   }
+  function handleResponseRaw(raw) {
+    let msg;
+    try {
+      msg = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (msg.type === "response" && typeof msg.id === "string") {
+      const waiter = pending.get(msg.id);
+      if (!waiter) return;
+      pending.delete(msg.id);
+      clearTimeout(waiter.timer);
+      if (msg.ok) waiter.resolve(msg.result);
+      else waiter.reject(new Error(typeof msg.error === "string" ? msg.error : "Browser bridge error"));
+    }
+  }
+  if (socketPath) {
+    let unixConn;
+    let connectingUnix;
+    let closedUnix = false;
+    async function ensureUnixSocket() {
+      if (closedUnix) throw new Error("Browser bridge follower is closed");
+      if (unixConn?.isOpen) return unixConn;
+      if (connectingUnix) return connectingUnix;
+      connectingUnix = connectUnixWs(socketPath, pathAndQuery, 5e3).then((conn) => {
+        conn.onMessage = handleResponseRaw;
+        conn.onClose = () => {
+          if (unixConn === conn) unixConn = void 0;
+          failAll("Disconnected from browser bridge relay");
+        };
+        unixConn = conn;
+        return conn;
+      });
+      try {
+        return await connectingUnix;
+      } finally {
+        connectingUnix = void 0;
+      }
+    }
+    await ensureUnixSocket();
+    return {
+      mode: "follower",
+      port: 0,
+      socketPath,
+      async call(action, params = {}, timeoutMs = 3e4) {
+        const conn = await ensureUnixSocket();
+        const id = randomUUID5();
+        return new Promise((resolveCall, rejectCall) => {
+          const timer = setTimeout(() => {
+            pending.delete(id);
+            rejectCall(new Error(`Browser bridge call "${action}" timed out after ${timeoutMs}ms`));
+          }, timeoutMs);
+          pending.set(id, { resolve: resolveCall, reject: rejectCall, timer });
+          conn.sendJson({ type: "call", id, action, params, timeoutMs });
+        });
+      },
+      getStatus() {
+        return {
+          mode: "follower",
+          host,
+          port: 0,
+          socketPath,
+          listening: false,
+          extensionConnected: false,
+          connectedProfiles: [],
+          followerCount: 1,
+          extensionDir,
+          tokenPath
+        };
+      },
+      async close() {
+        closedUnix = true;
+        failAll("Follower closed");
+        unixConn?.close(1e3, "Follower closed");
+        unixConn = void 0;
+      }
+    };
+  }
+  const wsUrl = `ws://${host}:${port}${pathAndQuery}`;
+  let ws;
+  let connecting;
+  let closed = false;
   async function ensureSocket() {
     if (closed) throw new Error("Browser bridge follower is closed");
     if (ws && ws.readyState === WebSocket.OPEN) return ws;
@@ -28385,20 +28705,7 @@ async function createBrowserBridgeClient(env = process.env) {
         failAll("Disconnected from browser bridge relay");
       });
       socket.addEventListener("message", (event) => {
-        let msg;
-        try {
-          msg = JSON.parse(String(event.data));
-        } catch {
-          return;
-        }
-        if (msg.type === "response" && typeof msg.id === "string") {
-          const waiter = pending.get(msg.id);
-          if (!waiter) return;
-          pending.delete(msg.id);
-          clearTimeout(waiter.timer);
-          if (msg.ok) waiter.resolve(msg.result);
-          else waiter.reject(new Error(typeof msg.error === "string" ? msg.error : "Browser bridge error"));
-        }
+        handleResponseRaw(String(event.data));
       });
     });
     try {
@@ -28431,6 +28738,7 @@ async function createBrowserBridgeClient(env = process.env) {
         port,
         listening: false,
         extensionConnected: false,
+        connectedProfiles: [],
         followerCount: 1,
         extensionDir,
         tokenPath
@@ -31089,8 +31397,8 @@ var CommandObserver = class {
     this.requestStop("error", "lost-close");
   }
   run() {
-    return new Promise((resolve16) => {
-      this.resolveOutcome = resolve16;
+    return new Promise((resolve20) => {
+      this.resolveOutcome = resolve20;
       try {
         this.start();
       } catch (error) {
@@ -32455,8 +32763,8 @@ var KxmdRunScheduler = class _KxmdRunScheduler {
       resolve: (_value) => void 0,
       reject: (_error) => void 0
     };
-    const settled = new Promise((resolve16, reject) => {
-      pending.resolve = resolve16;
+    const settled = new Promise((resolve20, reject) => {
+      pending.resolve = resolve20;
       pending.reject = reject;
     });
     void settled.then(void 0, () => void 0);
@@ -35990,7 +36298,7 @@ function resolveClientHubAuthToken(env, project, cwd = process.cwd(), opRead) {
 }
 
 // plugins/kxmd/src/logger.ts
-import { appendFileSync, existsSync as existsSync24, mkdirSync as mkdirSync11, renameSync as renameSync4, statSync as statSync5, unlinkSync as unlinkSync2 } from "node:fs";
+import { appendFileSync, existsSync as existsSync24, mkdirSync as mkdirSync11, renameSync as renameSync4, statSync as statSync5, unlinkSync as unlinkSync3 } from "node:fs";
 import { dirname as dirname13 } from "node:path";
 var LOG_LEVEL_PRIORITY = {
   debug: 10,
@@ -36031,7 +36339,7 @@ function rotateLogFiles(filePath, maxFiles) {
     if (existsSync24(current)) {
       if (i >= maxFiles) {
         try {
-          unlinkSync2(current);
+          unlinkSync3(current);
         } catch {
         }
       } else {
@@ -36393,8 +36701,8 @@ async function waitForDriveSessions(settled, graceMs) {
   try {
     await Promise.race([
       Promise.allSettled(settled),
-      new Promise((resolve16) => {
-        timeout = setTimeout(resolve16, graceMs);
+      new Promise((resolve20) => {
+        timeout = setTimeout(resolve20, graceMs);
         timeout.unref?.();
       })
     ]);
@@ -38779,7 +39087,1299 @@ var SubagentManager = class {
     );
   }
 };
+
+// plugins/kxmd/src/state-paths.ts
+import {
+  chmodSync as chmodSync4,
+  copyFileSync as copyFileSync2,
+  existsSync as existsSync28,
+  lstatSync as lstatSync7,
+  mkdirSync as mkdirSync15,
+  readdirSync as readdirSync14,
+  statSync as statSync7
+} from "node:fs";
+import { homedir as homedir6 } from "node:os";
+import { dirname as dirname16, isAbsolute as isAbsolute9, join as join30, relative as relative6, resolve as resolve16 } from "node:path";
+var KXMD_HOME_SCHEMA = "kxmd.home-layout.v2";
+var LEGACY_MIGRATION_META_KEY = "legacy_migration_receipt.v2";
+var SKIP_FILE_PREFIXES = ["state.sqlite"];
+var SECRET_FILE_NAMES = /* @__PURE__ */ new Set(["config", "config.json", "session.token", "credentials.json"]);
+function resolveBaseHome(options = {}) {
+  const envHome = options.env?.HOME?.trim();
+  if (options.homeDir) return resolve16(options.homeDir);
+  if (envHome && isAbsolute9(envHome)) return resolve16(envHome);
+  return resolve16(homedir6());
+}
+function resolveKxmdHome(options = {}) {
+  const env = options.env ?? process.env;
+  const explicit = env.KXMD_HOME?.trim();
+  if (explicit) {
+    if (!isAbsolute9(explicit)) {
+      throw new Error(`KXMD_HOME must be an absolute path (got: ${explicit})`);
+    }
+    return resolve16(explicit);
+  }
+  return join30(resolveBaseHome(options), ".kxmd");
+}
+function resolveKxmdLayout(options = {}) {
+  const home = resolveKxmdHome(options);
+  const runDir = join30(home, "run");
+  return {
+    schema: KXMD_HOME_SCHEMA,
+    home,
+    configFile: join30(home, "config.json"),
+    stateDbFile: join30(home, "state.sqlite"),
+    workspacesDir: join30(home, "workspaces"),
+    runDir,
+    logsDir: join30(home, "logs"),
+    bridgeSocketPath: join30(runDir, "bridge.sock"),
+    nativeMessagingDir: join30(runDir, "native-messaging")
+  };
+}
+function safeChmod(path, mode) {
+  if (process.platform === "win32") return;
+  try {
+    chmodSync4(path, mode);
+  } catch {
+  }
+}
+function ensureKxmdLayoutDirs(layout) {
+  for (const dir of [
+    layout.home,
+    layout.workspacesDir,
+    layout.runDir,
+    layout.logsDir,
+    layout.nativeMessagingDir
+  ]) {
+    mkdirSync15(dir, { recursive: true, mode: 448 });
+    safeChmod(dir, 448);
+  }
+}
+function discoverLegacyRoots(options = {}) {
+  const env = options.env ?? process.env;
+  const baseHome = resolveBaseHome(options);
+  const platform = options.platform ?? process.platform;
+  const targetHome = resolveKxmdHome(options);
+  const candidates = [];
+  const explicitConfig = (env.KXMD_CONFIG_DIR ?? env.KXMD_USER_CONFIG_DIR ?? "").trim();
+  if (explicitConfig && isAbsolute9(explicitConfig)) {
+    candidates.push(resolve16(explicitConfig));
+  }
+  const xdgConfig = env.XDG_CONFIG_HOME?.trim();
+  candidates.push(
+    xdgConfig && isAbsolute9(xdgConfig) ? join30(resolve16(xdgConfig), "kxmd") : join30(baseHome, ".config", "kxmd")
+  );
+  const explicitState = env.KXMD_STATE_HOME?.trim();
+  if (explicitState && isAbsolute9(explicitState)) {
+    candidates.push(resolve16(explicitState));
+  }
+  if (platform === "darwin") {
+    candidates.push(join30(baseHome, "Library", "Application Support", "KXMD"));
+  } else if (platform === "win32") {
+    const localAppData = env.LOCALAPPDATA?.trim();
+    const base = localAppData && isAbsolute9(localAppData) ? resolve16(localAppData) : join30(baseHome, "AppData", "Local");
+    candidates.push(join30(base, "KXMD"));
+  } else {
+    const xdgState = env.XDG_STATE_HOME?.trim();
+    candidates.push(
+      xdgState && isAbsolute9(xdgState) ? join30(resolve16(xdgState), "kxmd") : join30(baseHome, ".local", "state", "kxmd")
+    );
+  }
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const candidate of candidates) {
+    const normalized = resolve16(candidate);
+    if (normalized === targetHome || seen.has(normalized)) continue;
+    seen.add(normalized);
+    out.push(normalized);
+  }
+  return out;
+}
+function legacyLabel(rootPath, index) {
+  const normalized = rootPath.replaceAll("\\", "/").toLowerCase();
+  if (normalized.endsWith("/.config/kxmd")) return "config-kxmd";
+  if (normalized.includes("application support")) return "macos-app-support";
+  if (normalized.includes("appdata/local")) return "windows-local-appdata";
+  if (normalized.endsWith("/.local/state/kxmd")) return "linux-xdg-state";
+  return `legacy-${index}`;
+}
+function walkRegularFiles(rootDir) {
+  const files = [];
+  const skipped = [];
+  const visit2 = (currentDir) => {
+    for (const entry of readdirSync14(currentDir).sort()) {
+      const fullPath = join30(currentDir, entry);
+      const lst = lstatSync7(fullPath);
+      if (lst.isSymbolicLink()) {
+        skipped.push(fullPath);
+        continue;
+      }
+      if (lst.isDirectory()) {
+        visit2(fullPath);
+        continue;
+      }
+      if (!lst.isFile()) {
+        skipped.push(fullPath);
+        continue;
+      }
+      if (SKIP_FILE_PREFIXES.some((prefix) => entry.startsWith(prefix))) {
+        skipped.push(fullPath);
+        continue;
+      }
+      files.push(fullPath);
+    }
+  };
+  visit2(rootDir);
+  return { files, skipped };
+}
+function isSensitiveFilename(filePath) {
+  const lower = filePath.replaceAll("\\", "/").split("/").pop()?.toLowerCase() ?? "";
+  return SECRET_FILE_NAMES.has(lower) || lower.endsWith(".token");
+}
+function recordMigrationReceipt(stateDbFile, receipt) {
+  const db = new DatabaseSync(stateDbFile);
+  try {
+    db.exec(`
+      PRAGMA journal_mode = WAL;
+      PRAGMA busy_timeout = 5000;
+      CREATE TABLE IF NOT EXISTS kv_meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `);
+    db.prepare(`
+      INSERT INTO kv_meta (key, value, updated_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+    `).run(LEGACY_MIGRATION_META_KEY, JSON.stringify(receipt), receipt.recordedAt);
+  } finally {
+    db.close();
+  }
+}
+function readExistingReceipt(stateDbFile) {
+  if (!existsSync28(stateDbFile)) return void 0;
+  const db = new DatabaseSync(stateDbFile, { readOnly: true });
+  try {
+    const row = db.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'kv_meta'"
+    ).get();
+    if (!row) return void 0;
+    const saved = db.prepare("SELECT value FROM kv_meta WHERE key = ?").get(LEGACY_MIGRATION_META_KEY);
+    if (!saved || typeof saved.value !== "string") return void 0;
+    return JSON.parse(saved.value);
+  } catch {
+    return void 0;
+  } finally {
+    db.close();
+  }
+}
+function migrateLegacyStateToKxmdHome(options = {}) {
+  const layout = resolveKxmdLayout(options);
+  ensureKxmdLayoutDirs(layout);
+  const nowIso2 = (options.now?.() ?? /* @__PURE__ */ new Date()).toISOString();
+  const rawRoots = options.legacyRoots !== void 0 ? options.legacyRoots.map((p) => resolve16(p)).filter((p) => p !== layout.home) : discoverLegacyRoots(options);
+  const existingRoots = [];
+  const migratedFiles = [];
+  const skippedFiles = [];
+  for (let i = 0; i < rawRoots.length; i += 1) {
+    const root = rawRoots[i];
+    if (!existsSync28(root)) continue;
+    const rootStat = lstatSync7(root);
+    if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
+      skippedFiles.push(root);
+      continue;
+    }
+    existingRoots.push(root);
+    const label = legacyLabel(root, i);
+    const walked = walkRegularFiles(root);
+    skippedFiles.push(...walked.skipped);
+    for (const sourceFile of walked.files) {
+      const relPath = relative6(root, sourceFile);
+      const destinationPath = join30(layout.home, "legacy-imports", label, relPath);
+      if (existsSync28(destinationPath)) {
+        skippedFiles.push(sourceFile);
+        continue;
+      }
+      mkdirSync15(dirname16(destinationPath), { recursive: true, mode: 448 });
+      copyFileSync2(sourceFile, destinationPath);
+      if (isSensitiveFilename(sourceFile)) {
+        safeChmod(destinationPath, 384);
+      }
+      migratedFiles.push({
+        sourceRoot: root,
+        relativePath: relPath.replaceAll("\\", "/"),
+        destinationPath,
+        bytes: statSync7(destinationPath).size
+      });
+    }
+  }
+  const prior = readExistingReceipt(layout.stateDbFile);
+  const alreadyRecorded = Boolean(prior && migratedFiles.length === 0);
+  const receipt = {
+    schema: KXMD_HOME_SCHEMA,
+    home: layout.home,
+    sourceRoots: existingRoots,
+    migratedFiles,
+    skippedFiles,
+    alreadyRecorded,
+    recordedAt: alreadyRecorded && prior ? prior.recordedAt : nowIso2
+  };
+  if (!alreadyRecorded) {
+    recordMigrationReceipt(layout.stateDbFile, receipt);
+  }
+  return receipt;
+}
+
+// plugins/kxmd/src/workspace-uid.ts
+import { randomBytes as randomBytes5 } from "node:crypto";
+import { chmodSync as chmodSync5, existsSync as existsSync29, mkdirSync as mkdirSync16, readFileSync as readFileSync25, renameSync as renameSync6, writeFileSync as writeFileSync14 } from "node:fs";
+import { join as join31, resolve as resolve17 } from "node:path";
+var WORKSPACE_IDENTITY_SCHEMA = "kxmd.workspace-identity.v2";
+var WORKSPACE_UID_RE = /^ws_[a-f0-9]{24}$/;
+function workspaceIdentityPath(projectRoot) {
+  return join31(resolve17(projectRoot), ".kxmd", "workspace.json");
+}
+function assertValidWorkspaceUid(workspaceUid) {
+  if (!WORKSPACE_UID_RE.test(workspaceUid)) {
+    throw new Error(`Invalid workspaceUid '${workspaceUid}': expected ws_<24 lowercase hex chars>`);
+  }
+  return workspaceUid;
+}
+function parseIdentityRecord(raw, filePath) {
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error(`Malformed workspace identity JSON at ${filePath}`);
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error(`Invalid workspace identity object at ${filePath}`);
+  }
+  const rec = parsed;
+  if (rec.schema !== WORKSPACE_IDENTITY_SCHEMA) {
+    throw new Error(`Unsupported workspace identity schema at ${filePath}`);
+  }
+  if (typeof rec.workspaceUid !== "string" || !WORKSPACE_UID_RE.test(rec.workspaceUid)) {
+    throw new Error(`Invalid workspaceUid in ${filePath}`);
+  }
+  if (typeof rec.createdAt !== "string" || rec.createdAt.trim() === "") {
+    throw new Error(`Missing createdAt in ${filePath}`);
+  }
+  const slug = typeof rec.projectSlug === "string" && rec.projectSlug.trim() !== "" ? rec.projectSlug.trim() : void 0;
+  return {
+    schema: WORKSPACE_IDENTITY_SCHEMA,
+    workspaceUid: rec.workspaceUid,
+    createdAt: rec.createdAt,
+    ...slug !== void 0 ? { projectSlug: slug } : {}
+  };
+}
+function readWorkspaceUid(projectRoot) {
+  const filePath = workspaceIdentityPath(projectRoot);
+  if (!existsSync29(filePath)) return void 0;
+  return parseIdentityRecord(readFileSync25(filePath, "utf8"), filePath);
+}
+function ensureWorkspaceUid(projectRoot, options = {}) {
+  const existing = readWorkspaceUid(projectRoot);
+  if (existing) return existing;
+  const dir = join31(resolve17(projectRoot), ".kxmd");
+  mkdirSync16(dir, { recursive: true });
+  const genBytes = options.randomBytesFn ?? randomBytes5;
+  const workspaceUid = `ws_${genBytes(12).toString("hex")}`;
+  assertValidWorkspaceUid(workspaceUid);
+  const createdAt = (options.now?.() ?? /* @__PURE__ */ new Date()).toISOString();
+  const slug = options.projectSlug?.trim();
+  const record2 = {
+    schema: WORKSPACE_IDENTITY_SCHEMA,
+    workspaceUid,
+    createdAt,
+    ...slug ? { projectSlug: slug } : {}
+  };
+  const target = workspaceIdentityPath(projectRoot);
+  const tmpPath = join31(dir, `.workspace-${process.pid}-${genBytes(4).toString("hex")}.tmp`);
+  writeFileSync14(tmpPath, `${JSON.stringify(record2, null, 2)}
+`, "utf8");
+  renameSync6(tmpPath, target);
+  return record2;
+}
+function resolveWorkspaceRuntimeDir(workspaceUid, options = {}) {
+  const validUid = assertValidWorkspaceUid(workspaceUid);
+  const layout = resolveKxmdLayout(options);
+  const root = join31(layout.workspacesDir, validUid);
+  return {
+    workspaceUid: validUid,
+    root,
+    runsDir: join31(root, "runs"),
+    cacheDir: join31(root, "cache"),
+    snapshotsDir: join31(root, "snapshots")
+  };
+}
+function ensureWorkspaceRuntimeDirs(workspaceUid, options = {}) {
+  const dirs = resolveWorkspaceRuntimeDir(workspaceUid, options);
+  for (const dir of [dirs.root, dirs.runsDir, dirs.cacheDir, dirs.snapshotsDir]) {
+    mkdirSync16(dir, { recursive: true, mode: 448 });
+    if (process.platform !== "win32") {
+      try {
+        chmodSync5(dir, 448);
+      } catch {
+      }
+    }
+  }
+  return dirs;
+}
+
+// plugins/kxmd/src/state-store.ts
+import { createHash as createHash20 } from "node:crypto";
+import { chmodSync as chmodSync6, existsSync as existsSync30, mkdirSync as mkdirSync17, readdirSync as readdirSync15, readFileSync as readFileSync26 } from "node:fs";
+import { dirname as dirname17, join as join32, resolve as resolve18 } from "node:path";
+
+// plugins/kxmd/src/auth-broker.ts
+import { execFileSync } from "node:child_process";
+var AuthBrokerError = class extends Error {
+  code;
+  constructor(code, message) {
+    super(message);
+    this.name = "AuthBrokerError";
+    this.code = code;
+  }
+};
+var RAW_SECRET_PATTERNS = [
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
+  /\bsk-or-v1-[A-Za-z0-9_-]{8,}/g,
+  /\bsk_[A-Za-z0-9_-]{6,}/g,
+  /\brk_[A-Za-z0-9_-]{6,}/g,
+  /\bpk_[A-Za-z0-9_-]{6,}/g,
+  /\bwhsec_[A-Za-z0-9_-]{6,}/g,
+  /\bops_[A-Za-z0-9_-]{6,}/g,
+  /\bre_[A-Za-z0-9_-]{6,}/g,
+  /\bghp_[A-Za-z0-9_-]{6,}/g,
+  /\bghs_[A-Za-z0-9_-]{6,}/g,
+  /\bkxmd_admin_[A-Za-z0-9_-]{4,}/g
+];
+var ENV_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
+var KEYCHAIN_ACCOUNT_RE = /^[A-Za-z0-9._:/-]{1,128}$/;
+var SHELL_META_RE = /[|&;<>$`\r\n]/;
+function defaultExecFile(file, args, options) {
+  return execFileSync(file, [...args], {
+    encoding: "utf8",
+    timeout: options?.timeout ?? 1e4,
+    ...options?.input !== void 0 ? { input: options.input } : {}
+  });
+}
+function looksLikeRawSecret(value) {
+  for (const pattern of RAW_SECRET_PATTERNS) {
+    pattern.lastIndex = 0;
+    if (pattern.test(value)) return true;
+  }
+  return false;
+}
+function assertNotRawSecretLiteral(value, fieldName = "value") {
+  if (looksLikeRawSecret(value)) {
+    throw new AuthBrokerError(
+      "raw_secret_rejected",
+      `Refusing to store raw secret literal in ${fieldName}; use keychain://, op://, or env:// reference`
+    );
+  }
+}
+function scrubSecretPatterns(text) {
+  let out = text;
+  for (const pattern of RAW_SECRET_PATTERNS) {
+    pattern.lastIndex = 0;
+    out = out.replace(pattern, "[REDACTED]");
+  }
+  return out;
+}
+function parseSecretRef(ref) {
+  const trimmed = ref.trim();
+  if (!trimmed) {
+    throw new AuthBrokerError("invalid_secret_ref", "Secret reference cannot be empty");
+  }
+  assertNotRawSecretLiteral(trimmed, "secretRef");
+  if (SHELL_META_RE.test(trimmed)) {
+    throw new AuthBrokerError("invalid_secret_ref", "Secret reference contains forbidden shell characters");
+  }
+  if (trimmed.startsWith("keychain://")) {
+    const rest = trimmed.slice("keychain://".length);
+    const slash = rest.indexOf("/");
+    const service = slash >= 0 ? rest.slice(0, slash) : "";
+    const account = slash >= 0 ? rest.slice(slash + 1) : "";
+    if (!service || !account || !KEYCHAIN_ACCOUNT_RE.test(account)) {
+      throw new AuthBrokerError("invalid_secret_ref", "Invalid keychain:// reference (expected keychain://<service>/<account>)");
+    }
+    return { raw: trimmed, scheme: "keychain", target: service, account };
+  }
+  if (trimmed.startsWith("op://")) {
+    const rest = trimmed.slice("op://".length);
+    const parts = rest.split("/").filter(Boolean);
+    if (parts.length < 3) {
+      throw new AuthBrokerError("invalid_secret_ref", "Invalid op:// reference (expected op://<vault>/<item>/<field>)");
+    }
+    return { raw: trimmed, scheme: "op", target: trimmed };
+  }
+  if (trimmed.startsWith("env://")) {
+    const varName = trimmed.slice("env://".length);
+    if (!ENV_NAME_RE.test(varName)) {
+      throw new AuthBrokerError("invalid_secret_ref", "Invalid env:// variable name");
+    }
+    return { raw: trimmed, scheme: "env", target: varName };
+  }
+  throw new AuthBrokerError("invalid_secret_ref", "Unsupported secret reference scheme (expected keychain://, op://, or env://)");
+}
+function isValidSecretRef(ref) {
+  try {
+    parseSecretRef(ref);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function createMacOsKeychainBackend(options = {}) {
+  const execFn = options.execFn ?? defaultExecFile;
+  return {
+    scheme: "keychain",
+    get(ref) {
+      try {
+        const value = execFn("security", ["find-generic-password", "-s", ref.target, "-a", ref.account, "-w"]).trim();
+        return value || void 0;
+      } catch {
+        return void 0;
+      }
+    },
+    set(ref, secretValue) {
+      execFn("security", ["add-generic-password", "-U", "-s", ref.target, "-a", ref.account, "-w", secretValue]);
+    },
+    delete(ref) {
+      try {
+        execFn("security", ["delete-generic-password", "-s", ref.target, "-a", ref.account]);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+  };
+}
+function createLinuxSecretToolBackend(options = {}) {
+  const execFn = options.execFn ?? defaultExecFile;
+  return {
+    scheme: "keychain",
+    get(ref) {
+      try {
+        const value = execFn("secret-tool", ["lookup", "service", ref.target, "account", ref.account]).trim();
+        return value || void 0;
+      } catch {
+        return void 0;
+      }
+    },
+    set(ref, secretValue) {
+      execFn(
+        "secret-tool",
+        ["store", "--label", `${ref.target}:${ref.account}`, "service", ref.target, "account", ref.account],
+        { input: secretValue }
+      );
+    },
+    delete(ref) {
+      try {
+        execFn("secret-tool", ["clear", "service", ref.target, "account", ref.account]);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+  };
+}
+function createOnePasswordBackend(options = {}) {
+  const bin = options.bin ?? "kxmd-op";
+  const execFn = options.execFn ?? defaultExecFile;
+  return {
+    scheme: "op",
+    get(ref) {
+      const args = ["read", ref.target];
+      if (args.includes("--reveal")) {
+        throw new AuthBrokerError("forbidden_flag", "Never pass --reveal to op/kxmd-op");
+      }
+      try {
+        const value = execFn(bin, args).trim();
+        return value || void 0;
+      } catch {
+        return void 0;
+      }
+    }
+  };
+}
+function createEnvBackend(env = process.env) {
+  return {
+    scheme: "env",
+    get(ref) {
+      const value = env[ref.target]?.trim();
+      return value || void 0;
+    }
+  };
+}
+function createMemorySecretBackend(scheme, initial = {}) {
+  const store = new Map(Object.entries(initial));
+  return {
+    scheme,
+    get(ref) {
+      return store.get(ref.raw);
+    },
+    set(ref, secretValue) {
+      store.set(ref.raw, secretValue);
+    },
+    delete(ref) {
+      return store.delete(ref.raw);
+    }
+  };
+}
+var KxmdAuthBroker = class {
+  backends = /* @__PURE__ */ new Map();
+  constructor(options = {}) {
+    if (options.backends) {
+      for (const backend of options.backends) {
+        this.backends.set(backend.scheme, backend);
+      }
+      return;
+    }
+    const platform = options.platform ?? process.platform;
+    this.backends.set(
+      "keychain",
+      platform === "darwin" ? createMacOsKeychainBackend() : createLinuxSecretToolBackend()
+    );
+    this.backends.set("op", createOnePasswordBackend({ ...options.opBin ? { bin: options.opBin } : {} }));
+    this.backends.set("env", createEnvBackend(options.env ?? process.env));
+  }
+  backendFor(scheme) {
+    const backend = this.backends.get(scheme);
+    if (!backend) {
+      throw new AuthBrokerError("backend_unavailable", `No secret backend configured for scheme '${scheme}://'`);
+    }
+    return backend;
+  }
+  /**
+   * Resolve a symbolic secret reference via its registered backend.
+   */
+  resolve(ref) {
+    const parsed = parseSecretRef(ref);
+    const value = this.backendFor(parsed.scheme).get(parsed);
+    if (value === void 0) {
+      throw new AuthBrokerError("secret_not_found", `Secret reference not found: ${parsed.raw}`);
+    }
+    return value;
+  }
+  /**
+   * Store a secret value in a writable backend (e.g. `keychain://`).
+   */
+  storeSecret(ref, secretValue) {
+    const parsed = parseSecretRef(ref);
+    const backend = this.backendFor(parsed.scheme);
+    if (!backend.set) {
+      throw new AuthBrokerError("readonly_backend", `Backend '${parsed.scheme}://' does not support writes`);
+    }
+    backend.set(parsed, secretValue);
+  }
+  /**
+   * Delete a secret value from a writable backend.
+   */
+  deleteSecret(ref) {
+    const parsed = parseSecretRef(ref);
+    const backend = this.backendFor(parsed.scheme);
+    if (!backend.delete) {
+      throw new AuthBrokerError("readonly_backend", `Backend '${parsed.scheme}://' does not support deletes`);
+    }
+    return backend.delete(parsed);
+  }
+  /**
+   * Persist a hub binding using only a validated symbolic secret reference.
+   */
+  bindHubTokenRef(store, input) {
+    const parsed = parseSecretRef(input.tokenRef);
+    store.upsertHubBinding({
+      scope: input.scope,
+      url: input.url,
+      ...input.cloud !== void 0 ? { cloud: input.cloud } : {},
+      tokenRef: parsed.raw,
+      ...input.boundAt !== void 0 ? { boundAt: input.boundAt } : {}
+    });
+  }
+  redact(text) {
+    return scrubSecretPatterns(text);
+  }
+};
+
+// plugins/kxmd/src/state-store.ts
+var STATE_STORE_SCHEMA_VERSION = 1;
+var SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  version INTEGER PRIMARY KEY,
+  applied_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS kv_meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS workspaces (
+  workspace_uid TEXT PRIMARY KEY,
+  slug TEXT NOT NULL,
+  last_known_root TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS repo_bindings (
+  workspace_uid TEXT NOT NULL,
+  repo_id TEXT NOT NULL,
+  host_path TEXT NOT NULL,
+  PRIMARY KEY (workspace_uid, repo_id),
+  FOREIGN KEY (workspace_uid) REFERENCES workspaces(workspace_uid) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS hub_bindings (
+  scope TEXT PRIMARY KEY,
+  url TEXT NOT NULL,
+  cloud INTEGER NOT NULL DEFAULT 0,
+  token_ref TEXT,
+  bound_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sync_watermarks (
+  workspace_uid TEXT NOT NULL,
+  stream TEXT NOT NULL,
+  cursor TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (workspace_uid, stream),
+  FOREIGN KEY (workspace_uid) REFERENCES workspaces(workspace_uid) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS bridge_peers (
+  profile_id TEXT PRIMARY KEY,
+  browser TEXT NOT NULL,
+  extension_id TEXT NOT NULL,
+  connected_at TEXT NOT NULL,
+  tab_count INTEGER NOT NULL DEFAULT 0
+);
+`;
+function deterministicWorkspaceUid(seed) {
+  const hex = createHash20("sha256").update(seed, "utf8").digest("hex").slice(0, 24);
+  return `ws_${hex}`;
+}
+function readJsonObject2(filePath) {
+  if (!existsSync30(filePath)) return void 0;
+  try {
+    const parsed = JSON.parse(readFileSync26(filePath, "utf8"));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : void 0;
+  } catch {
+    return void 0;
+  }
+}
+var KxmdStateStore = class {
+  dbPath;
+  db;
+  now;
+  constructor(options = {}) {
+    this.now = options.now ?? (() => /* @__PURE__ */ new Date());
+    this.dbPath = options.dbPath === ":memory:" ? ":memory:" : options.dbPath ? resolve18(options.dbPath) : resolveKxmdLayout(options).stateDbFile;
+    if (this.dbPath !== ":memory:") {
+      const parent = dirname17(this.dbPath);
+      mkdirSync17(parent, { recursive: true, mode: 448 });
+    }
+    this.db = new DatabaseSync(this.dbPath);
+    this.db.exec("PRAGMA journal_mode = WAL;");
+    this.db.exec("PRAGMA synchronous = NORMAL;");
+    this.db.exec("PRAGMA foreign_keys = ON;");
+    this.db.exec("PRAGMA busy_timeout = 5000;");
+    this.db.exec(SCHEMA_SQL);
+    this.db.prepare(`
+      INSERT OR IGNORE INTO schema_migrations (version, applied_at)
+      VALUES (?, ?)
+    `).run(STATE_STORE_SCHEMA_VERSION, this.now().toISOString());
+    if (this.dbPath !== ":memory:" && process.platform !== "win32") {
+      try {
+        chmodSync6(this.dbPath, 384);
+      } catch {
+      }
+    }
+  }
+  getSchemaVersion() {
+    const row = this.db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get();
+    return Number(row?.version ?? 0);
+  }
+  setMeta(key, value) {
+    assertNotRawSecretLiteral(value, `kv_meta.${key}`);
+    this.db.prepare(`
+      INSERT INTO kv_meta (key, value, updated_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+    `).run(key, value, this.now().toISOString());
+  }
+  getMeta(key) {
+    const row = this.db.prepare("SELECT value FROM kv_meta WHERE key = ?").get(key);
+    return typeof row?.value === "string" ? row.value : void 0;
+  }
+  deleteMeta(key) {
+    this.db.prepare("DELETE FROM kv_meta WHERE key = ?").run(key);
+  }
+  upsertWorkspace(input) {
+    const workspaceUid = assertValidWorkspaceUid(input.workspaceUid);
+    const updatedAt = input.updatedAt ?? this.now().toISOString();
+    this.db.prepare(`
+      INSERT INTO workspaces (workspace_uid, slug, last_known_root, updated_at)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(workspace_uid) DO UPDATE SET
+        slug = excluded.slug,
+        last_known_root = excluded.last_known_root,
+        updated_at = excluded.updated_at
+    `).run(workspaceUid, input.slug, input.lastKnownRoot, updatedAt);
+    return { workspaceUid, slug: input.slug, lastKnownRoot: input.lastKnownRoot, updatedAt };
+  }
+  getWorkspace(workspaceUid) {
+    const row = this.db.prepare(
+      "SELECT workspace_uid, slug, last_known_root, updated_at FROM workspaces WHERE workspace_uid = ?"
+    ).get(workspaceUid);
+    if (!row) return void 0;
+    return {
+      workspaceUid: String(row.workspace_uid),
+      slug: String(row.slug),
+      lastKnownRoot: String(row.last_known_root),
+      updatedAt: String(row.updated_at)
+    };
+  }
+  listWorkspaces() {
+    return this.db.prepare(
+      "SELECT workspace_uid, slug, last_known_root, updated_at FROM workspaces ORDER BY workspace_uid"
+    ).all().map((row) => ({
+      workspaceUid: String(row.workspace_uid),
+      slug: String(row.slug),
+      lastKnownRoot: String(row.last_known_root),
+      updatedAt: String(row.updated_at)
+    }));
+  }
+  deleteWorkspace(workspaceUid) {
+    this.db.prepare("DELETE FROM workspaces WHERE workspace_uid = ?").run(workspaceUid);
+  }
+  upsertRepoBinding(input) {
+    const workspaceUid = assertValidWorkspaceUid(input.workspaceUid);
+    this.db.prepare(`
+      INSERT INTO repo_bindings (workspace_uid, repo_id, host_path)
+      VALUES (?, ?, ?)
+      ON CONFLICT(workspace_uid, repo_id) DO UPDATE SET host_path = excluded.host_path
+    `).run(workspaceUid, input.repoId, input.hostPath);
+    return { workspaceUid, repoId: input.repoId, hostPath: input.hostPath };
+  }
+  listRepoBindings(workspaceUid) {
+    return this.db.prepare(
+      "SELECT workspace_uid, repo_id, host_path FROM repo_bindings WHERE workspace_uid = ? ORDER BY repo_id"
+    ).all(workspaceUid).map((row) => ({
+      workspaceUid: String(row.workspace_uid),
+      repoId: String(row.repo_id),
+      hostPath: String(row.host_path)
+    }));
+  }
+  deleteRepoBinding(workspaceUid, repoId) {
+    this.db.prepare(
+      "DELETE FROM repo_bindings WHERE workspace_uid = ? AND repo_id = ?"
+    ).run(workspaceUid, repoId);
+  }
+  upsertHubBinding(input) {
+    const cloud = Boolean(input.cloud);
+    const boundAt = input.boundAt ?? this.now().toISOString();
+    let tokenRef;
+    if (input.tokenRef !== void 0) {
+      assertNotRawSecretLiteral(input.tokenRef, "hub_bindings.token_ref");
+      if (!isValidSecretRef(input.tokenRef)) {
+        throw new Error(`Invalid hub binding tokenRef: expected keychain://, op://, or env://`);
+      }
+      tokenRef = input.tokenRef;
+    }
+    this.db.prepare(`
+      INSERT INTO hub_bindings (scope, url, cloud, token_ref, bound_at)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(scope) DO UPDATE SET
+        url = excluded.url,
+        cloud = excluded.cloud,
+        token_ref = excluded.token_ref,
+        bound_at = excluded.bound_at
+    `).run(input.scope, input.url, cloud ? 1 : 0, tokenRef ?? null, boundAt);
+    return {
+      scope: input.scope,
+      url: input.url,
+      cloud,
+      ...tokenRef !== void 0 ? { tokenRef } : {},
+      boundAt
+    };
+  }
+  getHubBinding(scope) {
+    const row = this.db.prepare(
+      "SELECT scope, url, cloud, token_ref, bound_at FROM hub_bindings WHERE scope = ?"
+    ).get(scope);
+    if (!row) return void 0;
+    const tokenRef = typeof row.token_ref === "string" ? row.token_ref : void 0;
+    return {
+      scope: String(row.scope),
+      url: String(row.url),
+      cloud: Number(row.cloud) === 1,
+      ...tokenRef !== void 0 ? { tokenRef } : {},
+      boundAt: String(row.bound_at)
+    };
+  }
+  listHubBindings() {
+    return this.db.prepare(
+      "SELECT scope, url, cloud, token_ref, bound_at FROM hub_bindings ORDER BY scope"
+    ).all().map((row) => {
+      const tokenRef = typeof row.token_ref === "string" ? row.token_ref : void 0;
+      return {
+        scope: String(row.scope),
+        url: String(row.url),
+        cloud: Number(row.cloud) === 1,
+        ...tokenRef !== void 0 ? { tokenRef } : {},
+        boundAt: String(row.bound_at)
+      };
+    });
+  }
+  deleteHubBinding(scope) {
+    this.db.prepare("DELETE FROM hub_bindings WHERE scope = ?").run(scope);
+  }
+  setSyncWatermark(input) {
+    const workspaceUid = assertValidWorkspaceUid(input.workspaceUid);
+    const updatedAt = input.updatedAt ?? this.now().toISOString();
+    this.db.prepare(`
+      INSERT INTO sync_watermarks (workspace_uid, stream, cursor, updated_at)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(workspace_uid, stream) DO UPDATE SET
+        cursor = excluded.cursor,
+        updated_at = excluded.updated_at
+    `).run(workspaceUid, input.stream, input.cursor, updatedAt);
+    return { workspaceUid, stream: input.stream, cursor: input.cursor, updatedAt };
+  }
+  getSyncWatermark(workspaceUid, stream) {
+    const row = this.db.prepare(
+      "SELECT workspace_uid, stream, cursor, updated_at FROM sync_watermarks WHERE workspace_uid = ? AND stream = ?"
+    ).get(workspaceUid, stream);
+    if (!row) return void 0;
+    return {
+      workspaceUid: String(row.workspace_uid),
+      stream: String(row.stream),
+      cursor: String(row.cursor),
+      updatedAt: String(row.updated_at)
+    };
+  }
+  listSyncWatermarks(workspaceUid) {
+    return this.db.prepare(
+      "SELECT workspace_uid, stream, cursor, updated_at FROM sync_watermarks WHERE workspace_uid = ? ORDER BY stream"
+    ).all(workspaceUid).map((row) => ({
+      workspaceUid: String(row.workspace_uid),
+      stream: String(row.stream),
+      cursor: String(row.cursor),
+      updatedAt: String(row.updated_at)
+    }));
+  }
+  upsertBridgePeer(input) {
+    const connectedAt = input.connectedAt ?? this.now().toISOString();
+    const tabCount = input.tabCount ?? 0;
+    this.db.prepare(`
+      INSERT INTO bridge_peers (profile_id, browser, extension_id, connected_at, tab_count)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(profile_id) DO UPDATE SET
+        browser = excluded.browser,
+        extension_id = excluded.extension_id,
+        connected_at = excluded.connected_at,
+        tab_count = excluded.tab_count
+    `).run(input.profileId, input.browser, input.extensionId, connectedAt, tabCount);
+    return {
+      profileId: input.profileId,
+      browser: input.browser,
+      extensionId: input.extensionId,
+      connectedAt,
+      tabCount
+    };
+  }
+  getBridgePeer(profileId) {
+    const row = this.db.prepare(
+      "SELECT profile_id, browser, extension_id, connected_at, tab_count FROM bridge_peers WHERE profile_id = ?"
+    ).get(profileId);
+    if (!row) return void 0;
+    return {
+      profileId: String(row.profile_id),
+      browser: String(row.browser),
+      extensionId: String(row.extension_id),
+      connectedAt: String(row.connected_at),
+      tabCount: Number(row.tab_count)
+    };
+  }
+  listBridgePeers() {
+    return this.db.prepare(
+      "SELECT profile_id, browser, extension_id, connected_at, tab_count FROM bridge_peers ORDER BY profile_id"
+    ).all().map((row) => ({
+      profileId: String(row.profile_id),
+      browser: String(row.browser),
+      extensionId: String(row.extension_id),
+      connectedAt: String(row.connected_at),
+      tabCount: Number(row.tab_count)
+    }));
+  }
+  deleteBridgePeer(profileId) {
+    this.db.prepare("DELETE FROM bridge_peers WHERE profile_id = ?").run(profileId);
+  }
+  /**
+   * Import legacy JSON binding files (`hub-binding.json`,
+   * `projects/<id>/repository-bindings.json`, and `watermarks.json`) without
+   * storing any plaintext secrets.
+   */
+  importLegacyJsonState(options = {}) {
+    const roots = options.legacyRoots !== void 0 ? options.legacyRoots.map((r) => resolve18(r)) : discoverLegacyRoots(options);
+    let hubBindingsImported = 0;
+    let repoBindingsImported = 0;
+    let watermarksImported = 0;
+    const skippedEntries = [];
+    for (const root of roots) {
+      if (!existsSync30(root)) continue;
+      const hubFile = join32(root, "hub-binding.json");
+      const hubJson = readJsonObject2(hubFile);
+      if (hubJson && typeof hubJson.url === "string") {
+        const cloudJson = readJsonObject2(join32(root, "hub-binding.cloud.json"));
+        let tokenRef;
+        const rawEnvName = typeof cloudJson?.tokenEnv === "string" ? cloudJson.tokenEnv.trim() : typeof hubJson.tokenEnv === "string" ? hubJson.tokenEnv.trim() : "";
+        if (rawEnvName) {
+          const candidateRef = `env://${rawEnvName}`;
+          if (isValidSecretRef(candidateRef)) tokenRef = candidateRef;
+          else skippedEntries.push(`${hubFile}:tokenEnv`);
+        }
+        const boundAt = typeof hubJson.boundAt === "string" ? hubJson.boundAt : this.now().toISOString();
+        const isCloud = hubJson.cloud === true || cloudJson?.cloud === true;
+        this.upsertHubBinding({
+          scope: isCloud ? "cloud" : "default",
+          url: hubJson.url,
+          cloud: isCloud,
+          ...tokenRef !== void 0 ? { tokenRef } : {},
+          boundAt
+        });
+        hubBindingsImported += 1;
+      }
+      const projectsDir = join32(root, "projects");
+      if (existsSync30(projectsDir)) {
+        for (const projectEntry of readdirSync15(projectsDir).sort()) {
+          const projectDir = join32(projectsDir, projectEntry);
+          const bindingFile = join32(projectDir, "repository-bindings.json");
+          const bindingJson = readJsonObject2(bindingFile);
+          if (bindingJson) {
+            const rawUid = typeof bindingJson.workspaceUid === "string" ? bindingJson.workspaceUid : "";
+            const workspaceUid = /^ws_[a-f0-9]{24}$/.test(rawUid) ? rawUid : deterministicWorkspaceUid(`${root}:${projectEntry}`);
+            const lastKnownRoot = typeof bindingJson.projectRoot === "string" ? bindingJson.projectRoot : projectDir;
+            this.upsertWorkspace({
+              workspaceUid,
+              slug: projectEntry,
+              lastKnownRoot
+            });
+            const repos = bindingJson.bindings ?? bindingJson.repositories;
+            if (repos && typeof repos === "object" && !Array.isArray(repos)) {
+              for (const [repoId, value] of Object.entries(repos)) {
+                if (typeof value === "string" && value.trim()) {
+                  this.upsertRepoBinding({ workspaceUid, repoId, hostPath: value.trim() });
+                  repoBindingsImported += 1;
+                } else {
+                  skippedEntries.push(`${bindingFile}:${repoId}`);
+                }
+              }
+            }
+          }
+          const wmFile = join32(projectDir, "watermarks.json");
+          const wmJson = readJsonObject2(wmFile);
+          if (wmJson) {
+            const workspaceUid = /^ws_[a-f0-9]{24}$/.test(String(wmJson.workspaceUid ?? "")) ? String(wmJson.workspaceUid) : deterministicWorkspaceUid(`${root}:${projectEntry}`);
+            if (!this.getWorkspace(workspaceUid)) {
+              this.upsertWorkspace({ workspaceUid, slug: projectEntry, lastKnownRoot: projectDir });
+            }
+            const streams = wmJson.streams && typeof wmJson.streams === "object" && !Array.isArray(wmJson.streams) ? wmJson.streams : wmJson;
+            for (const [stream, cursor] of Object.entries(streams)) {
+              if (stream === "workspaceUid") continue;
+              if (typeof cursor === "string" || typeof cursor === "number") {
+                this.setSyncWatermark({ workspaceUid, stream, cursor: String(cursor) });
+                watermarksImported += 1;
+              } else {
+                skippedEntries.push(`${wmFile}:${stream}`);
+              }
+            }
+          }
+        }
+      }
+    }
+    return {
+      hubBindingsImported,
+      repoBindingsImported,
+      watermarksImported,
+      skippedEntries
+    };
+  }
+  close() {
+    this.db.close();
+  }
+};
+
+// plugins/kxmd/src/native-bridge.ts
+import { chmodSync as chmodSync7, lstatSync as lstatSync8, mkdirSync as mkdirSync18, writeFileSync as writeFileSync15 } from "node:fs";
+import { createConnection } from "node:net";
+import { homedir as homedir7 } from "node:os";
+import { dirname as dirname18, isAbsolute as isAbsolute10, join as join33, resolve as resolve19 } from "node:path";
+var NATIVE_HOST_NAME = "com.kontextmind.kxmd.bridge";
+var MAX_NATIVE_MESSAGE_BYTES = 8 * 1024 * 1024;
+var EXTENSION_ID_RE = /^[a-z]{32}$/;
+function buildNativeMessagingManifest(options) {
+  const hostPath = options.hostBinaryPath.trim();
+  if (!hostPath || !isAbsolute10(hostPath)) {
+    throw new Error(`hostBinaryPath must be an absolute path: ${options.hostBinaryPath}`);
+  }
+  const ids = options.extensionIds.map((id) => id.trim()).filter((id) => id.length > 0);
+  if (ids.length === 0) {
+    throw new Error("At least one Chromium extension ID is required");
+  }
+  const uniqueIds = Array.from(new Set(ids));
+  for (const id of uniqueIds) {
+    if (!EXTENSION_ID_RE.test(id)) {
+      throw new Error(`Invalid Chromium extension ID: ${id}`);
+    }
+  }
+  return {
+    name: NATIVE_HOST_NAME,
+    description: options.description?.trim() || "KXMD Browser Bridge Native Messaging Host",
+    path: resolve19(hostPath),
+    type: "stdio",
+    allowed_origins: uniqueIds.map((id) => `chrome-extension://${id}/`)
+  };
+}
+function resolveNativeMessagingManifestPaths(platform = process.platform, homeDir = homedir7()) {
+  const fileName = `${NATIVE_HOST_NAME}.json`;
+  if (platform === "darwin") {
+    const base = join33(homeDir, "Library", "Application Support");
+    return [
+      { browser: "chrome", path: join33(base, "Google", "Chrome", "NativeMessagingHosts", fileName) },
+      { browser: "brave", path: join33(base, "BraveSoftware", "Brave-Browser", "NativeMessagingHosts", fileName) },
+      { browser: "chromium", path: join33(base, "Chromium", "NativeMessagingHosts", fileName) }
+    ];
+  }
+  if (platform === "linux") {
+    const base = join33(homeDir, ".config");
+    return [
+      { browser: "chrome", path: join33(base, "google-chrome", "NativeMessagingHosts", fileName) },
+      { browser: "brave", path: join33(base, "BraveSoftware", "Brave-Browser", "NativeMessagingHosts", fileName) },
+      { browser: "chromium", path: join33(base, "chromium", "NativeMessagingHosts", fileName) }
+    ];
+  }
+  return [];
+}
+function assertNotSymlinkTarget(targetPath) {
+  let info;
+  try {
+    info = lstatSync8(targetPath);
+  } catch (err) {
+    if (err.code === "ENOENT") return;
+    throw err;
+  }
+  if (info.isSymbolicLink()) {
+    throw new Error(`Refusing to overwrite symlink target: ${targetPath}`);
+  }
+}
+function quoteShSingle(value) {
+  return `'${value.replaceAll("'", "'\\''")}'`;
+}
+function writeNativeHostShim(options) {
+  const shimPath = resolve19(options.shimPath);
+  const nodePath = options.nodePath.trim();
+  const cliScriptPath = options.cliScriptPath.trim();
+  if (!isAbsolute10(shimPath)) {
+    throw new Error(`shimPath must be an absolute path: ${options.shimPath}`);
+  }
+  if (!nodePath || !isAbsolute10(nodePath)) {
+    throw new Error(`nodePath must be an absolute path: ${options.nodePath}`);
+  }
+  if (!cliScriptPath || !isAbsolute10(cliScriptPath)) {
+    throw new Error(`cliScriptPath must be an absolute path: ${options.cliScriptPath}`);
+  }
+  assertNotSymlinkTarget(shimPath);
+  mkdirSync18(dirname18(shimPath), { recursive: true, mode: 448 });
+  const content = [
+    "#!/usr/bin/env sh",
+    `exec ${quoteShSingle(nodePath)} ${quoteShSingle(cliScriptPath)} browser native-host "$@"`,
+    ""
+  ].join("\n");
+  writeFileSync15(shimPath, content, { encoding: "utf8", mode: 448 });
+  try {
+    chmodSync7(shimPath, 448);
+  } catch {
+  }
+  return shimPath;
+}
+function installNativeMessagingHost(options) {
+  const manifestOptions = {
+    hostBinaryPath: options.hostBinaryPath,
+    extensionIds: options.extensionIds,
+    ...options.description !== void 0 ? { description: options.description } : {}
+  };
+  const manifest = buildNativeMessagingManifest(manifestOptions);
+  const targets = options.manifestPaths ? options.manifestPaths.map((p) => resolve19(p)) : resolveNativeMessagingManifestPaths(
+    options.platform ?? process.platform,
+    options.homeDir ?? homedir7()
+  ).map((entry) => entry.path);
+  if (targets.length === 0) {
+    throw new Error(`No Native Messaging manifest paths available for platform: ${options.platform ?? process.platform}`);
+  }
+  const body = `${JSON.stringify(manifest, null, 2)}
+`;
+  const writtenPaths = [];
+  for (const target of targets) {
+    assertNotSymlinkTarget(target);
+    mkdirSync18(dirname18(target), { recursive: true, mode: 448 });
+    writeFileSync15(target, body, { encoding: "utf8", mode: 384 });
+    try {
+      chmodSync7(target, 384);
+    } catch {
+    }
+    writtenPaths.push(target);
+  }
+  return {
+    hostName: NATIVE_HOST_NAME,
+    manifest,
+    writtenPaths
+  };
+}
+function encodeNativeMessage(message, maxBytes = MAX_NATIVE_MESSAGE_BYTES) {
+  const payload = Buffer.isBuffer(message) ? message : Buffer.from(JSON.stringify(message), "utf8");
+  if (payload.length === 0) {
+    throw new RangeError("Native message payload cannot be empty");
+  }
+  if (payload.length > maxBytes) {
+    throw new RangeError(`Native message exceeds maximum frame size (${payload.length} > ${maxBytes})`);
+  }
+  const frame = Buffer.allocUnsafe(4 + payload.length);
+  frame.writeUInt32LE(payload.length, 0);
+  payload.copy(frame, 4);
+  return frame;
+}
+var NativeMessageReader = class {
+  buffer = Buffer.alloc(0);
+  maxBytes;
+  constructor(maxBytes = MAX_NATIVE_MESSAGE_BYTES) {
+    this.maxBytes = maxBytes;
+  }
+  get pendingBytes() {
+    return this.buffer.length;
+  }
+  reset() {
+    this.buffer = Buffer.alloc(0);
+  }
+  push(chunk) {
+    this.buffer = this.buffer.length === 0 ? chunk : Buffer.concat([this.buffer, chunk]);
+    const messages = [];
+    while (this.buffer.length >= 4) {
+      const length = this.buffer.readUInt32LE(0);
+      if (length === 0) {
+        this.buffer = Buffer.alloc(0);
+        throw new RangeError("Native message frame length must be greater than zero");
+      }
+      if (length > this.maxBytes) {
+        this.buffer = Buffer.alloc(0);
+        throw new RangeError(`Native message exceeds maximum frame size (${length} > ${this.maxBytes})`);
+      }
+      if (this.buffer.length < 4 + length) {
+        break;
+      }
+      const payload = this.buffer.subarray(4, 4 + length);
+      this.buffer = this.buffer.subarray(4 + length);
+      messages.push(JSON.parse(payload.toString("utf8")));
+    }
+    return messages;
+  }
+};
+function bridgeNativeStdioToSocket(options) {
+  const maxBytes = options.maxBytes ?? MAX_NATIVE_MESSAGE_BYTES;
+  const reader = new NativeMessageReader(maxBytes);
+  const socket = options.socketFactory ? options.socketFactory(options.socketPath) : createConnection({ path: options.socketPath });
+  let socketBuf = Buffer.alloc(0);
+  let finished = false;
+  const reportError = (err) => {
+    const normalized = err instanceof Error ? err : new Error(String(err));
+    options.onError?.(normalized);
+  };
+  let resolveClosed;
+  const closed = new Promise((res) => {
+    resolveClosed = res;
+  });
+  const cleanup = () => {
+    if (finished) return;
+    finished = true;
+    options.stdin.off("data", onStdinData);
+    options.stdin.off("end", onStdinEnd);
+    socket.off("data", onSocketData);
+    socket.off("error", onSocketError);
+    socket.off("close", cleanup);
+    if (!socket.destroyed) socket.destroy();
+    resolveClosed();
+  };
+  const onStdinData = (chunk) => {
+    if (finished) return;
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, "utf8");
+    let decoded;
+    try {
+      decoded = reader.push(buf);
+    } catch (err) {
+      reportError(err);
+      cleanup();
+      return;
+    }
+    for (const msg of decoded) {
+      if (!socket.destroyed) {
+        socket.write(`${JSON.stringify(msg)}
+`);
+      }
+    }
+  };
+  const onStdinEnd = () => {
+    if (!socket.destroyed) socket.end();
+  };
+  const onSocketData = (chunk) => {
+    if (finished) return;
+    socketBuf = socketBuf.length === 0 ? chunk : Buffer.concat([socketBuf, chunk]);
+    if (socketBuf.length > maxBytes) {
+      reportError(new RangeError(`Unix socket buffer exceeds maximum frame size (${socketBuf.length} > ${maxBytes})`));
+      cleanup();
+      return;
+    }
+    while (true) {
+      const nl = socketBuf.indexOf(10);
+      if (nl === -1) break;
+      const line = socketBuf.subarray(0, nl).toString("utf8").trim();
+      socketBuf = socketBuf.subarray(nl + 1);
+      if (!line) continue;
+      try {
+        const parsed = JSON.parse(line);
+        const frame = encodeNativeMessage(parsed, maxBytes);
+        options.stdout.write(frame);
+      } catch (err) {
+        reportError(err);
+        cleanup();
+        return;
+      }
+    }
+  };
+  const onSocketError = (err) => {
+    reportError(err);
+    cleanup();
+  };
+  options.stdin.on("data", onStdinData);
+  options.stdin.on("end", onStdinEnd);
+  socket.on("data", onSocketData);
+  socket.on("error", onSocketError);
+  socket.on("close", cleanup);
+  return {
+    socket,
+    closed,
+    async close() {
+      cleanup();
+      await closed;
+    }
+  };
+}
 export {
+  AuthBrokerError,
   BUILTIN_HARNESSES,
   BUILTIN_HARNESS_IDS,
   CANDIDATE_SCHEMA,
@@ -38802,19 +40402,27 @@ export {
   KXMD_DRIVE_RECEIPT_SCHEMA,
   KXMD_EVENT_STORE_SCHEMA_VERSION,
   KXMD_EVENT_STORE_TABLE_NAMES,
+  KXMD_HOME_SCHEMA,
   KXMD_MIN_AGENT_STEP_TIMEOUT_MS,
   KXMD_REGISTRY_SCHEMA_VERSION,
   KXMD_RUN_EVENT_SCHEMA,
+  KxmdAuthBroker,
   KxmdRunEventStore,
   KxmdRuntimeRegistry,
+  KxmdStateStore,
+  LEGACY_MIGRATION_META_KEY,
   LOG_LEVEL_PRIORITY,
+  MAX_NATIVE_MESSAGE_BYTES,
   MAX_RUNTIME_STOP_GRACE_MS,
   MAX_SSH_OUTPUT_BYTES,
   MAX_SSH_OUTPUT_LINES,
   NATIVE_HARNESS_PROVIDERS,
+  NATIVE_HOST_NAME,
+  NativeMessageReader,
   PI_NATIVE_BRAKE_PROVIDERS,
   QUOTA_SNAPSHOT_SCHEMA,
   SAFE_HARNESS_COMMAND_ID,
+  STATE_STORE_SCHEMA_VERSION,
   SUBAGENT_TYPES,
   SteelAuthConfigError,
   SteelAuthRedirectError,
@@ -38825,14 +40433,20 @@ export {
   TRANSACTION_BUSY_BACKOFF_MS,
   VIEWPORT_PRESETS,
   WIN_NPM_INNER_EXE,
+  WORKSPACE_IDENTITY_SCHEMA,
+  WORKSPACE_UID_RE,
   acceptKxmdRun,
   applyRestorePlan,
   assertClosedGateObservation,
   assertDatabaseFile,
   assertKxmdConfigError,
+  assertNotRawSecretLiteral,
+  assertValidWorkspaceUid,
   attachKxmdSupervisor,
   backupDatabaseFile,
+  bridgeNativeStdioToSocket,
   buildImprovementReport,
+  buildNativeMessagingManifest,
   buildSshArgs,
   calculatePromptFootprint,
   cancelKxmdRun,
@@ -38849,16 +40463,26 @@ export {
   connectBrowserOverCdp,
   createAnnotationFeedback,
   createBackup,
+  createEnvBackend,
   createKxmdOneShotProducer,
+  createLinuxSecretToolBackend,
   createLogger,
+  createMacOsKeychainBackend,
+  createMemorySecretBackend,
+  createOnePasswordBackend,
   databaseError,
   defaultSpawn,
+  discoverLegacyRoots,
   discoverPortableSkillBundles,
   discoverProjectStores,
   eligibleHarnesses,
+  encodeNativeMessage,
+  ensureKxmdLayoutDirs,
   ensureKxmdSupervisor,
   ensureSocketDir,
   ensureWalJournalMode,
+  ensureWorkspaceRuntimeDirs,
+  ensureWorkspaceUid,
   estimateTokens,
   evaluatePromotionPolicy,
   executeSshRun,
@@ -38879,12 +40503,14 @@ export {
   hashKxmDriveLog,
   hashKxmdSupervisorToken,
   hashKxmdTokenProof,
+  installNativeMessagingHost,
   intersectModeWithRole,
   isKnownHarnessId,
   isKxmdRuntimeContextClosed,
   isProviderBelowReserve,
   isRouteAdmitted,
   isTransactionContention,
+  isValidSecretRef,
   isWindowsHarnessShim,
   kxmDeclaredExecutorIds,
   kxmDeclaredRepositoryIds,
@@ -38908,6 +40534,8 @@ export {
   loadModesConfig,
   loadQuotaSnapshot,
   loadRoutePolicy,
+  looksLikeRawSecret,
+  migrateLegacyStateToKxmdHome,
   narrowSubagentTools,
   newKxmdAssignmentId,
   newKxmdAttemptId,
@@ -38930,6 +40558,7 @@ export {
   parseKimiOneShotUsage,
   parseOpencodeOneShotUsage,
   parsePiOneShotUsage,
+  parseSecretRef,
   parseSshConfig,
   persistKxmdRunState,
   planBackup,
@@ -38948,20 +40577,26 @@ export {
   readKxmdRunStatus,
   readKxmdSupervisorRecord,
   readKxmdSupervisorToken,
+  readWorkspaceUid,
   rebuildKxmdRunProjection,
   redactLogValue,
   registerKxmdRuntimeCloseHook,
   resetLegacySteelAuthWarningForTests,
   resolveActiveMode,
+  resolveBaseHome,
   resolveBrowserCdpConnect,
   resolveBrowserCdpEndpoint,
   resolveDispatchStatus,
+  resolveKxmdHome,
+  resolveKxmdLayout,
+  resolveNativeMessagingManifestPaths,
   resolveObscuraCdpEndpoint,
   resolvePassCliApiKey,
   resolveSshHostG,
   resolveSteelAuthorization,
   resolveSteelConfig,
   resolveViewportDimensions,
+  resolveWorkspaceRuntimeDir,
   restoreBackup,
   restoreDatabaseFile,
   rolesForInventoryModel,
@@ -38972,6 +40607,7 @@ export {
   runtimeStopGraceMs,
   runtimeSyncIntervalMs,
   sanitizeLogOutput,
+  scrubSecretPatterns,
   setRouteState,
   startKxmdRuntimeSupervisor,
   steelAuthRedirectError,
@@ -38986,5 +40622,7 @@ export {
   verifyExpectedTables,
   verifyKxmDriveReceipt,
   withDatabaseTransaction,
-  writeImprovementReport
+  workspaceIdentityPath,
+  writeImprovementReport,
+  writeNativeHostShim
 };

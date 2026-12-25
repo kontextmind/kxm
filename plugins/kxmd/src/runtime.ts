@@ -12,3 +12,8 @@ export * from "./browser.ts";
 export * from "./modes.ts";
 export * from "./ssh-remote.ts";
 export * from "./subagent-control.ts";
+export * from "./state-paths.ts";
+export * from "./workspace-uid.ts";
+export * from "./state-store.ts";
+export * from "./auth-broker.ts";
+export * from "./native-bridge.ts";

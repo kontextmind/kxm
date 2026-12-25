@@ -34,6 +34,15 @@
 
       <section class="card">
         <div class="row-between">
+          <div class="label">Profile &amp; Transport</div>
+          <span id="active-transport" class="pill pill-warn">none</span>
+        </div>
+        <div class="tab-url">Profile: <code id="profile-id">-</code></div>
+        <div class="tab-url">Mode: <code id="transport-mode">auto</code></div>
+      </section>
+
+      <section class="card">
+        <div class="row-between">
           <div class="label">Attached Tabs (<span id="attached-count">0</span>)</div>
           <button id="reconnect-btn" class="btn btn-ghost">Reconnect</button>
         </div>
@@ -43,6 +52,14 @@
       <details id="config-details" class="card">
         <summary class="label summary">Bridge Config</summary>
         <div class="form">
+          <label class="field">
+            <span>Transport Mode</span>
+            <select id="transport-mode-select">
+              <option value="auto">auto (native, WS fallback)</option>
+              <option value="native">native only</option>
+              <option value="websocket">websocket only</option>
+            </select>
+          </label>
           <label class="field">
             <span>Loopback Port</span>
             <input id="ws-port" type="number" min="1" max="65535" value="17339" />
