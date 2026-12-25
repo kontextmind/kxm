@@ -9,7 +9,7 @@ import {
   parseVisionVerdict,
   runVisionGate,
   visionGatePrompt,
-  visionPiArgs,
+  visionOpencodeArgs,
   VISION_GATE_DEFAULT_ROUTE,
 } from "../../plugins/kxmd/src/vision-gate.ts";
 
@@ -124,21 +124,21 @@ test("runVisionGate validates the timeout bound", async () => {
 });
 
 
-test("vision Pi args use --model for the default and for other ids", () => {
-  assert.deepEqual(visionPiArgs(VISION_GATE_DEFAULT_ROUTE), {
+test("vision OpenCode args use --model for the default and for other ids", () => {
+  assert.deepEqual(visionOpencodeArgs(VISION_GATE_DEFAULT_ROUTE), {
     ok: true,
-    args: ["--model", "openrouter/z-ai/glm-5.3-flash", "-p", "--no-session"],
+    args: ["run", "--standalone", "--archived", "--model", "openrouter/z-ai/glm-5.3-flash"],
   });
-  assert.deepEqual(visionPiArgs("openrouter/qwen/qwen3.7-plus"), {
+  assert.deepEqual(visionOpencodeArgs("openrouter/qwen/qwen3.7-plus"), {
     ok: true,
-    args: ["--model", "openrouter/qwen/qwen3.7-plus", "-p", "--no-session"],
+    args: ["run", "--standalone", "--archived", "--model", "openrouter/qwen/qwen3.7-plus"],
   });
-  const legacy = visionPiArgs("zai-coding-cn/glm-5.3-flash");
+  const legacy = visionOpencodeArgs("zai-coding-cn/glm-5.3-flash");
   assert.equal(legacy.ok, true);
   if (legacy.ok) {
-    assert.deepEqual(legacy.args, ["--model", "zai-coding-cn/glm-5.3-flash", "-p", "--no-session"]);
+    assert.deepEqual(legacy.args, ["run", "--standalone", "--archived", "--model", "zai-coding-cn/glm-5.3-flash"]);
   }
-  const blocked = visionPiArgs("xai/grok-4.7");
+  const blocked = visionOpencodeArgs("xai/grok-4.7");
   assert.equal(blocked.ok, false);
   if (!blocked.ok) assert.match(blocked.divergence, /must not impersonate native provider xai/);
 });

@@ -52,7 +52,7 @@ Every top-level `kxmd` command is owned by exactly one skill. A skill can own se
 |---|---|---|
 | `kxmd` | none | Pick the right skill or `kxmd_*` tool and follow the shared safety rules |
 | `kxmd-project-setup` | `init`, `trust`, `config`, `completion` | Set up a repository, review permission changes, configure, and run a first workflow |
-| `kxmd-harness-auth` | `harness`, `auth`, `update`, `runtime`, `agent`, `models`, `routes`, `ssh` | Check harness auth, update, run the Runtime supervisor, refresh models, admit routes, use SSH and Pi workers |
+| `kxmd-harness-auth` | `harness`, `doctor`, `auth`, `update`, `runtime`, `agent`, `models`, `routes`, `ssh` | Check harness auth, run doctor, update, run the Runtime supervisor, refresh models, admit routes, use SSH and Pi workers |
 | `kxmd-hub-ops` | `hub`, `backup`, `restore`, `tenant` | Start, inspect, bind and stop the hub, read tenant status, back up and restore |
 | `kxmd-session` | `session`, `dash`, `studio` | Read session and hub status and open dashboard or studio screens |
 | `kxmd-peer` | `peer` | Delegate to, fan out to, await and answer other agents |

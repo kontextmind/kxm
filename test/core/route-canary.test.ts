@@ -11,15 +11,18 @@ import { ROUTE_CANARY_SCHEMA } from "../../plugins/kxmd/src/route-canary.ts";
 import type { Runtime } from "../../plugins/kxmd/src/cli/types.ts";
 
 const MODEL = `schema: kxmd.model.v2
-id: pi-canary-demo
+id: opencode-canary-demo
 aliases:
   - canary-demo
-harness: pi
+harness: opencode
 model: openrouter/acme/canary-demo
 vendor: acme
 status: admitted
 permissions:
   - edit
+origin:
+  source: .kxmd/models/opencode-canary-demo.yaml
+  sha256: 0000000000000000000000000000000000000000000000000000000000000000
 `;
 
 function capture() {
@@ -37,7 +40,7 @@ function capture() {
 function project(): string {
   const root = mkdtempSync(join(tmpdir(), "kxmd-route-canary-"));
   mkdirSync(join(root, ".kxmd", "models"), { recursive: true });
-  writeFileSync(join(root, ".kxmd", "models", "pi-canary-demo.yaml"), MODEL, "utf8");
+  writeFileSync(join(root, ".kxmd", "models", "opencode-canary-demo.yaml"), MODEL, "utf8");
   return root;
 }
 
@@ -69,15 +72,15 @@ function parsePayload(text: string): Record<string, unknown> {
 
 function readyProbe(): HarnessStatus {
   return {
-    id: "pi",
-    label: "Pi",
+    id: "opencode",
+    label: "OpenCode",
     default: true,
-    mode: "headless",
+    mode: "either",
     detected: true,
     authenticated: true,
-    canUpdate: { self: false, extensions: false, models: false },
+    canUpdate: { self: true, extensions: true, models: false },
     issues: [],
-    command: "pi",
+    command: "opencode",
   };
 }
 
@@ -164,7 +167,7 @@ test("text-only output fails the canary even when the model says passed", async 
     let nonce = "";
     const spawnProcess: KxmdOneShotSpawn = async (_command, args, options) => {
       nonce = nonceFrom(args, options.input);
-      sawEditProfile = args.includes("-a") && !args.includes("--no-tools");
+      sawEditProfile = args.includes("--auto") && args.includes("--standalone");
       return { stdout: passedText(`created canary.txt with ${nonce}`), stderr: "", code: 0, started: true, observedChildExit: true };
     };
     const { runtime, read } = runtimeFor(root);
@@ -178,9 +181,9 @@ test("text-only output fails the canary even when the model says passed", async 
     assert.match(String(payload.reason), /canary_unchanged/);
     const evidence = readEvidence(root);
     assert.equal(evidence.schema, ROUTE_CANARY_SCHEMA);
-    assert.equal(evidence.route, "pi-canary-demo");
+    assert.equal(evidence.route, "opencode-canary-demo");
     assert.equal(evidence.model, "openrouter/acme/canary-demo");
-    assert.equal(evidence.harness, "pi");
+    assert.equal(evidence.harness, "opencode");
     assert.equal(evidence.result, "fail");
     assert.equal(typeof evidence.timestamp, "string");
     assert.match(String(evidence.reason), /canary_unchanged/);
@@ -200,20 +203,20 @@ test("a real file write with the nonce passes", async () => {
       assert.notEqual(scratch, root);
       assert.equal(args.includes("--model"), true);
       assert.equal(args[args.indexOf("--model") + 1], "openrouter/acme/canary-demo");
-      assert.equal(args.includes("-a"), true);
+      assert.equal(args.includes("--auto"), true);
       writeFileSync(join(scratch, "canary.txt"), `${nonce}\n`, "utf8");
       return { stdout: passedText("wrote canary.txt"), stderr: "", code: 0, started: true, observedChildExit: true };
     };
     const { runtime, read } = runtimeFor(root);
-    const code = await cmdRouteCheck(runtime, "pi-canary-demo", { spawnProcess, probeHarness: () => readyProbe() });
+    const code = await cmdRouteCheck(runtime, "opencode-canary-demo", { spawnProcess, probeHarness: () => readyProbe() });
     assert.equal(code, 0, read().stderr);
     const payload = parsePayload(read().stdout);
     assert.equal(payload.ok, true);
     assert.equal(payload.command, "routes check");
     assert.equal(payload.result, "pass");
     assert.equal(payload.authoringWitness, "changed");
-    assert.equal(payload.route, "pi-canary-demo");
-    assert.equal(payload.harness, "pi");
+    assert.equal(payload.route, "opencode-canary-demo");
+    assert.equal(payload.harness, "opencode");
     const evidence = readEvidence(root);
     assert.equal(evidence.schema, ROUTE_CANARY_SCHEMA);
     assert.equal(evidence.result, "pass");
@@ -246,9 +249,9 @@ test("a changed file with the wrong nonce fails", async () => {
     assert.match(String(payload.reason), /canary_nonce_mismatch/);
     const evidence = readEvidence(root);
     assert.equal(evidence.result, "fail");
-    assert.equal(evidence.route, "pi-canary-demo");
+    assert.equal(evidence.route, "opencode-canary-demo");
     assert.equal(evidence.model, "openrouter/acme/canary-demo");
-    assert.equal(evidence.harness, "pi");
+    assert.equal(evidence.harness, "opencode");
     assert.match(String(evidence.reason), /canary_nonce_mismatch/);
     assert.equal(JSON.stringify(evidence).includes(nonce), false);
     assert.equal(JSON.stringify(payload).includes(nonce), false);

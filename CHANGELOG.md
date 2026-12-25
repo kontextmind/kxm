@@ -861,6 +861,11 @@ All notable user-facing changes are documented here. The project follows [Semant
 
 ### Fixed
 
+- **History plan task links resolve again, and leftover Pi fixtures use OpenCode.**
+  The nine previously tracked `.kxmd/tasks/*.yaml` records are restored with
+  `kxmd.task.v1` schemas so the history plan links resolve. Dry-run,
+  route-canary, and vision-gate tests now use the OpenCode catalog.
+
 - **A rate-limit response that mentions abort can still fall back.**
   `classifyRouteFailure` treated any text containing `abort` as cancellation
   before it read HTTP 429, so an opted-in role did not walk. Status 429, 408,

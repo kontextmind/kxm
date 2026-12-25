@@ -1,0 +1,11 @@
+schema: kxmd.task.v1
+id: task_dc9f4226e2b0
+title: Implement Declarative Workflow Modes and Pre-Flight Cost Auditing (kxmd explain)
+objective: Introduce declarative Major/Minor workflow modes (.kxmd/modes.yaml),
+  kxmd explain pre-flight prompt cost audits, and selective tool loading to
+  optimize role prompt budgets.
+acceptanceCriteria: []
+status: done
+assignedWorkflow: default
+createdAt: 2026-09-11T09:24:37.939Z
+updatedAt: 2026-09-17T02:21:56.363Z

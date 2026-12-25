@@ -26,7 +26,7 @@ details:
 
 # Plan: Safety, Security, Process Integrity, and Authority Architecture
 
-Task Reference: `.kxmd/tasks/task_90e568b3fd18.yaml` (local gitignored task record)
+Task Reference: [`task_90e568b3fd18`](../../.kxmd/tasks/task_90e568b3fd18.yaml)  
 
 Status: Complete (Stages 1–6 Implemented); archived 2026-09-11  
 Tracking: [`plans/implementation-plan.md`](../implementation-plan.md)

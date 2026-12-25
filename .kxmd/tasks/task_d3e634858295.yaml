@@ -1,0 +1,16 @@
+schema: kxmd.task.v1
+id: task_d3e634858295
+title: Consolidate Role Configuration Governance and Fail-Closed Roster Admission
+objective: Establish single source of truth for agent roles across .kxmd/roles/,
+  .kxmd/agents/, and .kxmd/producers.yaml, enforcing strict schema validation and
+  fail-closed admission rules for role rosters.
+acceptanceCriteria:
+  - "Role seat host mapping decoupling via .kxmd/role-hosts.yaml (schema: kxmd.role-hosts.v1) with CLI --host override"
+  - "Strictly typed TerminalReceipt protocol schema (kxmd.terminal-receipt.v1) and validation function"
+  - "Bounded stage retries with autoResumeLimit, generating audit_escalation receipts and waiting_for_signal on limit exhaustion"
+  - "kxmd role resume <runId> [message] command to unpause and resolve audit-escalated runs with operator ruling"
+  - "kxmd role hosts command to inspect and configure role seat host bindings"
+status: in_progress
+assignedWorkflow: default
+createdAt: 2026-09-11T09:24:28.499Z
+updatedAt: 2026-09-11T13:10:00.000Z

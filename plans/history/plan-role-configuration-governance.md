@@ -27,7 +27,7 @@ details:
 
 # Plan: Role Configuration, Host Decoupling, and Typed Governance
 
-Task Reference: `.kxmd/tasks/task_d3e634858295.yaml` (local gitignored task record)
+Task Reference: [`task_d3e634858295`](../../.kxmd/tasks/task_d3e634858295.yaml)  
 
 Status: Archived 2026-09-12 (Eddie); #192 implemented role hosts,
 TerminalReceipt, autoResumeLimit / audit escalation, `kxmd role resume` /

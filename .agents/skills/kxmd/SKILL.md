@@ -14,7 +14,7 @@ writers, or replace the trusted role and model policy.
 | Request | Skill | Commands owned |
 |---|---|---|
 | Set up or upgrade a project, onboard, run a first workflow | `kxmd-project-setup` | `init`, `trust`, `config`, `completion` |
-| Harness installs and auth, updates, the Runtime supervisor, model inventory, route admission, SSH workers, Pi workers | `kxmd-harness-auth` | `harness`, `auth`, `update`, `runtime`, `agent`, `models`, `routes`, `ssh` |
+| Harness installs and auth, updates, the Runtime supervisor, model inventory, route admission, SSH workers, Pi workers | `kxmd-harness-auth` | `harness`, `doctor`, `auth`, `update`, `runtime`, `agent`, `models`, `routes`, `ssh` |
 | Hub health, binding, tenant status, backup and restore | `kxmd-hub-ops` | `hub`, `backup`, `restore`, `tenant` |
 | Session status, dashboard screens, studio layout | `kxmd-session` | `session`, `dash`, `studio` |
 | Delegate to or answer another agent | `kxmd-peer` | `peer` (`peer await` is capped at 60 seconds) |

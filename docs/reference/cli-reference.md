@@ -11,7 +11,7 @@ Output shown under examples was captured from a source checkout, inside a throwa
 - [Output conventions](#output-conventions)
 - [Where commands read and write](#where-commands-read-and-write)
 - [Task to command](#task-to-command)
-- Setup: [`init`](#kxmd-init), [`config`](#kxmd-config), [`completion`](#kxmd-completion), [`trust`](#kxmd-trust)
+- Setup: [`init`](#kxmd-init), [`doctor`](#kxmd-doctor), [`config`](#kxmd-config), [`completion`](#kxmd-completion), [`trust`](#kxmd-trust)
 - Hub and sessions: [`hub`](#kxmd-hub-view), [`session`](#kxmd-session), [`dash`](#kxmd-dash), [`studio`](#kxmd-studio)
 - Browser bridge: [`browser-bridge`](#kxmd-browser-bridge)
 - Harnesses, models, and roles: [`harness`](#kxmd-harness), [`plugin`](#kxmd-plugin), [`auth`](#kxmd-auth), [`update`](#kxmd-update), [`models`](#kxmd-models), [`routes`](#kxmd-routes), [`vision`](#kxmd-vision), [`role`](#kxmd-role)
@@ -155,7 +155,7 @@ Exit 2 covers an unknown command or option, a missing argument or required optio
 
 | Task | Commands |
 |---|---|
-| Set up a project | [`kxmd init`](#kxmd-init), [`kxmd trust check`](#kxmd-trust-check), [`kxmd config set`](#kxmd-config-set) |
+| Set up a project | [`kxmd init`](#kxmd-init), [`kxmd doctor`](#kxmd-doctor), [`kxmd trust check`](#kxmd-trust-check), [`kxmd config set`](#kxmd-config-set) |
 | Start or bind a hub | [`kxmd hub start`](#kxmd-hub-start), [`kxmd hub bind`](#kxmd-hub-bind), [`kxmd hub view`](#kxmd-hub-view) |
 | Check harness installs and authentication | [`kxmd harness list`](#kxmd-harness-list), [`kxmd update --dry-run`](#kxmd-update) |
 | Create and drive a run | [`kxmd run`](#kxmd-run), [`kxmd runs drive`](#kxmd-runs-drive), [`kxmd runtime status`](#kxmd-runtime-status) |
@@ -229,6 +229,40 @@ Join a cloned multi-repository project (Not run):
 
 ```bash
 kxmd init --repository api=/absolute/path/to/api
+```
+
+## `kxmd doctor`
+
+```text
+kxmd doctor [--offline]
+```
+
+Read-only check of harnesses, project policy, hub scope, and onboarding state. `--offline` skips live harness auth probes. `--dry-run` runs the same read-only report. The command writes nothing.
+
+- Reads harness detection, `.kxmd/project.yaml` when a project is present, the hub binding, and `<KXMD_USER_CONFIG_DIR>/onboarding.json`. No hub is required.
+- JSON keys: `version`, `installKind`, `harnesses`, `project`, `hub`, `onboarding`.
+- Exit 0 when the report is complete, including when a harness is missing or logged out.
+
+Captured outside a project, with no harness CLIs on `PATH`:
+
+```bash
+kxmd doctor --offline
+```
+
+```text
+kxmd module v0.7.231 (source)
+project: none
+hub: unbound
+onboarding: not run
+harnesses: opencode=missing, claude=missing, kimi=missing, codex=missing, grok=missing, agy=missing
+```
+
+```bash
+kxmd doctor --offline --json
+```
+
+```text
+{"schema":"kxmd.cli-result.v1","ok":true,"command":"doctor","version":"0.7.231","installKind":"source","harnesses":[{"id":"opencode","detected":false,"authenticated":false,"version":null,"issues":[]},{"id":"claude","detected":false,"authenticated":false,"version":null,"issues":[]},{"id":"kimi","detected":false,"authenticated":false,"version":null,"issues":[]},{"id":"codex","detected":false,"authenticated":false,"version":null,"issues":[]},{"id":"grok","detected":false,"authenticated":false,"version":null,"issues":[]},{"id":"agy","detected":false,"authenticated":false,"version":null,"issues":[]}],"project":{"present":false,"root":null},"hub":{"scope":"unbound","url":null,"hubEnvPresent":false},"onboarding":{"present":false,"setupVersion":null}}
 ```
 
 ## `kxmd config`
