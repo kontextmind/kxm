@@ -234,6 +234,32 @@ class UnifiedKxmdCliTests(unittest.TestCase):
         })
         self.assertEqual(report["config_dir"]["path"], str(v2_home.resolve()))
 
+    def test_ssh_passes_setenv_kxmd_workspace(self) -> None:
+        cli.write_config_map({"key": "kxmd_ssh_key", "api": "https://kxmd.dev"})
+        captured: dict[str, object] = {}
+
+        def fake_run(cmd, check=False):
+            captured["cmd"] = list(cmd)
+            return mock.Mock(returncode=0)
+
+        with mock.patch.object(cli.OPENER, "open", return_value=FakeResponse({"user": "alice"})), \
+             mock.patch.object(cli.subprocess, "run", side_effect=fake_run):
+            code, _ = self._run(["ssh", "opensesame", "--", "uname", "-a"])
+            self.assertEqual(code, 0)
+            self.assertEqual(
+                captured["cmd"],
+                ["ssh", "-o", "SetEnv=KXMD_WORKSPACE=opensesame", "alice@opensesame.kxmd.sh", "uname", "-a"],
+            )
+            code2, _ = self._run(["ssh", "OpenSesame.kxmd.sh"])
+            self.assertEqual(code2, 0)
+            self.assertEqual(
+                captured["cmd"],
+                ["ssh", "-o", "SetEnv=KXMD_WORKSPACE=opensesame", "alice@opensesame.kxmd.sh"],
+            )
+            for bad in ("foo BAR=baz", "-oProxyCommand=x", "bad/slug", "x" * 33):
+                with self.assertRaises(SystemExit):
+                    self._run(["ssh", bad])
+
     def test_portal_public_kxmd_matches_package_cli(self) -> None:
         pkg_cli = Path(__file__).resolve().parents[1] / "src" / "kxmd_cli" / "cli.py"
         portal_cli = Path(__file__).resolve().parents[4] / "kxmd-portal" / "public" / "kxmd"

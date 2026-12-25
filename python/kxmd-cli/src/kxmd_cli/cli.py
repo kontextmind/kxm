@@ -16,6 +16,7 @@ from __future__ import annotations
 import getpass
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -1046,10 +1047,13 @@ def main(argv: list[str] | None = None) -> int:
             print("comment:", out["comment"])
         return 0
     if cmd == "ssh":
-        name = rest[0] if rest else sys.exit("need NAME")
+        raw_name = rest[0] if rest else sys.exit("need NAME")
+        name = raw_name.strip().lower().removesuffix(".kxmd.sh").removesuffix(".kxmd.dev")
+        if not re.fullmatch(r"[a-z][a-z0-9-]{0,31}", name):
+            sys.exit(f"invalid workspace slug: {raw_name!r}")
         user = call("GET", "/api/me", api_base=api_base).get("user") or ""
         target = f"{user}@{name}.kxmd.sh" if user else f"{name}.kxmd.sh"
-        return int(subprocess.run(["ssh", target, *rest[1:]], check=False).returncode)
+        return int(subprocess.run(["ssh", "-o", f"SetEnv=KXMD_WORKSPACE={name}", target, *rest[1:]], check=False).returncode)
     if cmd == "open":
         name = rest[0] if rest else sys.exit("need NAME")
         _open_url(f"https://{name}.kxmd.dev")
